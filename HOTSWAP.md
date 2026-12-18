@@ -1,9 +1,11 @@
 # Live hot swap between versions of a Rattle program (design)
 
 > [!NOTE]
-> This is a design. None of it is implemented in the compiler or the runtime yet. A small model
-> in AnTT, with the proofs listed in section 8, is being written first, and it will be linked here
-> when it checks.
+> This is a design. None of it is implemented in the compiler or the runtime yet. A model in
+> AnTT proves obligations 1-5 of section 8, in general over any lens pair and for a worked example:
+> see **[hotswap/](hotswap/README.md)** (126 declarations, no holes, no axioms; about 0.5 s to
+> check). One finding from it: rollbacks in the middle of a trace need an extra condition, that no
+> version 1 request changes what `forward` loses (`Stable`), or the stored residual goes stale.
 
 ## 1. Goal
 
