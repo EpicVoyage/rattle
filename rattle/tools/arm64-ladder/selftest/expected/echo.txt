@@ -1,0 +1,5 @@
+one
+
+two words
+from stdin
+LADDER_SELFTEST=yes

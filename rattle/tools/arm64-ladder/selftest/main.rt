@@ -1,0 +1,9 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! The self-test's root for every program: fake-compiler.sh only checks that it exists. It is also the
+//! smallest real rung-m1.1 program (the plan's T1).
+
+fn main() -> u8 {
+    42
+}

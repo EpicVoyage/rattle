@@ -1,0 +1,664 @@
+{
+ "about": "run.sh's self-test: each program names the fake binary that fake-compiler.sh copies (selftest.pick) and the verdict that run.sh has to give it (selftest.verdict).",
+ "rungs": [
+  {
+   "id": "m1.1",
+   "milestone": "M1",
+   "title": "self-test",
+   "count": 15
+  }
+ ],
+ "crates": {
+  "//library/core:core": {
+   "name": "core",
+   "root": "library/core/src/lib.rt",
+   "deps": [],
+   "kind": "core",
+   "proved": true
+  }
+ },
+ "programs": [
+  {
+   "id": "selftest:exit42",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "exit42",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 42,
+    "output": null,
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "exit42",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 1,
+   "selftest": {
+    "pick": "exit42",
+    "verdict": "PASS"
+   }
+  },
+  {
+   "id": "selftest:hello",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "hello",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 0,
+    "output": "tools/arm64-ladder/selftest/expected/hello.txt",
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "hello",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 2,
+   "selftest": {
+    "pick": "hello",
+    "verdict": "PASS"
+   }
+  },
+  {
+   "id": "selftest:wrong_status",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "wrong_status",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 7,
+    "output": null,
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "wrong_status",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 3,
+   "selftest": {
+    "pick": "exit42",
+    "verdict": "FAIL"
+   }
+  },
+  {
+   "id": "selftest:wrong_output",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "wrong_output",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 0,
+    "output": "tools/arm64-ladder/selftest/expected/goodbye.txt",
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "wrong_output",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 4,
+   "selftest": {
+    "pick": "hello",
+    "verdict": "FAIL"
+   }
+  },
+  {
+   "id": "selftest:unwanted_output",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "unwanted_output",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 0,
+    "output": null,
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "unwanted_output",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 5,
+   "selftest": {
+    "pick": "hello",
+    "verdict": "FAIL"
+   }
+  },
+  {
+   "id": "selftest:spins",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "spins",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 0,
+    "output": null,
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "spins",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 6,
+   "selftest": {
+    "pick": "spin",
+    "verdict": "TIMEOUT"
+   }
+  },
+  {
+   "id": "selftest:traps",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "traps",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 133,
+    "output": null,
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "traps",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 7,
+   "selftest": {
+    "pick": "trap",
+    "verdict": "PASS"
+   }
+  },
+  {
+   "id": "selftest:echoes",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "echoes",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 0,
+    "output": "tools/arm64-ladder/selftest/expected/echo.txt",
+    "input": "tools/arm64-ladder/selftest/expected/input.txt",
+    "arguments": [
+     "one",
+     "",
+     "two words"
+    ],
+    "argument_is_scratch": false,
+    "variables": {
+     "LADDER_SELFTEST": "yes"
+    },
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "echoes",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 8,
+   "selftest": {
+    "pick": "echo",
+    "verdict": "PASS"
+   }
+  },
+  {
+   "id": "selftest:waits",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "waits",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 143,
+    "output": "tools/arm64-ladder/selftest/expected/ready.txt",
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": "TERM"
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "waits",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 9,
+   "selftest": {
+    "pick": "waiter",
+    "verdict": "PASS"
+   }
+  },
+  {
+   "id": "selftest:build_fails",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "build_fails",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 0,
+    "output": null,
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "build_fails",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 10,
+   "selftest": {
+    "pick": "fail",
+    "verdict": "BUILD-FAIL"
+   }
+  },
+  {
+   "id": "selftest:writes_nothing",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "writes_nothing",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 0,
+    "output": null,
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "writes_nothing",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 11,
+   "selftest": {
+    "pick": "nothing",
+    "verdict": "BUILD-FAIL"
+   }
+  },
+  {
+   "id": "selftest:build_hangs",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "build_hangs",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 0,
+    "output": null,
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "build_hangs",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 12,
+   "selftest": {
+    "pick": "hang",
+    "verdict": "BUILD-TIMEOUT"
+   }
+  },
+  {
+   "id": "selftest:reference",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "reference",
+   "root": "@STAGED@/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 0,
+    "output": null,
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": false,
+    "variables": {},
+    "ulimits": [],
+    "signal": null,
+    "text": "9 1 returns 0",
+    "compare": "no_whitespace"
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "reference",
+    "root": "@STAGED@/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [
+    {
+     "from": "tools/arm64-ladder/selftest/main.rt",
+     "to": "main.rt"
+    }
+   ],
+   "rung": "m1.1",
+   "order": 13,
+   "selftest": {
+    "pick": "reference",
+    "verdict": "PASS"
+   }
+  },
+  {
+   "id": "selftest:not_runnable",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "not_runnable",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 0,
+    "output": null,
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": false,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "not_runnable",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 14,
+   "selftest": {
+    "pick": "hello",
+    "verdict": "SKIP"
+   },
+   "why_not_runnable": "the self-test's stand-in for a joined_test"
+  },
+  {
+   "id": "selftest:bad_ulimit",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "bad_ulimit",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 0,
+    "output": null,
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 999999999999"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "bad_ulimit",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 15,
+   "selftest": {
+    "pick": "hello",
+    "verdict": "FAIL"
+   }
+  }
+ ]
+}
