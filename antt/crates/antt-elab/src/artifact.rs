@@ -452,6 +452,56 @@ fn build_stamp() -> &'static (String, Option<String>) {
 /// a note inside the file ([`build_id_of`]). Read from the file the process was started from:
 /// `/proc/self/exe` opens that file even after a rebuild has put another at its path. `Err`: why
 /// there is none to read, and what to do about it.
+#[cfg(target_os = "macos")]
+fn linker_build_id() -> Result<String, String> {
+    // macOS has no /proc: open the file at the executable's path, and read the UUID that ld64 writes
+    // into every Mach-O file it links (LC_UUID). Unlike /proc/self/exe, a rebuild that replaces the
+    // file before this first read is not noticed.
+    let path = std::env::current_exe().map_err(|e| format!("it cannot find its own executable to read the build id ({e}): there is no cache"))?;
+    let mut exe = std::fs::File::open(&path).map_err(|e| {
+        format!("it cannot open its own executable to read the build id ({}: {e}): there is no cache", path.display())
+    })?;
+    macho_uuid_of(&mut exe).ok_or_else(|| {
+        "its executable has no LC_UUID that antt can read (a 64-bit little-endian Mach-O file, as ld64 links by default): there is no cache".to_string()
+    })
+}
+
+/// The UUID of a 64-bit little-endian Mach-O file (load command LC_UUID), in hex; `None` for any other file.
+#[cfg(target_os = "macos")]
+fn macho_uuid_of(file: &mut (impl std::io::Read + std::io::Seek)) -> Option<String> {
+    use std::io::SeekFrom;
+    const MH_MAGIC_64: u32 = 0xfeed_facf;
+    const LC_UUID: u32 = 0x1b;
+    let u32_at = |b: &[u8], at: usize| Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?));
+    let mut head = [0u8; 32];
+    file.seek(SeekFrom::Start(0)).ok()?;
+    file.read_exact(&mut head).ok()?;
+    if u32_at(&head, 0)? != MH_MAGIC_64 {
+        return None;
+    }
+    let (count, size) = (u32_at(&head, 16)? as usize, u32_at(&head, 20)? as usize);
+    // (the load commands of an executable are a few kilobytes)
+    if size > 1 << 20 {
+        return None;
+    }
+    let mut commands = vec![0u8; size];
+    file.read_exact(&mut commands).ok()?;
+    let mut p = 0;
+    for _ in 0..count {
+        let (kind, len) = (u32_at(&commands, p)?, u32_at(&commands, p + 4)? as usize);
+        if kind == LC_UUID && len >= 24 {
+            let id = commands.get(p + 8..p + 24)?;
+            return Some(id.iter().map(|b| format!("{b:02x}")).collect());
+        }
+        if len < 8 {
+            return None;
+        }
+        p = p.checked_add(len)?;
+    }
+    None
+}
+
+#[cfg(not(target_os = "macos"))]
 fn linker_build_id() -> Result<String, String> {
     let mut exe = std::fs::File::open("/proc/self/exe").map_err(|e| {
         format!("it cannot open its own executable to read the build id (/proc/self/exe: {e}). antt finds its executable through /proc, as on Linux: on a system without it there is no cache")
