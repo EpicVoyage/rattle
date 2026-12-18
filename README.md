@@ -4,8 +4,9 @@
 > **This is a fork of [anthropics/rattle](https://github.com/anthropics/rattle)** that ports Rattle to
 > build and run natively on Apple Silicon Macs (arm64, Mach-O, macOS), with no Docker, no Rosetta and
 > no VM. The work is on the `arm64-macos` branch (the default here); `main` is upstream unchanged.
-> It is a work in progress: proofs are skipped for now, and no Rattle program runs natively on a Mac
-> yet. See **[ARM64-MACOS.md](ARM64-MACOS.md)** for the plan, the status of each part and how to try it.
+> It is a work in progress: proofs are skipped for now. Small Rattle programs, compiled on the Mac by
+> the bootstrap compiler with the new arm64 backend, already run natively (milestone M1); the whole
+> compiler does not yet. See **[ARM64-MACOS.md](ARM64-MACOS.md)** for the plan, the status of each part and how to try it.
 > The rest of this README is upstream's, unchanged.
 
 ---
