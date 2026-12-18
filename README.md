@@ -7,6 +7,11 @@
 > It is a work in progress: proofs are skipped for now. Small Rattle programs, compiled on the Mac by
 > the bootstrap compiler with the new arm64 backend, already run natively (milestone M1); the whole
 > compiler does not yet. See **[ARM64-MACOS.md](ARM64-MACOS.md)** for the plan, the status of each part and how to try it.
+>
+> A design for **live hot swap** between versions of a running Rattle program, with the state
+> migrated gradually in memory through proved rRETL lens pairs and no downtime, is in
+> **[HOTSWAP.md](HOTSWAP.md)**.
+>
 > The rest of this README is upstream's, unchanged.
 
 ---
