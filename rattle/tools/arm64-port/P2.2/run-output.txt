@@ -1,0 +1,10 @@
+# getdents64: 306 entries in 4 calls of 4096 bytes; 16-byte buffer -> -22
+# page size 16384
+# sched_getaffinity: 11 CPUs
+# coverage: 301 std names checked; 158 numbers emulated, 65 answer ENOSYS
+# RATTLE_SHIM_LOG=1 output:
+#   rattle-shim: ENOSYS statx (332): std falls back on newfstatat
+#   rattle-shim: ENOSYS epoll_create1 (291)
+#   rattle-shim: ENOSYS unknown (499)
+#   rattle-shim: unsupported ioctl (16): ioctl request -> -25
+2359 checks, 0 failed (scratch /Volumes/StorSSD/rattle/scratch/P2.2/build/shim-test-4XOfh1)

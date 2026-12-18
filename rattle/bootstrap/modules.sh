@@ -6,6 +6,11 @@
 
 export LC_ALL=C ANTT=${ANTT:-antt} JOBS=${JOBS:-8}
 
+# BSD sed reads \b as a plain b, so it would quietly write wrong modules. On macOS, bootstrap/mac-env.sh
+# puts GNU's tools first on the PATH.
+sed --version 2> /dev/null | grep -q 'GNU sed' ||
+  { echo "error: $(command -v sed) is not GNU sed; on macOS, source bootstrap/mac-env.sh" >&2; exit 2; }
+
 # define NAME TYPE [MODULE...]: makes the term on the standard input the value of a module.
 define() {
   local name=$1 type=$2

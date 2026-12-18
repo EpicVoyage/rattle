@@ -1,0 +1,8 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- A64 instructions and their encoding. The code generator for words comes here later.
+
+pub mod Instructions
+pub mod Encoding
+pub mod Golden

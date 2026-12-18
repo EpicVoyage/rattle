@@ -34,9 +34,13 @@ use expansion::Configuration;
 use limits::{CompilationConfig, EffortConfig, QUICK_QUERIES_PER_THREAD};
 use mir_library::Layouts;
 use pool::Pool;
-use resolve::Interface;
+use resolve::{BuildTarget, Interface};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+
+/// The target that the `assembler` crate linked into this compiler encodes. With the A64
+/// `assembler` in its place, this has to be `Arm64Macos`, until that crate says which it encodes.
+const ENCODED_TARGET: BuildTarget = BuildTarget::X64Linux;
 
 #[derive(Drop)]
 pub struct Session {
@@ -51,6 +55,8 @@ pub struct Session {
     /// See [`Session::start_from`].
     pub(crate) loaded: Option<Loaded>,
     pub(crate) configuration: Configuration,
+    /// What the crate is built for. See [`Session::set_target`].
+    pub(crate) target: BuildTarget,
     pub(crate) may_be_library: bool,
 
     /// The modules edited since the crate last resolved, or `None` if all of it has to resolve again.
@@ -149,6 +155,7 @@ impl Session {
             },
             loaded: None,
             configuration: Configuration::without_features(tests),
+            target: BuildTarget::X64Linux,
             may_be_library: true,
             edited: None,
             batches,
@@ -171,6 +178,24 @@ impl Session {
             are_imports_new: false,
             asked: KeyFilter::none(),
         }
+    }
+
+    /// Call this before the first [`Self::load`], since `cfg` reads it. A crate that doesn't
+    /// support the target has no layouts, and so no code.
+    pub fn set_target(&mut self, target: BuildTarget) {
+        self.target = target;
+        self.configuration.target_arch = target.arch();
+        self.configuration.target_os = target.os();
+        self.configuration.target_vendor = target.vendor();
+    }
+
+    pub fn target(&self) -> BuildTarget {
+        self.target
+    }
+
+    /// Whether this compiler can write code for the target. It checks crates for any.
+    pub fn can_encode(target: BuildTarget) -> bool {
+        target == ENCODED_TARGET
     }
 
     /// The buffers that another crate's passes have grown serve this one too.

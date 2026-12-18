@@ -1,0 +1,617 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The 32-bit word of each A64 instruction, as the Arm Architecture Reference Manual gives it. It is
+-- `none` if a field is out of range, or if a register is one that the instruction can't take.
+--
+-- A word is a number under 2^32. In the code, its first byte is lowest.
+
+from Prim.Native.Nat use bit_and, log2, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from RattleLanguage.Options use bind, only_if
+from RattleMiniA64.A64.Instructions use
+    Access, Add, AddSub, AddSubExtended, AddSubImm, AddSubShifted, Addv8B, Adr, Adrp, Al, And, Ands,
+    Asr, AtOffset, Atomic, AtomicOp, B, BCond, Barrier, Bfm, Bitfield, BitfieldOp, Bl, Blr, Br, Brk,
+    Bytes1, Bytes2, Bytes4, Bytes8, Carry, Cbz, Cls, Clz, Cnt8B, CompareSwap, CondCompare,
+    CondCompareImm, CondSelect, Condition, Csel, Csinc, Csinv, Csneg, Divide, Dmb, Eor, Eq, Extend,
+    Extr, FRegister, Fabs, Fadd, Fcvt, Fcvtzs, Fcvtzu, Fdiv, FloatArith, FloatCompare,
+    FloatCompareZero, FloatLoadStore, FloatOne, FloatOp, FloatPair, FloatSelect, FloatToInt,
+    FloatUnary, Fmax, Fmaxnm, Fmin, Fminnm, Fmov, FmovFromGeneral, FmovToGeneral, Fmul, Fneg, Fnmul,
+    Fp128, Fp32, Fp64, FpSize, Frintm, Frintn, Frintp, Frintz, FromInt, Fsqrt, Fsub, Ge, Gt, Hi, Hs,
+    Indexed, Indexing, Instruction, IntToFloat, Isb, Ish, IshLd, IshSt, Ldadd, Ldclr, Ldeor, Ldr,
+    Ldrs, Ldset, Le, Lo, LoadAcquire, LoadStore, Logic, LogicImm, LogicShifted, Ls, Lsl, Lsr, Lt,
+    Mi, MovWide, Movk, Movn, Movz, MulAdd, MulHigh, Ne, Nop, Offset, OneOp, OneSource, Orr, Pair,
+    Pair32, Pair64, PairSigned32, PairSize, Pl, PostIndex, PostIndexed, PreIndex, PreIndexed, Rbit,
+    Register, Ret, Rev, Rev16, Rev32, Ror, SP, Sbfm, Scvtf, SelectOp, Shift, ShiftVar, Size, Size32,
+    Size64, StoreRelease, Str, Sub, Svc, Swp, Sxtb, Sxth, Sxtw, Sxtx, Sy, Tbz, ToInt, Transfer,
+    Ubfm, Ucvtf, Udf, Unscaled, Unsigned, Uxtb, Uxth, Uxtw, Uxtx, V0, V1, V10, V11, V12, V13, V14,
+    V15, V16, V17, V18, V19, V2, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, V3, V30, V31, V4,
+    V5, V6, V7, V8, V9, Vc, VectorMove, Vs, WideOp, X0, X1, X10, X11, X12, X13, X14, X15, X16, X17,
+    X18, X19, X2, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29, X3, X30, X4, X5, X6, X7, X8, X9,
+    ZR
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+
+-- ---- Registers
+
+-- The number of `x0`-`x30`, or 32 for `SP` and `ZR`, which no 5-bit field holds.
+abbrev pub number_of : Register → ℕ
+number_of X0 = 0
+number_of X1 = 1
+number_of X2 = 2
+number_of X3 = 3
+number_of X4 = 4
+number_of X5 = 5
+number_of X6 = 6
+number_of X7 = 7
+number_of X8 = 8
+number_of X9 = 9
+number_of X10 = 10
+number_of X11 = 11
+number_of X12 = 12
+number_of X13 = 13
+number_of X14 = 14
+number_of X15 = 15
+number_of X16 = 16
+number_of X17 = 17
+number_of X18 = 18
+number_of X19 = 19
+number_of X20 = 20
+number_of X21 = 21
+number_of X22 = 22
+number_of X23 = 23
+number_of X24 = 24
+number_of X25 = 25
+number_of X26 = 26
+number_of X27 = 27
+number_of X28 = 28
+number_of X29 = 29
+number_of X30 = 30
+number_of _ = 32
+
+-- Where register 31 is the zero register.
+abbrev pub zr_form : Register → Option ℕ
+zr_form ZR = some 31
+zr_form r = only_if (ltb (number_of r) 31) (number_of r)
+
+-- Where register 31 is the stack pointer.
+abbrev pub sp_form : Register → Option ℕ
+sp_form SP = some 31
+sp_form r = only_if (ltb (number_of r) 31) (number_of r)
+
+-- `x0`-`x30` only.
+abbrev pub plain : Register → Option ℕ
+plain r = only_if (ltb (number_of r) 31) (number_of r)
+
+abbrev pub fp_number : FRegister → ℕ
+fp_number V0 = 0
+fp_number V1 = 1
+fp_number V2 = 2
+fp_number V3 = 3
+fp_number V4 = 4
+fp_number V5 = 5
+fp_number V6 = 6
+fp_number V7 = 7
+fp_number V8 = 8
+fp_number V9 = 9
+fp_number V10 = 10
+fp_number V11 = 11
+fp_number V12 = 12
+fp_number V13 = 13
+fp_number V14 = 14
+fp_number V15 = 15
+fp_number V16 = 16
+fp_number V17 = 17
+fp_number V18 = 18
+fp_number V19 = 19
+fp_number V20 = 20
+fp_number V21 = 21
+fp_number V22 = 22
+fp_number V23 = 23
+fp_number V24 = 24
+fp_number V25 = 25
+fp_number V26 = 26
+fp_number V27 = 27
+fp_number V28 = 28
+fp_number V29 = 29
+fp_number V30 = 30
+fp_number V31 = 31
+
+-- ---- Fields
+
+abbrev pub flag : Bool → (bit : ℕ) → ℕ
+flag true bit = 2 ^ bit
+flag false _ = 0
+
+abbrev pub sf : Size → ℕ
+sf Size32 = 0
+sf Size64 = 0x8000_0000
+
+abbrev pub width : Size → ℕ
+width Size32 = 32
+width Size64 = 64
+
+-- The three register fields of most instructions: `rd` (or `rt`) at bit 0, `rn` at 5, `rm` at 16.
+abbrev pub three : (d n m : ℕ) → ℕ
+three d n m = d + 32 * n + 65536 * m
+
+abbrev pub below_limit : (n limit : ℕ) → Option ℕ
+below_limit n limit = only_if (ltb n limit) n
+
+-- An integer in `bits` bits of two's complement.
+abbrev pub signed_field : (bits : ℕ) → ℤ → Option ℕ
+signed_field bits (pos n) = only_if (ltb n (2 ^ (bits - 1))) n
+signed_field bits (negsuc n) = only_if (ltb n (2 ^ (bits - 1))) (2 ^ bits - 1 - n)
+
+-- An integer that is a multiple of `scale`, divided by it, in `bits` bits.
+abbrev pub scaled_field : (bits scale : ℕ) → ℤ → Option ℕ
+scaled_field bits scale (pos n) =
+    bind (only_if (eqb (n % scale) 0) n) λ n. signed_field bits (pos (n / scale))
+scaled_field bits scale (negsuc n) =
+    bind (only_if (eqb ((n + 1) % scale) 0) n)
+      λ n. elim ((n + 1) / scale) [ zero ↦ none | suc m ↦ signed_field bits (negsuc m) ]
+
+abbrev pub condition_code : Condition → ℕ
+condition_code Eq = 0
+condition_code Ne = 1
+condition_code Hs = 2
+condition_code Lo = 3
+condition_code Mi = 4
+condition_code Pl = 5
+condition_code Vs = 6
+condition_code Vc = 7
+condition_code Hi = 8
+condition_code Ls = 9
+condition_code Ge = 10
+condition_code Lt = 11
+condition_code Gt = 12
+condition_code Le = 13
+condition_code Al = 14
+
+abbrev pub shift_code : Shift → ℕ
+shift_code Lsl = 0
+shift_code Lsr = 1
+shift_code Asr = 2
+shift_code Ror = 3
+
+abbrev pub extend_code : Extend → ℕ
+extend_code Uxtb = 0
+extend_code Uxth = 1
+extend_code Uxtw = 2
+extend_code Uxtx = 3
+extend_code Sxtb = 4
+extend_code Sxth = 5
+extend_code Sxtw = 6
+extend_code Sxtx = 7
+
+abbrev pub access_code : Access → ℕ
+access_code Bytes1 = 0
+access_code Bytes2 = 1
+access_code Bytes4 = 2
+access_code Bytes8 = 3
+
+-- ---- Bitmask immediates
+
+-- `x` is `ones` ones, then `start` zeros: the pair `(start, ones)`.
+unfoldable pub run_of : (x : ℕ) → Option (ℕ × ℕ)
+run_of zero = none
+run_of x =
+    let start = log2 (bit_and x (2 ^ (log2 x + 1) - x)) in
+    let high = x / 2 ^ start + 1 in only_if (eqb (bit_and high (high - 1)) 0) (start, log2 high)
+
+-- The fields of a pattern of `e` bits with `ones` ones, which starts at bit `start`.
+abbrev pub mask_fields : (e start ones : ℕ) → ℕ
+mask_fields e start ones =
+    let prefix = cond (eqb e 64) 4096 (64 - 2 * e) in prefix + 64 * ((e - start) % e) + (ones - 1)
+
+-- `x` has `e` bits, which aren't all zeros or all ones.
+unfoldable pub element_fields : (e x : ℕ) → Option ℕ
+element_fields e x = elim (run_of x) [
+  | some it ↦ some (mask_fields e it.0 it.1)
+  | none ↦ bind (run_of (2 ^ e - 1 - x)) λ it. some (mask_fields e (it.0 + it.1) (e - it.1))
+]
+
+-- The smallest of the sizes that the value repeats at.
+unfoldable pub period : (bits value : ℕ) (sizes : List ℕ) → ℕ
+period bits _ [] = bits
+period bits value (e ∷ rest) = elim (eqb value (value % 2 ^ e * ((2 ^ bits - 1) / (2 ^ e - 1)))) [
+  | true ↦ e
+  | false ↦ period bits value rest
+]
+
+-- N, immr and imms, as N * 4096 + immr * 64 + imms.
+unfoldable pub mask_immediate : (bits value : ℕ) → Option ℕ
+mask_immediate bits value = elim (ltb 0 value && ltb value (2 ^ bits - 1)) [
+  | true ↦ let e = period bits value [ 2, 4, 8, 16, 32 ] in element_fields e (value % 2 ^ e)
+  | false ↦ none
+]
+
+-- ---- Loads and stores
+
+-- The size and opc fields, and the scale of an unsigned offset.
+unfoldable pub transfer_fields : Transfer → Option (ℕ × ℕ)
+transfer_fields (Str a) = some (access_code a, 0)
+transfer_fields (Ldr a) = some (access_code a, 1)
+transfer_fields (Ldrs Size64 Bytes8) = none
+transfer_fields (Ldrs Size64 a) = some (access_code a, 2)
+transfer_fields (Ldrs Size32 Bytes1) = some (0, 3)
+transfer_fields (Ldrs Size32 Bytes2) = some (1, 3)
+transfer_fields (Ldrs Size32 _) = none
+
+abbrev pub fp_transfer_fields : (loads : Bool) → FpSize → ℕ × ℕ
+fp_transfer_fields loads Fp32 = (2, flag loads 0)
+fp_transfer_fields loads Fp64 = (3, flag loads 0)
+fp_transfer_fields loads Fp128 = (0, 2 + flag loads 0)
+
+abbrev pub index_option : Extend → Option ℕ
+index_option Uxtw = some 2
+index_option Uxtx = some 3
+index_option Sxtw = some 6
+index_option Sxtx = some 7
+index_option _ = none
+
+-- The bits of a load or store with this size, opc and V, apart from rt and rn.
+unfoldable pub offset_bits : (size opc vector : ℕ) → Offset → Option ℕ
+offset_bits size opc vector offset =
+    let lead = 0x3800_0000 + vector + 0x4000_0000 * size + 0x40_0000 * opc in
+    let scale = 2 ^ size * elim (eqb vector 0) [
+      | true ↦ 1
+      | false ↦ elim (eqb opc 2) [ true ↦ 16 | false ↦ elim (eqb opc 3) [ true ↦ 16 | false ↦ 1 ] ]
+    ] in
+    elim offset [
+      | Unsigned n ↦
+          bind (only_if (eqb (n % scale) 0) n)
+            λ n. bind (below_limit (n / scale) 4096) λ imm. some (lead + 0x100_0000 + 1024 * imm)
+      | Unscaled z ↦ bind (signed_field 9 z) λ imm. some (lead + 4096 * imm)
+      | PostIndex z ↦ bind (signed_field 9 z) λ imm. some (lead + 0x400 + 4096 * imm)
+      | PreIndex z ↦ bind (signed_field 9 z) λ imm. some (lead + 0xC00 + 4096 * imm)
+      | Indexed rm extend scaled ↦ bind (zr_form rm) λ m.
+          bind (index_option extend)
+            λ option. some (lead + 0x20_0800 + 65536 * m + 8192 * option + flag scaled 12)
+    ]
+
+abbrev pub indexing_code : Indexing → ℕ
+indexing_code PostIndexed = 1
+indexing_code AtOffset = 2
+indexing_code PreIndexed = 3
+
+-- opc and the scale of a pair.
+abbrev pub pair_fields : (loads : Bool) → PairSize → Option (ℕ × ℕ)
+pair_fields _ Pair32 = some (0, 4)
+pair_fields _ Pair64 = some (2, 8)
+pair_fields true PairSigned32 = some (1, 4)
+pair_fields false PairSigned32 = none
+
+abbrev pub fp_pair_fields : FpSize → ℕ × ℕ
+fp_pair_fields Fp32 = (0, 4)
+fp_pair_fields Fp64 = (1, 8)
+fp_pair_fields Fp128 = (2, 16)
+
+unfoldable pub pair_bits :
+    (opc scale vector : ℕ) (loads : Bool) (t t2 n : ℕ) → Indexing → ℤ → Option ℕ
+pair_bits opc scale vector loads t t2 n indexing offset = bind (scaled_field 7 scale offset) λ imm.
+    some (
+      0x2800_0000
+      + vector
+      + 0x4000_0000 * opc
+      + 0x80_0000 * indexing_code indexing
+      + flag loads 22
+      + 0x8000 * imm
+      + 1024 * t2
+      + 32 * n
+      + t)
+
+abbrev pub atomic_code : AtomicOp → ℕ
+atomic_code Ldadd = 0
+atomic_code Ldclr = 0x1000
+atomic_code Ldeor = 0x2000
+atomic_code Ldset = 0x3000
+atomic_code Swp = 0x8000
+
+abbrev pub barrier_code : Barrier → ℕ
+barrier_code IshLd = 9
+barrier_code IshSt = 10
+barrier_code Ish = 11
+barrier_code Sy = 15
+
+-- ---- Floats
+
+abbrev pub fp_type : FpSize → Option ℕ
+fp_type Fp32 = some 0
+fp_type Fp64 = some 0x40_0000
+fp_type Fp128 = none
+
+abbrev pub float_op_code : FloatOp → ℕ
+float_op_code Fmul = 0
+float_op_code Fdiv = 1
+float_op_code Fadd = 2
+float_op_code Fsub = 3
+float_op_code Fmax = 4
+float_op_code Fmin = 5
+float_op_code Fmaxnm = 6
+float_op_code Fminnm = 7
+float_op_code Fnmul = 8
+
+abbrev pub float_unary_code : FloatUnary → ℕ
+float_unary_code Fmov = 0
+float_unary_code Fabs = 1
+float_unary_code Fneg = 2
+float_unary_code Fsqrt = 3
+float_unary_code Frintn = 8
+float_unary_code Frintp = 9
+float_unary_code Frintm = 10
+float_unary_code Frintz = 11
+
+-- An `fmov` between registers of a size and its precision.
+abbrev pub is_same_size : Size → FpSize → Bool
+is_same_size Size32 Fp32 = true
+is_same_size Size64 Fp64 = true
+is_same_size _ _ = false
+
+-- rmode and opcode of a conversion to an integer register.
+abbrev pub to_int_code : ToInt → Size → FpSize → Option ℕ
+to_int_code Fcvtzs _ _ = some 0x18_0000
+to_int_code Fcvtzu _ _ = some 0x19_0000
+to_int_code FmovToGeneral size precision = only_if (is_same_size size precision) 0x6_0000
+
+abbrev pub from_int_code : FromInt → Size → FpSize → Option ℕ
+from_int_code Scvtf _ _ = some 0x2_0000
+from_int_code Ucvtf _ _ = some 0x3_0000
+from_int_code FmovFromGeneral size precision = only_if (is_same_size size precision) 0x7_0000
+
+-- ---- Instructions
+
+abbrev pub wide_base : WideOp → ℕ
+wide_base Movn = 0x1280_0000
+wide_base Movz = 0x5280_0000
+wide_base Movk = 0x7280_0000
+
+abbrev pub add_base : AddSub → ℕ
+add_base Add = 0
+add_base Sub = 0x4000_0000
+
+abbrev pub logic_base : Logic → ℕ
+logic_base And = 0
+logic_base Orr = 0x2000_0000
+logic_base Eor = 0x4000_0000
+logic_base Ands = 0x6000_0000
+
+abbrev pub is_ands : Logic → Bool
+is_ands Ands = true
+is_ands _ = false
+
+abbrev pub bitfield_base : BitfieldOp → ℕ
+bitfield_base Sbfm = 0x1300_0000
+bitfield_base Bfm = 0x3300_0000
+bitfield_base Ubfm = 0x5300_0000
+
+abbrev pub one_code : OneOp → Size → Option ℕ
+one_code Rbit _ = some 0
+one_code Rev16 _ = some 1
+one_code Rev32 Size64 = some 2
+one_code Rev32 Size32 = none
+one_code Rev Size32 = some 2
+one_code Rev Size64 = some 3
+one_code Clz _ = some 4
+one_code Cls _ = some 5
+
+abbrev pub select_base : SelectOp → ℕ
+select_base Csel = 0x1A80_0000
+select_base Csinc = 0x1A80_0400
+select_base Csinv = 0x5A80_0000
+select_base Csneg = 0x5A80_0400
+
+-- rd, rn and rm, where 31 is the zero register.
+abbrev pub registers : (rd rn rm : Register) → Option ℕ
+registers rd rn rm =
+    bind (zr_form rd) λ d. bind (zr_form rn) λ n. bind (zr_form rm) λ m. some (three d n m)
+
+-- The destination of an instruction that can write the stack pointer unless it sets flags.
+abbrev pub destination : (sets_flags : Bool) → Register → Option ℕ
+destination true r = zr_form r
+destination false r = sp_form r
+
+-- A shift amount under the width, at bit 10.
+abbrev pub amount_field : Size → ℕ → Option ℕ
+amount_field size amount = bind (below_limit amount (width size)) λ n. some (1024 * n)
+
+abbrev pub add_immediate : ℕ → Option ℕ
+add_immediate imm = elim (ltb imm 4096) [
+  | true ↦ some (1024 * imm)
+  | false ↦ only_if (eqb (imm % 4096) 0 && ltb imm 0x100_0000) (0x40_0000 + 1024 * (imm / 4096))
+]
+
+-- An offset in bytes, of an instruction a multiple of 4 bytes, in `bits` bits.
+abbrev pub branch_field : (bits : ℕ) → ℤ → Option ℕ
+branch_field bits offset = scaled_field bits 4 offset
+
+unfoldable pub encode : Instruction → Option ℕ
+encode (MovWide op size rd imm16 shift) = bind (zr_form rd) λ d.
+    bind (below_limit imm16 65536) λ imm.
+      bind (only_if (eqb (shift % 16) 0 && ltb shift (width size)) shift)
+        λ shift. some (wide_base op + sf size + 0x20_0000 * (shift / 16) + 32 * imm + d)
+encode (AddSubImm op sets_flags size rd rn imm) = bind (destination sets_flags rd) λ d.
+    bind (sp_form rn) λ n.
+      bind (add_immediate imm)
+        λ imm. some (0x1100_0000 + add_base op + flag sets_flags 29 + sf size + imm + three d n 0)
+encode (AddSubShifted op sets_flags size rd rn rm shift amount) = bind (registers rd rn rm) λ regs.
+    bind (amount_field size amount) λ amount.
+      bind (only_if (ltb (shift_code shift) 3) (shift_code shift)) λ shift. some (
+        0x0B00_0000
+        + add_base op
+        + flag sets_flags 29
+        + sf size
+        + 0x40_0000 * shift
+        + amount
+        + regs)
+encode (AddSubExtended op sets_flags size rd rn rm extend amount) =
+    bind (destination sets_flags rd) λ d. bind (sp_form rn) λ n. bind (zr_form rm) λ m.
+      bind (below_limit amount 5) λ amount. some (
+        0x0B20_0000
+        + add_base op
+        + flag sets_flags 29
+        + sf size
+        + 8192 * extend_code extend
+        + 1024 * amount
+        + three d n m)
+encode (Carry op sets_flags size rd rn rm) =
+    bind (registers rd rn rm)
+      λ regs. some (0x1A00_0000 + add_base op + flag sets_flags 29 + sf size + regs)
+encode (LogicShifted op inverted size rd rn rm shift amount) = bind (registers rd rn rm) λ regs.
+    bind (amount_field size amount) λ amount. some (
+      0x0A00_0000
+      + logic_base op
+      + flag inverted 21
+      + sf size
+      + 0x40_0000 * shift_code shift
+      + amount
+      + regs)
+encode (LogicImm op size rd rn value) = bind (destination (is_ands op) rd) λ d.
+    bind (zr_form rn) λ n.
+      bind (mask_immediate (width size) value)
+        λ fields. some (0x1200_0000 + logic_base op + sf size + 1024 * fields + three d n 0)
+encode (Bitfield op size rd rn immr imms) = bind (zr_form rd) λ d. bind (zr_form rn) λ n.
+    bind (below_limit immr (width size)) λ r. bind (below_limit imms (width size)) λ s. some (
+      bitfield_base op
+      + elim size [ Size32 ↦ 0 | Size64 ↦ 0x8040_0000 ]
+      + 65536 * r
+      + 1024 * s
+      + three d n 0)
+encode (Extr size rd rn rm lsb) = bind (registers rd rn rm) λ regs.
+    bind (amount_field size lsb)
+      λ lsb. some (elim size [ Size32 ↦ 0x1380_0000 | Size64 ↦ 0x93C0_0000 ] + lsb + regs)
+encode (ShiftVar shift size rd rn rm) =
+    bind (registers rd rn rm) λ regs. some (0x1AC0_2000 + sf size + 1024 * shift_code shift + regs)
+encode (MulAdd subtracts size rd rn rm ra) = bind (registers rd rn rm) λ regs.
+    bind (zr_form ra) λ a. some (0x1B00_0000 + flag subtracts 15 + sf size + 1024 * a + regs)
+encode (MulHigh signed rd rn rm) =
+    bind (registers rd rn rm)
+      λ regs. some (elim signed [ true ↦ 0x9B40_7C00 | false ↦ 0x9BC0_7C00 ] + regs)
+encode (Divide signed size rd rn rm) =
+    bind (registers rd rn rm) λ regs. some (0x1AC0_0800 + flag signed 10 + sf size + regs)
+encode (OneSource op size rd rn) = bind (registers rd rn ZR) λ regs.
+    bind (one_code op size) λ code. some (0x5AC0_0000 + sf size + 1024 * code + regs - 65536 * 31)
+encode (CondSelect op size rd rn rm condition) =
+    bind (registers rd rn rm)
+      λ regs. some (select_base op + sf size + 4096 * condition_code condition + regs)
+encode (CondCompare adds size rn rm nzcv condition) = bind (registers ZR rn rm) λ regs.
+    bind (below_limit nzcv 16) λ nzcv. some (
+      elim adds [ true ↦ 0x3A40_0000 | false ↦ 0x7A40_0000 ]
+      + sf size
+      + 4096 * condition_code condition
+      + regs
+      - 31
+      + nzcv)
+encode (CondCompareImm adds size rn imm nzcv condition) = bind (zr_form rn) λ n.
+    bind (below_limit imm 32) λ imm. bind (below_limit nzcv 16) λ nzcv. some (
+      elim adds [ true ↦ 0x3A40_0800 | false ↦ 0x7A40_0800 ]
+      + sf size
+      + 4096 * condition_code condition
+      + three nzcv n imm)
+encode (LoadStore transfer rt base offset) = bind (zr_form rt) λ t. bind (sp_form base) λ n.
+    bind (transfer_fields transfer)
+      λ fields. bind (offset_bits fields.0 fields.1 0 offset) λ bits. some (bits + three t n 0)
+encode (FloatLoadStore loads precision rt base offset) = bind (sp_form base) λ n.
+    let fields = fp_transfer_fields loads precision in
+    bind (offset_bits fields.0 fields.1 0x400_0000 offset)
+      λ bits. some (bits + three (fp_number rt) n 0)
+encode (Pair loads size rt rt2 base indexing offset) = bind (zr_form rt) λ t.
+    bind (zr_form rt2) λ t2. bind (sp_form base) λ n.
+      bind (pair_fields loads size)
+        λ fields. pair_bits fields.0 fields.1 0 loads t t2 n indexing offset
+encode (FloatPair loads precision rt rt2 base indexing offset) = bind (sp_form base) λ n.
+    let fields = fp_pair_fields precision in
+    pair_bits fields.0 fields.1 0x400_0000 loads (fp_number rt) (fp_number rt2) n indexing offset
+encode (LoadAcquire access rt base) = bind (zr_form rt) λ t.
+    bind (sp_form base) λ n. some (0x08DF_FC00 + 0x4000_0000 * access_code access + three t n 0)
+encode (StoreRelease access rt base) = bind (zr_form rt) λ t.
+    bind (sp_form base) λ n. some (0x089F_FC00 + 0x4000_0000 * access_code access + three t n 0)
+encode (Atomic op access acquire release rs rt base) = bind (zr_form rs) λ s. bind (zr_form rt) λ t.
+    bind (sp_form base) λ n. some (
+      0x3820_0000
+      + 0x4000_0000 * access_code access
+      + flag acquire 23
+      + flag release 22
+      + atomic_code op
+      + three t n s)
+encode (CompareSwap access acquire release rs rt base) = bind (zr_form rs) λ s.
+    bind (zr_form rt) λ t. bind (sp_form base) λ n. some (
+      0x08A0_7C00
+      + 0x4000_0000 * access_code access
+      + flag acquire 22
+      + flag release 15
+      + three t n s)
+encode (Adr rd offset) = bind (zr_form rd) λ d.
+    bind (signed_field 21 offset)
+      λ imm. some (0x1000_0000 + 0x2000_0000 * (imm % 4) + 32 * (imm / 4) + d)
+encode (Adrp rd pages) = bind (zr_form rd) λ d.
+    bind (signed_field 21 pages)
+      λ imm. some (0x9000_0000 + 0x2000_0000 * (imm % 4) + 32 * (imm / 4) + d)
+encode (B offset) = bind (branch_field 26 offset) λ imm. some (0x1400_0000 + imm)
+encode (Bl offset) = bind (branch_field 26 offset) λ imm. some (0x9400_0000 + imm)
+encode (BCond condition offset) =
+    bind (branch_field 19 offset) λ imm. some (0x5400_0000 + 32 * imm + condition_code condition)
+encode (Cbz if_nonzero size rt offset) = bind (zr_form rt) λ t.
+    bind (branch_field 19 offset)
+      λ imm. some (0x3400_0000 + flag if_nonzero 24 + sf size + 32 * imm + t)
+encode (Tbz if_nonzero rt bit offset) = bind (zr_form rt) λ t. bind (below_limit bit 64) λ bit.
+    bind (branch_field 14 offset) λ imm. some (
+      0x3600_0000
+      + flag if_nonzero 24
+      + 0x8000_0000 * (bit / 32)
+      + 0x8_0000 * (bit % 32)
+      + 32 * imm
+      + t)
+encode (Br rn) = bind (plain rn) λ n. some (0xD61F_0000 + 32 * n)
+encode (Blr rn) = bind (plain rn) λ n. some (0xD63F_0000 + 32 * n)
+encode (Ret rn) = bind (plain rn) λ n. some (0xD65F_0000 + 32 * n)
+encode (Dmb barrier) = some (0xD503_30BF + 256 * barrier_code barrier)
+encode Isb = some 0xD503_3FDF
+encode Nop = some 0xD503_201F
+encode (Brk imm) = bind (below_limit imm 65536) λ imm. some (0xD420_0000 + 32 * imm)
+encode (Udf imm) = below_limit imm 65536
+encode (Svc imm) = bind (below_limit imm 65536) λ imm. some (0xD400_0001 + 32 * imm)
+encode (FloatArith op precision rd rn rm) = bind (fp_type precision) λ type. some (
+    0x1E20_0800
+    + type
+    + 4096 * float_op_code op
+    + three (fp_number rd) (fp_number rn) (fp_number rm))
+encode (FloatOne op precision rd rn) = bind (fp_type precision) λ type.
+    some (0x1E20_4000 + type + 0x8000 * float_unary_code op + three (fp_number rd) (fp_number rn) 0)
+encode (Fcvt to from rd rn) = bind (fp_type from) λ type.
+    bind
+      (elim to [
+        | Fp32 ↦ only_if (eqb type 0x40_0000) 4
+        | Fp64 ↦ only_if (eqb type 0) 5
+        | Fp128 ↦ none
+      ])
+      λ opc. some (0x1E20_4000 + type + 0x8000 * opc + three (fp_number rd) (fp_number rn) 0)
+encode (FloatCompare precision rn rm) =
+    bind (fp_type precision)
+      λ type. some (0x1E20_2000 + type + three 0 (fp_number rn) (fp_number rm))
+encode (FloatCompareZero precision rn) =
+    bind (fp_type precision) λ type. some (0x1E20_2008 + type + three 0 (fp_number rn) 0)
+encode (FloatSelect precision rd rn rm condition) = bind (fp_type precision) λ type. some (
+    0x1E20_0C00
+    + type
+    + 4096 * condition_code condition
+    + three (fp_number rd) (fp_number rn) (fp_number rm))
+encode (FloatToInt op size precision rd rn) = bind (zr_form rd) λ d.
+    bind (fp_type precision) λ type.
+      bind (to_int_code op size precision)
+        λ code. some (0x1E20_0000 + sf size + type + code + three d (fp_number rn) 0)
+encode (IntToFloat op precision size rd rn) = bind (zr_form rn) λ n.
+    bind (fp_type precision) λ type.
+      bind (from_int_code op size precision)
+        λ code. some (0x1E20_0000 + sf size + type + code + three (fp_number rd) n 0)
+encode (Cnt8B rd rn) = some (0x0E20_5800 + three (fp_number rd) (fp_number rn) 0)
+encode (Addv8B rd rn) = some (0x0E31_B800 + three (fp_number rd) (fp_number rn) 0)
+encode (VectorMove rd rn) = some (0x4EA0_1C00 + three (fp_number rd) (fp_number rn) (fp_number rn))
+
+-- The words of a list of instructions, if each has one.
+unfoldable pub encode_all : List Instruction → Option (List ℕ)
+encode_all [] = some []
+encode_all (first ∷ rest) =
+    bind (encode first) λ word. bind (encode_all rest) λ words. some (word ∷ words)

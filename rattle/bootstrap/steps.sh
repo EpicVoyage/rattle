@@ -6,9 +6,13 @@
 # Each compiler runs under $RUN_UNDER, if that is set. That has to let it write only to its stage's folder,
 # and end all of its processes before it returns.
 
-export LC_ALL=C PATH=$PWD/build/cargo/release:$PATH CARGO_TARGET_DIR=$PWD/build/cargo
+# On macOS, the GNU tools come first on the PATH, and antt is built for the machine itself, in build/cargo-mac.
+darwin=$([ "$(uname -s)" != Darwin ] || echo yes)
+[ -z "$darwin" ] || source "$PWD/bootstrap/mac-env.sh"
+export LC_ALL=C PATH=$PWD/build/cargo${darwin:+-mac}/release:$PATH CARGO_TARGET_DIR=$PWD/build/cargo
 RUSTFLAGS=$(grep -o -- '-C[^"]*' bazel/rust.bzl | xargs)
-export RUSTFLAGS RUSTC_WRAPPER=$PWD/bootstrap/for-musl.sh
+export RUSTFLAGS
+[ "$darwin" ] || export RUSTC_WRAPPER=$PWD/bootstrap/for-musl.sh
 unset CARGO_ENCODED_RUSTFLAGS
 # These would choose another antt, or other limits than the compiler's.
 unset ANTT TIME MAX_TYPE_DEPTH SEARCH_DEPTH MAX_MACRO_DEPTH
@@ -52,7 +56,13 @@ require_same_crates() {
 
 # build_antt OPTION... Cargo runs in antt's folder, which chooses the toolchain.
 # Its copy of antt's lock file changes only in the allocator.
+# On macOS it is built for the machine itself, with no musl and with antt's own allocator and lock file,
+# since the image's allocator is only for x86-64 Linux.
 build_antt() {
+  if [ "$darwin" ]; then
+    env -C ../antt cargo build --release --package antt --target-dir "$PWD/build/cargo-mac" "$@"
+    return
+  fi
   install -D -m 644 ../antt/Cargo.lock build/cargo/antt/Cargo.lock
   env -C ../antt cargo build --release --package antt --target $musl "$@" \
     --config "resolver.lockfile-path='$PWD/build/cargo/antt/Cargo.lock'" \
@@ -129,6 +139,22 @@ hash_logic() {
     done
 }
 
+# The KiB of memory that a new process could take: Linux's MemAvailable, or on macOS the pages that are
+# free, inactive, speculative or purgeable.
+available_memory() {
+  if [ -r /proc/meminfo ]; then
+    awk '/^MemAvailable/ { print $2 }' /proc/meminfo
+  else
+    vm_stat | awk -v page="$(/usr/sbin/sysctl -n hw.pagesize)" \
+      '/^Pages (free|inactive|speculative|purgeable):/ { pages += $NF } END { printf "%d\n", pages * page / 1024 }'
+  fi
+}
+
+# How many processors this process may use.
+processors() {
+  if [ "$darwin" ]; then /usr/sbin/sysctl -n hw.activecpu; else nproc; fi
+}
+
 # compile_with_antt OUTPUT. Each job takes up to 4 GiB.
 compile_with_antt() {
   local crate dependency fit
@@ -136,8 +162,8 @@ compile_with_antt() {
     echo "$(name "$crate") $PWD/$(root "$crate")" $(for dependency in $(dependencies "$crate"); do name "$dependency"; done)
   done > "$1.crates"
 
-  fit=$(awk '/^MemAvailable/ { print ($2 < 4.3e6 ? 1 : int($2 / 4.3e6)) }' /proc/meminfo)
-  JOBS=${JOBS:-$((fit < $(nproc) ? fit : $(nproc)))} WORK=$PWD/$1.work SKIPPED=$PWD/bootstrap/skipped UNCOMPILED=$PWD/bootstrap/uncompiled \
+  fit=$(available_memory | awk '{ print ($1 < 4.3e6 ? 1 : int($1 / 4.3e6)) }')
+  JOBS=${JOBS:-$((fit < $(processors) ? fit : $(processors)))} WORK=$PWD/$1.work SKIPPED=$PWD/bootstrap/skipped UNCOMPILED=$PWD/bootstrap/uncompiled \
     reference/stage0/stage0.sh --unproved "$1.crates" "$1"
 }
 
@@ -193,7 +219,7 @@ optimize() {
   compile "$1" "$2" compiler/cli/rattle bodies
 
   for crate in $(crates compiler/cli/rattle); do
-    [ ${#jobs[@]} -lt "$(nproc)" ] || { wait "${jobs[0]}"; jobs=("${jobs[@]:1}"); }
+    [ ${#jobs[@]} -lt "$(processors)" ] || { wait "${jobs[0]}"; jobs=("${jobs[@]:1}"); }
     optimize_crate "$1" "$2" "$crate" "${@:3}" &
     jobs+=($!)
   done

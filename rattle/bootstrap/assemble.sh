@@ -5,8 +5,16 @@
 # assemble.sh OUTPUT: compiles the MIR in this folder's module Whole, a `Source`, to an executable.
 #
 # The program has the statics that it reaches, or those whose ids are in the file `statics`, in order.
+# The backend is the one that the folder's antt-project.json mounts as RattleMini. The theorem is only about
+# bootstrap/backend, so its premises are checked only when BACKEND is unset or `backend`, and not with
+# SKIP_BACKEND_PROOF=1.
 
 set -euo pipefail
+if [ "$(uname -s)" = Darwin ]; then source "$(dirname "$0")/mac-env.sh"; fi
+if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 404)); then
+  [ -z "${STAGE0_BASH:-}" ] || { echo "error: assemble.sh needs Bash 4.4 or later" >&2; exit 2; }
+  STAGE0_BASH=1 exec bash "$0" "$@"
+fi
 shopt -s inherit_errexit
 
 here=$(dirname "$(realpath "$0")") output=$(realpath "$1")
@@ -92,16 +100,21 @@ define Layout Hints Entries* < Layout
   awk '{ print NR * 7919 % 10007, $1 }' | sort -n | cut -d' ' -f2)
 list $listed | define Statics 'List ℕ'
 
-# The theorem's other premise.
-printf '%s\n' 'from Build.Whole use value as Whole' 'from RattleLanguage.Target use x86_64' 'from std.Path use refl, ◌≡◌' \
-  'pub value : Whole.declarations.target ≡ x86_64' 'value = refl' > src/Target.antt
-grep -qx 'pub mod Target' src/Lib.antt || echo 'pub mod Target' >> src/Lib.antt
-"$ANTT" check --step-limit 400000000000 --memory-limit 256GiB src/Target.antt > target.log 2>&1 || { cat target.log >&2; exit 1; }
+if [ "${BACKEND:-backend}" = backend ] && [ "${SKIP_BACKEND_PROOF:-}" != 1 ]; then
+  # The theorem's other premise.
+  printf '%s\n' 'from Build.Whole use value as Whole' 'from RattleLanguage.Target use x86_64' 'from std.Path use refl, ◌≡◌' \
+    'pub value : Whole.declarations.target ≡ x86_64' 'value = refl' > src/Target.antt
+  grep -qx 'pub mod Target' src/Lib.antt || echo 'pub mod Target' >> src/Lib.antt
+  "$ANTT" check --step-limit 400000000000 --memory-limit 256GiB src/Target.antt > target.log 2>&1 || { cat target.log >&2; exit 1; }
 
-# The theorem, for the modules that the pieces are computed from, in the same cache.
-cp "$here/Compiled.antt" src
-echo 'pub mod Compiled' >> src/Lib.antt
-"$ANTT" check --step-limit 400000000000 --memory-limit 256GiB src/Compiled.antt > proof.log 2>&1 || { cat proof.log >&2; exit 1; }
+  # The theorem, for the modules that the pieces are computed from, in the same cache.
+  cp "$here/Compiled.antt" src
+  echo 'pub mod Compiled' >> src/Lib.antt
+  "$ANTT" check --step-limit 400000000000 --memory-limit 256GiB src/Compiled.antt > proof.log 2>&1 || { cat proof.log >&2; exit 1; }
+else
+  rm -f src/Compiled.antt
+  echo "note: no theorem covers this program" >&2
+fi
 
 # The executable. The backend's theorem is about these pieces, in order, if each has a value.
 piece() {

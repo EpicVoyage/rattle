@@ -1,7 +1,8 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
-//! The linker. It joins objects into a static, position-independent ELF executable.
+//! The linker. It joins objects into a static, position-independent ELF executable, or, for arm64
+//! macOS, into one Mach-O object that Apple's `ld` makes an executable.
 //!
 //! Only adding up the items' sizes is serial. An executable of 2 GiB or more is laid out a second
 //! time, with stubs for the references that may not reach.
@@ -24,6 +25,7 @@ mod contents;
 mod elf;
 mod layout;
 mod locals;
+mod macho;
 mod parts;
 mod reach;
 mod recent;
@@ -82,6 +84,19 @@ pub fn link(objects: &[Object], pool: &Pool) -> Result<Rope, Error>
 
     let larger = stubs::added(objects, pool);
     write(&larger, &Layout::new_in(&larger, pool)?, pool)
+}
+
+/// Makes a Mach-O object (`MH_OBJECT`) for arm64 macOS, laid out in 16 KiB pages. Its `_main` is
+/// `Runtime::Start`, and a foreign function is an undefined symbol with a leading `_`. So
+/// `cc program.o -o program` links it with libSystem and signs it.
+///
+/// The objects' code holds arm64 relocations, which become Mach-O ones, but for branches within the
+/// code, which are filled in here. The pointers in statics become relocations too, which dyld fills
+/// in, so the runtime's list of them is empty. No item may be aligned to more than a page.
+#[partial]
+pub fn link_macho_object(objects: &[Object], pool: &Pool) -> Result<Rope, Error> {
+    let layout = Layout::new_paged(objects, section::MACOS_PAGE_BYTES, pool)?;
+    macho::object::write(objects, &layout)
 }
 
 #[partial]

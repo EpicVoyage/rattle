@@ -8,8 +8,18 @@
 # The first is core, and the last has main. antt reads no files, and frees no memory while it
 # evaluates. So each step is a process, which prints a module for later ones.
 # A run goes on from where the last one with the same WORK stopped.
+#
+# BACKEND names the folder under bootstrap/ that is mounted as RattleMini, by default `backend`. Only that one
+# has a proof, so with another, or with SKIP_BACKEND_PROOF=1, neither the proof nor its premises are checked.
+# On macOS, bootstrap/mac-env.sh chooses the tools.
 
 set -euo pipefail
+if [ "$(uname -s)" = Darwin ]; then source "$(dirname "$0")/../../bootstrap/mac-env.sh"; fi
+# macOS's own Bash is 3.2, and the one that mac-env.sh puts first on the PATH is newer.
+if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 404)); then
+  [ -z "${STAGE0_BASH:-}" ] || { echo "error: stage0.sh needs Bash 4.4 or later" >&2; exit 2; }
+  STAGE0_BASH=1 exec bash "$0" "$@"
+fi
 shopt -s inherit_errexit
 
 if [ "${1:-}" != --unproved ]; then
@@ -21,21 +31,29 @@ shift
 here=$(dirname "$(realpath "$0")") manifest=$(realpath "$1") output=$(realpath "$2")
 rm -f "$output"
 for list in ${SKIPPED:-} ${UNCOMPILED:-}; do [ -f "$list" ] || { echo "error: there is no file $list" >&2; exit 2; }; done
-"$here/../mounts/generate.sh" --check
-"$here/../../bootstrap/mounts/generate.sh"
+export BACKEND=${BACKEND:-backend} SKIP_BACKEND_PROOF=${SKIP_BACKEND_PROOF:-}
+[ "$BACKEND" = backend ] || SKIP_BACKEND_PROOF=1
+[[ $BACKEND =~ ^[A-Za-z0-9_.-]+$ ]] && [ -f "$here/../../bootstrap/$BACKEND/antt-project.json" ] ||
+  { echo "error: bootstrap/$BACKEND has no antt-project.json" >&2; exit 2; }
+"$BASH" "$here/../mounts/generate.sh" --check
+"$BASH" "$here/../../bootstrap/mounts/generate.sh"
 mkdir -p "${WORK:=$(mktemp -d)}/src" && cd "$WORK"
 
 sed "s|: \"\\([.m]\\)|: \"$here/../\\1|; s|\"RattleReference\"|\"Build\"|
   s|\"mounts\": {|& \"RattleReference\": \"$here/..\", \"RattleStage0\": \"$here\",\
- \"RattleMini\": \"$here/../../bootstrap/backend\", \"RattleMiniProof\": \"$here/../../bootstrap/proof\",\
+ \"RattleMini\": \"$here/../../bootstrap/$BACKEND\", \"RattleMiniProof\": \"$here/../../bootstrap/proof\",\
  $(for it in link linux object; do printf '"Rattle.%s": "%s",' $it "$here/../../build/mounts/$it"; done)|" "$here/../antt-project.json" > antt-project.json
 touch src/Lib.antt
 export imports=$here/imports
 source "$here/../../bootstrap/modules.sh"
 
 # The backend's proof comes first, so that a broken one doesn't wait for the front end.
-"$ANTT" check --step-limit 400000000000 --memory-limit 256GiB "$here/../../bootstrap/proof/src/Theorem.antt" > proof.log 2>&1 ||
-  { cat proof.log >&2; exit 1; }
+if [ "$SKIP_BACKEND_PROOF" = 1 ]; then
+  echo "note: the backend's proof isn't checked, and bootstrap/$BACKEND writes the program" >&2
+else
+  "$ANTT" check --step-limit 400000000000 --memory-limit 256GiB "$here/../../bootstrap/proof/src/Theorem.antt" > proof.log 2>&1 ||
+    { cat proof.log >&2; exit 1; }
+fi
 
 # Writes "104 ∷ 105 ∷" as 'text "hi" ++', which antt checks and loads several times faster.
 with_strings() {
@@ -193,7 +211,7 @@ echo "program_of $limits BuiltIn Definers $(cat Main) (λ id. $(search 0 $((${#c
 { grep -oh 'of_static record {id = [0-9]*' src/Mir*.antt || [ $? = 1 ]; } |
   awk '{ print NR * 7919 % 10007, $NF }' | sort -n | cut -d' ' -f2 > statics
 
-"$here/../../bootstrap/assemble.sh" made
+"$BASH" "$here/../../bootstrap/assemble.sh" made
 
 # The functions that weren't compiled. One whose MIR faults would leave the theorem with nothing to say.
 rm -f Uncompiled

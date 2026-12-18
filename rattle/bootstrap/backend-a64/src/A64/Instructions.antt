@@ -1,0 +1,302 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The A64 instructions that the arm64 backend emits, and the usual aliases of them. `Encoding.antt`
+-- gives each its 32-bit word, or nothing if a field is out of range.
+--
+-- Offsets of loads and stores are in bytes: the encoder scales them. Branch offsets are in bytes
+-- from the branch's own first byte. `Adrp` counts 4096-byte pages, whatever the system's page size.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+from RattleIntegers.Integer use ℤ
+from native.Bool use eqb, ltb
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌∷◌
+
+-- Register 31 is the stack pointer in some places and the zero register in others. An instruction
+-- that takes the wrong one of them can't be encoded.
+pub data Register : Type 0 where
+  X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15 : Register
+  X16 X17 X18 X19 X20 X21 X22 X23 X24 X25 X26 X27 X28 X29 X30 : Register
+  SP ZR : Register
+
+pub data FRegister : Type 0 where
+  V0 V1 V2 V3 V4 V5 V6 V7 V8 V9 V10 V11 V12 V13 V14 V15 : FRegister
+  V16 V17 V18 V19 V20 V21 V22 V23 V24 V25 V26 V27 V28 V29 V30 V31 : FRegister
+
+-- Of the operation: `w` or `x` registers.
+pub data Size : Type 0 where
+  Size32 Size64 : Size
+
+-- How many bytes a load or store moves.
+pub data Access : Type 0 where
+  Bytes1 Bytes2 Bytes4 Bytes8 : Access
+
+-- `s`, `d` or `q` registers. Only loads and stores take `Fp128`.
+pub data FpSize : Type 0 where
+  Fp32 Fp64 Fp128 : FpSize
+
+pub data Condition : Type 0 where
+  Eq Ne Hs Lo Mi Pl Vs Vc Hi Ls Ge Lt Gt Le Al : Condition
+
+pub data Shift : Type 0 where
+  Lsl Lsr Asr Ror : Shift
+
+pub data Extend : Type 0 where
+  Uxtb Uxth Uxtw Uxtx Sxtb Sxth Sxtw Sxtx : Extend
+
+pub data WideOp : Type 0 where
+  Movn Movz Movk : WideOp
+
+pub data AddSub : Type 0 where
+  Add Sub : AddSub
+
+pub data Logic : Type 0 where
+  And Orr Eor Ands : Logic
+
+pub data BitfieldOp : Type 0 where
+  Sbfm Bfm Ubfm : BitfieldOp
+
+pub data OneOp : Type 0 where
+  Rbit Rev16 Rev32 Rev Clz Cls : OneOp  -- `Rev32` only of `x` registers
+
+pub data SelectOp : Type 0 where
+  Csel Csinc Csinv Csneg : SelectOp
+
+-- What a load or store does with its register.
+pub data Transfer : Type 0 where
+  Str Ldr : Access → Transfer
+  Ldrs : Size → Access → Transfer  -- sign-extends into a register of the size
+
+-- The address of a load or store, after its base register.
+pub data Offset : Type 0 where
+  Unsigned : ℕ → Offset  -- scaled by the access, under 4096 of it
+  Unscaled : ℤ → Offset  -- `ldur`, from -256 to 255
+  PreIndex PostIndex : ℤ → Offset  -- writes the address back, from -256 to 255
+  -- An extend of `Uxtw`, `Uxtx`, `Sxtw` or `Sxtx`, and whether it shifts by the access's size.
+  Indexed : Register → Extend → (scaled : Bool) → Offset
+
+pub data PairSize : Type 0 where
+  Pair32 Pair64 PairSigned32 : PairSize  -- `PairSigned32` is `ldpsw`
+
+pub data Indexing : Type 0 where
+  AtOffset PreIndexed PostIndexed : Indexing
+
+pub data AtomicOp : Type 0 where
+  Ldadd Ldclr Ldeor Ldset Swp : AtomicOp
+
+pub data Barrier : Type 0 where
+  Ish IshLd IshSt Sy : Barrier
+
+pub data FloatOp : Type 0 where
+  Fmul Fdiv Fadd Fsub Fmax Fmin Fmaxnm Fminnm Fnmul : FloatOp
+
+pub data FloatUnary : Type 0 where
+  Fmov Fabs Fneg Fsqrt Frintn Frintp Frintm Frintz : FloatUnary
+
+pub data ToInt : Type 0 where
+  Fcvtzs Fcvtzu FmovToGeneral : ToInt
+
+pub data FromInt : Type 0 where
+  Scvtf Ucvtf FmovFromGeneral : FromInt
+
+pub data Instruction : Type 0 where
+  -- `shift` is 0, 16, 32 or 48.
+  MovWide : WideOp → Size → (rd : Register) (imm16 shift : ℕ) → Instruction
+  -- The immediate is under 4096, or 4096 times a number under 4096.
+  AddSubImm : AddSub → (sets_flags : Bool) → Size → (rd rn : Register) (imm : ℕ) → Instruction
+  AddSubShifted :
+      AddSub
+      → (sets_flags : Bool) → Size
+      → (rd rn rm : Register) → Shift
+      → (amount : ℕ) → Instruction
+  AddSubExtended :
+      AddSub
+      → (sets_flags : Bool) → Size
+      → (rd rn rm : Register) → Extend
+      → (amount : ℕ) → Instruction
+  Carry : AddSub → (sets_flags : Bool) → Size → (rd rn rm : Register) → Instruction  -- adc, sbc
+  LogicShifted :
+      Logic → (inverted : Bool) → Size → (rd rn rm : Register) → Shift → (amount : ℕ) → Instruction
+  -- A bitmask immediate, given as the value it stands for.
+  LogicImm : Logic → Size → (rd rn : Register) (value : ℕ) → Instruction
+  Bitfield : BitfieldOp → Size → (rd rn : Register) (immr imms : ℕ) → Instruction
+  Extr : Size → (rd rn rm : Register) (lsb : ℕ) → Instruction
+  ShiftVar : Shift → Size → (rd rn rm : Register) → Instruction  -- lslv, lsrv, asrv, rorv
+  MulAdd : (subtracts : Bool) → Size → (rd rn rm ra : Register) → Instruction  -- madd, msub
+  MulHigh : (signed : Bool) (rd rn rm : Register) → Instruction  -- umulh, smulh
+  Divide : (signed : Bool) → Size → (rd rn rm : Register) → Instruction
+  OneSource : OneOp → Size → (rd rn : Register) → Instruction
+  CondSelect : SelectOp → Size → (rd rn rm : Register) → Condition → Instruction
+  -- ccmp (or ccmn) with a register, and with an immediate under 32.
+  CondCompare : (adds : Bool) → Size → (rn rm : Register) (nzcv : ℕ) → Condition → Instruction
+  CondCompareImm : (adds : Bool) → Size → (rn : Register) (imm nzcv : ℕ) → Condition → Instruction
+  LoadStore : Transfer → (rt base : Register) → Offset → Instruction
+  FloatLoadStore :
+      (loads : Bool) → FpSize → (rt : FRegister) (base : Register) → Offset → Instruction
+  Pair :
+      (loads : Bool) → PairSize → (rt rt2 base : Register) → Indexing → (offset : ℤ) → Instruction
+  FloatPair : (loads : Bool)
+      → FpSize
+      → (rt rt2 : FRegister) (base : Register) → Indexing
+      → (offset : ℤ) → Instruction
+  LoadAcquire StoreRelease : Access → (rt base : Register) → Instruction  -- ldar, stlr
+  -- LSE: `rs` is the operand, `rt` gets the old value.
+  Atomic : AtomicOp → Access → (acquire release : Bool) (rs rt base : Register) → Instruction
+  -- `rs` is compared and gets the old value; `rt` is stored.
+  CompareSwap : Access → (acquire release : Bool) (rs rt base : Register) → Instruction
+  Adr : Register → (offset : ℤ) → Instruction
+  Adrp : Register → (pages : ℤ) → Instruction
+  B Bl : (offset : ℤ) → Instruction
+  BCond : Condition → (offset : ℤ) → Instruction
+  Cbz : (if_nonzero : Bool) → Size → Register → (offset : ℤ) → Instruction  -- cbz, cbnz
+  Tbz : (if_nonzero : Bool) → Register → (bit : ℕ) (offset : ℤ) → Instruction  -- tbz, tbnz
+  Br Blr Ret : Register → Instruction
+  Dmb : Barrier → Instruction
+  Isb Nop : Instruction
+  Brk Udf Svc : (imm16 : ℕ) → Instruction
+  FloatArith : FloatOp → FpSize → (rd rn rm : FRegister) → Instruction
+  FloatOne : FloatUnary → FpSize → (rd rn : FRegister) → Instruction
+  Fcvt : (to from : FpSize) (rd rn : FRegister) → Instruction
+  FloatCompare : FpSize → (rn rm : FRegister) → Instruction
+  FloatCompareZero : FpSize → (rn : FRegister) → Instruction
+  FloatSelect : FpSize → (rd rn rm : FRegister) → Condition → Instruction
+  FloatToInt : ToInt → Size → FpSize → (rd : Register) (rn : FRegister) → Instruction
+  IntToFloat : FromInt → FpSize → Size → (rd : FRegister) (rn : Register) → Instruction
+  Cnt8B Addv8B : (rd rn : FRegister) → Instruction  -- cnt vd.8b, vn.8b; addv bd, vn.8b
+  VectorMove : (rd rn : FRegister) → Instruction  -- mov vd.16b, vn.16b
+
+-- ---- Conditions
+
+abbrev pub invert : Condition → Condition
+invert Eq = Ne
+invert Ne = Eq
+invert Hs = Lo
+invert Lo = Hs
+invert Mi = Pl
+invert Pl = Mi
+invert Vs = Vc
+invert Vc = Vs
+invert Hi = Ls
+invert Ls = Hi
+invert Ge = Lt
+invert Lt = Ge
+invert Gt = Le
+invert Le = Gt
+invert Al = Al
+
+-- ---- Aliases
+
+abbrev pub bits_of : Size → ℕ
+bits_of Size32 = 32
+bits_of Size64 = 64
+
+abbrev pub is_sp : Register → Bool
+is_sp SP = true
+is_sp _ = false
+
+-- `mov`: through `add` if either is the stack pointer, else through `orr`.
+abbrev pub mov : Size → (rd rm : Register) → Instruction
+mov size rd rm = elim (is_sp rd) [
+  | true ↦ AddSubImm Add false size rd rm 0
+  | false ↦ elim (is_sp rm) [
+    | true ↦ AddSubImm Add false size rd rm 0
+    | false ↦ LogicShifted Orr false size rd ZR rm Lsl 0
+  ]
+]
+
+abbrev pub cmp : Size → (rn rm : Register) → Instruction
+cmp size rn rm = AddSubShifted Sub true size ZR rn rm Lsl 0
+
+abbrev pub cmp_imm : Size → Register → ℕ → Instruction
+cmp_imm size rn imm = AddSubImm Sub true size ZR rn imm
+
+abbrev pub cmn_imm : Size → Register → ℕ → Instruction
+cmn_imm size rn imm = AddSubImm Add true size ZR rn imm
+
+abbrev pub tst : Size → (rn rm : Register) → Instruction
+tst size rn rm = LogicShifted Ands false size ZR rn rm Lsl 0
+
+abbrev pub neg : Size → (rd rm : Register) → Instruction
+neg size rd rm = AddSubShifted Sub false size rd ZR rm Lsl 0
+
+abbrev pub mvn : Size → (rd rm : Register) → Instruction
+mvn size rd rm = LogicShifted Orr true size rd ZR rm Lsl 0
+
+abbrev pub mul : Size → (rd rn rm : Register) → Instruction
+mul size rd rn rm = MulAdd false size rd rn rm ZR
+
+abbrev pub cset : Size → Register → Condition → Instruction
+cset size rd c = CondSelect Csinc size rd ZR ZR (invert c)
+
+abbrev pub csetm : Size → Register → Condition → Instruction
+csetm size rd c = CondSelect Csinv size rd ZR ZR (invert c)
+
+abbrev pub lsl_imm : Size → (rd rn : Register) → ℕ → Instruction
+lsl_imm size rd rn n =
+    let bits = bits_of size in Bitfield Ubfm size rd rn ((bits - n) % bits) (bits - 1 - n)
+
+abbrev pub lsr_imm : Size → (rd rn : Register) → ℕ → Instruction
+lsr_imm size rd rn n = Bitfield Ubfm size rd rn n (bits_of size - 1)
+
+abbrev pub asr_imm : Size → (rd rn : Register) → ℕ → Instruction
+asr_imm size rd rn n = Bitfield Sbfm size rd rn n (bits_of size - 1)
+
+abbrev pub ror_imm : Size → (rd rn : Register) → ℕ → Instruction
+ror_imm size rd rn n = Extr size rd rn rn n
+
+-- Sign-extends the low `bits` bits (8, 16 or 32) into an `x` register.
+abbrev pub sign_extend : (bits : ℕ) (rd rn : Register) → Instruction
+sign_extend bits rd rn = Bitfield Sbfm Size64 rd rn 0 (bits - 1)
+
+-- Clears all but the low `bits` bits (8 or 16); `uxtb` and `uxth` write a `w` register.
+abbrev pub zero_extend : (bits : ℕ) (rd rn : Register) → Instruction
+zero_extend bits rd rn = Bitfield Ubfm Size32 rd rn 0 (bits - 1)
+
+abbrev pub ret : Instruction
+ret = Ret X30
+
+-- ---- Constants
+
+abbrev pub chunk : ℕ → (index : ℕ) → ℕ
+chunk n index = n / 2 ^ (16 * index) % 65536
+
+mod _ (rd : Register) (n skipped : ℕ) where
+  -- `movk` of each of the last `left` chunks that isn't `skipped`.
+  unfoldable pub keep_chunks : (left : ℕ) → List Instruction
+  keep_chunks zero = []
+  keep_chunks (suc left) = elim (eqb (chunk n (3 - left)) skipped) [
+    | true ↦ keep_chunks left
+    | false ↦ MovWide Movk Size64 rd (chunk n (3 - left)) (16 * (3 - left)) ∷ keep_chunks left
+  ]
+
+  -- The first instruction sets the first of the last `left` chunks that isn't `skipped`, and every
+  -- other chunk to `skipped`.
+  unfoldable pub from_chunk : (left : ℕ) → List Instruction
+  from_chunk zero = elim (eqb skipped 0) [
+    | true ↦ [ MovWide Movz Size64 rd 0 0 ]
+    | false ↦ [ MovWide Movn Size64 rd 0 0 ]
+  ]
+  from_chunk (suc left) =
+      let index = 3 - left in
+      elim (eqb (chunk n index) skipped) [
+        | true ↦ from_chunk left
+        | false ↦ elim (eqb skipped 0) [
+          | true ↦ MovWide Movz Size64 rd (chunk n index) (16 * index) ∷ keep_chunks left
+          | false ↦ MovWide Movn Size64 rd (65535 - chunk n index) (16 * index) ∷ keep_chunks left
+        ]
+      ]
+
+abbrev pub is_chunk : ℕ → (value index : ℕ) → ℕ
+is_chunk n value index = elim (eqb (chunk n index) value) [ true ↦ 1 | false ↦ 0 ]
+
+abbrev pub count_chunks : ℕ → (value : ℕ) → ℕ
+count_chunks n value =
+    is_chunk n value 0 + is_chunk n value 1 + is_chunk n value 2 + is_chunk n value 3
+
+-- Puts a number under 2^64 in an `x` register, with movz or movn and then movk.
+unfoldable pub load_constant : Register → ℕ → List Instruction
+load_constant rd n = elim (ltb (count_chunks n 0) (count_chunks n 65535)) [
+  | true ↦ from_chunk rd n 65535 4
+  | false ↦ from_chunk rd n 0 4
+]
