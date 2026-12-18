@@ -30,10 +30,10 @@ Rattle's guarantees yet.
 |---|---|
 | AnTT on macOS | builds and runs natively; its cache reads the build id from Mach-O LC_UUID |
 | Bootstrap scripts (`rattle/bootstrap/mac-env.sh`, `stage0-cache.sh`) | stage0 runs on the Mac with the native AnTT: core plus a tiny app in 7 min, 55 s on a cached base (x86 output so far) |
-| `rattle/bootstrap/backend-a64` | A64 instruction encoder done (217 golden words match clang); calls, frames, memory, runtime and the Mach-O container in progress |
+| `rattle/bootstrap/backend-a64` | **M1 reached**: stage0 compiles Rattle programs on the Mac to signed arm64 Mach-O that run natively (exit code, a 9-argument call and recursion, hello through a system call). Floats and atomics are still stubs |
 | Linux-over-libSystem shim | 212 Linux calls; 2,359 C checks pass, also under ASan and UBSan |
 | Target `aarch64-macos`, `arm64_encode`, arm64 relocations, Mach-O object writer | written; each tested through a C or Python reference against clang and ld; the Rattle code is not type-checked yet |
-| A64 assembler for the compiler (x86-shaped API) | in progress |
+| A64 assembler for the compiler (x86-shaped API, `compiler/backend/arm64/assembler`) | written; its C reference passes 216k checks and the x86-shaped lowering 440k sequences against an x86 model in a JIT; the Rattle code passes stage0's front end |
 | `rattle/tools/x86-oracle` | expected x86 results and flags from the formal x86 model in AnTT: 4,465 vectors, about 30,000 cases a minute |
 | `rattle/tools/arm64-ladder` | 1,403 of Rattle's test programs ordered as a ladder, with a runner that builds, runs and compares them |
 
@@ -41,7 +41,7 @@ Rattle's guarantees yet.
 
 | | Goal | Estimate |
 |---|---|---|
-| M1 | a tiny Rattle program compiled on the Mac by stage0 with `BACKEND=backend-a64` runs natively: exit 42, then hello | weeks |
+| M1 | a tiny Rattle program compiled on the Mac by stage0 with `BACKEND=backend-a64` runs natively: exit 42, then hello | **done** (2026-12-18) |
 | M2 | the whole stage-1 compiler runs natively; `std` programs through the shim | weeks |
 | M3 | the compiler targets `aarch64-macos` (baseline code); stage 1 emits arm64 and rebuilds itself | months |
 | M4 | the full `rattle` (AnTT linked in) builds itself on the Mac | months |
@@ -57,6 +57,20 @@ brew install bash coreutils findutils gnu-sed grep gawk
 (cd antt && cargo build --release -p antt --target-dir ../rattle/build/cargo-mac)
 cd rattle && source bootstrap/mac-env.sh   # GNU tools first on PATH, JOBS
 ```
+
+A program on `core`, compiled by stage0 into a native arm64 executable:
+
+```sh
+cat > /tmp/t1.crates <<EOT
+core $PWD/library/core/src/lib.rt
+app /path/to/main.rt core
+EOT
+BACKEND=backend-a64 reference/stage0/stage0.sh --unproved /tmp/t1.crates t1
+./t1; echo $?
+```
+
+The first run takes about 7 minutes; with `bootstrap/stage0-cache.sh` and a cached base, about a
+minute.
 
 `tools/arm64-port/` has the reference tests and notes of each work package, and
 `tools/arm64-ladder/run.sh` runs the test ladder against a compiler command.
