@@ -44,7 +44,7 @@ behind it are checked in Lean: 31 theorems for the kernel and 76 in all
 round-trip laws, composition of pairs, putback for one row, and the rules that decide each row of a
 sync: the echo guard, conflicts, deletes, and when a row may be created on the other side. That is
 a proof of the model, not of the Rust code that implements it, as mpedb's README says, and some
-parts are tested rather than proved, such as rolling a whole run back.
+parts are outside the Lean model, such as rolling a whole run back when one row fails.
 
 In mpedb the pairs that users write are checked on edge values when they are registered, and then
 on every row a transform touches. In Rattle they are **proved in AnTT for all states**. That is
