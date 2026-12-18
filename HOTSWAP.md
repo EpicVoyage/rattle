@@ -145,7 +145,79 @@ For each pair of versions:
 - In the compiler, the type diff between the versions: identity pairs for unchanged types,
   obligations for the changed ones, and a check that every type in the state is covered.
 
-## 10. Open questions
+## 10. Beyond one program
+
+The same mechanism scales up. An existing program, or a group of services, plays the part of
+version 1, and a Rattle program plays version 2. Traffic moves over gradually, and it can always
+roll back.
+
+### 10.1 Migrating an existing program to Rattle
+
+1. **Map the state at the edges.** An existing program has no types or proofs for what it keeps in
+   memory, so its internal variables cannot be mapped. Its database, files, network messages and
+   configuration can be. rRETL pairs go from those formats to Rattle types. The residual keeps
+   what the Rattle version does not understand yet, so nothing is lost on the way over.
+2. **Shadow run.** The old and the new program get the same requests, and their answers are
+   compared. The old program is the oracle, as the x86 model was the oracle in the arm64 port.
+3. **Move unit by unit**, for example one customer or one session at a time. On a mismatch, that
+   unit rolls back through `inverse`, keeping its changes.
+4. **Translate the code function by function.** AI agents can do this, as they did in the arm64
+   port, with the old program as the oracle for each function. Start with unproved builds
+   (`--unproved`) and add proofs for the most important parts over time: a gradual path from
+   "tested" to "proved".
+
+### 10.2 Merging microservices into one system
+
+The APIs between services are already the explicit edges this method needs. They have schemas,
+such as OpenAPI, protobuf or JSON, which become rRETL pairs between the wire format and Rattle
+types.
+
+1. **One service at a time.** Each service becomes a module in one Rattle program. A network call
+   becomes a function call, and API validation becomes contracts proved when the program is
+   compiled. A moved service keeps its external API, so the services that have not moved can still
+   call it.
+2. **Shadow run and unit-by-unit cutover**, as in 10.1, with rollback that keeps changes.
+3. **Merge the data.** The same entity often lives in several services, such as a customer in a CRM
+   and in billing. rRETL pairs merge them into one type. Fields that only one service had, and
+   values that differ between services, go into the residual. Disagreements become named
+   conflicts instead of disappearing.
+4. **It can be undone.** The mapping is reversible, so a module can be split out as a service
+   again.
+
+What the merge gives:
+
+- **Speed.** There are no network calls, no serialization and lower latency.
+- **Transactions** across what used to be several services. Sagas and eventual consistency become
+  ordinary transactions.
+- **Proofs across services.** A rule that spans services, such as "the amount billed equals the
+  amount ordered", can be proved in one program, where today it is only hoped for.
+- **Deployment per module stays.** With the hot swap of sections 3-5, one module can be replaced
+  live without touching the others. This answers a main reason for microservices: that each team
+  can deploy on its own.
+
+### 10.3 Caveats
+
+- **The old side is tested, not proved.** Against an existing program or service there are tests,
+  shadow runs and checks on all the data. The proofs start on the Rattle side. Rattle's formal x86
+  model can run real programs, such as GCC, Python and nginx, so proofs about small, critical parts
+  of old binaries are possible in principle. They are heavy, and not realistic for large programs.
+- **Not every program fits.** The hardest are programs that lean on C libraries, GUIs, plugins or
+  much dynamic code. C libraries need the C calling convention on the Rattle side (P4.1 in
+  ARM64-MACOS.md).
+- **Proofs are the bottleneck**, not translation. Proving all of a large program is a lot of work,
+  so choose what to prove.
+- **Fault isolation changes.** Today one service can crash without taking the others down. In one
+  program, Rattle can prove the absence of memory errors and panics (`#[total]`), but memory, CPU
+  and deadlocks still need limits, for example per module.
+- **Scaling.** One process scales up within one machine. Scaling out means several copies with the
+  units divided between them, and that has to be designed.
+- **Languages and teams.** Services in other languages must be translated, and teams that each own
+  a service today get a different way of working. That is often harder than the technical part.
+- **Rattle itself is a research preview.** It is not maintained or security audited upstream.
+  Moving production systems to it needs someone to own and maintain both the language and this
+  port. That is the biggest practical question.
+
+## 11. Open questions
 
 - Shared structure between units: a unit that refers to another by key is fine, but data shared by
   address across units would have to become units of its own.

@@ -10,7 +10,8 @@
 >
 > A design for **live hot swap** between versions of a running Rattle program, with the state
 > migrated gradually in memory through proved rRETL lens pairs and no downtime, is in
-> **[HOTSWAP.md](HOTSWAP.md)**.
+> **[HOTSWAP.md](HOTSWAP.md)**. The same method can move existing programs to Rattle and merge
+> microservices into one system ([section 10](HOTSWAP.md#10-beyond-one-program)).
 >
 > The rest of this README is upstream's, unchanged.
 
