@@ -35,9 +35,22 @@ Its laws:
 - **Edits survive the way back (putback):** for an edited `y'` that the pair can carry,
   `forward(inverse(y', r)) = y'` and `rex(inverse(y', r)) = r`.
 
-In mpedb these laws are checked on edge values when a pair is registered, and then on every row a
-transform touches. In Rattle they are **proved in AnTT for all states**. That is the step from
-"checked on the data we have" to "true for any data".
+**mpedb has already done this between databases.** Its table-set maps (`rretl_map`) mirror tables
+into a different schema, with renamed tables and columns and converted values. Changes on either
+side flow back through the pairs. A sync run can be bounded, commits as it goes and resumes where
+it stopped, so a migration between two systems can run gradually while both are in use. The laws
+behind it are checked in Lean: 31 theorems for the kernel and 76 in all
+([lean/rretl](https://github.com/punnerud/mpedb/tree/main/lean/rretl)). They cover the two
+round-trip laws, composition of pairs, putback for one row, and the rules that decide each row of a
+sync: the echo guard, conflicts, deletes, and when a row may be created on the other side. That is
+a proof of the model, not of the Rust code that implements it, as mpedb's README says, and some
+parts are tested rather than proved, such as rolling a whole run back.
+
+In mpedb the pairs that users write are checked on edge values when they are registered, and then
+on every row a transform touches. In Rattle they are **proved in AnTT for all states**. That is
+the step from "checked on the data we have" to "true for any data". AnTT can also read proofs
+translated from Lean (most of Lean's Mathlib is available as an AnTT library), so mpedb's Lean
+model is a natural starting point for the Rattle one.
 
 ## 3. The state as units
 
@@ -180,7 +193,8 @@ types.
 3. **Merge the data.** The same entity often lives in several services, such as a customer in a CRM
    and in billing. rRETL pairs merge them into one type. Fields that only one service had, and
    values that differ between services, go into the residual. Disagreements become named
-   conflicts instead of disappearing.
+   conflicts instead of disappearing. mpedb's table-set maps already do this between databases, with the sync
+   rules checked in Lean (section 2), so this step builds on work that exists.
 4. **It can be undone.** The mapping is reversible, so a module can be split out as a service
    again.
 
