@@ -1,0 +1,201 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! P3.9's end-to-end test of the macOS link path, with no compiler: hand-made arm64 objects go
+//! through the code that a `Program` for macOS runs on each link (`link::share`, `link::unshare`,
+//! `link::link_macho_object`, `Update::Whole`), and the Mach-O objects land in the current folder:
+//!
+//! - `t42.o`: the start, C's `main`, returns 42.
+//! - `thello.o`: the start calls `say` (a `bl` within `__text`), which loads the message's address
+//!   from a pointer in `__data` (`adrp` + `ldr`, a pointer that dyld fills in) and calls the shim's
+//!   `rattle_linux_call` with Linux's `write` (1). The start returns 42 if all 16 bytes were written.
+//!
+//! Then `link.sh t42.o t42 && ./t42` exits 42, and `link.sh thello.o thello && ./thello` prints
+//! `hello from P3.9` and exits 42. This program exits 0 if both objects were written and two links
+//! that must fail did; otherwise the status says which step went wrong.
+
+use base::{ItemId, Name};
+use link::Update;
+use object::{
+    Code, Contents, Data, Declaration, Definition, Field, Object, Pointer, Relocation, Runtime,
+    Symbol,
+};
+use pool::Pool;
+
+/// `mov w0, #42; ret`
+const RETURNS_42: [u32; 2] = [0x52800540, 0xd65f03c0];
+
+/// `stp x29, x30, [sp, #-16]!; mov x29, sp; bl say; sub x0, x0, #16; add x0, x0, #42;
+/// ldp x29, x30, [sp], #16; ret`
+const CALLS_SAY: [u32; 7] = [
+    0xa9bf7bfd, 0x910003fd, 0x94000000, 0xd1004000, 0x9100a800, 0xa8c17bfd, 0xd65f03c0,
+];
+const CALLS_SAY_BL: u32 = 8;
+
+/// `stp x29, x30, [sp, #-16]!; mov x29, sp; mov x0, #1; adrp x9, pointer; ldr x1, [x9, pointer];
+/// mov x2, #16; mov x6, #1; bl _rattle_linux_call; ldp x29, x30, [sp], #16; ret`
+const SAY: [u32; 10] = [
+    0xa9bf7bfd, 0x910003fd, 0xd2800020, 0x90000009, 0xf9400121, 0xd2800202, 0xd2800026,
+    0x94000000, 0xa8c17bfd, 0xd65f03c0,
+];
+const SAY_ADRP: u32 = 12;
+const SAY_BL: u32 = 28;
+
+const MESSAGE: &[u8] = b"hello from P3.9\n";
+
+fn words(list: &[u32]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for index in 0..list.len() {
+        bytes.extend_from_slice(&list[index].to_le_bytes());
+    }
+    bytes
+}
+
+fn define(symbol: Symbol, name: &str, contents: Contents) -> Definition {
+    Definition::new(Declaration::new(symbol, Name::new(name), Vec::new()), contents)
+}
+
+fn start(code: Code) -> Definition {
+    define(Symbol::Runtime(Runtime::Start), "start", Contents::Code(code))
+}
+
+fn app(name: &str) -> ItemId {
+    ItemId::root("app").child(name)
+}
+
+fn returns_42() -> Vec<Object> {
+    let code = Code::new(words(&RETURNS_42), Vec::new());
+    vec![Object::new(vec![start(code)], Vec::new())]
+}
+
+fn says_hello() -> Vec<Object> {
+    let (say, message, pointer) = (
+        Symbol::Function(app("say")),
+        Symbol::Static(app("MESSAGE")),
+        Symbol::Static(app("POINTER")),
+    );
+    let foreign = Declaration::foreign("rattle_linux_call");
+    let main = Code::new(
+        words(&CALLS_SAY),
+        vec![Relocation::new(CALLS_SAY_BL, Field::Branch26, say)],
+    );
+    let body = Code::new(
+        words(&SAY),
+        vec![
+            Relocation::new(SAY_ADRP, Field::AdrpLdr, pointer),
+            Relocation::new(SAY_BL, Field::Branch26, foreign.symbol()),
+        ],
+    );
+    let definitions = vec![
+        start(main),
+        define(say, "app::say", Contents::Code(body)),
+        define(
+            message,
+            "app::MESSAGE",
+            Contents::Constant(Data::new(MESSAGE.to_vec(), Vec::new(), 1)),
+        ),
+        define(
+            pointer,
+            "app::POINTER",
+            Contents::Variable(Data::new(vec![0u8; 8], vec![Pointer::new(0, message, 0)], 8)),
+        ),
+    ];
+    vec![Object::new(definitions, vec![foreign])]
+}
+
+/// No start: `Error::NoStart`.
+fn lacks_start() -> Vec<Object> {
+    let code = Code::new(words(&RETURNS_42), Vec::new());
+    let other = define(Symbol::Function(app("other")), "app::other", Contents::Code(code));
+    vec![Object::new(vec![other], Vec::new())]
+}
+
+/// An `adrp` + `ldr` of a foreign function's contents: `Error::Malformed`.
+fn loads_foreign() -> Vec<Object> {
+    let foreign = Declaration::foreign("rattle_linux_call");
+    let code = Code::new(
+        words(&SAY),
+        vec![Relocation::new(SAY_ADRP, Field::AdrpLdr, foreign.symbol())],
+    );
+    vec![Object::new(vec![start(code)], vec![foreign])]
+}
+
+/// What `Program::link_shared` does for a Mach-O object, after it adds the runtime.
+fn link_whole(objects: Vec<Object>, pool: &Pool) -> Result<Update, link::Error> {
+    let shared = link::share(objects);
+    let all = link::unshare(&shared);
+    link::link_macho_object(&all, pool).map(|file| Update::Whole(file))
+}
+
+fn write(path: &str, objects: Vec<Object>, pool: &Pool) -> bool {
+    match link_whole(objects, pool) {
+        Ok(Update::Whole(file)) => {
+            let bytes = file.to_vec();
+            match std::fs::write(path, bytes.as_slice()) {
+                Ok(()) => {
+                    println!("{}: {} bytes", path, bytes.len());
+                    true
+                }
+                Err(_) => {
+                    println!("{}: can't write", path);
+                    false
+                }
+            }
+        }
+        Ok(Update::Patches(_)) => {
+            println!("{}: patches", path);
+            false
+        }
+        Err(error) => {
+            println!("{}: {}", path, name_of(&error));
+            false
+        }
+    }
+}
+
+fn name_of(error: &link::Error) -> &'static str {
+    match error {
+        link::Error::Duplicate(_) => "Duplicate",
+        link::Error::Collision(_, _) => "Collision",
+        link::Error::Undefined(_) => "Undefined",
+        link::Error::Stale(_) => "Stale",
+        link::Error::UnknownTarget(_, _) => "UnknownTarget",
+        link::Error::BadAlignment(_) => "BadAlignment",
+        link::Error::Malformed(_) => "Malformed",
+        link::Error::NoStart => "NoStart",
+        link::Error::TooLarge => "TooLarge",
+        link::Error::TooFar(_) => "TooFar",
+        link::Error::NamesTooLong => "NamesTooLong",
+    }
+}
+
+/// The name of the error that the link gives, or "linked".
+fn fails_with(objects: Vec<Object>, pool: &Pool) -> &'static str {
+    match link_whole(objects, pool) {
+        Ok(_) => "linked",
+        Err(error) => name_of(&error),
+    }
+}
+
+fn main() -> u8 {
+    let pool = Pool::new(1);
+    if !write("t42.o", returns_42(), &pool) {
+        return 1;
+    }
+    if !write("thello.o", says_hello(), &pool) {
+        return 2;
+    }
+    let no_start = fails_with(lacks_start(), &pool);
+    println!("no start: {}", no_start);
+    if no_start != "NoStart" {
+        return 3;
+    }
+    let foreign = fails_with(loads_foreign(), &pool);
+    println!("adrp+ldr of a foreign function: {}", foreign);
+    if foreign != "Malformed" {
+        return 4;
+    }
+    // As the compiler does before it exits.
+    std::mem::forget(pool);
+    0
+}

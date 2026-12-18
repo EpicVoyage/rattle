@@ -1,30 +1,86 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
--- Atomics. A64 has only the fence yet (P2.1), so a function that needs any other is a stub.
+-- Atomics, with the LSE instructions. The address is in `x3` (x86's `rcx`), the operand in `x2`
+-- (`rdx`), and the old value comes back in `x6` (`rax`), zero-extended from its width.
+--
+-- Every form is sequentially consistent whatever the ordering asks: a load is `ldar`, and the rest
+-- are the acquire-release forms `ldaddal`, `ldclral`, `ldsetal`, `ldeoral`, `swpal` and `casal`.
+-- `ldar` and these are RCsc on A64, so together they keep the order that x86's plain load and
+-- locked instructions keep. A store is a `swpal` whose old value nothing keeps.
 
-from Rattle.assembler.specs.Instructions use LockedOp
-from RattleDenotation.Context use Context
-from RattleLanguage.Syntax use BinaryOp, Operand, Ty
-from RattleMiniA64.A64.Instructions use Dmb, Ish
-from RattleMiniA64.Code use Code, emit
+from Prim.Native.Nat use ◌/◌
+from Rattle.assembler.specs.Instructions use LockedOp, Width
+from RattleDenotation.Context use Context, concrete
+from RattleLanguage.Options use bind, ◌>>=◌
+from RattleLanguage.Syntax use BinaryOp, Operand, Ty, add, bit_and, bit_or, bit_xor, sub, wrapping
+from RattleLanguage.Value use width
+from RattleMiniA64.A64.Instructions use
+    Atomic, AtomicOp, CompareSwap, Dmb, Instruction, Ish, Ldadd, Ldclr, Ldeor, Ldset, LoadAcquire,
+    Size64, Swp, X2, X3, X6, mvn, neg
+from RattleMiniA64.Code use Code, access_of, emit, nothing, ◌++◌
 from RattleMiniA64.Frames use Home, Plan
-from std.Option use Option, none
+from RattleMiniA64.Objects use as_integer, width_for
+from RattleMiniA64.Statements.Calls use as_word, keep_result, put
+from std.Bool use true
+from std.Option use Option, none, some
 
 -- A full barrier, as x86's locked add is.
 unfoldable pub fence_code : Code
 fence_code = emit (Dmb Ish)
 
+-- `op` of the value at `[x3]` with `x2`; `x6` gets the old value.
+abbrev pub atomic : AtomicOp → Width → Instruction
+atomic op w = Atomic op (access_of w) true true X2 X6 X3
+
+-- The LSE operation of an x86 locked one, if it has one.
+abbrev pub atomic_op : LockedOp → Option AtomicOp
+atomic_op LockedOp.Add = some Ldadd
+atomic_op LockedOp.Swap = some Swp
+atomic_op LockedOp.CompareSwap = none
+
 mod _ (context : Context) (plan : Plan) (ty : Ty) (result : Home) where
+  unfoldable pub atomic_width : Option Width
+  atomic_width = bind (concrete context ty >>= as_integer) λ own. width_for (width own / 8)
+
+  unfoldable pub at_pointer : (pointer : Operand) → (Width → Option Code) → Option Code
+  at_pointer pointer next = do
+    address ← as_word context plan pointer
+    code ← atomic_width >>= next
+    some (put X3 address ++ code)
+
   unfoldable pub load_code : (pointer : Operand) → Option Code
-  load_code _ = none
+  load_code pointer = at_pointer pointer λ w.
+      some (emit (LoadAcquire (access_of w) X6 X3) ++ keep_result result)
+
+  -- `prepare` changes the operand in `x2` before the atomic instruction.
+  unfoldable pub with_operand :
+      (prepare : Code) → AtomicOp → (pointer operand : Operand) → Option Code
+  with_operand prepare op pointer operand = at_pointer pointer λ w.
+      bind (as_word context plan operand) λ it.
+        some (put X2 it ++ prepare ++ emit (atomic op w) ++ keep_result result)
 
   -- A store is a swap whose result has no bytes.
   unfoldable pub update_code : LockedOp → (pointer new : Operand) → Option Code
-  update_code _ _ _ = none
+  update_code op pointer new = bind (atomic_op op) λ it. with_operand nothing it pointer new
 
+  -- `casal x6, x2, [x3]`: it compares the low bytes of `x6` only, and `x6` gets the old value.
   unfoldable pub exchange_code : (pointer expected new : Operand) → Option Code
-  exchange_code _ _ _ = none
+  exchange_code pointer expected new = at_pointer pointer λ w. do
+    old ← as_word context plan expected
+    it ← as_word context plan new
+    some (
+        put X6 old
+        ++ put X2 it
+        ++ emit (CompareSwap (access_of w) true true X6 X2 X3)
+        ++ keep_result result)
 
-  unfoldable pub fetch_code : BinaryOp → (pointer operand : Operand) → Option Code
+  -- Subtraction adds the negated operand; `and` clears the bits of the inverted one.
+  abbrev pub fetch_code : BinaryOp → (pointer operand : Operand) → Option Code
+  fetch_code (add wrapping) pointer operand = with_operand nothing Ldadd pointer operand
+  fetch_code (sub wrapping) pointer operand =
+      with_operand (emit (neg Size64 X2 X2)) Ldadd pointer operand
+  fetch_code bit_and pointer operand = with_operand (emit (mvn Size64 X2 X2)) Ldclr pointer operand
+  fetch_code bit_or pointer operand = with_operand nothing Ldset pointer operand
+  fetch_code bit_xor pointer operand = with_operand nothing Ldeor pointer operand
   fetch_code _ _ _ = none

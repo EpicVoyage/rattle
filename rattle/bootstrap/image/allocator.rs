@@ -10,10 +10,10 @@
 #[path = "allocator/tests.rs"]
 mod tests;
 
+use lock::Lock;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::ptr::{self, null_mut};
-use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// A larger block comes from libc, which maps it.
 const LARGEST: usize = 1 << 20;
@@ -102,12 +102,83 @@ unsafe impl Send for Open {}
 unsafe impl Send for Pool {}
 
 // A thread locks a pool only while it holds a class, and never two of either.
-static OPEN: [Mutex<Open>; CLASSES] = [const { Mutex::new(Open(null_mut())) }; CLASSES];
-static POOLS: [Mutex<Pool>; SPAN_SIZES] =
-    [const { Mutex::new(Pool { spans: null_mut(), count: 0, released: null_mut(), fresh: null_mut(), left: 0 }) }; SPAN_SIZES];
+static OPEN: [Lock<Open>; CLASSES] = [const { Lock::new(Open(null_mut())) }; CLASSES];
+static POOLS: [Lock<Pool>; SPAN_SIZES] =
+    [const { Lock::new(Pool { spans: null_mut(), count: 0, released: null_mut(), fresh: null_mut(), left: 0 }) }; SPAN_SIZES];
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+/// A lock that never allocates, and that a panic doesn't poison. On Linux, std's `Mutex` is a futex.
+#[cfg(not(target_os = "macos"))]
+mod lock {
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+
+    pub struct Lock<T>(Mutex<T>);
+
+    impl<T> Lock<T> {
+        pub const fn new(value: T) -> Self {
+            Self(Mutex::new(value))
+        }
+
+        pub fn lock(&self) -> MutexGuard<'_, T> {
+            self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+    }
+}
+
+/// On macOS, std's `Mutex` is a pthread mutex that std boxes when it is first locked, and the box would
+/// come from this allocator, which would lock it again. libSystem's `os_unfair_lock` is a word that
+/// starts as zero.
+#[cfg(target_os = "macos")]
+mod lock {
+    use std::cell::UnsafeCell;
+    use std::marker::PhantomData;
+    use std::ops::{Deref, DerefMut};
+
+    unsafe extern "C" {
+        fn os_unfair_lock_lock(lock: *mut u32);
+        fn os_unfair_lock_unlock(lock: *mut u32);
+    }
+
+    pub struct Lock<T> {
+        word: UnsafeCell<u32>,
+        value: UnsafeCell<T>,
+    }
+
+    // SAFETY: the value is touched only by the thread that holds the lock.
+    unsafe impl<T: Send> Sync for Lock<T> {}
+
+    impl<T> Lock<T> {
+        pub const fn new(value: T) -> Self {
+            Self { word: UnsafeCell::new(0), value: UnsafeCell::new(value) }
+        }
+
+        pub fn lock(&self) -> Guard<'_, T> {
+            unsafe { os_unfair_lock_lock(self.word.get()) };
+            Guard(self, PhantomData)
+        }
+    }
+
+    /// The thread that locked it has to unlock it, so this stays on that thread.
+    pub struct Guard<'a, T>(&'a Lock<T>, PhantomData<*const ()>);
+
+    impl<T> Deref for Guard<'_, T> {
+        type Target = T;
+
+        fn deref(&self) -> &T {
+            unsafe { &*self.0.value.get() }
+        }
+    }
+
+    impl<T> DerefMut for Guard<'_, T> {
+        fn deref_mut(&mut self) -> &mut T {
+            unsafe { &mut *self.0.value.get() }
+        }
+    }
+
+    impl<T> Drop for Guard<'_, T> {
+        fn drop(&mut self) {
+            unsafe { os_unfair_lock_unlock(self.0.word.get()) };
+        }
+    }
 }
 
 unsafe extern "C" {
@@ -116,8 +187,23 @@ unsafe extern "C" {
 }
 
 const READ_WRITE: i32 = 3;
+
+/// `MAP_PRIVATE | MAP_ANONYMOUS`, and the advice that gives a span's pages back.
+#[cfg(target_os = "linux")]
 const PRIVATE_ANONYMOUS: i32 = 0x22;
-const DONT_NEED: i32 = 4;
+#[cfg(target_os = "linux")]
+const RELEASE: i32 = 4; // MADV_DONTNEED
+
+/// macOS numbers them otherwise. Its `MADV_DONTNEED` only hints, and `MADV_FREE` lets the kernel take
+/// the pages whenever it needs them. Spans are 64 KiB or more and aligned to that, so they are whole
+/// 16 KiB pages.
+#[cfg(target_os = "macos")]
+const PRIVATE_ANONYMOUS: i32 = 0x1002;
+#[cfg(target_os = "macos")]
+const RELEASE: i32 = 5; // MADV_FREE
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+compile_error!("allocator.rs knows the numbers of mmap and madvise only on Linux and macOS");
 
 impl Pool {
     fn take(&mut self, size: usize) -> *mut u8 {
@@ -149,13 +235,14 @@ impl Pool {
         span
     }
 
-    /// Linux gets the pages back once the pool has enough.
+    /// The system gets the pages back once the pool has enough. Linux zeroes them, and macOS may keep
+    /// their bytes, so nothing counts on either.
     unsafe fn give(&mut self, start: *mut u8, size: usize) {
         let list = if self.count * size < POOLED {
             self.count += 1;
             &mut self.spans
         } else {
-            unsafe { madvise(start, size, DONT_NEED) };
+            unsafe { madvise(start, size, RELEASE) };
             &mut self.released
         };
 
@@ -206,7 +293,7 @@ impl Open {
         unsafe {
             while count < wanted {
                 if self.0.is_null() {
-                    let start = lock(&POOLS[pool_of(size)]).take(size);
+                    let start = POOLS[pool_of(size)].lock().take(size);
                     if start.is_null() {
                         break;
                     }
@@ -255,7 +342,7 @@ impl Open {
                 (*span).used -= 1;
                 if (*span).used == 0 {
                     self.unlink(span);
-                    lock(&POOLS[pool_of(size)]).give(start, size);
+                    POOLS[pool_of(size)].lock().give(start, size);
                 }
 
                 block = next;
@@ -290,7 +377,7 @@ impl Drop for Keeper {
                 kept.room.set(0);
                 let blocks = kept.blocks.replace(null_mut());
                 if !blocks.is_null() {
-                    unsafe { lock(&OPEN[class]).give(size_of_class(class), blocks, usize::MAX) };
+                    unsafe { OPEN[class].lock().give(size_of_class(class), blocks, usize::MAX) };
                 }
             }
         });
@@ -305,7 +392,7 @@ fn is_ending() -> bool {
 fn refill(class: usize) -> *mut u8 {
     let is_ending = is_ending();
     let wanted = if is_ending { 1 } else { batch(class) };
-    let (first, count) = unsafe { lock(&OPEN[class]).take(size_of_class(class), wanted) };
+    let (first, count) = unsafe { OPEN[class].lock().take(size_of_class(class), wanted) };
 
     if count > 0 && !is_ending {
         KEPT.with(|all| {
@@ -321,7 +408,7 @@ fn spill(class: usize) {
     let room = if is_ending() { 0 } else { room_after_giving(class) };
     KEPT.with(|all| {
         let kept = &all[class];
-        kept.blocks.set(unsafe { lock(&OPEN[class]).give(size_of_class(class), kept.blocks.get(), batch(class) + 1) });
+        kept.blocks.set(unsafe { OPEN[class].lock().give(size_of_class(class), kept.blocks.get(), batch(class) + 1) });
         kept.room.set(room);
     });
 }

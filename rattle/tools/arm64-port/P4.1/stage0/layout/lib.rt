@@ -1,0 +1,152 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A stand-in for //compiler/backend/abi/layout with the names and signatures that the adapters use, for
+//! the front-end check through stage0. Nothing runs it.
+
+#![targets("x86_64-linux")]
+
+use base::ItemId;
+use mir::{Declaration, Generics, Ty};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Concrete {
+    index: u32,
+}
+
+impl Concrete {
+    pub fn scalar(ty: Ty) -> Concrete {
+        let _ = ty;
+        Concrete { index: 0 }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Error {
+    code: u32,
+}
+
+#[derive(Clone, Copy)]
+pub struct Layout {
+    size: u64,
+    align: u64,
+}
+
+impl Layout {
+    pub fn size(self) -> u64 {
+        self.size
+    }
+
+    pub fn align(self) -> u64 {
+        self.align
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Tag {
+    offset: u64,
+    size: u64,
+}
+
+impl Tag {
+    pub fn offset(self) -> u64 {
+        self.offset
+    }
+
+    pub fn size(self) -> u64 {
+        self.size
+    }
+}
+
+pub struct Shape {
+    tag: Tag,
+    variants: u32,
+}
+
+impl Shape {
+    pub fn variant_count(&self) -> u32 {
+        self.variants
+    }
+
+    pub fn field_count(&self, variant: u32) -> Option<u64> {
+        if variant < self.variants { Some(0) } else { None }
+    }
+
+    pub fn field(&self, variant: u32, index: u64) -> Option<(u64, Concrete)> {
+        let _ = (variant, index);
+        None
+    }
+
+    pub fn tag(&self) -> Tag {
+        self.tag
+    }
+}
+
+#[derive(Clone, Copy)]
+pub enum View {
+    Scalar(Ty),
+    Array(Concrete, u64),
+    Simd(Concrete, u64),
+    MaybeUninit(Concrete),
+    Instance(ItemId),
+    Const(u64),
+    Witness(ItemId),
+}
+
+pub struct Environment {
+    count: u32,
+}
+
+impl Environment {
+    pub fn resolve(&self, ty: Ty) -> Result<Concrete, Error> {
+        let _ = ty;
+        Ok(Concrete { index: self.count })
+    }
+}
+
+pub struct ItemMap {
+    count: u32,
+}
+
+pub struct Types<'a> {
+    items: &'a ItemMap,
+    shape: Shape,
+}
+
+impl<'a> Types<'a> {
+    pub fn new(items: &'a ItemMap) -> Self {
+        Types { items, shape: Shape { tag: Tag { offset: 0, size: 0 }, variants: 1 } }
+    }
+
+    pub fn declaration(&self, id: ItemId) -> Option<Declaration<'a>> {
+        let _ = id;
+        None
+    }
+
+    pub fn owns(&self, handle: Concrete) -> bool {
+        handle.index < self.items.count
+    }
+
+    pub fn owns_all(&self, handles: &[Concrete]) -> bool {
+        handles.is_empty()
+    }
+
+    pub fn try_view(&self, handle: Concrete) -> Option<View> {
+        let _ = handle;
+        None
+    }
+
+    pub fn instantiate(&mut self, generics: &Generics<'_>, arguments: &[Concrete]) -> Result<Environment, Error> {
+        let _ = arguments;
+        Ok(Environment { count: generics.parameter_count })
+    }
+
+    pub fn layout(&mut self, ty: Concrete) -> Result<Layout, Error> {
+        Ok(Layout { size: ty.index as u64, align: 1 })
+    }
+
+    pub fn try_shape(&self, ty: Concrete) -> Option<&Shape> {
+        let _ = ty;
+        Some(&self.shape)
+    }
+}

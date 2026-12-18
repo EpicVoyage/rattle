@@ -1,0 +1,52 @@
+[
+ {
+  "change": "b21e9598d arm64-macos wave 1: Mac host scripts, A64 encoder in AnTT, L",
+  "files": 134,
+  "functions": "10792 / 20095 (53.7%)",
+  "modules": "1647 / 5714 (28.8%)",
+  "crates_to_rebuild": "177 / 1133 (15.6%)",
+  "tests": "102 / 141",
+  "approximate_additions": 89,
+  "not_in_graph": 61
+ },
+ {
+  "change": "0a8c52594 tools: x86-oracle (expected x86 results from the AnTT x86 mo",
+  "files": 41,
+  "functions": "0 / 20095 (0.0%)",
+  "modules": "0 / 5714 (0.0%)",
+  "crates_to_rebuild": "0 / 1133 (0.0%)",
+  "tests": "51 / 141",
+  "approximate_additions": 0,
+  "not_in_graph": 41
+ },
+ {
+  "change": "e5793648a arm64-macos wave 2: M1 reached, Rattle programs compiled on ",
+  "files": 59,
+  "functions": "121 / 20095 (0.6%)",
+  "modules": "57 / 5714 (1.0%)",
+  "crates_to_rebuild": "6 / 1133 (0.5%)",
+  "tests": "56 / 141",
+  "approximate_additions": 1,
+  "not_in_graph": 18
+ },
+ {
+  "change": "f8a6fc700 ARM64-MACOS.md: M1 done",
+  "files": 1,
+  "functions": "0 / 20095 (0.0%)",
+  "modules": "0 / 5714 (0.0%)",
+  "crates_to_rebuild": "0 / 1133 (0.0%)",
+  "tests": "0 / 141",
+  "approximate_additions": 0,
+  "not_in_graph": 1
+ },
+ {
+  "change": "work tree (uncommitted, wave 3 in progress)",
+  "files": 141,
+  "functions": "9507 / 20095 (47.3%)",
+  "modules": "1077 / 5714 (18.8%)",
+  "crates_to_rebuild": "144 / 1133 (12.7%)",
+  "tests": "90 / 141",
+  "approximate_additions": 97,
+  "not_in_graph": 103
+ }
+]

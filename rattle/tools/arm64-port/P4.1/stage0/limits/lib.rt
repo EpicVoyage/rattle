@@ -1,0 +1,19 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A stand-in for //compiler/limits with what the assembler and the P4.1 crates use, at its values there.
+
+#![targets("x86_64-linux")]
+
+pub const MAX_OFFSET: u32 = i32::MAX as u32;
+
+pub const MAX_TYPE_BYTES: u64 = i64::MAX as u64;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Limit {
+    ForeignTypes,
+}
+
+pub struct EffortConfig {
+    pub max_foreign_types: usize,
+}

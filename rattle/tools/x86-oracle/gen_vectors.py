@@ -5,6 +5,7 @@
 
     gen_vectors.py facts             # the hand-computed facts only
     gen_vectors.py all [--seed N]    # facts, then every family into vectors/<family>.jsonl
+    gen_vectors.py all --only mov,bits   # facts, then only those families
 
 Every answer of the model is also compared with ref.py, a reference written from the SDM; a
 disagreement stops the run unless --keep-going is given, and is then written into the vector as
@@ -101,6 +102,18 @@ def asm(insn):
         return "set%s %s (low byte)" % (insn["cond"], insn["dst"])
     if op == "Cmov":
         return "cmov%s %s, %s" % (insn["cond"], insn["dst"], insn["src"])
+    if op == "Mov":
+        return "mov %s, %s" % (insn["dst"], src(insn["src"]))
+    if op == "MovAbs":
+        return "movabs %s, 0x%x" % (insn["dst"], insn["value"])
+    if op == "Cqo":
+        return "cqo"
+    if op in ("ZeroExtend", "SignExtend"):
+        return "%s %s, %d bits" % ("zero-extend" if op == "ZeroExtend" else "sign-extend", insn["dst"], insn["width"])
+    if op == "Rorx":
+        return "rorx %s, %s, %d" % (insn["dst"], insn["dst"], insn["imm"])
+    if op == "Bits":
+        return "%s %s, %s" % (insn["bits"].lower(), insn["dst"], insn["src"])
     return json.dumps(insn)
 
 
@@ -279,6 +292,52 @@ FACTS = [
     fact({"op": "Cmov", "cond": "Equal", "dst": "rax", "src": "rcx", "width": 32},
          {"rax": 0xFFFFFFFF00000001, "rcx": 2}, {"zf": 0},
          "32-bit cmov not taken still clears the upper half", regs={"rax": 1}),
+    # Moves, extensions, rorx and the bit counts (added in wave 3).
+    fact({"op": "Mov", "dst": "rax", "src": {"imm": -1}}, {"rax": 5}, {"cf": 1, "zf": 1},
+         "mov r, imm32 sign-extends; flags kept", regs={"rax": M64}, flags={"cf": 1, "zf": 1, "sf": 0, "of": 0},
+         undefined=[]),
+    fact({"op": "Mov", "dst": "rax", "src": {"imm": 0x7FFFFFFF}}, {"rax": M64}, {},
+         "mov r, 0x7fffffff: the upper half is zero", regs={"rax": 0x7FFFFFFF}),
+    fact({"op": "Mov", "dst": "rbx", "src": {"reg": "rcx"}}, {"rbx": 1, "rcx": 0x8000000000000001}, {"of": 1},
+         "mov r, r copies 64 bits; flags kept", regs={"rbx": 0x8000000000000001, "rcx": 0x8000000000000001},
+         flags={"of": 1}),
+    fact({"op": "MovAbs", "dst": "r9", "value": 0x123456789ABCDEF0}, {}, {"sf": 1},
+         "movabs: all 64 bits", regs={"r9": 0x123456789ABCDEF0}, flags={"sf": 1}),
+    fact({"op": "Cqo"}, {"rax": 0x8000000000000000, "rdx": 7}, {}, "cqo of a negative rax: rdx = -1",
+         regs={"rax": 0x8000000000000000, "rdx": M64}),
+    fact({"op": "Cqo"}, {"rax": 0x7FFFFFFFFFFFFFFF, "rdx": 7}, {"cf": 1}, "cqo of a positive rax: rdx = 0, flags kept",
+         regs={"rdx": 0}, flags={"cf": 1}),
+    fact({"op": "ZeroExtend", "dst": "rsi", "width": 8}, {"rsi": 0xFFFFFFFFFFFFFF80}, {},
+         "movzx esi, sil: low byte, upper bits cleared", regs={"rsi": 0x80}),
+    fact({"op": "ZeroExtend", "dst": "rax", "width": 16}, {"rax": 0x123456789ABCDEF0}, {}, "movzx eax, ax",
+         regs={"rax": 0xDEF0}),
+    fact({"op": "ZeroExtend", "dst": "rax", "width": 32}, {"rax": 0xFFFFFFFF80000000}, {}, "mov eax, eax clears the upper half",
+         regs={"rax": 0x80000000}),
+    fact({"op": "ZeroExtend", "dst": "rax", "width": 64}, {"rax": 0xFFFFFFFF80000000}, {}, "64 bits: mov rax, rax",
+         regs={"rax": 0xFFFFFFFF80000000}),
+    fact({"op": "SignExtend", "dst": "rdi", "width": 8}, {"rdi": 0x1234567890ABCD80}, {}, "movsx rdi, dil of 0x80: -128",
+         regs={"rdi": 0xFFFFFFFFFFFFFF80}),
+    fact({"op": "SignExtend", "dst": "rax", "width": 16}, {"rax": 0x7FFF}, {}, "movsx rax, ax of 0x7fff: positive",
+         regs={"rax": 0x7FFF}),
+    fact({"op": "SignExtend", "dst": "rax", "width": 32}, {"rax": 0x80000000}, {}, "movsxd rax, eax of 0x80000000",
+         regs={"rax": 0xFFFFFFFF80000000}),
+    fact({"op": "Rorx", "dst": "rax", "imm": 1}, {"rax": 1}, {"cf": 0, "zf": 1}, "rorx by 1 of 1: bit 63; flags kept",
+         regs={"rax": 0x8000000000000000}, flags={"cf": 0, "zf": 1}, undefined=[]),
+    fact({"op": "Rorx", "dst": "rax", "imm": 68}, {"rax": 0x10}, {}, "rorx count mod 64: 68 is 4",
+         regs={"rax": 1}),
+    fact({"op": "Bits", "bits": "Popcnt", "dst": "rax", "src": "rcx"}, {"rax": 9, "rcx": 0}, {"cf": 1, "of": 1, "sf": 1},
+         "popcnt 0: 0, ZF, every other flag cleared", regs={"rax": 0},
+         flags={"zf": 1, "cf": 0, "of": 0, "sf": 0, "pf": 0, "af": 0}, undefined=[]),
+    fact({"op": "Bits", "bits": "Popcnt", "dst": "rax", "src": "rax"}, {"rax": M64}, {}, "popcnt rax, rax of -1: 64",
+         regs={"rax": 64}, flags={"zf": 0}),
+    fact({"op": "Bits", "bits": "Lzcnt", "dst": "rax", "src": "rcx"}, {"rcx": 0}, {}, "lzcnt 0: 64 and CF",
+         regs={"rax": 64}, flags={"cf": 1, "zf": 0}, undefined=["pf", "af", "sf", "of"]),
+    fact({"op": "Bits", "bits": "Lzcnt", "dst": "rax", "src": "rcx"}, {"rcx": 0x8000000000000000}, {},
+         "lzcnt of bit 63: 0 and ZF", regs={"rax": 0}, flags={"cf": 0, "zf": 1}),
+    fact({"op": "Bits", "bits": "Tzcnt", "dst": "rax", "src": "rcx"}, {"rcx": 0}, {}, "tzcnt 0: 64 and CF",
+         regs={"rax": 64}, flags={"cf": 1, "zf": 0}, undefined=["pf", "af", "sf", "of"]),
+    fact({"op": "Bits", "bits": "Tzcnt", "dst": "rcx", "src": "rcx"}, {"rcx": 0x28}, {}, "tzcnt rcx, rcx of 0x28: 3",
+         regs={"rcx": 3}, flags={"cf": 0, "zf": 0}),
 ]
 
 
@@ -403,9 +462,115 @@ def family_cases(g):
     return fams
 
 
+
+
+def new_family_cases(g):
+    """The families added in wave 3: mov movabs cqo zeroextend signextend rorx bits, and divfit/idivfit
+    (divisions inside the A64 lowering's contract)."""
+    fams = {}
+
+    def add(fam, insn, state=None):
+        regs, flags = state or g.state()
+        fams.setdefault(fam, []).append((insn, regs, flags))
+
+    def move_reg():
+        # rsp in about one case in ten: the lowering has its own path for sp (readable, writable and
+        # written through x16, and mov to and from sp), which the older families never reach.
+        return "rsp" if g.rng.randrange(10) == 0 else g.reg()
+
+    for _ in range(110):
+        add("mov", {"op": "Mov", "dst": move_reg(), "src": {"reg": move_reg()}})
+    for _ in range(10):
+        r = move_reg()
+        add("mov", {"op": "Mov", "dst": r, "src": {"reg": r}})
+    for imm in EDGE_IMMS:
+        add("mov", {"op": "Mov", "dst": move_reg(), "src": {"imm": imm}})
+    for _ in range(60):
+        add("mov", {"op": "Mov", "dst": move_reg(), "src": {"imm": g.imm()}})
+    for d in ("rsp",):  # sp from and to every path
+        add("mov", {"op": "Mov", "dst": d, "src": {"reg": "rax"}})
+        add("mov", {"op": "Mov", "dst": "rax", "src": {"reg": d}})
+        add("mov", {"op": "Mov", "dst": d, "src": {"imm": -16}})
+    shapes = [0, 1, 0xFFFF, 0x10000, 0xFFFF0000, 0xFFFF00000000, 0xFFFF000000000000, 0x0000FFFF0000FFFF,
+              0x00FF00FF00FF00FF, 0x5555555555555555, 0x123456789ABCDEF0, 0xFEDCBA9876543210, 0xFFFFFFFF0000FFFF,
+              0xFFFF1234FFFFFFFF, 0x8000000000000000, 0x00000001FFFFFFFF, 0xFFFFFFFE00000000, 0x7FFFFFFFFFFFFFFF,
+              0xFFFFFFFFFFFFFFFF, 0xFFFFFFFF80000000, 0x0000000080000000, 0x8000000000000001, 0x0001000100010001]
+    for v in EDGES + shapes:
+        add("movabs", {"op": "MovAbs", "dst": move_reg(), "value": v})
+    for _ in range(100):
+        add("movabs", {"op": "MovAbs", "dst": move_reg(), "value": g.value()})
+    for v in EDGES:
+        regs, flags = g.state()
+        regs["rax"] = v
+        add("cqo", {"op": "Cqo"}, (regs, flags))
+    for _ in range(60):
+        add("cqo", {"op": "Cqo"})
+    for op, fam in (("ZeroExtend", "zeroextend"), ("SignExtend", "signextend")):
+        for w in (8, 16, 32, 64):
+            for _ in range(36):
+                add(fam, {"op": op, "dst": move_reg(), "width": w})
+            for v in (0x7F, 0x80, 0xFF, 0x7FFF, 0x8000, 0x7FFFFFFF, 0x80000000, M64):
+                regs, flags = g.state()
+                r = g.reg()
+                regs[r] = (g.rng.getrandbits(64) & ~((1 << w) - 1) | v) & M64 if w < 64 else v
+                add(fam, {"op": op, "dst": r, "width": w}, (regs, flags))
+    counts = [0, 1, 2, 31, 32, 33, 63, 64, 65, 127, 128, 255]
+    for c in counts:
+        add("rorx", {"op": "Rorx", "dst": move_reg(), "imm": c})
+    for _ in range(100):
+        add("rorx", {"op": "Rorx", "dst": move_reg(), "imm": g.rng.randrange(256)})
+    for name in ("Popcnt", "Lzcnt", "Tzcnt"):
+        for _ in range(60):
+            add("bits", {"op": "Bits", "bits": name, "dst": move_reg(), "src": move_reg()})
+        for v in (0, 1, 2, 0x8000000000000000, M64, 0x10, 0xF0, 0x100000000, 0x5555555555555555):
+            regs, flags = g.state()
+            s = g.reg()
+            regs[s] = v
+            add("bits", {"op": "Bits", "bits": name, "dst": g.reg(), "src": s}, (regs, flags))
+        for _ in range(6):
+            r = g.reg()
+            add("bits", {"op": "Bits", "bits": name, "dst": r, "src": r})
+    # Divisions inside the lowering's contract (encode.rt: rdx holds only the extension of rax, the
+    # divisor is not 0 and idiv is not MIN / -1). Most div/idiv vectors are outside it.
+    for op, fam in (("Div", "divfit"), ("Idiv", "idivfit")):
+        divisors = [1, 2, 3, 7, 10, 0x7FFFFFFFFFFFFFFF, 0x8000000000000000, M64, (-2) & M64, (-7) & M64,
+                    0x100000000, 0xFFFFFFFF]
+        for k in range(150):
+            regs, flags = g.state()
+            src = g.rng.choice([r for r in OPERANDS if r != "rdx"])
+            if k < 3 * len(divisors):
+                regs[src] = divisors[k % len(divisors)]
+            if k % 7 == 0:
+                regs["rax"] = g.rng.choice([0, 1, M64, 0x8000000000000000, 0x7FFFFFFFFFFFFFFF])
+            if src == "rax":
+                pass
+            elif regs[src] == 0:
+                regs[src] = 1 + g.rng.randrange(1000)
+            if op == "Div":
+                regs["rdx"] = 0
+                if regs[src] == 0:  # src is rax and rax is 0
+                    regs["rax"] = regs[src] = 5
+            else:
+                if src == "rax" and regs["rax"] == 0:
+                    regs["rax"] = 5
+                regs["rdx"] = M64 if regs["rax"] >> 63 else 0
+                if regs["rax"] == 0x8000000000000000 and regs[src] == M64:
+                    regs[src] = (-3) & M64
+            add(fam, {"op": op, "src": src}, (regs, flags))
+    return fams
+
+
 def generate(args):
     g = Gen(args.seed)
     fams = family_cases(g)
+    fams.update(new_family_cases(Gen(args.seed + 3)))
+    if args.only:
+        wanted = args.only.split(",")
+        unknown = [f for f in wanted if f not in fams]
+        if unknown:
+            print("no family %s; the families are %s" % (", ".join(unknown), " ".join(fams)))
+            return 1
+        fams = {f: c for f, c in fams.items() if f in wanted}
     os.makedirs(VECTORS, exist_ok=True)
     total, total_seconds, disagreements = 0, 0.0, 0
     for fam, cases in fams.items():
@@ -446,6 +611,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--batch", type=int, default=200)
     ap.add_argument("--keep-going", action="store_true")
+    ap.add_argument("--only", help="with all: only these families, comma-separated (the others' files stay)")
     args = ap.parse_args()
     failures, lines = check_facts(args.work)
     os.makedirs(VECTORS, exist_ok=True)

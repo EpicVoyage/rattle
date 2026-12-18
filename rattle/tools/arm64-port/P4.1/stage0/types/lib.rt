@@ -1,0 +1,196 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A stand-in for //compiler/types with the names and signatures that foreign/src/c.rt uses, for the
+//! front-end check through stage0. Nothing runs it.
+
+#![targets("x86_64-linux")]
+
+use base::{ItemId, Name};
+use limits::EffortConfig;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Ty {
+    index: u32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Scalar {
+    Unit,
+    Bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Access {
+    Shared,
+    Unique,
+    Raw,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Head {
+    Parameter(u32),
+    Scalar(Scalar),
+    Never,
+    Reference(Access),
+    Pointer { is_mutable: bool },
+    Array,
+    MaybeUninit,
+    Named(ItemId),
+    Error,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum LangItem {
+    NonNull,
+    ExternFn,
+    Option,
+    RefSlice,
+    MutSlice,
+    UnsafeCell,
+    PhantomData,
+}
+
+pub struct Table {
+    heads: [Head; 4],
+    children: [Ty; 4],
+}
+
+impl Table {
+    pub fn has(&self, ty: Ty) -> bool {
+        ty.index < 4
+    }
+
+    pub fn head_at(&self, ty: Ty) -> Head {
+        self.heads[(ty.index % 4) as usize]
+    }
+
+    pub fn children_at(&self, ty: Ty) -> &[Ty] {
+        let _ = ty;
+        &self.children
+    }
+}
+
+pub struct FullName {
+    name: Name,
+}
+
+impl FullName {
+    pub fn as_str(&self) -> &str {
+        self.name.as_str()
+    }
+}
+
+pub struct Field {
+    ty: Ty,
+}
+
+impl Field {
+    pub fn ty(&self) -> Ty {
+        self.ty
+    }
+}
+
+pub struct Variant {
+    fields: [Field; 1],
+}
+
+impl Variant {
+    pub fn fields(&self) -> &[Field] {
+        &self.fields
+    }
+
+    pub fn has_hidden_fields(&self) -> bool {
+        false
+    }
+}
+
+pub struct Definition {
+    variants: [Variant; 1],
+}
+
+impl Definition {
+    pub fn variants(&self) -> &[Variant] {
+        &self.variants
+    }
+
+    pub fn has_repr(&self) -> bool {
+        true
+    }
+
+    pub fn is_transparent(&self) -> bool {
+        false
+    }
+
+    pub fn align(&self) -> u32 {
+        1
+    }
+}
+
+pub enum Implementation {
+    Written,
+    C(Name),
+    Rust(Name),
+    Pointed,
+}
+
+pub struct Signature {
+    implementation: Implementation,
+}
+
+impl Signature {
+    pub fn implementation(&self) -> &Implementation {
+        &self.implementation
+    }
+}
+
+pub enum ItemKind {
+    Type(Definition),
+    Function(Signature),
+    Alias(Ty),
+}
+
+pub struct Item {
+    id: ItemId,
+    path: FullName,
+    lang: Option<LangItem>,
+    kind: ItemKind,
+    table: Table,
+}
+
+impl Item {
+    pub fn id(&self) -> ItemId {
+        self.id
+    }
+
+    pub fn path(&self) -> &FullName {
+        &self.path
+    }
+
+    pub fn lang(&self) -> Option<LangItem> {
+        self.lang
+    }
+
+    pub fn kind(&self) -> &ItemKind {
+        &self.kind
+    }
+
+    pub fn table(&self) -> &Table {
+        &self.table
+    }
+}
+
+pub struct Items {
+    item: Item,
+    limits: EffortConfig,
+}
+
+impl Items {
+    pub fn find(&self, id: ItemId) -> Option<&Item> {
+        if self.item.id == id { Some(&self.item) } else { None }
+    }
+
+    pub fn limits(&self) -> &EffortConfig {
+        &self.limits
+    }
+}

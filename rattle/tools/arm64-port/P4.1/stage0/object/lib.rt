@@ -1,0 +1,128 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A stand-in for //compiler/backend/object with the names and signatures that the assembler and the
+//! adapters use, for the front-end check through stage0. Nothing runs it. Copied from
+//! compiler/backend/arm64/assembler/tests/stage0/object, with Symbol as the enum it is, and what P4.1
+//! added.
+
+#![targets("x86_64-linux")]
+
+use base::{ItemId, Name};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Field {
+    Near,
+    Branch26,
+    Cond19,
+    AdrpAdd,
+    AdrpLdr,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Runtime {
+    Overflow,
+    Copy,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Symbol {
+    Function(ItemId),
+    Static(ItemId),
+    Recipe(ItemId),
+    Runtime(Runtime),
+}
+
+pub fn foreign_id(name: &str) -> ItemId {
+    ItemId::from_bits(name.len() as u64)
+}
+
+#[derive(Clone, Copy)]
+pub struct Declaration {
+    symbol: Symbol,
+    name: Name,
+}
+
+impl Declaration {
+    pub fn new(symbol: Symbol, name: Name, interface: Vec<u8>) -> Declaration {
+        let _ = interface;
+        Declaration { symbol, name }
+    }
+
+    pub fn foreign(name: &str) -> Declaration {
+        Declaration { symbol: Symbol::Function(foreign_id(name)), name: Name::new(name) }
+    }
+
+    pub fn symbol(&self) -> Symbol {
+        self.symbol
+    }
+}
+
+#[derive(Drop)]
+pub enum Contents {
+    Code(Code),
+}
+
+#[derive(Drop)]
+pub struct Definition {
+    declaration: Declaration,
+    contents: Contents,
+}
+
+impl Definition {
+    pub fn new(declaration: Declaration, contents: Contents) -> Definition {
+        Definition { declaration, contents }
+    }
+}
+
+pub struct Relocation<Target> {
+    offset: u32,
+    field: Field,
+    target: Target,
+}
+
+impl<Target: Copy> Clone for Relocation<Target> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<Target: Copy> Copy for Relocation<Target> {}
+
+impl<Target: Copy> Relocation<Target> {
+    pub fn new(offset: u32, field: Field, target: Target) -> Self {
+        Relocation { offset, field, target }
+    }
+
+    pub fn offset(&self) -> u32 {
+        self.offset
+    }
+
+    pub fn field(&self) -> Field {
+        self.field
+    }
+
+    pub fn target(&self) -> Target {
+        self.target
+    }
+}
+
+#[derive(Drop)]
+pub struct Code {
+    bytes: Vec<u8>,
+    relocations: Vec<Relocation<Symbol>>,
+}
+
+impl Code {
+    pub fn new(bytes: Vec<u8>, relocations: Vec<Relocation<Symbol>>) -> Code {
+        Code { bytes, relocations }
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    pub fn relocations(&self) -> &[Relocation<Symbol>] {
+        &self.relocations
+    }
+}

@@ -1,15 +1,241 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
--- The operations that need a float instruction. A64 has none of them yet (P2.1), so a function that
--- needs one is a stub.
+-- The operations that need a float instruction. The operands go in `d0` and `d1` (`s0` and `s1` for
+-- an `f32`), through `x6`, and the result comes back in `x6`: a float's bits (an `f32`'s
+-- zero-extended), an integer's (only its own bits are right), or a `bool` as 0 or 1. `min` and
+-- `max` also use `d2`, and the 8- and 16-bit saturating casts `x9`. All of these are in the working
+-- set of INTERFACES.md section 2, and nothing lives in them across a statement.
+--
+-- The code keeps the FPCR as start.c finds it: round to nearest even, no flush to zero, and no
+-- default NaN. Where a result is a NaN, Rattle lets it have any NaN's bits, so A64's NaN rules
+-- (the first NaN operand, quieted, or the default NaN 0x7ff8...) need not match x86's.
+--
+-- Comparisons follow x86's `ucomisd` as `Compare` does: a NaN is unordered, which makes `ne` true
+-- and every other comparison false. After `fcmp` an unordered pair sets NZCV = 0011 (`Vs`), so
+-- `Eq`, `Ne`, `Gt` and `Ge` already say the right thing, but `Lt` and `Le` would be true; `lt`
+-- takes `Mi` and `le` takes `Ls` instead, which are false when unordered.
 
-from RattleDenotation.Context use Context
-from RattleLanguage.Syntax use Rvalue
-from RattleMiniA64.Code use Code
+from Prim.Native.Nat use ◌-◌, ◌^◌
+from RattleDenotation.Context use Context, concrete
+from RattleIeee.Arithmetic use Rounding, ties_even, toward_negative, toward_positive, toward_zero
+from RattleIeee.Float use Format, binary32, binary64
+from RattleLanguage.Options use bind, only_if, ◌>>=◌
+from RattleLanguage.Syntax use
+    BinaryOp, IntTy, Operand, Rvalue, Ty, UnaryOp, abs, add, binary, cast, div, eq, ge, gt, le, lt,
+    max, maximum, min, minimum, mul, ne, neg, rounding_cast, saturating_cast, sqrt, strict, sub,
+    to_whole, truncating_cast, unary
+from RattleLanguage.Types use Concrete, scalar
+from RattleLanguage.Value use is_signed, width
+from RattleMiniA64.A64.Instructions use
+    Bitfield, CondSelect, Condition, Csel, Eq, FRegister, Fabs, Fadd, Fcvt, Fcvtzs, Fcvtzu, Fdiv,
+    FloatArith, FloatCompare, FloatOne, FloatOp, FloatSelect, FloatToInt, FloatUnary, Fmax, Fmin,
+    FmovFromGeneral, FmovToGeneral, Fmul, Fneg, Fp32, Fp64, FpSize, Frintm, Frintn, Frintp, Frintz,
+    Fsqrt, Fsub, Ge, Gt, Instruction, IntToFloat, Lo, Ls, Lt, Mi, MovWide, Movn, Movz, Ne, Sbfm,
+    Scvtf, Size, Size32, Size64, Ubfm, Ucvtf, V0, V1, V2, Vs, X6, X9, cmp, cset
+from RattleMiniA64.Code use Code, assemble, emit, ◌++◌
 from RattleMiniA64.Frames use Home, Plan
-from std.Option use Option, none
+from RattleMiniA64.Statements.Calls use as_word, keep_result, put
+from native.Bool use leb, ltb
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌++◌ as append, ◌∷◌
+from std.Option use Option, none, some
+
+-- ---- Types
+
+abbrev pub precision_for : Format → FpSize
+precision_for binary32 = Fp32
+precision_for binary64 = Fp64
+
+abbrev pub precision_of : Concrete → Option FpSize
+precision_of (scalar (Ty.float format)) = some (precision_for format)
+precision_of (scalar (Ty.maybe_nan format)) = some (precision_for format)
+precision_of _ = none
+
+-- An integer that fits a word.
+abbrev pub integer_of : Concrete → Option IntTy
+integer_of (scalar (Ty.int ty)) = only_if (leb (width ty) 64) ty
+integer_of _ = none
+
+-- The size of the general register that holds a float's bits.
+abbrev pub bits_size : FpSize → Size
+bits_size Fp32 = Size32
+bits_size _ = Size64
+
+-- `fmov` of the bits in `x6` into a float register.
+abbrev pub from_x6 : FpSize → FRegister → Instruction
+from_x6 p v = IntToFloat FmovFromGeneral p (bits_size p) v X6
+
+-- `fmov` of `d0`'s (or `s0`'s) bits into `x6`.
+abbrev pub into_x6 : FpSize → Instruction
+into_x6 p = FloatToInt FmovToGeneral (bits_size p) p X6 V0
+
+-- ---- Operators
+
+abbrev pub arithmetic : FloatOp → FpSize → List Instruction
+arithmetic op p = [ FloatArith op p V0 V0 V1, into_x6 p ]
+
+abbrev pub compared : Condition → FpSize → List Instruction
+compared condition p = [ FloatCompare p V0 V1, cset Size64 X6 condition ]
+
+-- The second operand if the first is a NaN or the condition holds after `fcmp d0, d1`, else the
+-- first, with its bits. The condition is false when unordered, so a NaN second gives the first.
+abbrev pub picked : Condition → FpSize → List Instruction
+picked condition p = [
+    FloatCompare p V0 V1, FloatSelect p V2 V1 V0 condition,
+    FloatCompare p V0 V0, FloatSelect p V0 V1 V2 Vs, into_x6 p ]
+
+-- `min` and `max` give the second if the first is a NaN or the second is past it, so a tie gives
+-- the first and a NaN gives way to a number: `Gt` and `Mi` are ordered. `minimum` and `maximum`
+-- are `fmin` and `fmax`: a NaN wins, and -0 is below +0.
+abbrev pub float_binary : BinaryOp → FpSize → Option (List Instruction)
+float_binary (add _) p = some (arithmetic Fadd p)
+float_binary (sub _) p = some (arithmetic Fsub p)
+float_binary (mul _) p = some (arithmetic Fmul p)
+float_binary (div _) p = some (arithmetic Fdiv p)
+float_binary (min _) p = some (picked Gt p)
+float_binary (max _) p = some (picked Mi p)
+float_binary (minimum _) p = some (arithmetic Fmin p)
+float_binary (maximum _) p = some (arithmetic Fmax p)
+float_binary eq p = some (compared Eq p)
+float_binary ne p = some (compared Ne p)
+float_binary gt p = some (compared Gt p)
+float_binary ge p = some (compared Ge p)
+float_binary lt p = some (compared Mi p)
+float_binary le p = some (compared Ls p)
+float_binary _ _ = none
+
+abbrev pub one : FloatUnary → FpSize → List Instruction
+one op p = [ FloatOne op p V0 V0, into_x6 p ]
+
+abbrev pub whole_op : Rounding → Option FloatUnary
+whole_op toward_zero = some Frintz
+whole_op toward_negative = some Frintm
+whole_op toward_positive = some Frintp
+whole_op ties_even = some Frintn
+whole_op _ = none
+
+-- `fneg` and `fabs` change only the sign bit, even of a NaN, as `neg` and `with_sign` do.
+abbrev pub float_unary : UnaryOp → FpSize → Option (List Instruction)
+float_unary neg p = some (one Fneg p)
+float_unary (abs strict) p = some (one Fabs p)
+float_unary (sqrt _) p = some (one Fsqrt p)
+float_unary (to_whole _ way) p = bind (whole_op way) λ op. some (one op p)
+float_unary UnaryOp.is_nan p = some [ FloatCompare p V0 V0, cset Size64 X6 Vs ]
+float_unary _ _ = none
+
+-- ---- Conversions
+
+-- From `d0` (or `s0`) to the other precision, or the same bits.
+abbrev pub resized : (from to : FpSize) → List Instruction
+resized Fp32 Fp64 = [ Fcvt Fp64 Fp32 V0 V0, into_x6 Fp64 ]
+resized Fp64 Fp32 = [ Fcvt Fp32 Fp64 V0 V0, into_x6 Fp32 ]
+resized p _ = [ into_x6 p ]
+
+-- Extends an integer in `x6` to the whole register, as its sign says, since only its own bits are
+-- right. `scvtf` and `ucvtf` round to nearest even, as `of_int` does.
+abbrev pub from_integer : IntTy → FpSize → List Instruction
+from_integer ty p = elim (is_signed ty) [
+  | true ↦ append
+      (elim (ltb (width ty) 64) [ true ↦ [ Bitfield Sbfm Size64 X6 X6 0 (width ty - 1) ] | false ↦ [] ])
+      [ IntToFloat Scvtf p Size64 V0 X6, into_x6 p ]
+  | false ↦ append
+      (elim (ltb (width ty) 64) [ true ↦ [ Bitfield Ubfm Size64 X6 X6 0 (width ty - 1) ] | false ↦ [] ])
+      [ IntToFloat Ucvtf p Size64 V0 X6, into_x6 p ]
+]
+
+-- `fcvtzs` and `fcvtzu` round toward zero, stop at the ends of their register's range, and give 0
+-- for a NaN. That is the saturating cast of a 32- or 64-bit integer, and also each cast that has to
+-- fit, of any integer.
+abbrev pub register_size : IntTy → Size
+register_size ty = elim (leb (width ty) 32) [ true ↦ Size32 | false ↦ Size64 ]
+
+abbrev pub to_register : IntTy → FpSize → Instruction
+to_register ty p = elim (is_signed ty) [
+  | true ↦ FloatToInt Fcvtzs (register_size ty) p X6 V0
+  | false ↦ FloatToInt Fcvtzu (register_size ty) p X6 V0
+]
+
+-- An 8- or 16-bit integer stops at its own ends after the 32-bit conversion.
+abbrev pub clamped : IntTy → List Instruction
+clamped ty = elim (ltb (width ty) 32) [
+  | false ↦ []
+  | true ↦ elim (is_signed ty) [
+    | true ↦ [
+        MovWide Movz Size32 X9 (2 ^ (width ty - 1) - 1) 0, cmp Size32 X6 X9,
+        CondSelect Csel Size32 X6 X6 X9 Lt,
+        MovWide Movn Size32 X9 (2 ^ (width ty - 1) - 1) 0, cmp Size32 X6 X9,
+        CondSelect Csel Size32 X6 X6 X9 Gt ]
+    | false ↦ [
+        MovWide Movz Size32 X9 (2 ^ width ty - 1) 0, cmp Size32 X6 X9,
+        CondSelect Csel Size32 X6 X6 X9 Lo ]
+  ]
+]
+
+abbrev pub to_integer : (saturates : Bool) → IntTy → FpSize → List Instruction
+to_integer true ty p = to_register ty p ∷ clamped ty
+to_integer false ty p = [ to_register ty p ]
+
+abbrev pub first_of : Option Code → Option Code → Option Code
+first_of (some code) _ = some code
+first_of none other = other
 
 mod _ (context : Context) (plan : Plan) where
+  unfoldable pub in_register : FRegister → FpSize → Operand → Option Code
+  in_register v p a = bind (as_word context plan a) λ it. some (put X6 it ++ emit (from_x6 p v))
+
+  unfoldable pub float_to_float : (from to : Concrete) → Operand → Option Code
+  float_to_float from to a = do
+    p ← precision_of from
+    q ← precision_of to
+    first ← in_register V0 p a
+    some (first ++ assemble (resized p q))
+
+  unfoldable pub int_to_float : (from to : Concrete) → Operand → Option Code
+  int_to_float from to a = do
+    ty ← integer_of from
+    q ← precision_of to
+    it ← as_word context plan a
+    some (put X6 it ++ assemble (from_integer ty q))
+
+  unfoldable pub float_to_int : (saturates : Bool) (from to : Concrete) → Operand → Option Code
+  float_to_int saturates from to a = do
+    p ← precision_of from
+    ty ← integer_of to
+    first ← in_register V0 p a
+    some (first ++ assemble (to_integer saturates ty p))
+
+  -- A plain cast never changes the number, so whatever it converts fits; a rounding cast gives a
+  -- float.
+  unfoldable pub converted : Rvalue → Option Code
+  converted (cast from to a) = do
+    f ← concrete context from
+    t ← concrete context to
+    first_of (float_to_float f t a) (first_of (int_to_float f t a) (float_to_int false f t a))
+  converted (rounding_cast _ from to a) = do
+    f ← concrete context from
+    t ← concrete context to
+    first_of (float_to_float f t a) (int_to_float f t a)
+  converted (truncating_cast from to a) = do
+    f ← concrete context from
+    t ← concrete context to
+    float_to_int false f t a
+  converted (saturating_cast from to a) = do
+    f ← concrete context from
+    t ← concrete context to
+    float_to_int true f t a
+  converted _ = none
+
   unfoldable pub float_code : Rvalue → (result : Home) → Option Code
-  float_code _ _ = none
+  float_code (binary op ty a b) result = do
+    p ← concrete context ty >>= precision_of
+    code ← float_binary op p
+    first ← in_register V0 p a
+    second ← in_register V1 p b
+    some (first ++ second ++ assemble code ++ keep_result result)
+  float_code (unary op ty a) result = do
+    p ← concrete context ty >>= precision_of
+    code ← float_unary op p
+    first ← in_register V0 p a
+    some (first ++ assemble code ++ keep_result result)
+  float_code rvalue result = bind (converted rvalue) λ code. some (code ++ keep_result result)

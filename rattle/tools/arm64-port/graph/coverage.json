@@ -1,0 +1,6419 @@
+{
+ "summary": {
+  "module/doing/exact/owned": 13,
+  "function/doing/module/owned": 93,
+  "function/doing/exact/owned": 26,
+  "module/todo/exact/inferred": 6,
+  "function/todo/exact/inferred": 5,
+  "function/todo/module/inferred": 12,
+  "module/todo/exact/owned": 2,
+  "function/todo/exact/owned": 4,
+  "function/todo/module/owned": 7,
+  "module/covered/crate/unowned": 15,
+  "function/covered/crate/unowned": 28,
+  "module/covered/crate/inferred": 73,
+  "function/covered/crate/inferred": 169,
+  "function/covered/exact/inferred": 54,
+  "module/covered/exact/inferred": 23,
+  "function/covered/module/inferred": 104,
+  "module/doing/crate/inferred": 1,
+  "function/doing/crate/inferred": 1,
+  "module/todo/crate/unowned": 7,
+  "function/todo/crate/unowned": 4,
+  "module/deferred/crate/unowned": 484,
+  "function/deferred/crate/unowned": 1408,
+  "module/done/exact/owned": 8,
+  "module/todo/crate/inferred": 7,
+  "function/todo/crate/inferred": 6,
+  "module/doing/crate/owned": 1,
+  "function/doing/crate/owned": 3,
+  "module/doing/exact/inferred": 1,
+  "module/todo/untested/inferred": 1,
+  "module/deferred/untested/unowned": 23,
+  "module/covered/untested/unowned": 43,
+  "module/deferred/exact/unowned": 1,
+  "module/done/untested/owned": 6,
+  "module/todo/untested/unowned": 1,
+  "module/doing/untested/unowned": 1
+ },
+ "uncovered_unowned": [
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/target.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "being edited now (git status)",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/codegen/baseline",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.6"
+   ],
+   "evidence": [
+    {
+     "kind": "a64_aware",
+     "at": "compiler/backend/codegen/baseline/src/target.rt:15",
+     "text": "pub fn is_a64() -> bool {"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/target.rt:10",
+     "text": "use assembler::Assembler"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/target.rt::is_a64",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/target.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/codegen/baseline",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.6"
+   ],
+   "evidence": [
+    {
+     "kind": "a64_aware",
+     "at": "compiler/backend/codegen/baseline/src/target.rt:15",
+     "text": "pub fn is_a64() -> bool {"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/target.rt:16",
+     "text": "Instruction::WRITES_A64"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/common/graph/src/lib.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_direct"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/graph/src/lib.rt:11",
+     "text": "use machine::Width"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/common/words/src/lib.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M4",
+   "severity": "direct",
+   "strong": [
+    "x86_direct"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:13",
+     "text": "use machine::Size"
+    },
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:13",
+     "text": "use machine::Width"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/common/words/src/lib.rt::Int::size",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M4",
+   "severity": "direct",
+   "strong": [
+    "x86_direct"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:54",
+     "text": "Width::W8"
+    },
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:54",
+     "text": "Width::W16"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/common/words/src/lib.rt::Int::is_narrow",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M4",
+   "severity": "direct",
+   "strong": [
+    "x86_direct"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:62",
+     "text": "Width::W8"
+    },
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:62",
+     "text": "Width::W16"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/common/words/src/lib.rt::Int::last_bit",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M4",
+   "severity": "direct",
+   "strong": [
+    "x86_direct"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:69",
+     "text": "Width::W8"
+    },
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:70",
+     "text": "Width::W16"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/common/words/src/lib.rt::Int::all_ones",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M4",
+   "severity": "direct",
+   "strong": [
+    "x86_direct"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:86",
+     "text": "Width::W8"
+    },
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:87",
+     "text": "Width::W16"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/link/src/relink/image.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/link",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.5",
+    "pkg:P3.7"
+   ],
+   "evidence": [
+    {
+     "kind": "page4k?",
+     "at": "compiler/backend/link/src/relink/image.rt:21",
+     "text": "const LOAD_ALIGNMENT: u64 = 4096;"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/link/src/relink/image.rt:51",
+     "text": "build_id: u64,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/link/src/relink/image.rt::Image::empty",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/link",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.5",
+    "pkg:P3.7"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/link/src/relink/image.rt:120",
+     "text": "fn empty(layout: &Layout<'_>, build_id: u64) -> Self {"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/link/src/relink/image.rt:133",
+     "text": "build_id,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/link/src/relink/image.rt::Image::take_patches",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/link",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.5",
+    "pkg:P3.7"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/link/src/relink/image.rt:403",
+     "text": "self.build_id = hash_all(self.build_id, patches.as_slice());"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/link/src/relink/image.rt:406",
+     "text": "bytes: self.build_id.to_le_bytes().to_vec(),"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/calls.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/calls.rt:30",
+     "text": "(\"statx\", 332, 13),"
+    },
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/calls.rt:50",
+     "text": "(\"getdents64\", 217, 5),"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/launch.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/launch.rt:13",
+     "text": "use crate::linux::{self, SYS_GETRLIMIT, SYS_RT_SIGPROCMASK, SYS_SYSINFO};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/launch.rt:17",
+     "text": "use assembler::Register::{R8, R9, R10, R12, R13, R14, Rax, Rbp, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp};"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/pages.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/pages.rt:10",
+     "text": "use crate::linux::{self, SYS_MADVISE, SYS_MMAP, SYS_MREMAP, SYS_MUNMAP};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:13",
+     "text": "use assembler::Register::{R8, R9, R10, Rax, Rdi, Rdx, Rsi, Rsp};"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/pages.rt::map",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:57",
+     "text": "asm.emit(Mov(Rsi, Reg(Rdi)));"
+    },
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/pages.rt:60",
+     "text": "linux::jump_if_failed(&mut asm, to_failed);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/pages.rt::unmap",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:109",
+     "text": "asm.emit(Alu(AluOp::Cmp, Rsi, Imm(0)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:111",
+     "text": "asm.emit(Alu(AluOp::Cmp, Rsi, Imm(FEWEST_DISCARDED_BYTES)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/pages.rt::remap",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:135",
+     "text": "asm.emit(Alu(AluOp::Cmp, Rsi, Imm(0)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:137",
+     "text": "asm.emit(Alu(AluOp::Cmp, Rsi, Reg(Rdx)));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/report.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/report.rt:10",
+     "text": "use crate::linux::{self, SYS_PWRITEV2};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/report.rt:12",
+     "text": "use assembler::Register::{R8, R9, R10, Rdi, Rdx, Rsi, Rsp};"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/report.rt::code",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/report.rt:27",
+     "text": "asm.emit(Store(Width::Bits64, at(Rsp, -16), Rdi));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/report.rt:28",
+     "text": "asm.emit(Store(Width::Bits64, at(Rsp, -8), Rsi));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/slots.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/slots.rt:13",
+     "text": "use crate::linux::{self, SYS_MUNMAP};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/slots.rt:17",
+     "text": "use assembler::Register::{R8, R9, R10, Rax, Rbx, Rcx, Rdi, Rsi};"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/vdso.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/vdso.rt:21",
+     "text": "use assembler::Register::{R8, R9, R10, R11, R12, R13, Rax, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp};"
+    },
+    {
+     "kind": "page4k?",
+     "at": "compiler/backend/runtime/src/vdso.rt:27",
+     "text": "const LAST_RECORD: i32 = 4096 - 64;"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/cli/src/messages.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": null,
+   "tests": [],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.1",
+    "pkg:P3.9",
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/cli/src/messages.rt:147",
+     "text": "Error::Malformed => format!(\"{path} isn't a valid ELF executable for x86-64\"),"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/interpreter/src/machine/atomics.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/interpreter/src/machine/atomics.rt:189",
+     "text": "futex: Some(pointer.address),"
+    },
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/interpreter/src/machine/atomics.rt:201",
+     "text": "here.retain(|sleeper| sleeper.futex == Some(address));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/interpreter/src/machine/clock.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/interpreter/src/machine/clock.rt:93",
+     "text": "futex: None,"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/interpreter/src/machine/memory.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "page4k"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "page4k",
+     "at": "compiler/interpreter/src/machine/memory.rt:18",
+     "text": "pub(crate) const PAGE_SIZE: u64 = 4096;"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/interpreter/src/machine/platform.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/interpreter/src/machine/platform.rt:145",
+     "text": "(b\"exit_group\", [status]) => Err(Outcome::Exited((as_natural(status)? % 256) as u8)),"
+    },
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/interpreter/src/machine/platform.rt:146",
+     "text": "(b\"read\" | b\"write\" | b\"clock_gettime\" | b\"nanosleep\" | b\"exit_group\", _) => {"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/interpreter/src/machine/world.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/interpreter/src/machine/world.rt:26",
+     "text": "pub(crate) futex: Option<u64>,"
+    }
+   ]
+  },
+  {
+   "node": "mod:bootstrap/notices.sh",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M0",
+   "severity": "direct",
+   "strong": [
+    "host_linux",
+    "target_name"
+   ],
+   "tested": null,
+   "tests": [],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "bash4?",
+     "at": "bootstrap/notices.sh:9",
+     "text": "shopt -s inherit_errexit"
+    },
+    {
+     "kind": "host_linux",
+     "at": "bootstrap/notices.sh:21",
+     "text": "musl=x86_64-unknown-linux-musl"
+    }
+   ]
+  },
+  {
+   "node": "mod:bootstrap/image/allocator/tests.rs",
+   "level": "module",
+   "status": "doing",
+   "why": "being edited now (git status)",
+   "milestone": "M2",
+   "severity": "direct",
+   "strong": [
+    "page4k"
+   ],
+   "tested": null,
+   "tests": [],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "page4k",
+     "at": "bootstrap/image/allocator/tests.rs:116",
+     "text": "for page in [4096, 16384, 65536, 1 << 18] {"
+    }
+   ]
+  }
+ ],
+ "untested_but_owned": [],
+ "rows": [
+  {
+   "node": "mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P4.1 (doing)",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi",
+    "test:port:P4.1"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:16",
+     "text": "use assembler::Register::{R8, R9, R10, R11, R15, Rax, Rbp, Rcx, Rdi, Rdx, Rsi, Rsp};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:29",
+     "text": "base: Rbp,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::jump_bytes",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi",
+    "test:port:P4.1"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:44",
+     "text": "Instruction::WRITES_A64"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::bound_floats",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:floats"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:53",
+     "text": "Mov(Rax, Imm(FLOAT_REGISTERS as i32))"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::call",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi",
+    "test:port:P4.1"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:66",
+     "text": "adapter.read(R11, Slot::Word(0));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:68",
+     "text": "adapter.emit(CallIndirect(R11));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::entry",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi",
+    "test:port:P4.1"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:77",
+     "text": "adapter.emit(Relative(LoadAddress(R11), jump_bytes()));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Direction::result_addresses",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:fs"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:104",
+     "text": "Direction::ToC => (R11, Rdi),"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:105",
+     "text": "Direction::FromC => (Rdi, R11),"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::open_frame",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:154",
+     "text": "self.emit(Store(Bits64, at(Rsp, -8), Rbp));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:155",
+     "text": "self.emit(Lea(Rbp, at(Rsp, -8)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::save_arguments",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:env",
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:170",
+     "text": "self.emit(Lea(R10, at(Rsp, 8)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:171",
+     "text": "self.save(Slot::Word(0), Rdi);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::pass_arguments",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:env",
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:181",
+     "text": "self.read(Rdi, Slot::Word(0));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:194",
+     "text": "self.point(wanted, Rsp, self.result_offset());"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::copy_if_large",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:202",
+     "text": "self.read(Rsi, piece.ours);"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:203",
+     "text": "self.point(Rdi, Rsp, offset);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::pass",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:221",
+     "text": "self.emit(Mov(R11, Imm(DANGLING)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:223",
+     "text": "self.emit(Cmov(Condition::Equal, carrier, R11));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::finish",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:235",
+     "text": "self.emit(Lea(Rsp, at(Rbp, 8)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:236",
+     "text": "self.emit(Mov(Rbp, Mem(at(Rbp, 0))));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::return_in_memory",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:248",
+     "text": "self.point(Rsi, Rsp, self.result_offset());"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:249",
+     "text": "self.emit(Mov(Rdi, Mem(RESULT_ADDRESS)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::move_wide_result",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi",
+    "test:feature:wide_int"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:256",
+     "text": "self.point(R11, Rsp, self.result_offset());"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:258",
+     "text": "let (register, word) = (WIDE_RESULT[index], at(R11, 8 * index as i32));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::return_in_registers",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:269",
+     "text": "self.emit(Lea(R10, at(Rbp, 16)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::save",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:285",
+     "text": "Precision::Double"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::home",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:297",
+     "text": "Slot::Stack(offset) => self.past(R10, offset, scratch),"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::deliver",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:328",
+     "text": "let word = self.past(Rsp, offset, R11);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::Adapter::copy",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:336",
+     "text": "if let Imm(small) = self.number(size, Rdx) {"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:337",
+     "text": "self.emit(Mov(Rdx, Imm(small)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::assemble",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi",
+    "test:port:P4.1"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:373",
+     "text": "Assembler::new"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::saved_word",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi",
+    "test:port:P4.1"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:384",
+     "text": "at(R10, -32 - 8 * index as i32)"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::saved_float",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:floats"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:388",
+     "text": "at(R10, -32 - 8 * (WORD_REGISTERS as i32 + index as i32))"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::argument_register",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:env"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:394",
+     "text": "Slot::Word(0) => Rdi,"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:395",
+     "text": "Slot::Word(1) => Rsi,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::result_register",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi",
+    "test:port:P4.1"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:406",
+     "text": "Slot::Word(0) => Rax,"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:407",
+     "text": "Slot::Word(_) => Rdx,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/adapters/src/code.rt::xmm",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:floats"
+   ],
+   "owners": [
+    "pkg:P4.1"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:414",
+     "text": "0 => Xmm::Xmm0,"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/adapters/src/code.rt:415",
+     "text": "1 => Xmm::Xmm1,"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/elf.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf",
+    "page4k"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "page4k",
+     "at": "compiler/backend/abi/ffi/hosted/src/elf.rt:10",
+     "text": "pub const PAGE_BYTES: u64 = 4096;"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/elf.rt:12",
+     "text": "pub const ET_REL: u64 = 1;"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/elf.rt::Header::read",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:stdin"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/elf.rt:76",
+     "text": "if !file.starts_with(&MAGIC) || read(file, 18, 2)? != EM_X86_64 {"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/elf.rt::Header::write",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/elf.rt:96",
+     "text": "push(&mut out, 2, &[self.kind, EM_X86_64]);"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/enter.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "the next owner not done is pkg:P4.2 (owners pkg:P4.2)",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "page4k"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/enter.rt:22",
+     "text": "use assembler::Register::{R10, R11, R12, R13, R14, R15, Rax, Rbp, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp};"
+    },
+    {
+     "kind": "page4k",
+     "at": "compiler/backend/abi/ffi/hosted/src/enter.rt:53",
+     "text": "const RECORD_PAGE: i32 = 4096;"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/enter.rt::define_drop_locals",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:tls"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/enter.rt:77",
+     "text": "Assembler::new"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/enter.rt::enter",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/enter.rt:181",
+     "text": "asm.emit(Alu(Sub, Rsp, Imm(RED_ZONE_BYTES)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/enter.rt:183",
+     "text": "store(&mut asm, at(Rsp, 0), R11);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/enter.rt::borrowed_size",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/enter.rt:329",
+     "text": "runtime::load_stack_size(&mut asm, Rsi);"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/enter.rt:331",
+     "text": "asm.emit(Mov(R13, Reg(Rsi)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/enter.rt::adopt_thread",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:stdin",
+    "test:feature:threads"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/enter.rt:341",
+     "text": "asm.refer(LoadAddress(R14), Symbol::Marker(Marker::LocalsStart));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/enter.rt:342",
+     "text": "asm.refer(LoadAddress(R13), Symbol::Marker(Marker::LocalsEnd));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/enter.rt::end_thread",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:stdin",
+    "test:feature:threads"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/enter.rt:375",
+     "text": "asm.emit(Mov(R12, Reg(Rdi)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/enter.rt:376",
+     "text": "asm.emit(Mov(Rsi, Reg(R12)));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/image.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/image.rt:39",
+     "text": "if header.kind != elf::ET_EXEC && header.kind != elf::ET_DYN {"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/image.rt:227",
+     "text": "if segment.kind == elf::PT_LOAD {"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/image.rt::Image::new",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/image.rt:39",
+     "text": "if header.kind != elf::ET_EXEC && header.kind != elf::ET_DYN {"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/image.rt::Image::all_segments",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/image.rt:227",
+     "text": "if segment.kind == elf::PT_LOAD {"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/image.rt:233",
+     "text": "let is_fixed = self.header.kind == elf::ET_EXEC;"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/image.rt::Image::segment_table",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/image.rt:275",
+     "text": "kind: elf::PT_LOAD,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/image.rt::extent",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/image.rt:305",
+     "text": "let first = segments.iter().find(|it| it.kind == elf::PT_LOAD)?;"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/image.rt:310",
+     "text": "if segment.kind == elf::PT_LOAD {"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/image.rt::can_be_unloaded",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/image.rt:321",
+     "text": "if header.kind == elf::ET_EXEC {"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/image.rt:327",
+     "text": "if segment.kind == elf::PT_INTERP {"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/routines.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "the next owner not done is pkg:P4.2 (owners pkg:P4.2)",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/routines.rt:17",
+     "text": "use assembler::Register::{R10, R11, R12, R13, R14, R15, Rax, Rbp, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/routines.rt:34",
+     "text": "(Rbx, 8),"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/routines.rt::stub",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/routines.rt:119",
+     "text": "asm.refer(LoadAddress(R11), Symbol::Marker(Marker::LoadAddress));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/routines.rt:120",
+     "text": "asm.emit(MovAbs(R10, distance));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/routines.rt::replacement",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/abi/ffi/hosted/src/routines.rt:130",
+     "text": "} else if symbol == system_call(\"exit_group\") {"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/routines.rt::jump_to",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/routines.rt:145",
+     "text": "Assembler::new"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/routines.rt::start_library",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/routines.rt:151",
+     "text": "Assembler::new"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/routines.rt::run_main",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/routines.rt:165",
+     "text": "asm.emit(Mov(Rdi, Reg(Rax)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/routines.rt:160",
+     "text": "Assembler::new"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/routines.rt::spawn",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:threads"
+   ],
+   "owners": [
+    "pkg:P4.2"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/routines.rt:180",
+     "text": "asm.emit(Mov(R12, Reg(Rdi)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/routines.rt:181",
+     "text": "asm.emit(Mov(R14, Reg(Rsi)));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/symbols.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/symbols.rt:34",
+     "text": "if section.kind != elf::SHT_PROGBITS && section.kind != elf::SHT_NOBITS {"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/symbols.rt:118",
+     "text": "let index = sections.iter().position(|it| it.kind == elf::SHT_SYMTAB)? as u64;"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/symbols.rt::merge",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/symbols.rt:34",
+     "text": "if section.kind != elf::SHT_PROGBITS && section.kind != elf::SHT_NOBITS {"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/symbols.rt::SymbolTable::read",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:stdin"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/symbols.rt:118",
+     "text": "let index = sections.iter().position(|it| it.kind == elf::SHT_SYMTAB)? as u64;"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/table.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:13",
+     "text": "use assembler::Register::{Rax, Rbx, Rsi};"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:29",
+     "text": "const SHF_WRITE_ALLOC: u64 = 0x3;"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/table.rt::first_code",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:95",
+     "text": "Rbx,"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:97",
+     "text": "base: Rsi,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/table.rt::jump_into_program",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:110",
+     "text": "asm.jump(RelativeOp::LoadAddress(Rax), word.label());"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:113",
+     "text": "Rax,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/table.rt::Writer::import",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:203",
+     "text": "elf::push(&mut self.relocations, 4, &[R_X86_64_GOTPCREL, symbol]);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/table.rt::Writer::constructor",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:239",
+     "text": "flags: SHF_WRITE_ALLOC,"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:241",
+     "text": "..self.section(\".init_array.00000\", SHT_INIT_ARRAY)"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/abi/ffi/hosted/src/table.rt::Writer::finish",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:feature:ffi"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:268",
+     "text": "flags: SHF_ALLOC_EXECINSTR,"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:269",
+     "text": "..self.section(SECTION_NAME, elf::SHT_PROGBITS)"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/intrinsic.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:146",
+     "text": "self.emit(Mov(R8, Reg(Rax)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:149",
+     "text": "self.emit(Mov(Rdx, Reg(Rax)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/intrinsic.rt::Codegen::prepare_try",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/intrinsic.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:146",
+     "text": "self.emit(Mov(R8, Reg(Rax)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:149",
+     "text": "self.emit(Mov(Rdx, Reg(Rax)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/intrinsic.rt::Codegen::fetch_operator",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/intrinsic.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:172",
+     "text": "self.load_scalar(Rcx, value)?;"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:173",
+     "text": "self.emit(Alu(AluOp::And, Rax, Reg(Rcx)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/intrinsic.rt::Codegen::operate",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/intrinsic.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:219",
+     "text": "self.emit(Mov(Rax, Reg(Rdi)))"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:224",
+     "text": "self.emit(Mov(Rax, Reg(Rdi)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/intrinsic.rt::Codegen::default_to_all",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/intrinsic.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:286",
+     "text": "ensures { Adds self.old self.new (When (eqb count 1) (LoadWord Register.Rsi 0xFFFF_FFFF)) }"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:289",
+     "text": "self.load_word(Rsi, u32::MAX as u64);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/intrinsic.rt::Codegen::take_answer",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/intrinsic.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:305",
+     "text": "self.store(home.address, Rax);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/intrinsic.rt::Codegen::update",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/intrinsic.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:333",
+     "text": "self.emit(Mov(Rax, Reg(Rsi)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:334",
+     "text": "self.emit(Locked(op, self.atomic_scalar(ty)?.width(), at(Rdi, 0), operand));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/intrinsic.rt::retry_loop",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/intrinsic.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:360",
+     "text": "let word = at(Rdi, 0);"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:362",
+     "text": "pass.load_scalar(Rdi, pointer)?;"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/intrinsic.rt::less",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/intrinsic.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:405",
+     "text": "Condition::Less"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/intrinsic.rt:407",
+     "text": "Condition::Below"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/prologue.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/prologue.rt:91",
+     "text": "self.emit(Lea(Rax, at_depth(size)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/prologue.rt:92",
+     "text": "self.lower_stack(Rax);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/prologue.rt::Codegen::save_result_address",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/prologue.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/prologue.rt:99",
+     "text": "When (spec.is_by_address (passing_from passing)) (StoreWord result_home Register.R11))"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/prologue.rt:103",
+     "text": "Passing::Address => self.store(RESULT, R11),"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/prologue.rt::Codegen::fetch",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/prologue.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/prologue.rt:199",
+     "text": "Slot::Word(index) => self.emit(Mov(Rax, Reg(word_register(index)))),"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/prologue.rt:200",
+     "text": "Slot::Float(index) => self.emit(FromXmm(Precision::Double, Rax, float_register(index))),"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/prologue.rt::Codegen::allocate",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/prologue.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/prologue.rt:287",
+     "text": "self.load_table(Rcx, term)?;"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/prologue.rt:290",
+     "text": "self.emit(Lea(Rax, at(Rsp, -1)));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/target.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "being edited now (git status)",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/codegen/baseline",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.6"
+   ],
+   "evidence": [
+    {
+     "kind": "a64_aware",
+     "at": "compiler/backend/codegen/baseline/src/target.rt:15",
+     "text": "pub fn is_a64() -> bool {"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/target.rt:10",
+     "text": "use assembler::Assembler"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/target.rt::is_a64",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/target.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/codegen/baseline",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.6"
+   ],
+   "evidence": [
+    {
+     "kind": "a64_aware",
+     "at": "compiler/backend/codegen/baseline/src/target.rt:15",
+     "text": "pub fn is_a64() -> bool {"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/target.rt:16",
+     "text": "Instruction::WRITES_A64"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/thunks.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/thunks.rt:62",
+     "text": "base: Rbp,"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/thunks.rt:67",
+     "text": "base: Rbp,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/thunks.rt::argument_home",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/thunks.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:env"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/thunks.rt:222",
+     "text": "base: Rbp,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/thunks.rt::save_table",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/thunks.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/thunks.rt:304",
+     "text": "StoreWord (spec.frame_word (length (map ty_of function.now.parameters) + 3)) Register.Rax)"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/thunks.rt::term_address",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/thunks.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/thunks.rt:641",
+     "text": "Some(offset) => Ok(at(Rax, offset)),"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/thunks.rt::argument_word",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/thunks.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:env"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/thunks.rt:648",
+     "text": "ensures { result ≡ above Register.Rax (24 + 8 * index) }"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/thunks.rt:650",
+     "text": "at(Rax, (ARGUMENTS as u32 + 8 * index) as i32)"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/call/results.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:28",
+     "text": "use assembler::Xmm::Xmm0;"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:44",
+     "text": "self.emit(Mov(Rax, Reg(Rdx)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/call/results.rt::Codegen::take_result",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/call/results.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:44",
+     "text": "self.emit(Mov(Rax, Reg(Rdx)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:49",
+     "text": "self.emit(FromXmm(Precision::Double, Rax, Xmm0));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/call/results.rt::Codegen::take_if_small",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/call/results.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:85",
+     "text": "self.load_table(R10, term)?;"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:86",
+     "text": "self.emit(Mov(R10, Mem(at(R10, SIZE))));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/call/results.rt::Codegen::store_while_more",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/call/results.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:102",
+     "text": "self.jump_if(R10, Condition::BelowOrEqual, Imm(8 * next as i32), done);"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:102",
+     "text": "Condition::BelowOrEqual"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/call/results.rt::Codegen::receive_words",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/call/results.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:113",
+     "text": "let bytes = self.local_bytes(R11, local)?;"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/call/results.rt::Codegen::receive_word",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/call/results.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:136",
+     "text": "let bytes = self.local_bytes(R11, local)?;"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:137",
+     "text": "self.store(plus(bytes, offset), Rax);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/call/results.rt::Codegen::leave",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/call/results.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:155",
+     "text": "Instruction::close_frame"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/call/results.rt::Codegen::put_result",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/call/results.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:168",
+     "text": "Passing::Word => self.word_of(Rax, value, 0)?,"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/call/results.rt:170",
+     "text": "self.word_of(Rax, value, 0)?;"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:wide_int",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "a64_aware",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:11",
+     "text": "use crate::target::is_a64;"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:23",
+     "text": "base: Rsp,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::long_quotient",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:wide_int"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:32",
+     "text": "self.emit(Alu(AluOp::Xor, R10, Reg(R11)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:33",
+     "text": "self.negate_if(Rax, Rdx, R10);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::saturate_quotient",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:wide_int",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:44",
+     "text": "self.sign_of(R8, Rdx, true);"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:45",
+     "text": "self.emit(Alu(AluOp::Xor, R10, Imm(-1)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::long_remainder",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:wide_int"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:55",
+     "text": "self.emit(Mov(Rax, Reg(Rsi)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:56",
+     "text": "self.emit(Mov(Rdx, Reg(Rdi)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::divide_magnitudes",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:wide_int",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:65",
+     "text": "self.sign_of(R10, Rdx, long.signed);"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:66",
+     "text": "self.sign_of(R11, R9, long.signed);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::by_one_word",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:wide_int",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:75",
+     "text": "self.emit(Mov(Rax, Reg(Rdi)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:76",
+     "text": "self.emit(Mov(Rdx, Imm(0)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::flip_count",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:wide_int",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:90",
+     "text": "self.emit(Mov(Rdx, Imm(63)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:91",
+     "text": "self.emit(Alu(AluOp::Sub, Rdx, Reg(Rcx)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::raise_divisor",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:wide_int",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:99",
+     "text": "self.emit(Bits(BitsOp::Lzcnt, Rcx, R9));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:100",
+     "text": "self.emit(Shift(ShiftOp::Shl, R9));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::halve_dividend",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:wide_int",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:111",
+     "text": "self.emit(Mov(Rax, Reg(Rsi)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:112",
+     "text": "self.emit(ShiftImm(ShiftOp::Shr, Rax, 1));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::guess_quotient",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:wide_int",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:124",
+     "text": "self.divide_wide(R9);"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:125",
+     "text": "self.emit(Shift(ShiftOp::Shr, Rax));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::take_product",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:wide_int",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:136",
+     "text": "self.emit(Mov(Rcx, Reg(Rax)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:137",
+     "text": "self.emit(Mul(R8));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::try_subtracting",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:wide_int",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:148",
+     "text": "self.emit(Mov(Rax, Reg(Rcx)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:149",
+     "text": "self.emit(Alu(AluOp::Add, Rax, Imm(1)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::add_back",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:wide_int",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:158",
+     "text": "self.emit(Mov(Rax, Reg(Rcx)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:159",
+     "text": "self.emit(Alu(AluOp::Add, Rsi, Reg(R8)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::Codegen::divide_wide",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:wide_int"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "a64_aware",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:170",
+     "text": "if !is_a64() {"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:179",
+     "text": "self.emit(Store(Width::Bits64, KEPT_COUNT, Rcx));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/long/division.rt::divide_naturals",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:wide_int",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:205",
+     "text": "pass.emit(Mov(Rsi, Reg(Rax)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/long/division.rt:206",
+     "text": "pass.emit(Mov(Rdi, Reg(Rdx)));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/memory/routines.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "a64_aware",
+     "at": "compiler/backend/codegen/baseline/src/memory/routines.rt:20",
+     "text": "use crate::target::is_a64;"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/memory/routines.rt:54",
+     "text": "asm.emit(Mov(Rax, Reg(Rdi)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/memory/routines.rt::copy_routine",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/memory/routines.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/memory/routines.rt:54",
+     "text": "asm.emit(Mov(Rax, Reg(Rdi)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/memory/routines.rt:55",
+     "text": "asm.emit(Alu(AluOp::Sub, Rax, Reg(Rsi)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/memory/routines.rt::fill_routine",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/memory/routines.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/memory/routines.rt:74",
+     "text": "asm.emit(MovAbs(Rax, 0x0101_0101_0101_0101));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/memory/routines.rt:75",
+     "text": "asm.emit(Imul(Rax, Reg(Rsi)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/memory/routines.rt::compare_routine",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/memory/routines.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/memory/routines.rt:102",
+     "text": "asm.emit(Mov(Rax, Imm(0)));"
+    },
+    {
+     "kind": "a64_aware",
+     "at": "compiler/backend/codegen/baseline/src/memory/routines.rt:112",
+     "text": "if !is_a64() {"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/memory/routines.rt::read",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/memory/routines.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:stdin"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/memory/routines.rt:494",
+     "text": "Piece::Narrow(width) => Load(Rax, width, from),"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/memory/routines.rt::write",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/memory/routines.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/memory/routines.rt:503",
+     "text": "Piece::Narrow(width) => Store(width, to, Rax),"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/statement/cases.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:fs",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "a64_aware",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:15",
+     "text": "use crate::target::is_a64;"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:127",
+     "text": "pass.load_word(Rcx, word_at(key, 0));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/statement/cases.rt::jump_on_key",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/statement/cases.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:fs",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:116",
+     "text": "Condition::Equal"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/statement/cases.rt::jump_if_at_least",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/statement/cases.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:fs",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:127",
+     "text": "pass.load_word(Rcx, word_at(key, 0));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:128",
+     "text": "pass.emit(Mov(Rsi, Reg(Rdx)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/statement/cases.rt::compare_word",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/statement/cases.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:fs",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:146",
+     "text": "let source = pass.word(key as u64, Rcx);"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:147",
+     "text": "pass.jump_if(Rax, condition, source, label);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/statement/cases.rt::enter_table",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/statement/cases.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:fs",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:157",
+     "text": "Condition::AboveOrEqual"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/statement/cases.rt::leave_if_wide",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/statement/cases.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:wide_int"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:166",
+     "text": "pass.jump_if(Rdx, Condition::NotEqual, Imm(0), default);"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:166",
+     "text": "Condition::NotEqual"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/statement/cases.rt::subtract",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/statement/cases.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:fs",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:174",
+     "text": "let first = pass.word(first, Rcx);"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:175",
+     "text": "pass.emit(Alu(AluOp::Sub, Rax, first));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/statement/cases.rt::jump_to_entry",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/statement/cases.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:fs",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:184",
+     "text": "pass.asm.jump(RelativeOp::LoadAddress(Rcx), table.label());"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statement/cases.rt:185",
+     "text": "pass.emit(Imul(Rax, Imm(jump_entry_size())));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/statics/main_thunk.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:feature:fs",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "a64_aware",
+     "at": "compiler/backend/codegen/baseline/src/statics/main_thunk.rt:12",
+     "text": "use crate::target::{emit_pair, is_a64};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statics/main_thunk.rt:14",
+     "text": "use assembler::Register::{R15, Rdi, Rsi, Rsp};"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/statics/main_thunk.rt::startup_thunk",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/statics/main_thunk.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:fs",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statics/main_thunk.rt:26",
+     "text": "Assembler::new"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/baseline/src/statics/main_thunk.rt::start_and_jump_a64",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/baseline/src/statics/main_thunk.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "module",
+   "tests": [
+    "test:feature:fs",
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statics/main_thunk.rt:55",
+     "text": "asm.emit(Alu(AluOp::Cmp, Rsp, Reg(R15)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/statics/main_thunk.rt:54",
+     "text": "Instruction::open_frame"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/thunks/short.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "exact",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "ghost_x86",
+     "at": "compiler/backend/codegen/baseline/src/thunks/short.rt:10",
+     "text": "Rattle.x64_backend"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/codegen/baseline/src/thunks/short.rt:30",
+     "text": "use assembler::Assembler"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/common/graph/src/lib.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_direct"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/graph/src/lib.rt:11",
+     "text": "use machine::Width"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/common/words/src/lib.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M4",
+   "severity": "direct",
+   "strong": [
+    "x86_direct"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:13",
+     "text": "use machine::Size"
+    },
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:13",
+     "text": "use machine::Width"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/common/words/src/lib.rt::Int::size",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M4",
+   "severity": "direct",
+   "strong": [
+    "x86_direct"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:54",
+     "text": "Width::W8"
+    },
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:54",
+     "text": "Width::W16"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/common/words/src/lib.rt::Int::is_narrow",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M4",
+   "severity": "direct",
+   "strong": [
+    "x86_direct"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:62",
+     "text": "Width::W8"
+    },
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:62",
+     "text": "Width::W16"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/common/words/src/lib.rt::Int::last_bit",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M4",
+   "severity": "direct",
+   "strong": [
+    "x86_direct"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:69",
+     "text": "Width::W8"
+    },
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:70",
+     "text": "Width::W16"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/common/words/src/lib.rt::Int::all_ones",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M4",
+   "severity": "direct",
+   "strong": [
+    "x86_direct"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:86",
+     "text": "Width::W8"
+    },
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:87",
+     "text": "Width::W16"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/src/program.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.9 (doing)",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:port:P3.9"
+   ],
+   "owners": [
+    "pkg:P3.9"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/codegen/src/program.rt:176",
+     "text": "Elf,"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/codegen/src/program.rt:189",
+     "text": "Format::Elf => Starter::Linux,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/src/program.rt::Format::starter",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/src/program.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.9"
+   ],
+   "owners": [
+    "pkg:P3.9"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/codegen/src/program.rt:189",
+     "text": "Format::Elf => Starter::Linux,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/src/program.rt::Program::new",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/src/program.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.9"
+   ],
+   "owners": [
+    "pkg:P3.9"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/codegen/src/program.rt:214",
+     "text": "Program::with_format(main_crate, limits, config, Format::Elf)"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/src/program.rt::Program::patches",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/src/program.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.9"
+   ],
+   "owners": [
+    "pkg:P3.9"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/codegen/src/program.rt:249",
+     "text": "matches!(self.format, Format::Elf)"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/codegen/src/program.rt::Program::link_shared",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/codegen/src/program.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.9"
+   ],
+   "owners": [
+    "pkg:P3.9"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/codegen/src/program.rt:296",
+     "text": "Format::Elf => self.relinker.link_shared(&objects, pool),"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/link/src/relink/image.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/link",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.5",
+    "pkg:P3.7"
+   ],
+   "evidence": [
+    {
+     "kind": "page4k?",
+     "at": "compiler/backend/link/src/relink/image.rt:21",
+     "text": "const LOAD_ALIGNMENT: u64 = 4096;"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/link/src/relink/image.rt:51",
+     "text": "build_id: u64,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/link/src/relink/image.rt::Image::empty",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/link",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.5",
+    "pkg:P3.7"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/link/src/relink/image.rt:120",
+     "text": "fn empty(layout: &Layout<'_>, build_id: u64) -> Self {"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/link/src/relink/image.rt:133",
+     "text": "build_id,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/link/src/relink/image.rt::Image::take_patches",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/link",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.5",
+    "pkg:P3.7"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/link/src/relink/image.rt:403",
+     "text": "self.build_id = hash_all(self.build_id, patches.as_slice());"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/link/src/relink/image.rt:406",
+     "text": "bytes: self.build_id.to_le_bytes().to_vec(),"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/lib.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.8 (doing)",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall",
+    "page4k"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [
+    "pkg:P3.8"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/lib.rt:34",
+     "text": "mod futex;"
+    },
+    {
+     "kind": "page4k?",
+     "at": "compiler/backend/runtime/src/lib.rt:138",
+     "text": "ensures { (4096 ≤ result) × (result ≤ 2 ^ 47) }"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/lib.rt::table_bytes",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/runtime/src/lib.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "page4k"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [
+    "pkg:P3.8"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "page4k?",
+     "at": "compiler/backend/runtime/src/lib.rt:138",
+     "text": "ensures { (4096 ≤ result) × (result ≤ 2 ^ 47) }"
+    },
+    {
+     "kind": "page4k",
+     "at": "compiler/backend/runtime/src/lib.rt:140",
+     "text": "asked.max(4096).min(pages::ADDRESS_SPACE_BYTES)"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/lib.rt::with_start",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/runtime/src/lib.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [
+    "pkg:P3.8"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "page4k?",
+     "at": "compiler/backend/runtime/src/lib.rt:151",
+     "text": "requires { (reserve < 2 ^ 31) × (4096 ≤ tables) × (tables ≤ 2 ^ 47) }"
+    },
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/lib.rt:172",
+     "text": "routine(Runtime::Wait, \"_wait\", futex::wait()),"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/lib.rt::ud2",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/runtime/src/lib.rt",
+   "milestone": "M3",
+   "severity": "x86-api",
+   "strong": [],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [
+    "pkg:P3.8"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/lib.rt:227",
+     "text": "Assembler::new"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/lib.rt:228",
+     "text": "Instruction::Ud2"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/lib.rt::system_call",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/runtime/src/lib.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:linux"
+   ],
+   "owners": [
+    "pkg:P3.8"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/lib.rt:277",
+     "text": "if number == linux::SYS_CLOCK_GETTIME {"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/lib.rt:282",
+     "text": "clear_if_odd(&mut asm, narrow, Register::Rdi);"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/calls.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/calls.rt:30",
+     "text": "(\"statx\", 332, 13),"
+    },
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/calls.rt:50",
+     "text": "(\"getdents64\", 217, 5),"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/futex.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:threads"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/futex.rt:11",
+     "text": "use crate::linux::{self, SYS_FUTEX, SYS_SCHED_YIELD};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/futex.rt:13",
+     "text": "use assembler::Register::{R10, Rax, Rcx, Rdx, Rsi, Rsp};"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/futex.rt::wait",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:threads"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/futex.rt:39",
+     "text": "asm.emit(Mov(R10, Imm(0)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/futex.rt:40",
+     "text": "asm.emit(ZeroExtend(Rdx, Width::Bits8));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/futex.rt::wake",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:threads"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/futex.rt:84",
+     "text": "asm.emit(Mov(Rdx, Reg(Rsi)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/futex.rt:85",
+     "text": "asm.emit(ZeroExtend(Rdx, Width::Bits32));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/launch.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/launch.rt:13",
+     "text": "use crate::linux::{self, SYS_GETRLIMIT, SYS_RT_SIGPROCMASK, SYS_SYSINFO};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/launch.rt:17",
+     "text": "use assembler::Register::{R8, R9, R10, R12, R13, R14, Rax, Rbp, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp};"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/linux.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "twin mod:compiler/backend/runtime/src/macos_arm64.rt is being written",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:linux"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/linux.rt:11",
+     "text": "use assembler::Register::Rax;"
+    },
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/linux.rt:15",
+     "text": "pub const SYS_MMAP: u16 = 9;"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/pages.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/pages.rt:10",
+     "text": "use crate::linux::{self, SYS_MADVISE, SYS_MMAP, SYS_MREMAP, SYS_MUNMAP};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:13",
+     "text": "use assembler::Register::{R8, R9, R10, Rax, Rdi, Rdx, Rsi, Rsp};"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/pages.rt::map",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:57",
+     "text": "asm.emit(Mov(Rsi, Reg(Rdi)));"
+    },
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/pages.rt:60",
+     "text": "linux::jump_if_failed(&mut asm, to_failed);"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/pages.rt::unmap",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:109",
+     "text": "asm.emit(Alu(AluOp::Cmp, Rsi, Imm(0)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:111",
+     "text": "asm.emit(Alu(AluOp::Cmp, Rsi, Imm(FEWEST_DISCARDED_BYTES)));"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/pages.rt::remap",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:135",
+     "text": "asm.emit(Alu(AluOp::Cmp, Rsi, Imm(0)));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:137",
+     "text": "asm.emit(Alu(AluOp::Cmp, Rsi, Reg(Rdx)));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/report.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/report.rt:10",
+     "text": "use crate::linux::{self, SYS_PWRITEV2};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/report.rt:12",
+     "text": "use assembler::Register::{R8, R9, R10, Rdi, Rdx, Rsi, Rsp};"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/report.rt::code",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/report.rt:27",
+     "text": "asm.emit(Store(Width::Bits64, at(Rsp, -16), Rdi));"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/report.rt:28",
+     "text": "asm.emit(Store(Width::Bits64, at(Rsp, -8), Rsi));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/slots.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/slots.rt:13",
+     "text": "use crate::linux::{self, SYS_MUNMAP};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/slots.rt:17",
+     "text": "use assembler::Register::{R8, R9, R10, Rax, Rbx, Rcx, Rdi, Rsi};"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/thread.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:stdin",
+    "test:feature:threads"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/thread.rt:15",
+     "text": "use crate::linux::{self, SYS_CLONE, SYS_EXIT, SYS_EXIT_GROUP, SYS_MUNMAP, SYS_RT_SIGACTION};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/thread.rt:20",
+     "text": "R8, R9, R10, R12, R13, R14, R15, Rax, Rbp, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/runtime/src/thread.rt::spawn",
+   "level": "function",
+   "status": "todo",
+   "why": "class target-specific",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:feature:threads"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/thread.rt:226",
+     "text": "load_settings(&mut asm, Rax);"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/thread.rt:227",
+     "text": "asm.emit(Mov(Rax, Mem(at(Rax, STACK_SIZE))));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/vdso.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:crate:compiler/backend/runtime",
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/vdso.rt:21",
+     "text": "use assembler::Register::{R8, R9, R10, R11, R12, R13, Rax, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp};"
+    },
+    {
+     "kind": "page4k?",
+     "at": "compiler/backend/runtime/src/vdso.rt:27",
+     "text": "const LAST_RECORD: i32 = 4096 - 64;"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/x86/assembler/src/encode.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::encode",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::constant",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::in_opcode",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::lea_wide",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::lea_wide_opcode",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::load",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::sized",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::zero_extend",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::sign_extend",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::immediate",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::shift_by",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::rorx",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::bits",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/x86/assembler/src/encode.rt:242",
+     "text": "BitsOp::Popcnt"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/x86/assembler/src/encode.rt:243",
+     "text": "BitsOp::Lzcnt"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::locked",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/x86/assembler/src/encode.rt:253",
+     "text": "LockedOp::Swap"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/x86/assembler/src/encode.rt:254",
+     "text": "LockedOp::Add"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::float",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/x86/assembler/src/encode.rt:269",
+     "text": "FloatOp::Add"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/x86/assembler/src/encode.rt:270",
+     "text": "FloatOp::Sub"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::scalar",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::mul_add",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::move_wide",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::equal_wide",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::signs_wide",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::spread_wide",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::round",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::ucomis",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/x86/assembler/src/encode.rt:350",
+     "text": "Precision::Single"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/x86/assembler/src/encode.rt:351",
+     "text": "Precision::Double"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::relative",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::relative_opcode",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/x86/assembler/src/encode.rt:367",
+     "text": "RelativeOp::Jump"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/x86/assembler/src/encode.rt:368",
+     "text": "RelativeOp::JumpIf"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::prefixed",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::direct",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::indirect",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::memory",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::based",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::head",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::rex_prefix",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::opcode_bytes",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::four_bytes",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/encode.rt::eight_bytes",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/encode.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "mod:compiler/backend/x86/assembler/src/instruction.rt",
+   "level": "module",
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "exact",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_impl",
+     "at": "compiler/backend/x86/assembler/src/instruction.rt:10",
+     "text": "Rax = 0,"
+    },
+    {
+     "kind": "x86_impl",
+     "at": "compiler/backend/x86/assembler/src/instruction.rt:11",
+     "text": "Rcx = 1,"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/instruction.rt::Instruction::load_acquire",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/instruction.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/instruction.rt::Instruction::store_release",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/instruction.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": []
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/instruction.rt::Instruction::fence",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/instruction.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_impl",
+     "at": "compiler/backend/x86/assembler/src/instruction.rt:245",
+     "text": "Instruction::Mov(Register::Rax, Source::Imm(0)),"
+    },
+    {
+     "kind": "x86_impl",
+     "at": "compiler/backend/x86/assembler/src/instruction.rt:246",
+     "text": "Instruction::Locked(LockedOp::Add, Width::Bits8, at, Register::Rax),"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/instruction.rt::Instruction::open_frame",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/instruction.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_impl",
+     "at": "compiler/backend/x86/assembler/src/instruction.rt:255",
+     "text": "base: Register::Rsp,"
+    },
+    {
+     "kind": "x86_impl",
+     "at": "compiler/backend/x86/assembler/src/instruction.rt:259",
+     "text": "Instruction::Store(Width::Bits64, saved, Register::Rbp),"
+    }
+   ]
+  },
+  {
+   "node": "fn:compiler/backend/x86/assembler/src/instruction.rt::Instruction::close_frame",
+   "level": "function",
+   "status": "doing",
+   "why": "from its module mod:compiler/backend/x86/assembler/src/instruction.rt",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "x86_impl"
+   ],
+   "tested": "module",
+   "tests": [
+    "test:port:P3.6"
+   ],
+   "owners": [
+    "pkg:P3.6"
+   ],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "x86_impl",
+     "at": "compiler/backend/x86/assembler/src/instruction.rt:267",
+     "text": "base: Register::Rbp,"
+    },
+    {
+     "kind": "x86_impl",
+     "at": "compiler/backend/x86/assembler/src/instruction.rt:271",
+     "text": "base: Register::Rbp,"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/cli/src/messages.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "elf"
+   ],
+   "tested": null,
+   "tests": [],
+   "owners": [],
+   "inferred_owner": [
+    "pkg:P3.1",
+    "pkg:P3.9",
+    "pkg:P4.2"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/cli/src/messages.rt:147",
+     "text": "Error::Malformed => format!(\"{path} isn't a valid ELF executable for x86-64\"),"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/interpreter/src/machine/atomics.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/interpreter/src/machine/atomics.rt:189",
+     "text": "futex: Some(pointer.address),"
+    },
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/interpreter/src/machine/atomics.rt:201",
+     "text": "here.retain(|sleeper| sleeper.futex == Some(address));"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/interpreter/src/machine/clock.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/interpreter/src/machine/clock.rt:93",
+     "text": "futex: None,"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/interpreter/src/machine/memory.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "page4k"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "page4k",
+     "at": "compiler/interpreter/src/machine/memory.rt:18",
+     "text": "pub(crate) const PAGE_SIZE: u64 = 4096;"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/interpreter/src/machine/platform.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/interpreter/src/machine/platform.rt:145",
+     "text": "(b\"exit_group\", [status]) => Err(Outcome::Exited((as_natural(status)? % 256) as u8)),"
+    },
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/interpreter/src/machine/platform.rt:146",
+     "text": "(b\"read\" | b\"write\" | b\"clock_gettime\" | b\"nanosleep\" | b\"exit_group\", _) => {"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/interpreter/src/machine/world.rt",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M3",
+   "severity": "direct",
+   "strong": [
+    "linux_syscall"
+   ],
+   "tested": "crate",
+   "tests": [
+    "test:rung:m3.1"
+   ],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/interpreter/src/machine/world.rt:26",
+     "text": "pub(crate) futex: Option<u64>,"
+    }
+   ]
+  },
+  {
+   "node": "mod:bootstrap/notices.sh",
+   "level": "module",
+   "status": "todo",
+   "why": "target-specific, no owner done",
+   "milestone": "M0",
+   "severity": "direct",
+   "strong": [
+    "host_linux",
+    "target_name"
+   ],
+   "tested": null,
+   "tests": [],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "bash4?",
+     "at": "bootstrap/notices.sh:9",
+     "text": "shopt -s inherit_errexit"
+    },
+    {
+     "kind": "host_linux",
+     "at": "bootstrap/notices.sh:21",
+     "text": "musl=x86_64-unknown-linux-musl"
+    }
+   ]
+  },
+  {
+   "node": "mod:bootstrap/image/allocator/tests.rs",
+   "level": "module",
+   "status": "doing",
+   "why": "being edited now (git status)",
+   "milestone": "M2",
+   "severity": "direct",
+   "strong": [
+    "page4k"
+   ],
+   "tested": null,
+   "tests": [],
+   "owners": [],
+   "inferred_owner": [],
+   "evidence": [
+    {
+     "kind": "page4k",
+     "at": "bootstrap/image/allocator/tests.rs:116",
+     "text": "for page in [4096, 16384, 65536, 1 << 18] {"
+    }
+   ]
+  }
+ ]
+}

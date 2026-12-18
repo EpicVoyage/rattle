@@ -1,0 +1,12225 @@
+{
+ "about": "Apple arm64 C convention, read from clang -S -O1 output by gen_table.py (callee and caller probes). 'in' names x/v registers or 'stack+N' (bytes from sp at the call). 'by_reference' is where the pointer to the caller's copy goes. 'variadic_from' is the index of the first variadic argument.",
+ "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+ "command": "clang -target arm64-apple-macos13 -S -O1 -fno-asynchronous-unwind-tables -Wall -Wno-unused-variable /Volumes/StorSSD/rattle/scratch/w3b-P4.1/gen/probes.c -o /Volumes/StorSSD/rattle/scratch/w3b-P4.1/gen/probes.s",
+ "symbol_prefix": "_",
+ "rows": [
+  {
+   "id": "char",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "char",
+     "c": "char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ],
+      "extension": "sign-extended 8 to 32 bits"
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_char"
+  },
+  {
+   "id": "schar",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "schar",
+     "c": "signed char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ],
+      "extension": "sign-extended 8 to 32 bits"
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_schar"
+  },
+  {
+   "id": "uchar",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "uchar",
+     "c": "unsigned char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "u"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ],
+      "extension": "zero-extended 8 to 32 bits"
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_uchar"
+  },
+  {
+   "id": "short",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "short",
+     "c": "short",
+     "size": 2,
+     "align": 2,
+     "leaves": [
+      [
+       0,
+       2,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ],
+      "extension": "sign-extended 16 to 32 bits"
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 2,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_short"
+  },
+  {
+   "id": "ushort",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "ushort",
+     "c": "unsigned short",
+     "size": 2,
+     "align": 2,
+     "leaves": [
+      [
+       0,
+       2,
+       "u"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ],
+      "extension": "zero-extended 16 to 32 bits"
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 2,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_ushort"
+  },
+  {
+   "id": "bool",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "bool",
+     "c": "_Bool",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "b"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ],
+      "extension": "zero-extended 8 to 32 bits"
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_bool"
+  },
+  {
+   "id": "ints",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "uint",
+     "c": "unsigned",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "u"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "ulong",
+     "c": "unsigned long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "u"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_ints"
+  },
+  {
+   "id": "floats",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_floats"
+  },
+  {
+   "id": "long9",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_long9"
+  },
+  {
+   "id": "double9",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_double9"
+  },
+  {
+   "id": "float9",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_float9"
+  },
+  {
+   "id": "mixed14",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "char",
+     "c": "char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ],
+      "extension": "sign-extended 8 to 32 bits"
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "short",
+     "c": "short",
+     "size": 2,
+     "align": 2,
+     "leaves": [
+      [
+       0,
+       2,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ],
+      "extension": "sign-extended 16 to 32 bits"
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 2,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "char",
+     "c": "char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ],
+      "extension": "sign-extended 8 to 32 bits"
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "uchar",
+     "c": "unsigned char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "u"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6"
+      ],
+      "extension": "zero-extended 8 to 32 bits"
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "x6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "short",
+     "c": "short",
+     "size": 2,
+     "align": 2,
+     "leaves": [
+      [
+       0,
+       2,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x7"
+      ],
+      "extension": "sign-extended 16 to 32 bits"
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 2,
+       "in": "x7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "bool",
+     "c": "_Bool",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "b"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "stack+16"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_mixed14"
+  },
+  {
+   "id": "packed_ints",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "char",
+     "c": "char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "short",
+     "c": "short",
+     "size": 2,
+     "align": 2,
+     "leaves": [
+      [
+       0,
+       2,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+2",
+       "stack+3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 2,
+       "in": "stack+2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "char",
+     "c": "char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "stack+4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "bool",
+     "c": "_Bool",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "b"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+12"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "stack+12"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+16"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_packed_ints"
+  },
+  {
+   "id": "packed_floats",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+16"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+20"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_packed_floats"
+  },
+  {
+   "id": "DL",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "DL",
+     "c": "DL",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0",
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_DL"
+  },
+  {
+   "id": "LD",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "LD",
+     "c": "LD",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0",
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_LD"
+  },
+  {
+   "id": "F1",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "F1",
+     "c": "F1",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_F1"
+  },
+  {
+   "id": "F2",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "F2",
+     "c": "F2",
+     "size": 8,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0",
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v0"
+      },
+      {
+       "from": 4,
+       "size": 4,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_F2"
+  },
+  {
+   "id": "F3",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "F3",
+     "c": "F3",
+     "size": 12,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ],
+      [
+       8,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0",
+       "v1",
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v0"
+      },
+      {
+       "from": 4,
+       "size": 4,
+       "in": "v1"
+      },
+      {
+       "from": 8,
+       "size": 4,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_F3"
+  },
+  {
+   "id": "F4",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "F4",
+     "c": "F4",
+     "size": 16,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ],
+      [
+       8,
+       4,
+       "f"
+      ],
+      [
+       12,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0",
+       "v1",
+       "v2",
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v0"
+      },
+      {
+       "from": 4,
+       "size": 4,
+       "in": "v1"
+      },
+      {
+       "from": 8,
+       "size": 4,
+       "in": "v2"
+      },
+      {
+       "from": 12,
+       "size": 4,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_F4"
+  },
+  {
+   "id": "D1",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "D1",
+     "c": "D1",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_D1"
+  },
+  {
+   "id": "D2",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "D2",
+     "c": "D2",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0",
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_D2"
+  },
+  {
+   "id": "D3",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "D3",
+     "c": "D3",
+     "size": 24,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ],
+      [
+       16,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0",
+       "v1",
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "v1"
+      },
+      {
+       "from": 16,
+       "size": 8,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_D3"
+  },
+  {
+   "id": "D4",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "D4",
+     "c": "D4",
+     "size": 32,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ],
+      [
+       16,
+       8,
+       "f"
+      ],
+      [
+       24,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0",
+       "v1",
+       "v2",
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "v1"
+      },
+      {
+       "from": 16,
+       "size": 8,
+       "in": "v2"
+      },
+      {
+       "from": 24,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_D4"
+  },
+  {
+   "id": "FA2",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "FA2",
+     "c": "FA2",
+     "size": 8,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0",
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v0"
+      },
+      {
+       "from": 4,
+       "size": 4,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_FA2"
+  },
+  {
+   "id": "NF3",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "NF3",
+     "c": "NF3",
+     "size": 12,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ],
+      [
+       8,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0",
+       "v1",
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v0"
+      },
+      {
+       "from": 4,
+       "size": 4,
+       "in": "v1"
+      },
+      {
+       "from": 8,
+       "size": 4,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_NF3"
+  },
+  {
+   "id": "FD",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "FD",
+     "c": "FD",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0",
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_FD"
+  },
+  {
+   "id": "F5",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "F5",
+     "c": "F5",
+     "size": 20,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ],
+      [
+       8,
+       4,
+       "f"
+      ],
+      [
+       12,
+       4,
+       "f"
+      ],
+      [
+       16,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7",
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15",
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19"
+      ],
+      "by_reference": "x0"
+     },
+     "parts": [],
+     "by_reference": "x0",
+     "agree": true
+    }
+   ],
+   "symbol": "_f_F5"
+  },
+  {
+   "id": "D5",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "D5",
+     "c": "D5",
+     "size": 40,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ],
+      [
+       16,
+       8,
+       "f"
+      ],
+      [
+       24,
+       8,
+       "f"
+      ],
+      [
+       32,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7",
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15",
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23",
+       "stack+24",
+       "stack+25",
+       "stack+26",
+       "stack+27",
+       "stack+28",
+       "stack+29",
+       "stack+30",
+       "stack+31",
+       "stack+32",
+       "stack+33",
+       "stack+34",
+       "stack+35",
+       "stack+36",
+       "stack+37",
+       "stack+38",
+       "stack+39"
+      ],
+      "by_reference": "x0"
+     },
+     "parts": [],
+     "by_reference": "x0",
+     "agree": true
+    }
+   ],
+   "symbol": "_f_D5"
+  },
+  {
+   "id": "L3",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "L3",
+     "c": "L3",
+     "size": 24,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ],
+      [
+       8,
+       8,
+       "i"
+      ],
+      [
+       16,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7",
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15",
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23"
+      ],
+      "by_reference": "x0"
+     },
+     "parts": [],
+     "by_reference": "x0",
+     "agree": true
+    }
+   ],
+   "symbol": "_f_L3"
+  },
+  {
+   "id": "C3",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "C3",
+     "c": "C3",
+     "size": 3,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ],
+      [
+       1,
+       1,
+       "i"
+      ],
+      [
+       2,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 3,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_C3"
+  },
+  {
+   "id": "I2",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "I2",
+     "c": "I2",
+     "size": 8,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ],
+      [
+       4,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_I2"
+  },
+  {
+   "id": "I3",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "I3",
+     "c": "I3",
+     "size": 12,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ],
+      [
+       4,
+       4,
+       "i"
+      ],
+      [
+       8,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0",
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      },
+      {
+       "from": 8,
+       "size": 4,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_I3"
+  },
+  {
+   "id": "CD",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "CD",
+     "c": "CD",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0",
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_CD"
+  },
+  {
+   "id": "S1",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "S1",
+     "c": "S1",
+     "size": 2,
+     "align": 2,
+     "leaves": [
+      [
+       0,
+       2,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ],
+      "extension": "zero-extended 16 to 32 bits"
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 2,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_S1"
+  },
+  {
+   "id": "TU",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "TU",
+     "c": "TU",
+     "size": 8,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_TU"
+  },
+  {
+   "id": "A16",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "A16",
+     "c": "A16",
+     "size": 16,
+     "align": 16,
+     "leaves": [
+      [
+       0,
+       16,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0",
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_A16"
+  },
+  {
+   "id": "P2",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "P2",
+     "c": "P2",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ],
+      [
+       8,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0",
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_P2"
+  },
+  {
+   "id": "int_i128",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "i128",
+     "c": "__int128",
+     "size": 16,
+     "align": 16,
+     "leaves": [
+      [
+       0,
+       16,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1",
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_int_i128"
+  },
+  {
+   "id": "long7_i128_long",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "i128",
+     "c": "__int128",
+     "size": 16,
+     "align": 16,
+     "leaves": [
+      [
+       0,
+       16,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7",
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+16"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_long7_i128_long"
+  },
+  {
+   "id": "long7_DL_long",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "DL",
+     "c": "DL",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7",
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+16"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_long7_DL_long"
+  },
+  {
+   "id": "long8_L3",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "L3",
+     "c": "L3",
+     "size": 24,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ],
+      [
+       8,
+       8,
+       "i"
+      ],
+      [
+       16,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23",
+       "stack+24",
+       "stack+25",
+       "stack+26",
+       "stack+27",
+       "stack+28",
+       "stack+29",
+       "stack+30",
+       "stack+31",
+       "stack+32",
+       "stack+33",
+       "stack+34",
+       "stack+35",
+       "stack+36",
+       "stack+37",
+       "stack+38",
+       "stack+39"
+      ],
+      "by_reference": "stack+0"
+     },
+     "parts": [],
+     "by_reference": "stack+0",
+     "agree": true
+    }
+   ],
+   "symbol": "_f_long8_L3"
+  },
+  {
+   "id": "double6_D3_double",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "D3",
+     "c": "D3",
+     "size": 24,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ],
+      [
+       16,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7",
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15",
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 16,
+       "in": "stack+0"
+      },
+      {
+       "from": 16,
+       "size": 8,
+       "in": "stack+16"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+24",
+       "stack+25",
+       "stack+26",
+       "stack+27",
+       "stack+28",
+       "stack+29",
+       "stack+30",
+       "stack+31"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+24"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_double6_D3_double"
+  },
+  {
+   "id": "double8_F2",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "F2",
+     "c": "F2",
+     "size": 8,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+0"
+      },
+      {
+       "from": 4,
+       "size": 4,
+       "in": "stack+4"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_double8_F2"
+  },
+  {
+   "id": "long8_C3_C3",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "C3",
+     "c": "C3",
+     "size": 3,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ],
+      [
+       1,
+       1,
+       "i"
+      ],
+      [
+       2,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 2,
+       "in": "stack+0"
+      },
+      {
+       "from": 2,
+       "size": 1,
+       "in": "stack+2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "C3",
+     "c": "C3",
+     "size": 3,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ],
+      [
+       1,
+       1,
+       "i"
+      ],
+      [
+       2,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 2,
+       "in": "stack+8"
+      },
+      {
+       "from": 2,
+       "size": 1,
+       "in": "stack+10"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_long8_C3_C3"
+  },
+  {
+   "id": "long8_I2_char_I3",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "I2",
+     "c": "I2",
+     "size": 8,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ],
+      [
+       4,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "char",
+     "c": "char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "I3",
+     "c": "I3",
+     "size": 12,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ],
+      [
+       4,
+       4,
+       "i"
+      ],
+      [
+       8,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23",
+       "stack+24",
+       "stack+25",
+       "stack+26",
+       "stack+27"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+16"
+      },
+      {
+       "from": 8,
+       "size": 4,
+       "in": "stack+24"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_long8_I2_char_I3"
+  },
+  {
+   "id": "long8_char_F2_short",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "char",
+     "c": "char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "S1",
+     "c": "S1",
+     "size": 2,
+     "align": 2,
+     "leaves": [
+      [
+       0,
+       2,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 2,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "short",
+     "c": "short",
+     "size": 2,
+     "align": 2,
+     "leaves": [
+      [
+       0,
+       2,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 2,
+       "in": "stack+16"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_long8_char_F2_short"
+  },
+  {
+   "id": "D4_D4_double",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "D4",
+     "c": "D4",
+     "size": 32,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ],
+      [
+       16,
+       8,
+       "f"
+      ],
+      [
+       24,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0",
+       "v1",
+       "v2",
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "v1"
+      },
+      {
+       "from": 16,
+       "size": 8,
+       "in": "v2"
+      },
+      {
+       "from": 24,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "D4",
+     "c": "D4",
+     "size": 32,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ],
+      [
+       16,
+       8,
+       "f"
+      ],
+      [
+       24,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v4",
+       "v5",
+       "v6",
+       "v7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v4"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "v5"
+      },
+      {
+       "from": 16,
+       "size": 8,
+       "in": "v6"
+      },
+      {
+       "from": 24,
+       "size": 8,
+       "in": "v7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_D4_D4_double"
+  },
+  {
+   "id": "F2_long_D2_int_FD",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "F2",
+     "c": "F2",
+     "size": 8,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0",
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "v0"
+      },
+      {
+       "from": 4,
+       "size": 4,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "D2",
+     "c": "D2",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2",
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v2"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "FD",
+     "c": "FD",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2",
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_F2_long_D2_int_FD"
+  },
+  {
+   "id": "L3_L3_long",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "L3",
+     "c": "L3",
+     "size": 24,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ],
+      [
+       8,
+       8,
+       "i"
+      ],
+      [
+       16,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+32",
+       "stack+33",
+       "stack+34",
+       "stack+35",
+       "stack+36",
+       "stack+37",
+       "stack+38",
+       "stack+39",
+       "stack+40",
+       "stack+41",
+       "stack+42",
+       "stack+43",
+       "stack+44",
+       "stack+45",
+       "stack+46",
+       "stack+47",
+       "stack+48",
+       "stack+49",
+       "stack+50",
+       "stack+51",
+       "stack+52",
+       "stack+53",
+       "stack+54",
+       "stack+55"
+      ],
+      "by_reference": "x0"
+     },
+     "parts": [],
+     "by_reference": "x0",
+     "agree": true
+    },
+    {
+     "type": "L3",
+     "c": "L3",
+     "size": 24,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ],
+      [
+       8,
+       8,
+       "i"
+      ],
+      [
+       16,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7",
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15",
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23"
+      ],
+      "by_reference": "x1"
+     },
+     "parts": [],
+     "by_reference": "x1",
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_L3_L3_long"
+  },
+  {
+   "id": "double8_D2_float",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "D2",
+     "c": "D2",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7",
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+16"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_double8_D2_float"
+  },
+  {
+   "id": "long8_A16_char",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "char",
+     "c": "char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "A16",
+     "c": "A16",
+     "size": 16,
+     "align": 16,
+     "leaves": [
+      [
+       0,
+       16,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23",
+       "stack+24",
+       "stack+25",
+       "stack+26",
+       "stack+27",
+       "stack+28",
+       "stack+29",
+       "stack+30",
+       "stack+31"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+16"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "stack+24"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_long8_A16_char"
+  },
+  {
+   "id": "int_A16",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "A16",
+     "c": "A16",
+     "size": 16,
+     "align": 16,
+     "leaves": [
+      [
+       0,
+       16,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1",
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_int_A16"
+  },
+  {
+   "id": "long8_char_i128",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "char",
+     "c": "char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "i128",
+     "c": "__int128",
+     "size": 16,
+     "align": 16,
+     "leaves": [
+      [
+       0,
+       16,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23",
+       "stack+24",
+       "stack+25",
+       "stack+26",
+       "stack+27",
+       "stack+28",
+       "stack+29",
+       "stack+30",
+       "stack+31"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+16"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "stack+24"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_long8_char_i128"
+  },
+  {
+   "id": "double8_F3_float",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "F3",
+     "c": "F3",
+     "size": 12,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ],
+      [
+       8,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7",
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+0"
+      },
+      {
+       "from": 8,
+       "size": 4,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+12"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_double8_F3_float"
+  },
+  {
+   "id": "double8_float_F2",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "F2",
+     "c": "F2",
+     "size": 8,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7",
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+4"
+      },
+      {
+       "from": 4,
+       "size": 4,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_double8_float_F2"
+  },
+  {
+   "id": "double8_F1_float",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "F1",
+     "c": "F1",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+4"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_double8_F1_float"
+  },
+  {
+   "id": "double8_float_D1",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "D1",
+     "c": "D1",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_double8_float_D1"
+  },
+  {
+   "id": "long8_char_I2",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "char",
+     "c": "char",
+     "size": 1,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 1,
+       "in": "stack+0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "I2",
+     "c": "I2",
+     "size": 8,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ],
+      [
+       4,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_long8_char_I2"
+  },
+  {
+   "id": "double7_F2_float",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v6"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v6"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "F2",
+     "c": "F2",
+     "size": 8,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+0"
+      },
+      {
+       "from": 4,
+       "size": 4,
+       "in": "stack+4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "float",
+     "c": "float",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_double7_F2_float"
+  },
+  {
+   "id": "long6_LD_C3_long",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x4"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x4"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x5"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x5"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "LD",
+     "c": "LD",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x6",
+       "x7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x6"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "x7"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "C3",
+     "c": "C3",
+     "size": 3,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ],
+      [
+       1,
+       1,
+       "i"
+      ],
+      [
+       2,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 2,
+       "in": "stack+0"
+      },
+      {
+       "from": 2,
+       "size": 1,
+       "in": "stack+2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+8"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_long6_LD_C3_long"
+  },
+  {
+   "id": "cmp",
+   "variadic_from": null,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 4,
+      "in": "x0"
+     }
+    ],
+    "in": [
+     "x0"
+    ],
+    "agree": true,
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_cmp"
+  },
+  {
+   "id": "qsort",
+   "variadic_from": null,
+   "result": null,
+   "arguments": [
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "ulong",
+     "c": "unsigned long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "u"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x1"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "ulong",
+     "c": "unsigned long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "u"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x2"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x2"
+      }
+     ],
+     "agree": true
+    },
+    {
+     "type": "cmpfn",
+     "c": "cmpfn",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x3"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_qsort"
+  },
+  {
+   "id": "ret_char",
+   "variadic_from": null,
+   "result": {
+    "type": "char",
+    "c": "char",
+    "size": 1,
+    "align": 1,
+    "leaves": [
+     [
+      0,
+      1,
+      "i"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 1,
+      "in": "x0"
+     }
+    ],
+    "in": [
+     "x0"
+    ],
+    "callee_extension": "sign-extended 8 to 32 bits",
+    "agree": true,
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false,
+    "caller_widening": "sxtw x0, w0"
+   },
+   "arguments": [],
+   "symbol": "_f_ret_char"
+  },
+  {
+   "id": "ret_uchar",
+   "variadic_from": null,
+   "result": {
+    "type": "uchar",
+    "c": "unsigned char",
+    "size": 1,
+    "align": 1,
+    "leaves": [
+     [
+      0,
+      1,
+      "u"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 1,
+      "in": "x0"
+     }
+    ],
+    "in": [
+     "x0"
+    ],
+    "callee_extension": "zero-extended 8 to 32 bits",
+    "agree": true,
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false,
+    "caller_widening": "mov w0, w0"
+   },
+   "arguments": [],
+   "symbol": "_f_ret_uchar"
+  },
+  {
+   "id": "ret_short",
+   "variadic_from": null,
+   "result": {
+    "type": "short",
+    "c": "short",
+    "size": 2,
+    "align": 2,
+    "leaves": [
+     [
+      0,
+      2,
+      "i"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 2,
+      "in": "x0"
+     }
+    ],
+    "in": [
+     "x0"
+    ],
+    "callee_extension": "sign-extended 16 to 32 bits",
+    "agree": true,
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false,
+    "caller_widening": "sxtw x0, w0"
+   },
+   "arguments": [],
+   "symbol": "_f_ret_short"
+  },
+  {
+   "id": "ret_ushort",
+   "variadic_from": null,
+   "result": {
+    "type": "ushort",
+    "c": "unsigned short",
+    "size": 2,
+    "align": 2,
+    "leaves": [
+     [
+      0,
+      2,
+      "u"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 2,
+      "in": "x0"
+     }
+    ],
+    "in": [
+     "x0"
+    ],
+    "callee_extension": "zero-extended 16 to 32 bits",
+    "agree": true,
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false,
+    "caller_widening": "mov w0, w0"
+   },
+   "arguments": [],
+   "symbol": "_f_ret_ushort"
+  },
+  {
+   "id": "ret_bool",
+   "variadic_from": null,
+   "result": {
+    "type": "bool",
+    "c": "_Bool",
+    "size": 1,
+    "align": 1,
+    "leaves": [
+     [
+      0,
+      1,
+      "b"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 1,
+      "in": "x0"
+     }
+    ],
+    "in": [
+     "x0"
+    ],
+    "callee_extension": "zero-extended 8 to 32 bits",
+    "agree": true,
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false,
+    "caller_widening": "mov w0, w0"
+   },
+   "arguments": [],
+   "symbol": "_f_ret_bool"
+  },
+  {
+   "id": "ret_int",
+   "variadic_from": null,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 4,
+      "in": "x0"
+     }
+    ],
+    "in": [
+     "x0"
+    ],
+    "agree": true,
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_int"
+  },
+  {
+   "id": "ret_long",
+   "variadic_from": null,
+   "result": {
+    "type": "long",
+    "c": "long",
+    "size": 8,
+    "align": 8,
+    "leaves": [
+     [
+      0,
+      8,
+      "i"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 8,
+      "in": "x0"
+     }
+    ],
+    "in": [
+     "x0"
+    ],
+    "agree": true,
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_long"
+  },
+  {
+   "id": "ret_float",
+   "variadic_from": null,
+   "result": {
+    "type": "float",
+    "c": "float",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "f"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 4,
+      "in": "v0"
+     }
+    ],
+    "in": [
+     "v0"
+    ],
+    "agree": true,
+    "caller_in": [
+     "v0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_float"
+  },
+  {
+   "id": "ret_double",
+   "variadic_from": null,
+   "result": {
+    "type": "double",
+    "c": "double",
+    "size": 8,
+    "align": 8,
+    "leaves": [
+     [
+      0,
+      8,
+      "f"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 8,
+      "in": "v0"
+     }
+    ],
+    "in": [
+     "v0"
+    ],
+    "agree": true,
+    "caller_in": [
+     "v0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_double"
+  },
+  {
+   "id": "ret_ptr",
+   "variadic_from": null,
+   "result": {
+    "type": "ptr",
+    "c": "void *",
+    "size": 8,
+    "align": 8,
+    "leaves": [
+     [
+      0,
+      8,
+      "p"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 8,
+      "in": "x0"
+     }
+    ],
+    "in": [
+     "x0"
+    ],
+    "agree": true,
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_ptr"
+  },
+  {
+   "id": "ret_i128",
+   "variadic_from": null,
+   "result": {
+    "type": "i128",
+    "c": "__int128",
+    "size": 16,
+    "align": 16,
+    "leaves": [
+     [
+      0,
+      16,
+      "i"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 8,
+      "in": "x0"
+     },
+     {
+      "from": 8,
+      "size": 8,
+      "in": "x1"
+     }
+    ],
+    "in": [
+     "x0",
+     "x1"
+    ],
+    "agree": true,
+    "caller_in": [
+     "x0",
+     "x1"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_i128"
+  },
+  {
+   "id": "ret_DL",
+   "variadic_from": null,
+   "result": {
+    "type": "DL",
+    "c": "DL",
+    "size": 16,
+    "align": 8,
+    "leaves": [
+     [
+      0,
+      8,
+      "f"
+     ],
+     [
+      8,
+      8,
+      "i"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 8,
+      "in": "x0"
+     },
+     {
+      "from": 8,
+      "size": 8,
+      "in": "x1"
+     }
+    ],
+    "in": [
+     "x0",
+     "x1"
+    ],
+    "agree": true,
+    "caller_in": [
+     "x0",
+     "x1"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_DL"
+  },
+  {
+   "id": "ret_LD",
+   "variadic_from": null,
+   "result": {
+    "type": "LD",
+    "c": "LD",
+    "size": 16,
+    "align": 8,
+    "leaves": [
+     [
+      0,
+      8,
+      "i"
+     ],
+     [
+      8,
+      8,
+      "f"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 8,
+      "in": "x0"
+     },
+     {
+      "from": 8,
+      "size": 8,
+      "in": "x1"
+     }
+    ],
+    "in": [
+     "x0",
+     "x1"
+    ],
+    "agree": true,
+    "caller_in": [
+     "x0",
+     "x1"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_LD"
+  },
+  {
+   "id": "ret_F2",
+   "variadic_from": null,
+   "result": {
+    "type": "F2",
+    "c": "F2",
+    "size": 8,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "f"
+     ],
+     [
+      4,
+      4,
+      "f"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 4,
+      "in": "v0"
+     },
+     {
+      "from": 4,
+      "size": 4,
+      "in": "v1"
+     }
+    ],
+    "in": [
+     "v0",
+     "v1"
+    ],
+    "agree": true,
+    "caller_in": [
+     "v0",
+     "v1"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_F2"
+  },
+  {
+   "id": "ret_F3",
+   "variadic_from": null,
+   "result": {
+    "type": "F3",
+    "c": "F3",
+    "size": 12,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "f"
+     ],
+     [
+      4,
+      4,
+      "f"
+     ],
+     [
+      8,
+      4,
+      "f"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 4,
+      "in": "v0"
+     },
+     {
+      "from": 4,
+      "size": 4,
+      "in": "v1"
+     },
+     {
+      "from": 8,
+      "size": 4,
+      "in": "v2"
+     }
+    ],
+    "in": [
+     "v0",
+     "v1",
+     "v2"
+    ],
+    "agree": true,
+    "caller_in": [
+     "v0",
+     "v1",
+     "v2"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_F3"
+  },
+  {
+   "id": "ret_D4",
+   "variadic_from": null,
+   "result": {
+    "type": "D4",
+    "c": "D4",
+    "size": 32,
+    "align": 8,
+    "leaves": [
+     [
+      0,
+      8,
+      "f"
+     ],
+     [
+      8,
+      8,
+      "f"
+     ],
+     [
+      16,
+      8,
+      "f"
+     ],
+     [
+      24,
+      8,
+      "f"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 8,
+      "in": "v0"
+     },
+     {
+      "from": 8,
+      "size": 8,
+      "in": "v1"
+     },
+     {
+      "from": 16,
+      "size": 8,
+      "in": "v2"
+     },
+     {
+      "from": 24,
+      "size": 8,
+      "in": "v3"
+     }
+    ],
+    "in": [
+     "v0",
+     "v1",
+     "v2",
+     "v3"
+    ],
+    "agree": true,
+    "caller_in": [
+     "v0",
+     "v1",
+     "v2",
+     "v3"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_D4"
+  },
+  {
+   "id": "ret_FD",
+   "variadic_from": null,
+   "result": {
+    "type": "FD",
+    "c": "FD",
+    "size": 16,
+    "align": 8,
+    "leaves": [
+     [
+      0,
+      4,
+      "f"
+     ],
+     [
+      8,
+      8,
+      "f"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 8,
+      "in": "x0"
+     },
+     {
+      "from": 8,
+      "size": 8,
+      "in": "x1"
+     }
+    ],
+    "in": [
+     "x0",
+     "x1"
+    ],
+    "agree": true,
+    "caller_in": [
+     "x0",
+     "x1"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_FD"
+  },
+  {
+   "id": "ret_C3",
+   "variadic_from": null,
+   "result": {
+    "type": "C3",
+    "c": "C3",
+    "size": 3,
+    "align": 1,
+    "leaves": [
+     [
+      0,
+      1,
+      "i"
+     ],
+     [
+      1,
+      1,
+      "i"
+     ],
+     [
+      2,
+      1,
+      "i"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 1,
+      "in": "x0"
+     },
+     {
+      "from": 2,
+      "size": 1,
+      "in": "x0",
+      "byte": 2
+     }
+    ],
+    "in": [
+     "x0"
+    ],
+    "agree": true,
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_C3"
+  },
+  {
+   "id": "ret_I3",
+   "variadic_from": null,
+   "result": {
+    "type": "I3",
+    "c": "I3",
+    "size": 12,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ],
+     [
+      4,
+      4,
+      "i"
+     ],
+     [
+      8,
+      4,
+      "i"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 8,
+      "in": "x0"
+     },
+     {
+      "from": 8,
+      "size": 4,
+      "in": "x1"
+     }
+    ],
+    "in": [
+     "x0",
+     "x1"
+    ],
+    "agree": true,
+    "caller_in": [
+     "x0",
+     "x1"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_I3"
+  },
+  {
+   "id": "ret_A16",
+   "variadic_from": null,
+   "result": {
+    "type": "A16",
+    "c": "A16",
+    "size": 16,
+    "align": 16,
+    "leaves": [
+     [
+      0,
+      16,
+      "i"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 8,
+      "in": "x0"
+     },
+     {
+      "from": 8,
+      "size": 8,
+      "in": "x1"
+     }
+    ],
+    "in": [
+     "x0",
+     "x1"
+    ],
+    "agree": true,
+    "caller_in": [
+     "x0",
+     "x1"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [],
+   "symbol": "_f_ret_A16"
+  },
+  {
+   "id": "ret_L3",
+   "variadic_from": null,
+   "result": {
+    "type": "L3",
+    "c": "L3",
+    "size": 24,
+    "align": 8,
+    "leaves": [
+     [
+      0,
+      8,
+      "i"
+     ],
+     [
+      8,
+      8,
+      "i"
+     ],
+     [
+      16,
+      8,
+      "i"
+     ]
+    ],
+    "indirect_x8": true,
+    "parts": [],
+    "in": [],
+    "agree": true,
+    "caller_in": [],
+    "caller_indirect_x8": true
+   },
+   "arguments": [],
+   "symbol": "_f_ret_L3"
+  },
+  {
+   "id": "ret_D5",
+   "variadic_from": null,
+   "result": {
+    "type": "D5",
+    "c": "D5",
+    "size": 40,
+    "align": 8,
+    "leaves": [
+     [
+      0,
+      8,
+      "f"
+     ],
+     [
+      8,
+      8,
+      "f"
+     ],
+     [
+      16,
+      8,
+      "f"
+     ],
+     [
+      24,
+      8,
+      "f"
+     ],
+     [
+      32,
+      8,
+      "f"
+     ]
+    ],
+    "indirect_x8": true,
+    "parts": [],
+    "in": [],
+    "agree": true,
+    "caller_in": [],
+    "caller_indirect_x8": true
+   },
+   "arguments": [],
+   "symbol": "_f_ret_D5"
+  },
+  {
+   "id": "ret_F5",
+   "variadic_from": null,
+   "result": {
+    "type": "F5",
+    "c": "F5",
+    "size": 20,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "f"
+     ],
+     [
+      4,
+      4,
+      "f"
+     ],
+     [
+      8,
+      4,
+      "f"
+     ],
+     [
+      12,
+      4,
+      "f"
+     ],
+     [
+      16,
+      4,
+      "f"
+     ]
+    ],
+    "indirect_x8": true,
+    "parts": [],
+    "in": [],
+    "agree": true,
+    "caller_in": [],
+    "caller_indirect_x8": true
+   },
+   "arguments": [],
+   "symbol": "_f_ret_F5"
+  },
+  {
+   "id": "ret_L3_long",
+   "variadic_from": null,
+   "result": {
+    "type": "L3",
+    "c": "L3",
+    "size": 24,
+    "align": 8,
+    "leaves": [
+     [
+      0,
+      8,
+      "i"
+     ],
+     [
+      8,
+      8,
+      "i"
+     ],
+     [
+      16,
+      8,
+      "i"
+     ]
+    ],
+    "indirect_x8": true,
+    "parts": [],
+    "in": [],
+    "agree": true,
+    "caller_in": [],
+    "caller_indirect_x8": true
+   },
+   "arguments": [
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_ret_L3_long"
+  },
+  {
+   "id": "ret_D4_D4",
+   "variadic_from": null,
+   "result": {
+    "type": "D4",
+    "c": "D4",
+    "size": 32,
+    "align": 8,
+    "leaves": [
+     [
+      0,
+      8,
+      "f"
+     ],
+     [
+      8,
+      8,
+      "f"
+     ],
+     [
+      16,
+      8,
+      "f"
+     ],
+     [
+      24,
+      8,
+      "f"
+     ]
+    ],
+    "indirect_x8": false,
+    "parts": [
+     {
+      "from": 0,
+      "size": 8,
+      "in": "v0"
+     },
+     {
+      "from": 8,
+      "size": 8,
+      "in": "v1"
+     },
+     {
+      "from": 16,
+      "size": 8,
+      "in": "v2"
+     },
+     {
+      "from": 24,
+      "size": 8,
+      "in": "v3"
+     }
+    ],
+    "in": [
+     "v0",
+     "v1",
+     "v2",
+     "v3"
+    ],
+    "agree": true,
+    "caller_in": [
+     "v0",
+     "v1",
+     "v2",
+     "v3"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "D4",
+     "c": "D4",
+     "size": 32,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ],
+      [
+       16,
+       8,
+       "f"
+      ],
+      [
+       24,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0",
+       "v1",
+       "v2",
+       "v3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      },
+      {
+       "from": 8,
+       "size": 8,
+       "in": "v1"
+      },
+      {
+       "from": 16,
+       "size": 8,
+       "in": "v2"
+      },
+      {
+       "from": 24,
+       "size": 8,
+       "in": "v3"
+      }
+     ],
+     "agree": true
+    }
+   ],
+   "symbol": "_f_ret_D4_D4"
+  },
+  {
+   "id": "printf_int_double",
+   "variadic_from": 1,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+0"
+      }
+     ]
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+8"
+      }
+     ]
+    }
+   ],
+   "symbol": "_f_printf_int_double"
+  },
+  {
+   "id": "printf_mix",
+   "variadic_from": 1,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ]
+    },
+    {
+     "type": "long",
+     "c": "long",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+0"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+8"
+      }
+     ]
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+16"
+      }
+     ]
+    },
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+24",
+       "stack+25",
+       "stack+26",
+       "stack+27",
+       "stack+28",
+       "stack+29",
+       "stack+30",
+       "stack+31"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+24"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+32",
+       "stack+33",
+       "stack+34",
+       "stack+35"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+32"
+      }
+     ]
+    }
+   ],
+   "symbol": "_f_printf_mix"
+  },
+  {
+   "id": "variadic_promoted",
+   "variadic_from": 2,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "x0"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x1"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "x1"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+0"
+      }
+     ]
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+8"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+16"
+      }
+     ]
+    }
+   ],
+   "symbol": "_f_variadic_promoted"
+  },
+  {
+   "id": "variadic_DL",
+   "variadic_from": 1,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ]
+    },
+    {
+     "type": "DL",
+     "c": "DL",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7",
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 16,
+       "in": "stack+0"
+      }
+     ]
+    }
+   ],
+   "symbol": "_f_variadic_DL"
+  },
+  {
+   "id": "variadic_int9",
+   "variadic_from": 1,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+0"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+8"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+16"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+24",
+       "stack+25",
+       "stack+26",
+       "stack+27"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+24"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+32",
+       "stack+33",
+       "stack+34",
+       "stack+35"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+32"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+40",
+       "stack+41",
+       "stack+42",
+       "stack+43"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+40"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+48",
+       "stack+49",
+       "stack+50",
+       "stack+51"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+48"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+56",
+       "stack+57",
+       "stack+58",
+       "stack+59"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+56"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+64",
+       "stack+65",
+       "stack+66",
+       "stack+67"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+64"
+      }
+     ]
+    }
+   ],
+   "symbol": "_f_variadic_int9"
+  },
+  {
+   "id": "variadic_L3",
+   "variadic_from": 1,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ]
+    },
+    {
+     "type": "L3",
+     "c": "L3",
+     "size": 24,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "i"
+      ],
+      [
+       8,
+       8,
+       "i"
+      ],
+      [
+       16,
+       8,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23",
+       "stack+24",
+       "stack+25",
+       "stack+26",
+       "stack+27",
+       "stack+28",
+       "stack+29",
+       "stack+30",
+       "stack+31",
+       "stack+32",
+       "stack+33",
+       "stack+34",
+       "stack+35",
+       "stack+36",
+       "stack+37",
+       "stack+38",
+       "stack+39"
+      ],
+      "by_reference": "stack+0"
+     },
+     "parts": [],
+     "by_reference": "stack+0"
+    }
+   ],
+   "symbol": "_f_variadic_L3"
+  },
+  {
+   "id": "variadic_double_named",
+   "variadic_from": 1,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "v0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "v0"
+      }
+     ]
+    },
+    {
+     "type": "double",
+     "c": "double",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+0"
+      }
+     ]
+    }
+   ],
+   "symbol": "_f_variadic_double_named"
+  },
+  {
+   "id": "variadic_F2",
+   "variadic_from": 1,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ]
+    },
+    {
+     "type": "F2",
+     "c": "F2",
+     "size": 8,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "f"
+      ],
+      [
+       4,
+       4,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+0"
+      }
+     ]
+    },
+    {
+     "type": "D2",
+     "c": "D2",
+     "size": 16,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15",
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 16,
+       "in": "stack+8"
+      }
+     ]
+    }
+   ],
+   "symbol": "_f_variadic_F2"
+  },
+  {
+   "id": "variadic_D4",
+   "variadic_from": 1,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ]
+    },
+    {
+     "type": "D4",
+     "c": "D4",
+     "size": 32,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "f"
+      ],
+      [
+       8,
+       8,
+       "f"
+      ],
+      [
+       16,
+       8,
+       "f"
+      ],
+      [
+       24,
+       8,
+       "f"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7",
+       "stack+8",
+       "stack+9",
+       "stack+10",
+       "stack+11",
+       "stack+12",
+       "stack+13",
+       "stack+14",
+       "stack+15",
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23",
+       "stack+24",
+       "stack+25",
+       "stack+26",
+       "stack+27",
+       "stack+28",
+       "stack+29",
+       "stack+30",
+       "stack+31"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 32,
+       "in": "stack+0"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+32",
+       "stack+33",
+       "stack+34",
+       "stack+35"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+32"
+      }
+     ]
+    }
+   ],
+   "symbol": "_f_variadic_D4"
+  },
+  {
+   "id": "variadic_i128",
+   "variadic_from": 1,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+0"
+      }
+     ]
+    },
+    {
+     "type": "i128",
+     "c": "__int128",
+     "size": 16,
+     "align": 16,
+     "leaves": [
+      [
+       0,
+       16,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19",
+       "stack+20",
+       "stack+21",
+       "stack+22",
+       "stack+23",
+       "stack+24",
+       "stack+25",
+       "stack+26",
+       "stack+27",
+       "stack+28",
+       "stack+29",
+       "stack+30",
+       "stack+31"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 16,
+       "in": "stack+16"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+32",
+       "stack+33",
+       "stack+34",
+       "stack+35"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+32"
+      }
+     ]
+    },
+    {
+     "type": "A16",
+     "c": "A16",
+     "size": 16,
+     "align": 16,
+     "leaves": [
+      [
+       0,
+       16,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+48",
+       "stack+49",
+       "stack+50",
+       "stack+51",
+       "stack+52",
+       "stack+53",
+       "stack+54",
+       "stack+55",
+       "stack+56",
+       "stack+57",
+       "stack+58",
+       "stack+59",
+       "stack+60",
+       "stack+61",
+       "stack+62",
+       "stack+63"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 16,
+       "in": "stack+48"
+      }
+     ]
+    }
+   ],
+   "symbol": "_f_variadic_i128"
+  },
+  {
+   "id": "variadic_C3_S1",
+   "variadic_from": 1,
+   "result": {
+    "type": "int",
+    "c": "int",
+    "size": 4,
+    "align": 4,
+    "leaves": [
+     [
+      0,
+      4,
+      "i"
+     ]
+    ],
+    "caller_in": [
+     "x0"
+    ],
+    "caller_indirect_x8": false
+   },
+   "arguments": [
+    {
+     "type": "ptr",
+     "c": "void *",
+     "size": 8,
+     "align": 8,
+     "leaves": [
+      [
+       0,
+       8,
+       "p"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "x0"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "x0"
+      }
+     ]
+    },
+    {
+     "type": "C3",
+     "c": "C3",
+     "size": 3,
+     "align": 1,
+     "leaves": [
+      [
+       0,
+       1,
+       "i"
+      ],
+      [
+       1,
+       1,
+       "i"
+      ],
+      [
+       2,
+       1,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+0",
+       "stack+1",
+       "stack+2",
+       "stack+3",
+       "stack+4",
+       "stack+5",
+       "stack+6",
+       "stack+7"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 8,
+       "in": "stack+0"
+      }
+     ]
+    },
+    {
+     "type": "S1",
+     "c": "S1",
+     "size": 2,
+     "align": 2,
+     "leaves": [
+      [
+       0,
+       2,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+8",
+       "stack+9"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 2,
+       "in": "stack+8"
+      }
+     ]
+    },
+    {
+     "type": "int",
+     "c": "int",
+     "size": 4,
+     "align": 4,
+     "leaves": [
+      [
+       0,
+       4,
+       "i"
+      ]
+     ],
+     "caller": {
+      "in": [
+       "stack+16",
+       "stack+17",
+       "stack+18",
+       "stack+19"
+      ]
+     },
+     "parts": [
+      {
+       "from": 0,
+       "size": 4,
+       "in": "stack+16"
+      }
+     ]
+    }
+   ],
+   "symbol": "_f_variadic_C3_S1"
+  }
+ ],
+ "problems": []
+}

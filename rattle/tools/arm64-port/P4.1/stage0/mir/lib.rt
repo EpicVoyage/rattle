@@ -1,0 +1,107 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A stand-in for //compiler/mir with the names and signatures that the adapters use, for the front-end
+//! check through stage0. Nothing runs it. A List is a slice here.
+
+#![targets("x86_64-linux")]
+
+use base::ItemId;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Binary32,
+    Binary64,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct IntTy {
+    signed: bool,
+}
+
+impl IntTy {
+    pub fn is_signed(self) -> bool {
+        self.signed
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Ty {
+    Unit,
+    Bool,
+    Usize,
+    Isize,
+    RawPointer,
+    NonNull,
+    Int(IntTy),
+    Float(Format),
+    MaybeNan(Format),
+}
+
+#[derive(Clone, Copy)]
+pub struct List<'a, T> {
+    items: &'a [T],
+}
+
+pub struct Items<'a, T> {
+    items: &'a [T],
+    at: usize,
+}
+
+impl<'a, T: Copy> Iterator for Items<'a, T> {
+    type Item = T;
+
+    fn next(&mut self) -> Option<T> {
+        let item = self.items.get(self.at).copied();
+        self.at += 1;
+        item
+    }
+}
+
+impl<'a, T: Copy> IntoIterator for List<'a, T> {
+    type Item = T;
+    type IntoIter = Items<'a, T>;
+
+    fn into_iter(self) -> Items<'a, T> {
+        Items { items: self.items, at: 0 }
+    }
+}
+
+pub struct Generics<'a> {
+    pub parameter_count: u32,
+    pub terms: List<'a, Ty>,
+}
+
+pub struct Function<'a> {
+    pub generics: Generics<'a>,
+    pub parameters: List<'a, Ty>,
+    pub result: Ty,
+}
+
+pub struct Repr {
+    pub tag: Option<IntTy>,
+}
+
+pub struct TypeDefinition<'a> {
+    pub generics: Generics<'a>,
+    pub repr: Repr,
+}
+
+pub enum Declaration<'a> {
+    Type(TypeDefinition<'a>),
+    Static(ItemId),
+}
+
+pub struct PackedFunction {
+    count: u32,
+}
+
+impl PackedFunction {
+    pub fn get(&self) -> Function<'_> {
+        Function {
+            generics: Generics { parameter_count: self.count, terms: List { items: &[] } },
+            parameters: List { items: &[] },
+            result: Ty::Unit,
+        }
+    }
+}

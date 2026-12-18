@@ -1,0 +1,43 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A stand-in for //compiler/base with the names and signatures that the P4.1 crates use, for the
+//! front-end check through stage0. Nothing runs it.
+
+#![targets("x86_64-linux")]
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct ItemId {
+    bits: u64,
+}
+
+impl ItemId {
+    pub fn child(self, name: &str) -> ItemId {
+        ItemId { bits: self.bits.wrapping_add(name.len() as u64) }
+    }
+
+    pub fn from_bits(bits: u64) -> ItemId {
+        ItemId { bits }
+    }
+}
+
+/// Holds only its length.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Name {
+    len: usize,
+}
+
+impl Name {
+    pub fn new(text: &str) -> Name {
+        Name { len: text.len() }
+    }
+
+    pub fn from_string(text: String) -> Name {
+        let _ = text;
+        Name { len: 0 }
+    }
+
+    pub fn as_str(&self) -> &str {
+        ""
+    }
+}

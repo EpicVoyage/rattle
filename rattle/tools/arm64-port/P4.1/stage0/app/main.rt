@@ -1,0 +1,16 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! The program of the front-end check: it names what the checked crates export, so that each is used.
+
+fn main() -> u8 {
+    let apple = adapters::Convention::of_target("aarch64-macos");
+    let sysv = adapters::Convention::of_target("x86_64-linux");
+    let floats = adapters::bound_floats_for(adapters::Convention::Apple);
+    let none = foreign_c::refused();
+    if apple.is_some() && sysv.is_some() && floats.is_none() && none {
+        0
+    } else {
+        1
+    }
+}

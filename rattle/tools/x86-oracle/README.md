@@ -13,7 +13,8 @@ random inputs, so that an A64 harness can replay them against the x86-to-A64 low
 | `oracle.py` | The driver. It turns an instruction into the model's syntax, writes a batch of cases into one AnTT file, evaluates it with `antt nf`, and parses the answer. |
 | `ref.py` | A second, independent reference written from the SDM, in Python. It is used only to cross-check the model and the driver. |
 | `gen_vectors.py` | Checks the hand-computed facts, then generates the vector families and compares every case with `ref.py`. |
-| `vectors/` | `facts.jsonl` plus one file for each family (`add sub adc sbb and or xor cmp test neg imul mul div idiv shl shr sar setcc cmov`). |
+| `vectors/` | `facts.jsonl` plus one file for each family (`add sub adc sbb and or xor cmp test neg imul mul div idiv shl shr sar setcc cmov`, and from wave 3 `mov movabs cqo zeroextend signextend rorx bits divfit idivfit`). |
+| `replay/` | The replay of the vectors against the A64 lowering, natively in a MAP_JIT page (below). |
 
 ## Running it
 
@@ -23,6 +24,7 @@ python3 tools/x86-oracle/oracle.py run '{"op":"Alu","alu":"Add","dst":"rax","src
     --reg rax=0x7fffffffffffffff --reg rcx=1 --flags cf=0
 python3 tools/x86-oracle/gen_vectors.py facts        # 54 hand-checked facts
 python3 tools/x86-oracle/gen_vectors.py all          # facts plus all families, then the vector files
+python3 tools/x86-oracle/gen_vectors.py all --only mov,bits   # facts, then only these families
 python3 tools/x86-oracle/oracle.py replay tools/x86-oracle/vectors/*.jsonl   # recompute and compare
 ```
 
@@ -73,7 +75,12 @@ means. Nothing checks that mapping against `encode.rt` yet. `X86.Decode.Encodabl
 | `Shift(op, r)` / `ShiftImm(op, r, k)` | `shift shl/shr/sar b64 (inPlace r) cl / (imm k)` |
 | `Set(c, r)` | `setcc c (reg (low r))` at 8 bits: the low byte, so SIL/DIL and so on take a REX prefix, and the other bytes are kept |
 | `Cmov(c, r, s)` | `cmovcc c b64 (inPlace r) s` |
-| `Mov`, `MovAbs`, `Cqo`, `ZeroExtend`, `SignExtend`, `Rorx`, `Bits` | Also handled by `oracle.py run` (`ZeroExtend`/`SignExtend` per width as `encode.rt` encodes them). No vectors yet. |
+| `Mov(r, Reg/Imm)` / `MovAbs(r, n)` | `mov b64 r, r/imm` (the i32 sign-extended, as `encode.rt`'s `constant(sign_extended(n))`) |
+| `Cqo` | `cwd` at 64 bits (`cqo`) |
+| `ZeroExtend(r, w)` | `movzx r32, r8/r16` for 8 and 16 bits, `mov r32, r32` for 32, `mov r64, r64` for 64, as `encode.rt` encodes them |
+| `SignExtend(r, w)` | `movsx r64, r8/r16`, `movsxd r64, r32`, and `mov r64, r64` for 64 |
+| `Rorx(r, k)` | `rorx r64, r, k` (destination and source the same register, as `encode.rt` writes it) |
+| `Bits(op, r, s)` | `popcnt`/`lzcnt`/`tzcnt r64, s` |
 
 The JSON also takes `"width"` (8/16/32/64; the default is 64) and `Test`, `Neg`, `Not`, `Inc`,
 `Dec` and `ImulWide` (one-operand `imul`). The assembler has none of these; they are there for the
@@ -101,8 +108,9 @@ To replay a case:
    and it is also absent from `out.flags`.
 
 `facts.jsonl` adds `why`. A harness that reads the flags through `Set` and has no PF or AF (like
-P3.4b's) compares only the flags it can read. `rsp` is never an operand, but it does carry a random
-value.
+P3.4b's) compares only the flags it can read. `rsp` is never an operand in the older families, but it does carry a random
+value. In the wave-3 families (`mov movabs zeroextend signextend rorx bits`) about one operand in ten
+is rsp, since the A64 lowering has its own path for sp.
 
 ## Checks done, and their results (2026-12-18)
 
@@ -128,6 +136,16 @@ value.
   flags, and exactly which flags are undefined. 159 of them are `#DE` cases. `setcc` and `cmov`
   cover all 16 conditions × all 32 combinations of CF ZF SF OF PF. `oracle.py replay` reproduces all
   4465 lines.
+- **Wave 3: Mov, MovAbs, Cqo, ZeroExtend, SignExtend, Rorx, Bits.** `ref.py` has them from the SDM
+  (popcnt clears every flag but ZF; lzcnt and tzcnt set CF for a zero source and ZF for a zero result
+  and leave OF SF PF AF undefined; rorx and the moves change no flag). 21 more hand facts (75 in all)
+  pass against the model and `ref.py`; three deliberately wrong ones (movsxd zero-extending, lzcnt 0
+  without CF, rorx clearing CF) fail. The new families, `mov` 211, `movabs` 150, `cqo` 87,
+  `zeroextend` 176, `signextend` 176, `rorx` 112, `bits` 225, plus `divfit` 150 and `idivfit` 150
+  (divisions inside the A64 lowering's contract), all agree with `ref.py`. About one operand in ten
+  of the move-like families is rsp. They come from their own random stream (seed + 3), so `all`
+  still writes the older files byte for byte: a full regeneration into scratch was identical for
+  every file. `oracle.py replay` reproduces all 5923 lines.
 - **Speed.** The speed is measured under `nice -n 15`, at `-j 1`, on a machine that was otherwise
   busy. With 200 cases a batch and 8 runs per case, it takes about 0.4 s of `antt` per 200 cases.
   All 4411 cases took 7.5–8.8 s, or about 30,000–35,000 cases per minute. A single `run` takes
@@ -148,3 +166,67 @@ value.
   `build/x86-model/HEADERS` keeps. Mounting `x86-model/x86/antt` itself would need the
   `x86-model/antt.lib` link that `env.sh` makes, and that link is not there.
 - The vectors are 64-bit, as the assembler's instructions are, except for the facts.
+
+## Replaying against the A64 lowering (`replay/`)
+
+`replay/run.sh` builds `replay/harness.c` with UBSan and the encoder twin's operator asserts, then runs
+`replay/replay.py` over `vectors/*.jsonl` (or the files given). It needs only clang and python3 and
+runs natively on arm64 macOS. The build and the binary go to `/Volumes/StorSSD/rattle/scratch/w3-oracle/replay/`,
+or to `REPLAY_OUT`.
+
+| File | What it is |
+|---|---|
+| `replay/lower.c` | A copy of wave 2 P3.4b's C twin of `compiler/backend/arm64/assembler/src/encode.rt` (scratch `w2-P3.4b/lower.c`, sha1 `9e26e193…`). Its include now points at the crate's own `tests/ref/ref.c`, so the flag tracker under test is the crate's current one (`flags.rt`'s twin). |
+| `replay/harness.c` | Reads one case a line, lowers it with `encode` from a given flags state, runs the words in a MAP_JIT page and prints registers, NZCV, sentinels and the conditions read back. It makes no judgement. |
+| `replay/replay.py` | Turns vectors into cases, compares the results with each vector's `out`, and prints the tables and the mismatches. |
+| `replay/mutate.py` | The negative control: it plants one bug at a time in a scratch copy of `lower.c` or `ref.c` and requires the replay to fail. |
+
+How one vector is replayed:
+
+1. **Is there an assembler form?** `Test`, `Neg` and widths other than 64 (outside the extensions)
+   have none, and neither have the conditions `Overflow`, `NoOverflow`, `Sign` and `NoSign`, because
+   `Condition` has only 12 conditions. These vectors are counted as "no-form".
+2. **Is it inside the lowering's contract?** encode.rt does not trap where x86 raises `#DE`, and its
+   `Div`/`Idiv` assume that rdx holds only the extension of rax (0, or the sign of rax). Vectors
+   outside that contract are counted as "outside" and not run. `divfit`/`idivfit` cover the inside.
+3. **Input flags states.** Each vector runs once for every tracker state that can stand for its
+   input flags: SubLike (C = !CF), AddLike (C = CF), Logic if CF = OF = 0, Float (N = V = PF,
+   C = !CF) if SF = OF = 0, and Unknown for ops that read no flags. NZCV is set to match. Set and
+   Cmov on Parity/NoParity run only from Float, since the tracker refuses parity after an integer op
+   by design.
+4. **Run.** The sixteen x86 registers go into their mapped A64 registers. rsp is sp and keeps the
+   vector's value, so a signal handler runs on its own stack. The other loaded A64 registers hold
+   sentinels; x16 and x17 are the lowering's scratch.
+5. **Compare.**
+   - All sixteen registers.
+   - No unmapped register changed.
+   - The flags that the tracker state after the words keeps live, decoded from NZCV, wherever the
+     vector defines them. SubLike, AddLike and Logic keep CF ZF SF OF; Float keeps CF ZF PF and
+     SF = OF = 0; Unknown keeps nothing.
+   - Every condition the tracker allows afterwards, read through `flags_condition` and `cset` from
+     the same NZCV, wherever the vector defines the flags the condition needs.
+
+   A flag that x86 defines but the state after the words does not keep is counted as "dropped" (by
+   design for shifts, multiplies, divisions and Bits, which leave Unknown). In no case did the
+   tracker keep a flag that x86 leaves undefined.
+
+Result (2026-12-18, `replay/run.sh`):
+
+```
+5923 vectors, 16184 runs, 16184 pass, 0 mismatch, 550 without an assembler form, 348 outside the contract
+```
+
+Every family passes, the old ones and the new ones (258,944 register values, 38,036 flag values
+and 94,870 conditions compared). The tracker table that it prints shows the following:
+- Add and Adc leave AddLike, Sub, Sbb and Cmp leave SubLike, and And, Or and Xor leave Logic, from any
+  input state.
+- Set and Cmov keep the input state. The exception is BelowOrEqual/Above after AddLike or Logic,
+  where the CFINV they emit turns the state into SubLike.
+- Mov, MovAbs, Cqo, ZeroExtend, SignExtend and Rorx keep the input state and NZCV.
+- Imul, Mul, Div, Idiv, the shifts and Bits leave Unknown.
+
+`replay/mutate.py` plants 23 mutations, 18 in the lowering and 5 in the tracker. Among them are a
+missing tst after or/xor, the polarity of negative immediates, sar as lsr, set writing 16 bits, smulh,
+udiv for idiv, counts mod 32, rorx clobbering NZCV, ubfx for sbfx, cls for lzcnt, a missing addv,
+swapped cmov operands, zero-extended imm32, the two sp paths, and the tracker's Below polarity, CFINV
+before adc/sbb and before BelowOrEqual, and Logic's carry. All 23 are caught.

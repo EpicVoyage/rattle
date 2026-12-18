@@ -9,17 +9,18 @@ use crate::header::Kind;
 use crate::stored::{self, Input};
 use crate::{disk, messages, render};
 use base::{ItemId, Name};
-use codegen::{BuildError, Unit};
+use codegen::{BuildError, Program, Unit};
 use driver::{Diagnostic, Loaded, Session, Tests};
 use encoding::Encode;
 use engine::Mode;
 use files::Disk;
 use hosted::{Boundary, Image};
+use link::Update;
 use link_versions::Versions;
 use mir_library::{Foreign, Layouts};
 use object::Object;
 use pool::Pool;
-use resolve::Interface;
+use resolve::{BuildTarget, Interface};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -201,13 +202,23 @@ pub fn check_versions(objects: &[Versions]) -> Result<(), String> {
 }
 
 /// Loads only the code that stays, unless the program has an image.
+///
+/// For `aarch64-macos` the output is a Mach-O object, which a script links with the C shim and
+/// signs: `cc prog.o shim.o -o prog`.
 #[unconfined]
 pub fn link_inputs(
     arguments: &Arguments<'_>,
     inputs: Vec<Input>,
     pool: &Pool,
 ) -> Result<(), String> {
+    let is_mach_object = arguments.target == BuildTarget::Arm64Macos;
     if let Some(path) = arguments.image {
+        if is_mach_object {
+            return Err(format!(
+                "error: `--image` isn't supported for {} yet",
+                arguments.target.name()
+            ));
+        }
         return link_hosted(arguments, path, stored::load_whole(inputs, pool)?, pool);
     }
     check_needs_no_image(&stored::load_crossings(&inputs, pool)?)?;
@@ -216,6 +227,9 @@ pub fn link_inputs(
     let needed = stored::load_reached(&inputs, main, pool)?;
     parallel::leave(pool, inputs);
 
+    if is_mach_object {
+        return link_mach_object(arguments, needed, pool);
+    }
     let (limits, config) = (arguments.limits, arguments.runtime());
     let program = codegen::link_program(needed, arguments.crate_name, limits, config, pool).map_err(
         |error| link_error(arguments, &error),
@@ -223,6 +237,31 @@ pub fn link_inputs(
 
     let outcome = disk::write_executable(arguments.output, &program);
     parallel::leave(pool, program.into_runs());
+    outcome
+}
+
+/// Writes the whole Mach-O object, as a [`Program`] for macOS does on each link.
+#[unconfined]
+fn link_mach_object(
+    arguments: &Arguments<'_>,
+    needed: Vec<Object>,
+    pool: &Pool,
+) -> Result<(), String> {
+    let (limits, config) = (arguments.limits, arguments.runtime());
+    let mut program = Program::new_mach_object(arguments.crate_name, limits, config);
+    let file = match program.link(needed, pool) {
+        Ok(Update::Whole(file)) => file,
+        Ok(Update::Patches(_)) => {
+            return Err(String::from("error: internal: a Mach-O object was patched"));
+        }
+        Err(error) => return Err(link_error(arguments, &error)),
+    };
+    // As in `interface`.
+    std::mem::forget(program);
+
+    // Write-then-rename, as for an executable. The mode doesn't matter to `ld`.
+    let outcome = disk::write_executable(arguments.output, &file);
+    parallel::leave(pool, file.into_runs());
     outcome
 }
 
@@ -434,6 +473,8 @@ fn load(
         interfaces,
         &[],
     );
+    // `cfg` reads the target as the crate loads. It is x86_64-linux unless `--target` says otherwise.
+    session.set_target(arguments.target);
     session.set_layouts(&layouts);
     if let Some(loaded) = &loaded {
         session.start_from(loaded);

@@ -1,0 +1,1866 @@
+{
+ "about": "Status of the arm64 port's graph nodes: todo, doing, done or failed, with test evidence. Package entries (pkg:P...) drive the files they own; frontier.py derives the rest (README.md).",
+ "milestones": {
+  "M0": "done",
+  "M1": "done (2026-12-18)"
+ },
+ "seeded": "2026-12-19T00:41:23",
+ "in_flight": [
+  "bootstrap/backend-a64/src/Statements/Atomics.antt",
+  "bootstrap/backend-a64/src/Statements/Floats.antt",
+  "bootstrap/image/allocator.rs",
+  "bootstrap/image/allocator/tests.rs",
+  "bootstrap/image/main.rs",
+  "compiler/backend/abi/ffi/adapters/src/code.rt",
+  "compiler/backend/arm64/assembler/src/encode.rt",
+  "compiler/backend/arm64/assembler/src/instruction.rt",
+  "compiler/backend/codegen/baseline/src/call/results.rt",
+  "compiler/backend/codegen/baseline/src/intrinsic.rt",
+  "compiler/backend/codegen/baseline/src/lib.rt",
+  "compiler/backend/codegen/baseline/src/memory/routines.rt",
+  "compiler/backend/codegen/baseline/src/prologue.rt",
+  "compiler/backend/codegen/baseline/src/statement/cases.rt",
+  "compiler/backend/codegen/baseline/src/statics/main_thunk.rt",
+  "compiler/backend/codegen/baseline/src/target.rt",
+  "compiler/backend/codegen/baseline/src/thunks.rt",
+  "compiler/backend/codegen/src/program.rt",
+  "compiler/backend/runtime/darwin/tests/compare_words.py",
+  "compiler/backend/runtime/darwin/tests/run_threads.sh",
+  "compiler/backend/runtime/darwin/tests/stage0/front/app/main.rt",
+  "compiler/backend/runtime/darwin/tests/stage0/front/base/lib.rt",
+  "compiler/backend/runtime/darwin/tests/stage0/front/limits/lib.rt",
+  "compiler/backend/runtime/darwin/tests/stage0/front/object/lib.rt",
+  "compiler/backend/runtime/darwin/tests/stage0/front/runtime/lib.rt",
+  "compiler/backend/runtime/darwin/tests/stage0/front/std/lib.rt",
+  "compiler/backend/runtime/darwin/tests/stage0/run.sh",
+  "compiler/backend/runtime/darwin/tests/stage0/words/app/main.rt",
+  "compiler/backend/runtime/darwin/tests/stage0/words/rtmac/lib.rt",
+  "compiler/backend/runtime/darwin/tests/stage0/words/rtmac/macos_arm64.rt",
+  "compiler/backend/runtime/darwin/tests/test_threads.c",
+  "compiler/backend/runtime/darwin/tests/twins.S",
+  "compiler/backend/runtime/darwin/threads.c",
+  "compiler/backend/runtime/darwin/threads.h",
+  "compiler/backend/runtime/src/lib.rt",
+  "compiler/backend/runtime/src/macos_arm64.rt",
+  "compiler/backend/runtime/src/macos_arm64/encode.rt",
+  "compiler/backend/runtime/src/macos_arm64/routines.rt",
+  "compiler/backend/runtime/src/macos_arm64/spawn.rt",
+  "compiler/backend/runtime/src/macos_arm64/start.rt",
+  "compiler/backend/runtime/src/macos_arm64/words.rt",
+  "compiler/backend/x86/assembler/src/instruction.rt",
+  "compiler/cli/rattle/src/build/executable.rt",
+  "compiler/cli/src/steps.rt",
+  "third_party/compiler-builtins/compiler/backend/codegen/baseline/src/long/division.rt",
+  "third_party/llvm-libc/bootstrap/image/memory.rs",
+  "tools/a64-harness/floats/floats.c",
+  "tools/a64-harness/floats/gen.py",
+  "tools/a64-harness/floats/run.sh",
+  "tools/a64-harness/floats/t4/expect.c",
+  "tools/a64-harness/floats/t4/main.rt",
+  "tools/arm64-ladder/m2/args/expected.stdout",
+  "tools/arm64-ladder/m2/args/main.rt",
+  "tools/arm64-ladder/m2/catalog.json",
+  "tools/arm64-ladder/m2/hashmap_10k/expected.stdout",
+  "tools/arm64-ladder/m2/hashmap_10k/main.rt",
+  "tools/arm64-ladder/m2/instant/expected.stdout",
+  "tools/arm64-ladder/m2/instant/main.rt",
+  "tools/arm64-ladder/m2/println/expected.stdout",
+  "tools/arm64-ladder/m2/println/main.rt",
+  "tools/arm64-ladder/m2/read_dir/expected.stdout",
+  "tools/arm64-ladder/m2/read_dir/main.rt",
+  "tools/arm64-ladder/m2/read_file/expected.stdout",
+  "tools/arm64-ladder/m2/read_file/fixture.txt",
+  "tools/arm64-ladder/m2/read_file/main.rt",
+  "tools/arm64-ladder/m2/stage0-a64.sh",
+  "tools/arm64-ladder/m2/vec_1e6/expected.stdout",
+  "tools/arm64-ladder/m2/vec_1e6/main.rt",
+  "tools/arm64-port/P3.6/REVIEW.md",
+  "tools/arm64-port/P3.6/app/main.rt",
+  "tools/arm64-port/P3.6/crates-a64",
+  "tools/arm64-port/P3.6/crates-x86",
+  "tools/arm64-port/P3.6/golden.txt",
+  "tools/arm64-port/P3.6/run-stage0.sh",
+  "tools/arm64-port/P3.6/run.sh",
+  "tools/arm64-port/P3.6/twin.c",
+  "tools/arm64-port/P3.7/__pycache__/macho_ref.cpython-315.pyc",
+  "tools/arm64-port/P3.9/app/main.rt",
+  "tools/arm64-port/P3.9/crates.in",
+  "tools/arm64-port/P3.9/link.sh",
+  "tools/arm64-port/P3.9/parse.sh",
+  "tools/arm64-port/P3.9/ref.py",
+  "tools/arm64-port/P3.9/run-e2e.sh",
+  "tools/arm64-port/P4.1/__pycache__/rattle_app.cpython-315.pyc",
+  "tools/arm64-port/P4.1/abi-table.json",
+  "tools/arm64-port/P4.1/gen_table.py",
+  "tools/arm64-port/P4.1/proposed/adapters/src/aapcs.rt.txt",
+  "tools/arm64-port/P4.1/proposed/adapters/src/classes.rt.txt",
+  "tools/arm64-port/P4.1/proposed/adapters/src/code.rt.txt",
+  "tools/arm64-port/P4.1/proposed/adapters/src/lib.rt.txt",
+  "tools/arm64-port/P4.1/proposed/adapters/src/plan.rt.txt",
+  "tools/arm64-port/P4.1/proposed/foreign/src/c.rt.txt",
+  "tools/arm64-port/P4.1/proposed/p4.1.patch",
+  "tools/arm64-port/P4.1/rattle_app.py",
+  "tools/arm64-port/P4.1/run.sh",
+  "tools/arm64-port/P4.1/stage0/app/main.rt",
+  "tools/arm64-port/P4.1/stage0/base/lib.rt",
+  "tools/arm64-port/P4.1/stage0/foreign/lib.rt",
+  "tools/arm64-port/P4.1/stage0/layout/lib.rt",
+  "tools/arm64-port/P4.1/stage0/limits/lib.rt",
+  "tools/arm64-port/P4.1/stage0/make_crates.py",
+  "tools/arm64-port/P4.1/stage0/mir/lib.rt",
+  "tools/arm64-port/P4.1/stage0/object/lib.rt",
+  "tools/arm64-port/P4.1/stage0/std/lib.rt",
+  "tools/arm64-port/P4.1/stage0/types/lib.rt",
+  "tools/arm64-port/P4.3/link-image.sh",
+  "tools/arm64-port/P4.3/stub/antt.shims",
+  "tools/arm64-port/P4.3/stub/rattle.c",
+  "tools/arm64-port/P4.3/stub/run.sh",
+  "tools/arm64-port/graph/__pycache__/extract.cpython-315.pyc",
+  "tools/arm64-port/graph/__pycache__/frontier.cpython-315.pyc",
+  "tools/arm64-port/graph/__pycache__/graphlib.cpython-315.pyc",
+  "tools/arm64-port/graph/coverage.json",
+  "tools/arm64-port/graph/coverage.py",
+  "tools/arm64-port/graph/extract.py",
+  "tools/arm64-port/graph/frontier.py",
+  "tools/arm64-port/graph/graph.json",
+  "tools/arm64-port/graph/graphlib.py",
+  "tools/arm64-port/graph/impact.py",
+  "tools/arm64-port/graph/status.json",
+  "tools/arm64-port/graph/wave4.plan.json",
+  "tools/arm64-port/quiet.sh",
+  "tools/x86-oracle/README.md",
+  "tools/x86-oracle/gen_vectors.py",
+  "tools/x86-oracle/ref.py",
+  "tools/x86-oracle/replay/harness.c",
+  "tools/x86-oracle/replay/lower.c",
+  "tools/x86-oracle/replay/mutate.py",
+  "tools/x86-oracle/replay/replay.py",
+  "tools/x86-oracle/replay/run.sh",
+  "tools/x86-oracle/vectors/bits.jsonl",
+  "tools/x86-oracle/vectors/cqo.jsonl",
+  "tools/x86-oracle/vectors/divfit.jsonl",
+  "tools/x86-oracle/vectors/facts.jsonl",
+  "tools/x86-oracle/vectors/idivfit.jsonl",
+  "tools/x86-oracle/vectors/mov.jsonl",
+  "tools/x86-oracle/vectors/movabs.jsonl",
+  "tools/x86-oracle/vectors/rorx.jsonl",
+  "tools/x86-oracle/vectors/signextend.jsonl",
+  "tools/x86-oracle/vectors/zeroextend.jsonl"
+ ],
+ "in_flight_note": "files that git status showed changed when seeded: other agents are editing them",
+ "nodes": {
+  "pkg:P0.1": {
+   "status": "done",
+   "evidence": "wave1: done",
+   "tests": [
+    {
+     "name": "Calibration: stage0.sh --unproved, core + T1 (fn main() -> u8 { 42 }), x86 backend, SKIP_BACKEND_PRO",
+     "command": "/Volumes/StorSSD/rattle/scratch/P0/run-t1.sh /Volumes/StorSSD/rattle/scratch/P0/t1/work /Volumes/StorSSD/rattle/scratch/P0/t1/app.elf t1",
+     "result": "pass. Exit 0. /usr/bin/time -l: 421.54 s real, 992.32 s user, 173.38 s sys. Max RSS of one process 6,037,585,920 B (Crate_core). `file app.elf`: ELF 64-bit LSB "
+    },
+    {
+     "name": "P0.2: skip-proof path",
+     "command": "same run",
+     "result": "pass. It prints 'note: the backend's proof isn't checked' and 'note: no theorem covers this program', and skips Theorem.antt, Target.antt and Compiled.antt."
+    },
+    {
+     "name": "P0.2: BACKEND=backend-a64 mount switch (empty manifest, stops before any real step)",
+     "command": "BACKEND=backend-a64 WORK=.../scratch/P0/a64-mount /bin/bash reference/stage0/stage0.sh --unproved empty.crates none.elf",
+     "result": "pass for the mount. The WORK antt-project.json has \"RattleMini\": \".../bootstrap/backend-a64\". BACKEND=nope fails with 'bootstrap/nope has no antt-project.json' "
+    },
+    {
+     "name": "Guards",
+     "command": "env -i PATH=/usr/bin:/bin /bin/bash reference/stage0/stage0.sh ...; HOMEBREW_PREFIX=/nonexistent ...; source modules.sh with BSD sed",
+     "result": "pass. From /bin/bash 3.2, stage0.sh sources mac-env.sh and re-execs bash 5.3. With the tools missing it says 'brew install gnu-sed grep findutils gawk coreutils"
+    },
+    {
+     "name": "steps.sh on macOS",
+     "command": "env -i PATH=/usr/bin:/bin bash -c 'source bootstrap/steps.sh; available_memory; processors; crates library/core'",
+     "result": "pass. darwin=yes, RUSTC_WRAPPER unset, PATH has build/cargo-mac/release first (antt resolves there), available_memory 11,789,920 KiB, processors 11, fit=2."
+    },
+    {
+     "name": "build_antt on Darwin",
+     "command": "",
+     "result": "not run. It is a heavy cargo build, and the native antt already exists."
+    }
+   ],
+   "green_commit": "b21e9598d"
+  },
+  "pkg:P0.2": {
+   "status": "done",
+   "evidence": "wave1: done",
+   "tests": [
+    {
+     "name": "Calibration: stage0.sh --unproved, core + T1 (fn main() -> u8 { 42 }), x86 backend, SKIP_BACKEND_PRO",
+     "command": "/Volumes/StorSSD/rattle/scratch/P0/run-t1.sh /Volumes/StorSSD/rattle/scratch/P0/t1/work /Volumes/StorSSD/rattle/scratch/P0/t1/app.elf t1",
+     "result": "pass. Exit 0. /usr/bin/time -l: 421.54 s real, 992.32 s user, 173.38 s sys. Max RSS of one process 6,037,585,920 B (Crate_core). `file app.elf`: ELF 64-bit LSB "
+    },
+    {
+     "name": "P0.2: skip-proof path",
+     "command": "same run",
+     "result": "pass. It prints 'note: the backend's proof isn't checked' and 'note: no theorem covers this program', and skips Theorem.antt, Target.antt and Compiled.antt."
+    },
+    {
+     "name": "P0.2: BACKEND=backend-a64 mount switch (empty manifest, stops before any real step)",
+     "command": "BACKEND=backend-a64 WORK=.../scratch/P0/a64-mount /bin/bash reference/stage0/stage0.sh --unproved empty.crates none.elf",
+     "result": "pass for the mount. The WORK antt-project.json has \"RattleMini\": \".../bootstrap/backend-a64\". BACKEND=nope fails with 'bootstrap/nope has no antt-project.json' "
+    },
+    {
+     "name": "Guards",
+     "command": "env -i PATH=/usr/bin:/bin /bin/bash reference/stage0/stage0.sh ...; HOMEBREW_PREFIX=/nonexistent ...; source modules.sh with BSD sed",
+     "result": "pass. From /bin/bash 3.2, stage0.sh sources mac-env.sh and re-execs bash 5.3. With the tools missing it says 'brew install gnu-sed grep findutils gawk coreutils"
+    },
+    {
+     "name": "steps.sh on macOS",
+     "command": "env -i PATH=/usr/bin:/bin bash -c 'source bootstrap/steps.sh; available_memory; processors; crates library/core'",
+     "result": "pass. darwin=yes, RUSTC_WRAPPER unset, PATH has build/cargo-mac/release first (antt resolves there), available_memory 11,789,920 KiB, processors 11, fit=2."
+    },
+    {
+     "name": "build_antt on Darwin",
+     "command": "",
+     "result": "not run. It is a heavy cargo build, and the native antt already exists."
+    }
+   ],
+   "green_commit": "b21e9598d"
+  },
+  "pkg:P0.3": {
+   "status": "done",
+   "evidence": "wave1: done",
+   "tests": [
+    {
+     "name": "Calibration: stage0.sh --unproved, core + T1 (fn main() -> u8 { 42 }), x86 backend, SKIP_BACKEND_PRO",
+     "command": "/Volumes/StorSSD/rattle/scratch/P0/run-t1.sh /Volumes/StorSSD/rattle/scratch/P0/t1/work /Volumes/StorSSD/rattle/scratch/P0/t1/app.elf t1",
+     "result": "pass. Exit 0. /usr/bin/time -l: 421.54 s real, 992.32 s user, 173.38 s sys. Max RSS of one process 6,037,585,920 B (Crate_core). `file app.elf`: ELF 64-bit LSB "
+    },
+    {
+     "name": "P0.2: skip-proof path",
+     "command": "same run",
+     "result": "pass. It prints 'note: the backend's proof isn't checked' and 'note: no theorem covers this program', and skips Theorem.antt, Target.antt and Compiled.antt."
+    },
+    {
+     "name": "P0.2: BACKEND=backend-a64 mount switch (empty manifest, stops before any real step)",
+     "command": "BACKEND=backend-a64 WORK=.../scratch/P0/a64-mount /bin/bash reference/stage0/stage0.sh --unproved empty.crates none.elf",
+     "result": "pass for the mount. The WORK antt-project.json has \"RattleMini\": \".../bootstrap/backend-a64\". BACKEND=nope fails with 'bootstrap/nope has no antt-project.json' "
+    },
+    {
+     "name": "Guards",
+     "command": "env -i PATH=/usr/bin:/bin /bin/bash reference/stage0/stage0.sh ...; HOMEBREW_PREFIX=/nonexistent ...; source modules.sh with BSD sed",
+     "result": "pass. From /bin/bash 3.2, stage0.sh sources mac-env.sh and re-execs bash 5.3. With the tools missing it says 'brew install gnu-sed grep findutils gawk coreutils"
+    },
+    {
+     "name": "steps.sh on macOS",
+     "command": "env -i PATH=/usr/bin:/bin bash -c 'source bootstrap/steps.sh; available_memory; processors; crates library/core'",
+     "result": "pass. darwin=yes, RUSTC_WRAPPER unset, PATH has build/cargo-mac/release first (antt resolves there), available_memory 11,789,920 KiB, processors 11, fit=2."
+    },
+    {
+     "name": "build_antt on Darwin",
+     "command": "",
+     "result": "not run. It is a heavy cargo build, and the native antt already exists."
+    }
+   ],
+   "green_commit": "b21e9598d"
+  },
+  "pkg:P1.1": {
+   "status": "done",
+   "evidence": "wave1: done",
+   "tests": [
+    {
+     "name": "(a) hand-made Mach-O exit42 (mov w0,#42; ret)",
+     "command": "/Volumes/StorSSD/rattle/scratch/P1.1/run_tests.sh",
+     "result": "pass: codesign -v PASS, exit 42"
+    },
+    {
+     "name": "(a) data-svc: pointer-fill loop + raw svc write(1,\"hello\\n\") + data/bss/locals access via adrp",
+     "command": "run_tests.sh",
+     "result": "pass: codesign -v PASS, exit 42, stdout hello"
+    },
+    {
+     "name": "(a) data-call-import: same code, write() through a slot bound by dyld (chained-fixup bind libSystem/",
+     "command": "run_tests.sh",
+     "result": "pass: codesign -v PASS, exit 42, stdout hello; dyld_info -fixups shows bind libSystem/_write"
+    },
+    {
+     "name": "(b) ld-wrapped exit42 and data-call (hello via libSystem write slot filled by C stub)",
+     "command": "run_tests.sh (b/link.sh)",
+     "result": "pass: codesign -v PASS (linker-signed), exit 42, stdout hello; otool -l distance __RATTLE_DATA,__image - __RATTLE_TEXT,__image = 0x10000 == layout data; still e"
+    },
+    {
+     "name": "(b-std) negative: -sectcreate into standard __TEXT/__DATA with -sectalign",
+     "command": "run_tests.sh",
+     "result": "as expected not pinned: __rattle at 0x100004000/0x100018000 (empty stub) and 0x100004000/0x100034000 (100KB stub data); stub exits 99"
+    },
+    {
+     "name": "(b) wrong -segaddr guard",
+     "command": "manual link with data +0x4000",
+     "result": "pass: stub prints 'stub: data is not at its layout distance', exit 99"
+    }
+   ],
+   "green_commit": "b21e9598d"
+  },
+  "pkg:P1.2": {
+   "status": "done",
+   "evidence": "wave1: done",
+   "tests": [
+    {
+     "name": "Golden table: antt nf vs clang -c -arch arm64 + otool -t, word by word",
+     "command": "python3 -I /Volumes/StorSSD/rattle/scratch/P1.3/compare.py",
+     "result": "pass. 'antt gave 217 words, clang 217, for 217 lines', '0 mismatches'. Each word is listed in /Volumes/StorSSD/rattle/scratch/P1.3/out/compare.log. The table ha"
+    },
+    {
+     "name": "Refusals: instructions that must give none",
+     "command": "same script (the rows marked 'none' at the end of table.txt)",
+     "result": "pass. '55 of 55 invalid instructions refused'. The cases: imm out of range, misaligned scaled offsets, SP or ZR in the wrong slot, branches out of range, Ror in"
+    },
+    {
+     "name": "Harness catches errors (mutation test)",
+     "command": "a copy of compare.py run on a table with two deliberate errors",
+     "result": "pass. It reported 'BAD 913ff841 913ffc41 add x1, x2, #4095' and 'BAD refusal 44', '2 mismatches'. The real table was run again afterwards and gives 0 mismatches"
+    },
+    {
+     "name": "antt check A64 modules, no cache",
+     "command": "antt check --no-cache src/A64.antt and each of src/A64/*.antt (in bootstrap/backend-a64)",
+     "result": "pass, all exit 0. Instructions 51 declarations admitted, Encoding 51, Golden 5, A64.antt 0. No holes, and --allow-holes was not used."
+    },
+    {
+     "name": "antt check whole backend-a64 library (P1.2)",
+     "command": "antt check -j 4 src  (in bootstrap/backend-a64, under .buildlock)",
+     "result": "pass, exit 0. 'library RattleMiniA64: 41 module(s) ... 702 declaration(s) admitted, 0 not'. It used the shared antt cache, which held 9 unchanged modules; this "
+    },
+    {
+     "name": "P1.2 T1 test: every section start % 16384 == 0",
+     "command": "",
+     "result": "not run. It needs a stage0 run with backend-a64 (P0.2's BACKEND switch, plus P1.4-P1.9). Also, by reading the code, the Pointers section would fail it: see find"
+    }
+   ],
+   "green_commit": "b21e9598d"
+  },
+  "pkg:P1.3": {
+   "status": "done",
+   "evidence": "wave1: done",
+   "tests": [
+    {
+     "name": "Golden table: antt nf vs clang -c -arch arm64 + otool -t, word by word",
+     "command": "python3 -I /Volumes/StorSSD/rattle/scratch/P1.3/compare.py",
+     "result": "pass. 'antt gave 217 words, clang 217, for 217 lines', '0 mismatches'. Each word is listed in /Volumes/StorSSD/rattle/scratch/P1.3/out/compare.log. The table ha"
+    },
+    {
+     "name": "Refusals: instructions that must give none",
+     "command": "same script (the rows marked 'none' at the end of table.txt)",
+     "result": "pass. '55 of 55 invalid instructions refused'. The cases: imm out of range, misaligned scaled offsets, SP or ZR in the wrong slot, branches out of range, Ror in"
+    },
+    {
+     "name": "Harness catches errors (mutation test)",
+     "command": "a copy of compare.py run on a table with two deliberate errors",
+     "result": "pass. It reported 'BAD 913ff841 913ffc41 add x1, x2, #4095' and 'BAD refusal 44', '2 mismatches'. The real table was run again afterwards and gives 0 mismatches"
+    },
+    {
+     "name": "antt check A64 modules, no cache",
+     "command": "antt check --no-cache src/A64.antt and each of src/A64/*.antt (in bootstrap/backend-a64)",
+     "result": "pass, all exit 0. Instructions 51 declarations admitted, Encoding 51, Golden 5, A64.antt 0. No holes, and --allow-holes was not used."
+    },
+    {
+     "name": "antt check whole backend-a64 library (P1.2)",
+     "command": "antt check -j 4 src  (in bootstrap/backend-a64, under .buildlock)",
+     "result": "pass, exit 0. 'library RattleMiniA64: 41 module(s) ... 702 declaration(s) admitted, 0 not'. It used the shared antt cache, which held 9 unchanged modules; this "
+    },
+    {
+     "name": "P1.2 T1 test: every section start % 16384 == 0",
+     "command": "",
+     "result": "not run. It needs a stage0 run with backend-a64 (P0.2's BACKEND switch, plus P1.4-P1.9). Also, by reading the code, the Pointers section would fail it: see find"
+    }
+   ],
+   "green_commit": "b21e9598d"
+  },
+  "pkg:P1.4": {
+   "status": "done",
+   "evidence": "wave2: done",
+   "tests": [
+    {
+     "name": "antt check of the new Code.antt (scratch copy, absolute mounts, private cache)",
+     "command": "cd /Volumes/StorSSD/rattle/scratch/w2-P1.4/backend-a64 && antt check src/Code.antt; antt check --no-cache src/Code.antt",
+     "result": "pass: 52 declaration(s) admitted, 0 rejected, 0 with holes, both with and without the cache. antt report: unused_use [], verdict accepted. antt fmt leaves the f"
+    },
+    {
+     "name": "antt nf of 36 cases (CodeTest.cases): far jump over 2 MiB, stores/loads, jumps, branches, image_base",
+     "command": "antt nf src/CodeTest.antt cases > t/cases.txt",
+     "result": "pass, rc 0. Each case gives [size, valid, piece list]. Invalid as intended (size 0): jump 134217724 (out of range), jump 6 (misaligned), jump_if Al 1048572 (lon"
+    },
+    {
+     "name": "decode the nf bytes: rebuild them, .incbin into a .s, clang -c -arch arm64, otool -tv",
+     "command": "python3 -I t/decode.py && otool -tv t/cases.o | grep -v udf",
+     "result": "pass: every word is the intended instruction. far: cmp x0,#0; b.ne +8; b 0x200014; b 0x20001c; ret; 2 MiB of udf; mov x0,#42; b 0x10 (jump_back to the ret); mov"
+    },
+    {
+     "name": "run the emitted code natively: link cases.o with a C driver",
+     "command": "clang -arch arm64 -O1 -Wall -Werror t/run.c t/cases.o -o t/run && t/run",
+     "result": "pass, rc 0, 'all ok'. far(0) = 0x2a (long jump_if taken over 2 MiB, then jump_back), far(5) = 0x2b (b over 2 MiB). The stores case returned 0x7788, and memory h"
+    },
+    {
+     "name": "python3 -I /Volumes/StorSSD/rattle/scratch/P1.3/compare.py (encoder golden test)",
+     "command": "",
+     "result": "not run: I did not edit A64/Instructions, Encoding or Golden. Everything Code needs was already there. The script also rewrites the repo's Golden.antt."
+    },
+    {
+     "name": "whole-backend antt check -j 4 bootstrap/backend-a64/src, and stage0 T1-T3",
+     "command": "",
+     "result": "not run: by INTERFACES.md section 10 these wait for P1.10, after all six packages land. X64.antt, Runtime/Drafts.antt and the current Calls/Atomics/Streams/Comm"
+    }
+   ],
+   "green_commit": "e5793648a"
+  },
+  "pkg:P1.5": {
+   "status": "done",
+   "evidence": "wave2: done",
+   "tests": [
+    {
+     "name": "antt check of A64.antt against P1.4's real Code.antt (fresh scratch copy of the repo backend, absolu",
+     "command": "cd /Volumes/StorSSD/rattle/scratch/w2-P1.5/final && ANTT_CACHE_DIR=.../cache-real antt check src/A64.antt",
+     "result": "pass: 47 declaration(s) admitted, 0 rejected, 0 with holes, rc=0"
+    },
+    {
+     "name": "antt check of Control.antt (imports A64.jump_if_zero, plus the other agents' current Commands/Calls/",
+     "command": "antt check -j 4 src/Control.antt (same scratch copy)",
+     "result": "pass: 36 declaration(s) admitted, 0 rejected, rc=0"
+    },
+    {
+     "name": "whole-tree check, for information only (P1.10 owns it), on a scratch copy of the repo as of 21:1x",
+     "command": "antt check -j 4 src (scratch copy /Volumes/StorSSD/rattle/scratch/w2-P1.5/final)",
+     "result": "pass: library RattleMiniA64, 39 modules, 735 declaration(s) admitted, 0 not, rc=0"
+    },
+    {
+     "name": "harness: all 354 cases against the repo backend itself (default BACKEND, shared cache)",
+     "command": "ANTT_CACHE_DIR=/Volumes/StorSSD/rattle/antt-cache tools/a64-harness/run-cases.sh /Volumes/StorSSD/rattle/scratch/w2-P1.5/run-repo -v",
+     "result": "pass: cases: 354 passed, 0 failed, of 354; 174300 runs (rc=0)"
+    },
+    {
+     "name": "harness: the same cases with 10x the runs and another seed",
+     "command": "run-final/cases run-final/cases.nf --runs 3000 --seed 0x1234567",
+     "result": "pass: 354 passed, 0 failed; 1743000 runs"
+    },
+    {
+     "name": "harness sensitivity check: mutant 1 of A64.antt in scratch (fails_if is_below=Lo, sbcs operands swap",
+     "command": "BACKEND=.../mut run-cases.sh .../run-mut",
+     "result": "as intended, it fails: 301 passed, 53 failed (frame-changed at x29-4096 for spills, wrong results for asr, b.lo, long division and compare_bytes)"
+    }
+   ],
+   "green_commit": "e5793648a"
+  },
+  "pkg:P1.6": {
+   "status": "done",
+   "evidence": "wave2: done",
+   "tests": [
+    {
+     "name": "antt check of the repo files in place (private cache scratch/w2-P1.6/cache-repo)",
+     "command": "cd bootstrap/backend-a64/src && antt check -j 2 Streams.antt; antt check -j 2 Commands.antt",
+     "result": "Both exit 0. Streams: 15 declarations admitted, 0 rejected, 0 holes. Commands: 14 admitted, 0 rejected, 0 holes. No warnings in either file. The one note is in "
+    },
+    {
+     "name": "antt fmt --check",
+     "command": "antt fmt --check Commands.antt Streams.antt",
+     "result": "exit 0, after applying antt fmt (the changes were line breaks and import order only)"
+    },
+    {
+     "name": "Harness, final run on the real repo tree (P1.4 Code.antt and P1.5 A64.antt from the working tree; no",
+     "command": "python3 -I tools/a64-harness/commands/check.py /Volumes/StorSSD/rattle/scratch/w2-P1.6/h4",
+     "result": "antt check of the generated Cases.antt, Commands.antt and Streams.antt: all exit 0. The four sweeps, all with 0 failures: either_way (42 words) against memmove,"
+    },
+    {
+     "name": "Harness on the scratch copy using my stand-in Code.antt and A64.antt (before I knew P1.4/P1.5 had la",
+     "command": "python3 -I check.py scratch/w2-P1.6/h1 --backend scratch/w2-P1.6/backend-a64",
+     "result": "Same counts, all passed"
+    },
+    {
+     "name": "Mutation 1: spread of 8-15 bytes through the 16-byte all_up instead of words_up",
+     "command": "check.py scratch/w2-P1.6/h2 --backend scratch/w2-P1.6/mut",
+     "result": "8 failures as expected (c_spread_8_3, 8_4, 9_3, 10_3, 11_3, 8_9, 9_7, 15_5), so the harness detects reads past one copy"
+    },
+    {
+     "name": "Mutation 2: the down-loop tail ldr uses PostIndex instead of PreIndex",
+     "command": "check.py scratch/w2-P1.6/h2 --backend scratch/w2-P1.6/mut",
+     "result": "32 failures as expected (all_down sweep, either_way sweep, 30 c_move cases)"
+    }
+   ],
+   "green_commit": "e5793648a"
+  },
+  "pkg:P1.7": {
+   "status": "done",
+   "evidence": "wave2: done",
+   "tests": [
+    {
+     "name": "antt check of my four modules against my own stand-ins for Code, A64 and Commands, built to the sect",
+     "command": "ANTT_CACHE_DIR=/Volumes/StorSSD/rattle/scratch/w2-P1.7/cache antt check -j 4 {Frames,Statements/Calls,Statements/Floats,Statements/Atomics}.antt",
+     "result": "pass: Frames 7 admitted, Calls 26, Floats 1, Atomics 5; 0 rejected, 0 holes, no warnings in these files"
+    },
+    {
+     "name": "antt check of the same four modules against the REAL P1.4/P1.5/P1.6 Code.antt, A64.antt and Commands",
+     "command": "ANTT_CACHE_DIR=/Volumes/StorSSD/rattle/scratch/w2-P1.7/cache-live antt check -j 4 <same files>",
+     "result": "pass: the same counts, 0 rejected"
+    },
+    {
+     "name": "antt fmt --check of my four modules",
+     "command": "antt fmt --stdout F | diff F -",
+     "result": "pass: all four are formatted (Calls.antt was put through antt fmt)"
+    },
+    {
+     "name": "JIT harness against the stand-ins: a 9-argument function with a 24-byte result (6 register arguments",
+     "command": "tools/a64-harness/calls/run.sh /Volumes/StorSSD/rattle/scratch/w2-P1.7/backend-a64 /Volumes/StorSSD/rattle/scratch/w2-P1.7/out",
+     "result": "pass: 23 of 23 checks. Printed: r0=2629 r1=77 r2=0x1234 x6=88 for the direct call, and r0=9895604658215 r1=1099511626785 r2=7 x6=1099511627785 through the calle"
+    },
+    {
+     "name": "The same JIT harness against the REAL P1.4/P1.5/P1.6 modules (live snapshot)",
+     "command": "ANTT_CACHE_DIR=.../cache-live tools/a64-harness/calls/run.sh /Volumes/StorSSD/rattle/scratch/w2-P1.7/live/backend-a64 /Volumes/StorSSD/rattle/scratch/w2-P1.7/out-live",
+     "result": "pass: 23 of 23 checks, the same values. facts = 1 (valid), image 12476 bytes, callee 360, caller 180, big caller 188, stub anywhere 0 = 4, prologue(plan.size 64"
+    },
+    {
+     "name": "Section 9 light test: antt nf of the prologue at plan.size 64 and 2^25, call_code with 8 arguments, ",
+     "command": "run.sh (extras.txt and image.txt in the out dir)",
+     "result": "pass. Size 64: sub x16,sp,#0x50; cmp x16,x27; b.ge +8; b Overflow; stp x29,x30,[sp,#-16]!; mov x29,sp; mov sp,x16; adrp x16,-(here/4096); stur x16,[x29,#-8]; st"
+    }
+   ],
+   "green_commit": "e5793648a"
+  },
+  "pkg:P1.8": {
+   "status": "done",
+   "evidence": "wave2: done",
+   "tests": [
+    {
+     "name": "antt check of the changed modules (in the scratch copy /Volumes/StorSSD/rattle/scratch/w2-P1.8/backe",
+     "command": "antt check -j 4 src/Linker/Directory.antt ; src/Linker/Header.antt ; src/Linker.antt",
+     "result": "PASS, exit 0 for all three. Directory: 37 declarations admitted, 0 rejected. Header: 3 admitted, 0 rejected. Linker.antt (unchanged, but it imports both): 16 ad"
+    },
+    {
+     "name": "antt nf of the layout and the header page (test project /Volumes/StorSSD/rattle/scratch/w2-P1.8/t, w",
+     "command": "antt nf src/Lib.antt small_starts|small_mods|big_starts|big_mods|page_length|page_head|sample_starts",
+     "result": "PASS. P1.1's small sizes give pointers 16384, rodata 32768, text 49152, data 65536, bss 81920, tables 98304, locals 114688, end 131072, PointersStart 16384, Poi"
+    },
+    {
+     "name": "x86 awk output unchanged",
+     "command": "the awk program taken from the original and the new assemble.sh, run on a synthetic 399-line items file (with page=4096 for the new one)",
+     "result": "PASS: all 18 output files (Layout and Entries*) are byte-identical (diff -r). With page=16384 every section start is a multiple of 16384 under both BSD awk and "
+    },
+    {
+     "name": "link.sh, exit42 (hand-made FLAT whose entry is mov w0,#42; ret)",
+     "command": "bash container/link.sh exit42.flat exit42.out; ./exit42.out; codesign -v",
+     "result": "PASS: link rc 0, the run exits 42, codesign -v passes, flags=0x20002(adhoc,linker-signed). link.sh's otool check passed: __RATTLE_TEXT at 0x110000000 with size "
+    },
+    {
+     "name": "link.sh, hello (pointer list and shim)",
+     "command": "bash container/link.sh hello.flat hello.out; ./hello.out",
+     "result": "PASS: prints 'hello' and exits 42. start.c fills the pointer slot, and write goes through table[0] = rattle_linux_call with the number in x6. The image also sto"
+    },
+    {
+     "name": "the real assemble.sh tail (Piece/Count to executable to link.sh), BACKEND=backend-a64",
+     "command": "the assemble.sh lines from the Piece loop to the end, sourced with here=bootstrap, on Piece files made from hello.flat (5 pieces) and exit42.flat (1 piece)",
+     "result": "PASS: the rebuilt flat image is byte-identical to the input (cmp). hello-via-assemble prints hello and exits 42, exit42-via-assemble exits 42, and codesign -v p"
+    }
+   ],
+   "green_commit": "e5793648a"
+  },
+  "pkg:P1.9": {
+   "status": "done",
+   "evidence": "wave2: done",
+   "tests": [
+    {
+     "name": "antt check of Runtime.antt (scratch copy with absolute mounts, private APFS-clone cache)",
+     "command": "cd /Volumes/StorSSD/rattle/scratch/w2-P1.9/backend-a64 && ANTT_CACHE_DIR=/Volumes/StorSSD/rattle/scratch/w2-P1.9/cache antt check -j 2 src/Runtime.antt",
+     "result": "48 declaration(s) admitted, 0 rejected, 0 with holes. Checked again after antt fmt. antt fmt --check passes."
+    },
+    {
+     "name": "antt check of Runtime.antt in the real repo tree",
+     "command": "cd bootstrap/backend-a64 && ANTT_CACHE_DIR=<scratch cache> antt check -j 2 src/Runtime.antt",
+     "result": "48 admitted, 0 rejected. The text is identical to the scratch copy, so the scratch cache's verdict was reused."
+    },
+    {
+     "name": "antt check of Program.antt and Survey.antt, the importers of Runtime, in the scratch copy",
+     "command": "antt check -j 2 src/Program.antt ; antt check -j 2 src/Survey.antt",
+     "result": "Program: 23 admitted, 0 rejected. Survey: 23 admitted, 0 rejected. The other modules were as they stood when I copied the tree."
+    },
+    {
+     "name": "runtime_definitions sizes with main at 0 and at 2^20 (antt nf of a scratch probe module)",
+     "command": "antt nf src/RuntimeProbe.antt sizes_low / sizes_high",
+     "result": "Both give `some (...)`, so every routine encodes and passes is_linkable. The two size lists are byte-identical: Settings 4224, bounds 48, IgnoreAction 32, Start"
+    },
+    {
+     "name": "start.c unit tests (includes start.c with RATTLE_START_NO_MAIN)",
+     "command": "bash /Volumes/StorSSD/rattle/scratch/w2-P1.9/test/run.sh (first step: test_start.c)",
+     "result": "ALL PASS. Covers: inputs with argc 0 and no env, and with an empty argument; stack-size parsing (default, 128 KiB minimum, 1000000 -> 1015808, hex, '12k', '-5' "
+    },
+    {
+     "name": "End to end: the AnTT runtime bytes (antt nf dump) laid into a hand-made image with a hand-written te",
+     "command": "bash /Volumes/StorSSD/rattle/scratch/w2-P1.9/test/run.sh",
+     "result": "14 passed, 0 failed. ret42: exit 42. hello: 'hello' on stdout through the write routine, which answers 6, and write(99) answers -9 (EBADF via the shim); exit 42"
+    }
+   ],
+   "green_commit": "e5793648a"
+  },
+  "pkg:P1.10": {
+   "status": "done",
+   "evidence": "wave2: done",
+   "tests": [
+    {
+     "name": "Whole-library antt check of backend-a64 before any change",
+     "command": "cd bootstrap/backend-a64 && ANTT_CACHE_DIR=/Volumes/StorSSD/rattle/antt-cache antt check -j 4 src",
+     "result": "pass: 39 modules, 735 declarations admitted, 0 not, rc 0"
+    },
+    {
+     "name": "T1 run 1 (stage0-cache.sh on scratch/P0/base-core, BACKEND=backend-a64, JOBS=4, lock held, shared ca",
+     "command": "scratch/w2-P1.10/run.sh t1 scratch/P0/base-core scratch/P0/t1/crates",
+     "result": "FAIL, status 255 after 44 s. 'antt: no admitted definition named `value` in src/StepSurveyMain.antt'. antt check gave: src/Whole.antt:565:9 TypeMismatch: expect"
+    },
+    {
+     "name": "Fix tried in scratch: Source.antt as an alias of the x86 Source, and a mount of the x86 backend",
+     "command": "antt check -j 4 src in scratch/w2-P1.10/alias/backend-a64; then antt check src/StepSurveyMain.antt in t1.work, pointed at that copy",
+     "result": "pass: 735 admitted, 0 not (Index's `record {...} : Source` and Survey's field projections also check through the abbrev). StepSurveyMain: 1 admitted, 0 rejected"
+    },
+    {
+     "name": "T1 run 2 (after the fix, private cache clone scratch/w2-P1.10/cache-a64)",
+     "command": "run.sh t1 ...",
+     "result": "pass. stage0 status 0 in 62 s ('nothing changed since base-core', 490 survey items, 13 pieces, 0 stubs). `file`: Mach-O 64-bit executable arm64. codesign -v ok."
+    },
+    {
+     "name": "T2 run 1",
+     "command": "run.sh t2 base-core t2/crates",
+     "result": "pass. Status 0 in 55 s, Mach-O arm64, codesign ok, exit 200 = (285 + 6765 + 5 + 2*6 + 3*15) % 256. The disassembly (clang .incbin, then otool -tv) shows real co"
+    },
+    {
+     "name": "T3 run 1 (crate named app)",
+     "command": "run.sh t3 ...",
+     "result": "FAIL, status 255 after 37 s: front-end failure 'an unknown attribute'. reference/src/Names/Attributes.antt allows #[system_call] only when is_library, which mea"
+    }
+   ],
+   "green_commit": "e5793648a"
+  },
+  "pkg:P2.2": {
+   "status": "done",
+   "evidence": "wave1: done",
+   "tests": [
+    {
+     "name": "Full C test suite: errno map, open/read/write/close, stat layout offsets, getdents64, clocks, getran",
+     "command": "/Volumes/StorSSD/rattle/rattle/compiler/backend/runtime/darwin/tests/run.sh /Volumes/StorSSD/rattle/scratch/P2.2/build",
+     "result": "pass: '2359 checks, 0 failed', exit 0. Built with clang -arch arm64 -Wall -Werror -O2 -g; test_shim is a Mach-O 64-bit arm64 executable. Diagnostics printed: '#"
+    },
+    {
+     "name": "Same suite under AddressSanitizer and UndefinedBehaviorSanitizer",
+     "command": "clang -arch arm64 -Wall -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -I<build> shim.c tests/test_shim.c -o test_shim && ./test_shim <dir>",
+     "result": "pass: 2356 checks, 0 failed, no sanitizer reports. This run came before the 3 exit_group checks were added."
+    },
+    {
+     "name": "Shim with extra warnings",
+     "command": "clang -arch arm64 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -O2 -c shim.c",
+     "result": "pass: no warnings"
+    },
+    {
+     "name": "Stack use per function",
+     "command": "clang -arch arm64 -O2 -fstack-usage -c shim.c",
+     "result": "largest frames: copy_bytes 16496 B, statfs/fstatfs 2256 B, getdents64 2176 B, uname 1728 B, recvmsg 1472 B, sendmsg 1360 B; libSystem callee frames come on top"
+    },
+    {
+     "name": "Trace mode",
+     "command": "RATTLE_SHIM_LOG=2 ./test_shim --log-child <dir>",
+     "result": "pass: every call is printed with its arguments and answer, e.g. 'rattle-shim: getpid(0, 0, 0, 0, 0, 0) = 24937'"
+    },
+    {
+     "name": "Exported symbols",
+     "command": "nm -gU shim.o",
+     "result": "only _rattle_linux_call, _rattle_linux_syscall, _rattle_linux_call_name, _rattle_linux_call_support and _rattle_linux_errno"
+    }
+   ],
+   "green_commit": "b21e9598d"
+  },
+  "pkg:P3.1": {
+   "status": "done",
+   "evidence": "wave1: done",
+   "tests": [
+    {
+     "name": "Type-check or build of the edited .rt crates",
+     "command": "",
+     "result": "not run. No Rattle compiler that can build these crates runs on this Mac yet, as the task said. The edits are reviewed only by hand."
+    },
+    {
+     "name": "Bracket balance of the 5 edited files compared with HEAD (a rough python script)",
+     "command": "python script comparing ( ) { } [ ] counts with git show HEAD:rattle/<file>",
+     "result": "pass. All 5 files are balanced (for example arguments.rt +29/+29 parentheses, +10/+10 braces)."
+    },
+    {
+     "name": "retarget.sh syntax check and dry run",
+     "command": "/opt/homebrew/bin/bash -n retarget.sh && ./retarget.sh",
+     "result": "pass. It prints '258 files' and the list matches retarget-files.txt exactly. git status shows none of the 258 changed."
+    },
+    {
+     "name": "The sed expression on scratch copies",
+     "command": "gnu sed -i 's/^#!\\[targets(\"x86_64-linux\")\\]$/#![targets(\"x86_64-linux\", \"aarch64-macos\")]/' on copies of cli/src/lib.rt and proof-terms/src/terms/text.rt",
+     "result": "pass. lib.rt line 12 was rewritten. text.rt (the NARROW_WORDS message string) was unchanged."
+    },
+    {
+     "name": "Added lines are at most 100 columns",
+     "command": "",
+     "result": "pass after rewrapping"
+    }
+   ],
+   "green_commit": "b21e9598d"
+  },
+  "pkg:P3.2": {
+   "status": "done",
+   "evidence": "wave1: done",
+   "tests": [
+    {
+     "name": "C reference built with sanitizers that stand in for Rattle's operator rules",
+     "command": "/Volumes/StorSSD/rattle/scratch/P3.2/run.sh (clang -fsanitize=undefined,unsigned-integer-overflow,implicit-conversion -fno-sanitize-recover=all, plus asserts on every shift amount, narrowing cast and +/- in ref.c)",
+     "result": "pass: no sanitizer or assert fired on any input below. Rattle does not check overflow, shift amounts or casts at run time, so this shows the translated code sta"
+    },
+    {
+     "name": "Bitmask immediates: all 8192 fields, both sizes",
+     "command": "",
+     "result": "pass: 5334 distinct 64-bit patterns and 1302 32-bit ones. All 11328 valid fields decode, encode back to a canonical field and decode to the same value. Each can"
+    },
+    {
+     "name": "Bitmask encodings against clang",
+     "command": "",
+     "result": "pass: 6636 words (all 5334 as `and x0, x1, #imm` and all 1302 as `orr w2, w3, #imm`) assembled with clang -c -arch arm64. otool -t gives exactly the same words."
+    },
+    {
+     "name": "MOVZ/MOVN/MOVK/ORR constants run in a JIT (MAP_JIT + pthread_jit_write_protect_np + sys_icache_inval",
+     "command": "",
+     "result": "pass: 1e5 X constants (mixed distribution) plus their low 32 bits as W constants, and 12 edge values, were materialized into x0/w0, run natively, and gave the r"
+    },
+    {
+     "name": "Constant sequences against clang",
+     "command": "",
+     "result": "pass: 12606 words from 4000 sampled X and W sequences, written as raw movz/movn/movk/orr text, match clang exactly."
+    },
+    {
+     "name": "Load/store offset form",
+     "command": "",
+     "result": "pass: 1,200,060 property checks over 5 widths (every offset in ±70000, edges, 1e5 random offsets in ±2^31). Scaled is chosen exactly when the offset is aligned "
+    }
+   ],
+   "green_commit": "b21e9598d"
+  },
+  "pkg:P3.3": {
+   "status": "done",
+   "evidence": "wave1: done",
+   "tests": [
+    {
+     "name": "C reference built with sanitizers that stand in for Rattle's operator rules",
+     "command": "/Volumes/StorSSD/rattle/scratch/P3.2/run.sh (clang -fsanitize=undefined,unsigned-integer-overflow,implicit-conversion -fno-sanitize-recover=all, plus asserts on every shift amount, narrowing cast and +/- in ref.c)",
+     "result": "pass: no sanitizer or assert fired on any input below. Rattle does not check overflow, shift amounts or casts at run time, so this shows the translated code sta"
+    },
+    {
+     "name": "Bitmask immediates: all 8192 fields, both sizes",
+     "command": "",
+     "result": "pass: 5334 distinct 64-bit patterns and 1302 32-bit ones. All 11328 valid fields decode, encode back to a canonical field and decode to the same value. Each can"
+    },
+    {
+     "name": "Bitmask encodings against clang",
+     "command": "",
+     "result": "pass: 6636 words (all 5334 as `and x0, x1, #imm` and all 1302 as `orr w2, w3, #imm`) assembled with clang -c -arch arm64. otool -t gives exactly the same words."
+    },
+    {
+     "name": "MOVZ/MOVN/MOVK/ORR constants run in a JIT (MAP_JIT + pthread_jit_write_protect_np + sys_icache_inval",
+     "command": "",
+     "result": "pass: 1e5 X constants (mixed distribution) plus their low 32 bits as W constants, and 12 edge values, were materialized into x0/w0, run natively, and gave the r"
+    },
+    {
+     "name": "Constant sequences against clang",
+     "command": "",
+     "result": "pass: 12606 words from 4000 sampled X and W sequences, written as raw movz/movn/movk/orr text, match clang exactly."
+    },
+    {
+     "name": "Load/store offset form",
+     "command": "",
+     "result": "pass: 1,200,060 property checks over 5 widths (every offset in ±70000, edges, 1e5 random offsets in ±2^31). Scaled is chosen exactly when the offset is aligned "
+    }
+   ],
+   "green_commit": "b21e9598d"
+  },
+  "pkg:P3.4a": {
+   "status": "done",
+   "evidence": "wave2: done",
+   "tests": [
+    {
+     "name": "C reference run natively on this Mac (UBSan, unsigned-overflow, implicit-conversion) against x86 mod",
+     "command": "OUT=/Volumes/StorSSD/rattle/scratch/w2-P3.4ac/ref-out /opt/homebrew/bin/bash compiler/backend/arm64/assembler/tests/ref/run.sh",
+     "result": "0 failures in 216151 checks: flag table 20280, float compare 6912, jumps to labels and symbols 35664, b.cond over 2 MiB both ways 176, carries 107990, locked 32"
+    },
+    {
+     "name": "clang golden: plan case (every slot form, float compare, CFINV, refers)",
+     "command": "same run.sh (clang -c -arch arm64 -march=armv8.5-a plan.s, compared with otool -t)",
+     "result": "35 words match. Reference relocations at 0xc Branch26, 0x14 AdrpAdd, 0x64/0x6c/0x84 Branch26 agree with clang's (clang also writes a PAGEOFF12 at 0x18 for the a"
+    },
+    {
+     "name": "clang golden: far case (forward and back b.cond, adr, b over 2 MiB via .rept)",
+     "command": "same run.sh",
+     "result": "524300 words match"
+    },
+    {
+     "name": "mutation run of the C reference (9 mutants in scratch copies)",
+     "command": "scratch /Volumes/StorSSD/rattle/scratch/w2-P3.4ac/mut2 (sed-mutated ref.c + test.c, clang -O1)",
+     "result": "all 9 caught: CFINV dropped 23692 failures, AXFLAG dropped 9168, RMIF mask 9->8 5288, NaN mask d->s 13, INT_MAX fix lsr 6->5 8, CAS32 csel->mov 21, adr pages ls"
+    },
+    {
+     "name": "stage0 reference front end on P0's core base: syntax, names, MIR and code for arm64_encode + assembl",
+     "command": "/opt/homebrew/bin/bash compiler/backend/arm64/assembler/tests/stage0/run.sh (holds .buildlock, JOBS=4, SKIP_BACKEND_PROOF=1)",
+     "result": "status 0, wall 85 s: names for all 7 crates, MIR 567 batches, 0 uncompiled functions, code 14 pieces, x86-64 ELF written. 101 skipped items, all in core::, the "
+    },
+    {
+     "name": "run the stage0 ELF (app checks plan words = clang's, exits 42)",
+     "command": "not run",
+     "result": "not run: stage0 writes x86-64 Linux code, and the only way to run it here is to start the podman VM and pull an amd64 image, which changes state on this machine"
+    }
+   ],
+   "green_commit": "e5793648a"
+  },
+  "pkg:P3.4b": {
+   "status": "done",
+   "evidence": "wave2: done",
+   "tests": [
+    {
+     "name": "Native MAP_JIT harness: lower.c words vs x86 model (registers, sp, memory windows, sentinels in x11-",
+     "command": "/Volumes/StorSSD/rattle/scratch/w2-P3.4b/run.sh  (clang -fsanitize=undefined,unsigned-integer-overflow,implicit-conversion, plus a64.c's operator asserts)",
+     "result": "pass: 440,000 sequences (5.84M words). Groups: mov/movabs 40k, lea/leawide 40k, load/store 40k (offsets up to ±2^31 in an 8 GiB reservation), extend 10k, mul/di"
+    },
+    {
+     "name": "Same harness at 20x scale",
+     "command": "./harness 20",
+     "result": "pass: 8,420,000 sequences, 104M words, 9.4 s"
+    },
+    {
+     "name": "Mutation test of the harness",
+     "command": "python3 /Volumes/StorSSD/rattle/scratch/w2-P3.4b/mutate.py",
+     "result": "27/27 mutations caught. They cover flag polarity of negative immediates, a missing tst, a missing or wrong carry preparation, wrong result states, Set writing t"
+    },
+    {
+     "name": "stage0 front end, encode.rt with stand-in flags/machine plus golden app (core, arm64_encode, assembl",
+     "command": "/Volumes/StorSSD/rattle/scratch/w2-P3.4b/s0/run-stage0.sh",
+     "result": "pass: exit 0 in 90 s. Parse, names and MIR (570 batches) ran. It skipped 101 items, all in core and identical to P3.2's list. 0 stubs. It wrote an 889 KB x86-64"
+    },
+    {
+     "name": "stage0 negative control (two type errors injected into a copy of encode.rt)",
+     "command": "/Volumes/StorSSD/rattle/scratch/w2-P3.4b/s0neg/run-stage0.sh",
+     "result": "fails as it should: it skipped assembler::encode::shift_by and assembler::encode::set with 'mismatched types', exit 1"
+    },
+    {
+     "name": "stage0 front end with P3.4ac's real flags.rt, machine.rt and instruction.rt (s1)",
+     "command": "/Volumes/StorSSD/rattle/scratch/w2-P3.4b/s1/run-stage0.sh",
+     "result": "fail, caused by P3.4ac's file: it skipped flags::condition and flags::carry with 'an unknown built-in macro' (debug_assert!), exit 1. encode.rt and machine.rt w"
+    }
+   ],
+   "green_commit": "e5793648a"
+  },
+  "pkg:P3.4c": {
+   "status": "done",
+   "evidence": "wave2: done",
+   "tests": [
+    {
+     "name": "C reference run natively on this Mac (UBSan, unsigned-overflow, implicit-conversion) against x86 mod",
+     "command": "OUT=/Volumes/StorSSD/rattle/scratch/w2-P3.4ac/ref-out /opt/homebrew/bin/bash compiler/backend/arm64/assembler/tests/ref/run.sh",
+     "result": "0 failures in 216151 checks: flag table 20280, float compare 6912, jumps to labels and symbols 35664, b.cond over 2 MiB both ways 176, carries 107990, locked 32"
+    },
+    {
+     "name": "clang golden: plan case (every slot form, float compare, CFINV, refers)",
+     "command": "same run.sh (clang -c -arch arm64 -march=armv8.5-a plan.s, compared with otool -t)",
+     "result": "35 words match. Reference relocations at 0xc Branch26, 0x14 AdrpAdd, 0x64/0x6c/0x84 Branch26 agree with clang's (clang also writes a PAGEOFF12 at 0x18 for the a"
+    },
+    {
+     "name": "clang golden: far case (forward and back b.cond, adr, b over 2 MiB via .rept)",
+     "command": "same run.sh",
+     "result": "524300 words match"
+    },
+    {
+     "name": "mutation run of the C reference (9 mutants in scratch copies)",
+     "command": "scratch /Volumes/StorSSD/rattle/scratch/w2-P3.4ac/mut2 (sed-mutated ref.c + test.c, clang -O1)",
+     "result": "all 9 caught: CFINV dropped 23692 failures, AXFLAG dropped 9168, RMIF mask 9->8 5288, NaN mask d->s 13, INT_MAX fix lsr 6->5 8, CAS32 csel->mov 21, adr pages ls"
+    },
+    {
+     "name": "stage0 reference front end on P0's core base: syntax, names, MIR and code for arm64_encode + assembl",
+     "command": "/opt/homebrew/bin/bash compiler/backend/arm64/assembler/tests/stage0/run.sh (holds .buildlock, JOBS=4, SKIP_BACKEND_PROOF=1)",
+     "result": "status 0, wall 85 s: names for all 7 crates, MIR 567 batches, 0 uncompiled functions, code 14 pieces, x86-64 ELF written. 101 skipped items, all in core::, the "
+    },
+    {
+     "name": "run the stage0 ELF (app checks plan words = clang's, exits 42)",
+     "command": "not run",
+     "result": "not run: stage0 writes x86-64 Linux code, and the only way to run it here is to start the podman VM and pull an amd64 image, which changes state on this machine"
+    }
+   ],
+   "green_commit": "e5793648a"
+  },
+  "pkg:P3.5": {
+   "status": "done",
+   "evidence": "wave1: done",
+   "tests": [
+    {
+     "name": "Rattle edits compile",
+     "command": "",
+     "result": "not run: nothing can compile Rattle on this Mac yet. The three .rt edits are untested Rattle. The originals are saved as /Volumes/StorSSD/rattle/scratch/P3.5/*."
+    },
+    {
+     "name": "ref.c vs ld at fixed addresses (linked.vectors)",
+     "command": "/Volumes/StorSSD/rattle/scratch/P3.5/run.sh",
+     "result": "pass: 196 vectors, 0 mismatches (Branch26 32, Cond19 20, AdrpAdd 30, AdrpLdr 108, Abs64 6). Linked with ld -static -segaddr: __TEXT at 0x110000000, far code 120"
+    },
+    {
+     "name": "ref.c vs clang assembler numeric immediates (sweep.vectors)",
+     "command": "/Volumes/StorSSD/rattle/scratch/P3.5/run.sh",
+     "result": "pass: 2700 vectors, 0 mismatches (Branch26 400 incl. -2^27 and 2^27-4; Cond19 600 over b.cond (all 16), cbz/cbnz, ldr literal w/x/q/d, ldrsw; AdrpAdd 600 incl. "
+    },
+    {
+     "name": "unit checks (tags 0-15 round trip, tag 16 refused, widths, reaches, close-or-stub edges, takes_stubs",
+     "command": "/Volumes/StorSSD/rattle/scratch/P3.5/test",
+     "result": "pass (part of 5879 checks, 0 failures)"
+    },
+    {
+     "name": "stubs that execute (256 MiB MAP_JIT region)",
+     "command": "/Volumes/StorSSD/rattle/scratch/P3.5/test",
+     "result": "pass: these calls returned the right values: bl 200 MiB away through a stub -> 42; b.eq 200 MiB away through a stub -> 77; b.eq not taken -> 1; bl 64 MiB away, "
+    },
+    {
+     "name": "mutation check (the test can fail)",
+     "command": "",
+     "result": "pass: each mutant of ref.c was caught. q-load scale as 1: 58 failures. Close test <= instead of <: 2 failures. imm12 as t%2048: 311 failures. adrp immlo shifted"
+    }
+   ],
+   "green_commit": "b21e9598d"
+  },
+  "pkg:P3.7": {
+   "status": "done",
+   "evidence": "wave1: done",
+   "tests": [
+    {
+     "name": "Reference writer: hand-built 2-object description -> out/t.o, linked and run",
+     "command": "/Volumes/StorSSD/rattle/scratch/P3.7/run.sh  (cc out/t.o -o out/t && ./out/t; codesign -v out/t)",
+     "result": "pass: cc links with no warnings; ./t prints 'hello from a Rattle MH_OBJECT' (printf via GOT), 'called through a pointer in __data', 'pointer with an addend' (pu"
+    },
+    {
+     "name": "Reference: deliberate failing check (fail.o)",
+     "command": "run.sh",
+     "result": "pass: exit 10 via b.ne (Cond19 resolved in place) -> fail -> b _exit (BRANCH26 extern); codesign -v ok"
+    },
+    {
+     "name": "Reference: 100 MiB code between main and greet (far.o)",
+     "command": "run.sh",
+     "result": "pass: bl resolved in place across 100 MiB; exit 0; codesign -v ok"
+    },
+    {
+     "name": "Reference: 14 error cases",
+     "command": "python3 more_tests.py out",
+     "result": "pass 14/14: Cond19->foreign TooFar; MovWide->item Malformed; Abs64->item Malformed; AdrpLdr->foreign Malformed; x86 Near Malformed; align>16K BadAlignment (stat"
+    },
+    {
+     "name": "Reference t.o with -Wl,-fatal_warnings and -Wl,-dead_strip",
+     "command": "cc -Wl,-fatal_warnings out/t.o -o out/t_fw; cc -Wl,-dead_strip out/t.o -o out/t_ds",
+     "result": "pass: both link and exit 0 (t only)"
+    },
+    {
+     "name": "Rattle files: stage0 syntax step (reference front end parse) on copies of lib.rt, section.rt, layout",
+     "command": "/Volumes/StorSSD/rattle/scratch/P3.7/parse/parse_only.sh",
+     "result": "pass: failures = [] for both batches (Syntax100_link, Syntax101_link). Negative control (BREAK=1 appends a syntax error) fails with 'a syntax error' as expected"
+    }
+   ],
+   "green_commit": "b21e9598d"
+  },
+  "pkg:P2.1": {
+   "status": "doing",
+   "evidence": "wave 3 (in progress on 2026-12-19)"
+  },
+  "pkg:P2.3": {
+   "status": "doing",
+   "evidence": "wave 3 (in progress on 2026-12-19)"
+  },
+  "pkg:P2.4": {
+   "status": "doing",
+   "evidence": "wave 3 (in progress on 2026-12-19)"
+  },
+  "pkg:P3.6": {
+   "status": "doing",
+   "evidence": "wave 3 (in progress on 2026-12-19)"
+  },
+  "pkg:P3.8": {
+   "status": "doing",
+   "evidence": "wave 3 side (in progress on 2026-12-19)"
+  },
+  "pkg:P3.9": {
+   "status": "doing",
+   "evidence": "wave 3 side (in progress on 2026-12-19)"
+  },
+  "pkg:P4.1": {
+   "status": "doing",
+   "evidence": "wave 3 side (in progress on 2026-12-19)"
+  },
+  "pkg:P4.3": {
+   "status": "doing",
+   "evidence": "wave 3 side (in progress on 2026-12-19)"
+  },
+  "mod:bootstrap/backend-a64/src/Code.antt": {
+   "status": "done",
+   "by": "pkg:P1.4",
+   "green_commit": "e5793648a",
+   "own_hash": "19415c3a13992684",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.4, done"
+  },
+  "mod:bootstrap/backend-a64/src/A64.antt": {
+   "status": "done",
+   "by": "pkg:P1.5",
+   "green_commit": "e5793648a",
+   "own_hash": "99c5ad2d5528f484",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.5, done"
+  },
+  "mod:bootstrap/backend-a64/src/Control.antt": {
+   "status": "done",
+   "by": "pkg:P1.5",
+   "green_commit": "e5793648a",
+   "own_hash": "e2943c172e495335",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.5, done"
+  },
+  "mod:bootstrap/backend-a64/src/Lib.antt": {
+   "status": "done",
+   "by": "pkg:P1.5",
+   "green_commit": "e5793648a",
+   "own_hash": "21eade26059c2557",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.5, done"
+  },
+  "mod:tools/a64-harness/build.sh": {
+   "status": "done",
+   "by": "pkg:P1.5",
+   "green_commit": "e5793648a",
+   "own_hash": "35c19152a8628447",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.5, done"
+  },
+  "mod:tools/a64-harness/cases.c": {
+   "status": "done",
+   "by": "pkg:P1.5",
+   "green_commit": "e5793648a",
+   "own_hash": "59c8cd6d42d01181",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.5, done"
+  },
+  "mod:tools/a64-harness/gen_cases.py": {
+   "status": "done",
+   "by": "pkg:P1.5",
+   "green_commit": "e5793648a",
+   "own_hash": "2e46faf56209776b",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.5, done"
+  },
+  "mod:tools/a64-harness/run-cases.sh": {
+   "status": "done",
+   "by": "pkg:P1.5",
+   "green_commit": "e5793648a",
+   "own_hash": "60e8dbcd485c6fd8",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.5, done"
+  },
+  "mod:tools/a64-harness/runword.c": {
+   "status": "done",
+   "by": "pkg:P1.5",
+   "green_commit": "e5793648a",
+   "own_hash": "e3c76a37ee0a05de",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.5, done"
+  },
+  "mod:bootstrap/backend-a64/src/Commands.antt": {
+   "status": "done",
+   "by": "pkg:P1.6",
+   "green_commit": "e5793648a",
+   "own_hash": "51dc9c7ec6df88a3",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.6, done"
+  },
+  "mod:bootstrap/backend-a64/src/Streams.antt": {
+   "status": "done",
+   "by": "pkg:P1.6",
+   "green_commit": "e5793648a",
+   "own_hash": "e60af91545214428",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.6, done"
+  },
+  "mod:tools/a64-harness/commands/check.py": {
+   "status": "done",
+   "by": "pkg:P1.6",
+   "green_commit": "e5793648a",
+   "own_hash": "770aec3171a357e4",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.6, done"
+  },
+  "mod:tools/a64-harness/commands/runcmd.c": {
+   "status": "done",
+   "by": "pkg:P1.6",
+   "green_commit": "e5793648a",
+   "own_hash": "73391eedddcd884e",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.6, done"
+  },
+  "mod:bootstrap/backend-a64/src/Frames.antt": {
+   "status": "done",
+   "by": "pkg:P1.7",
+   "green_commit": "e5793648a",
+   "own_hash": "6c375e85d913920f",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.7, done"
+  },
+  "mod:bootstrap/backend-a64/src/Statements/Atomics.antt": {
+   "status": "done",
+   "by": "pkg:P1.7",
+   "green_commit": "e5793648a",
+   "own_hash": "9e48125efa3445ed",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.7, done"
+  },
+  "mod:bootstrap/backend-a64/src/Statements/Calls.antt": {
+   "status": "done",
+   "by": "pkg:P1.7",
+   "green_commit": "e5793648a",
+   "own_hash": "af734856827b2f35",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.7, done"
+  },
+  "mod:bootstrap/backend-a64/src/Statements/Floats.antt": {
+   "status": "done",
+   "by": "pkg:P1.7",
+   "green_commit": "e5793648a",
+   "own_hash": "ef2817a2820ee482",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.7, done"
+  },
+  "mod:tools/a64-harness/calls/CallsTest.antt": {
+   "status": "done",
+   "by": "pkg:P1.7",
+   "green_commit": "e5793648a",
+   "own_hash": "b0d5a6411c6742a2",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.7, done"
+  },
+  "mod:tools/a64-harness/calls/calls.c": {
+   "status": "done",
+   "by": "pkg:P1.7",
+   "green_commit": "e5793648a",
+   "own_hash": "6891d8b6efffc626",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.7, done"
+  },
+  "mod:tools/a64-harness/calls/enter.s": {
+   "status": "done",
+   "by": "pkg:P1.7",
+   "green_commit": "e5793648a",
+   "own_hash": "4caec8393d6b07f1",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.7, done"
+  },
+  "mod:tools/a64-harness/calls/run.sh": {
+   "status": "done",
+   "by": "pkg:P1.7",
+   "green_commit": "e5793648a",
+   "own_hash": "c2bbfe74c822b75c",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.7, done"
+  },
+  "mod:bootstrap/assemble.sh": {
+   "status": "done",
+   "by": "pkg:P1.8",
+   "green_commit": "e5793648a",
+   "own_hash": "2623bc6a072ebf97",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.8, done"
+  },
+  "mod:bootstrap/backend-a64/container/image.h": {
+   "status": "done",
+   "by": "pkg:P1.8",
+   "green_commit": "e5793648a",
+   "own_hash": "4f795f91103c75bb",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.8, done"
+  },
+  "mod:bootstrap/backend-a64/container/link.sh": {
+   "status": "done",
+   "by": "pkg:P1.8",
+   "green_commit": "e5793648a",
+   "own_hash": "79eba87d5a5674ab",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.8, done"
+  },
+  "mod:bootstrap/backend-a64/container/zero.s": {
+   "status": "done",
+   "by": "pkg:P1.8",
+   "green_commit": "e5793648a",
+   "own_hash": "3ba9b894890797cc",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.8, done"
+  },
+  "mod:bootstrap/backend-a64/runtime/start.c": {
+   "status": "done",
+   "by": "pkg:P1.8",
+   "green_commit": "e5793648a",
+   "own_hash": "ee81b59ca3ba5bbb",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.8, done"
+  },
+  "mod:bootstrap/backend-a64/src/Linker/Directory.antt": {
+   "status": "done",
+   "by": "pkg:P1.8",
+   "green_commit": "e5793648a",
+   "own_hash": "01105dd9c0da65a8",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.8, done"
+  },
+  "mod:bootstrap/backend-a64/src/Linker/Header.antt": {
+   "status": "done",
+   "by": "pkg:P1.8",
+   "green_commit": "e5793648a",
+   "own_hash": "866f0a37000626fb",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.8, done"
+  },
+  "mod:bootstrap/backend-a64/container/start.c": {
+   "status": "done",
+   "by": "pkg:P1.9",
+   "green_commit": "e5793648a",
+   "own_hash": "7f2a0f0b3f97699d",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.9, done"
+  },
+  "mod:bootstrap/backend-a64/src/Program.antt": {
+   "status": "done",
+   "by": "pkg:P1.9",
+   "green_commit": "e5793648a",
+   "own_hash": "139a038301ddbc90",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.9, done"
+  },
+  "mod:bootstrap/backend-a64/src/Runtime.antt": {
+   "status": "done",
+   "by": "pkg:P1.9",
+   "green_commit": "e5793648a",
+   "own_hash": "8d1147c97e5e0119",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.9, done"
+  },
+  "mod:bootstrap/backend-a64/src/Source.antt": {
+   "status": "done",
+   "by": "pkg:P1.10",
+   "green_commit": "e5793648a",
+   "own_hash": "8fd89dd439d1276e",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.10, done"
+  },
+  "mod:bootstrap/backend-a64/src/Words.antt": {
+   "status": "done",
+   "by": "pkg:P1.10",
+   "green_commit": "e5793648a",
+   "own_hash": "4a88d508f8611490",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.10, done"
+  },
+  "mod:bootstrap/stage0-cache.sh": {
+   "status": "done",
+   "by": "pkg:P1.10",
+   "green_commit": "e5793648a",
+   "own_hash": "86422479521f2696",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.10, done"
+  },
+  "mod:tools/a64-harness/m1/run.sh": {
+   "status": "done",
+   "by": "pkg:P1.10",
+   "green_commit": "e5793648a",
+   "own_hash": "e0c3238ab51eb8d9",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.10, done"
+  },
+  "mod:compiler/backend/arm64/assembler/src/assembler.rt": {
+   "status": "done",
+   "by": "pkg:P3.4a",
+   "green_commit": "e5793648a",
+   "own_hash": "35b2850b3ac9adfd",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.4a, done"
+  },
+  "mod:compiler/backend/arm64/assembler/src/flags.rt": {
+   "status": "done",
+   "by": "pkg:P3.4a",
+   "green_commit": "e5793648a",
+   "own_hash": "81d3af0adf12352f",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.4a, done"
+  },
+  "mod:compiler/backend/arm64/assembler/src/instruction.rt": {
+   "status": "done",
+   "by": "pkg:P3.4a",
+   "green_commit": "e5793648a",
+   "own_hash": "b84a86932c167ef8",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.4a, done"
+  },
+  "mod:compiler/backend/arm64/assembler/src/lib.rt": {
+   "status": "done",
+   "by": "pkg:P3.4a",
+   "green_commit": "e5793648a",
+   "own_hash": "fe333c7d21f66b05",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.4a, done"
+  },
+  "mod:compiler/backend/arm64/assembler/src/machine.rt": {
+   "status": "done",
+   "by": "pkg:P3.4a",
+   "green_commit": "e5793648a",
+   "own_hash": "ee369c485adf9728",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.4a, done"
+  },
+  "mod:compiler/backend/arm64/assembler/src/encode.rt": {
+   "status": "done",
+   "by": "pkg:P3.4b",
+   "green_commit": "e5793648a",
+   "own_hash": "4654b4db495a0706",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.4b, done"
+  },
+  "mod:bootstrap/for-musl.sh": {
+   "status": "done",
+   "by": "pkg:P0.1",
+   "green_commit": "b21e9598d",
+   "own_hash": "87235b4f76fae0c6",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P0.1, done"
+  },
+  "mod:bootstrap/mac-env.sh": {
+   "status": "done",
+   "by": "pkg:P0.1",
+   "green_commit": "b21e9598d",
+   "own_hash": "ba55a6a0c859609c",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P0.1, done"
+  },
+  "mod:bootstrap/modules.sh": {
+   "status": "done",
+   "by": "pkg:P0.1",
+   "green_commit": "b21e9598d",
+   "own_hash": "80a72c7b4adba64c",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P0.1, done"
+  },
+  "mod:bootstrap/steps.sh": {
+   "status": "done",
+   "by": "pkg:P0.1",
+   "green_commit": "b21e9598d",
+   "own_hash": "bb22cd700afcb5d6",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P0.1, done"
+  },
+  "mod:reference/stage0/stage0.sh": {
+   "status": "done",
+   "by": "pkg:P0.1",
+   "green_commit": "b21e9598d",
+   "own_hash": "3188f351baaf6386",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P0.1, done"
+  },
+  "mod:bootstrap/backend-a64/src/A64/Encoding.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "0ffa1644fc89361b",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/A64/Golden.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "e9b48878a8d03aab",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/A64/Instructions.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "4c672efb989f5b62",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Arithmetic.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "2717bd19bd73af26",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Arithmetic/Terms.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "e83c5335262d7106",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Chunks.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "5e716797df0a4893",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Data.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "86b1f82d43016f50",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Index.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "c06a3815db003e96",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Item.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "11f4380f4c3ab7a8",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Layouts.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "1769a7525ca12989",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Linker.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "f3f0b4aedbc3ddf9",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Linker/Quick.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "cf14ad4e8551af4e",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Linker/Slots.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "b44af375e1d5fb93",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Numbers.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "f5eac46be8c7e9db",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Objects.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "e28b4e7626bac903",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Operands.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "5c52c123b0c4ec9f",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Settled.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "071c0803ffc1b3c3",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Simple.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "bb2d33146ee20677",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Statements.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "7a01890408d9d181",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Statements/Scalars.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "5dfbebe25f05af8f",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Statements/Vectors.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "9f1b32a398be3b57",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Survey.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "26d5c697a850cfe1",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend-a64/src/Symbols.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "e790c20fa71850d1",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend/src/Linker.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "10a6804812ad5e60",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend/src/Linker/Directory.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "9148ec8dbe79804f",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend/src/Linker/Header.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "0e5dff17655b08dd",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend/src/Linker/Quick.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "3d630414e2bdeb5a",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:bootstrap/backend/src/Linker/Slots.antt": {
+   "status": "done",
+   "by": "pkg:P1.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "9c40da48e1f5fd78",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P1.2, done"
+  },
+  "mod:compiler/backend/runtime/darwin/shim.c": {
+   "status": "done",
+   "by": "pkg:P2.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "7ed93753d6551e5c",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P2.2, done"
+  },
+  "mod:compiler/backend/runtime/darwin/shim.h": {
+   "status": "done",
+   "by": "pkg:P2.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "89af414b27b35065",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P2.2, done"
+  },
+  "mod:compiler/backend/runtime/darwin/tests/run.sh": {
+   "status": "done",
+   "by": "pkg:P2.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "09eb2343374be9ec",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P2.2, done"
+  },
+  "mod:compiler/backend/runtime/darwin/tests/test_shim.c": {
+   "status": "done",
+   "by": "pkg:P2.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "fd9ffde9d1005f3f",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P2.2, done"
+  },
+  "mod:library/std/src/fs/extended.rt": {
+   "status": "done",
+   "by": "pkg:P2.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "7898fab58da32c6f",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P2.2, done"
+  },
+  "mod:library/std/src/fs/status.rt": {
+   "status": "done",
+   "by": "pkg:P2.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "7a95ea7ac4f5ab2f",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P2.2, done"
+  },
+  "mod:compiler/cli/src/arguments.rt": {
+   "status": "done",
+   "by": "pkg:P3.1",
+   "green_commit": "b21e9598d",
+   "own_hash": "e41931c85f380a50",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.1, done"
+  },
+  "mod:compiler/driver/src/outputs.rt": {
+   "status": "done",
+   "by": "pkg:P3.1",
+   "green_commit": "b21e9598d",
+   "own_hash": "7b71eda146e6570c",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.1, done"
+  },
+  "mod:compiler/driver/src/session.rt": {
+   "status": "done",
+   "by": "pkg:P3.1",
+   "green_commit": "b21e9598d",
+   "own_hash": "5afa8ef9dfb946d9",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.1, done"
+  },
+  "mod:compiler/resolve/src/collect/options.rt": {
+   "status": "done",
+   "by": "pkg:P3.1",
+   "green_commit": "b21e9598d",
+   "own_hash": "77ddb4e5559b87db",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.1, done"
+  },
+  "mod:compiler/syntax/expand/src/conditions.rt": {
+   "status": "done",
+   "by": "pkg:P3.1",
+   "green_commit": "b21e9598d",
+   "own_hash": "fd3bf18138e3193b",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.1, done"
+  },
+  "mod:compiler/backend/arm64/encode/src/branch.rt": {
+   "status": "done",
+   "by": "pkg:P3.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "f8e71b918d314bf3",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.2, done"
+  },
+  "mod:compiler/backend/arm64/encode/src/data.rt": {
+   "status": "done",
+   "by": "pkg:P3.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "827e0f638c05281b",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.2, done"
+  },
+  "mod:compiler/backend/arm64/encode/src/float.rt": {
+   "status": "done",
+   "by": "pkg:P3.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "cb610c2f65c308e3",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.2, done"
+  },
+  "mod:compiler/backend/arm64/encode/src/imm.rt": {
+   "status": "done",
+   "by": "pkg:P3.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "b669c601a6507630",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.2, done"
+  },
+  "mod:compiler/backend/arm64/encode/src/lib.rt": {
+   "status": "done",
+   "by": "pkg:P3.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "9f87480094ba017f",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.2, done"
+  },
+  "mod:compiler/backend/arm64/encode/src/memory.rt": {
+   "status": "done",
+   "by": "pkg:P3.2",
+   "green_commit": "b21e9598d",
+   "own_hash": "435f539aa71f7553",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.2, done"
+  },
+  "mod:compiler/backend/link/src/reach.rt": {
+   "status": "done",
+   "by": "pkg:P3.5",
+   "green_commit": "b21e9598d",
+   "own_hash": "475d9a3742109ae0",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.5, done"
+  },
+  "mod:compiler/backend/object/src/relocation.rt": {
+   "status": "done",
+   "by": "pkg:P3.5",
+   "green_commit": "b21e9598d",
+   "own_hash": "10ee72b85e8f67ec",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.5, done"
+  },
+  "mod:compiler/backend/object/src/stubs.rt": {
+   "status": "done",
+   "by": "pkg:P3.5",
+   "green_commit": "b21e9598d",
+   "own_hash": "5bfc2b9f7bc7b415",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.5, done"
+  },
+  "mod:compiler/backend/link/src/layout.rt": {
+   "status": "done",
+   "by": "pkg:P3.7",
+   "green_commit": "b21e9598d",
+   "own_hash": "5f22ba30a0124303",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.7, done"
+  },
+  "mod:compiler/backend/link/src/layout/measure.rt": {
+   "status": "done",
+   "by": "pkg:P3.7",
+   "green_commit": "b21e9598d",
+   "own_hash": "b620ab47408264c2",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.7, done"
+  },
+  "mod:compiler/backend/link/src/lib.rt": {
+   "status": "done",
+   "by": "pkg:P3.7",
+   "green_commit": "b21e9598d",
+   "own_hash": "58a2ad93b5d84cc0",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.7, done"
+  },
+  "mod:compiler/backend/link/src/macho.rt": {
+   "status": "done",
+   "by": "pkg:P3.7",
+   "green_commit": "b21e9598d",
+   "own_hash": "259e865401231ace",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.7, done"
+  },
+  "mod:compiler/backend/link/src/macho/format.rt": {
+   "status": "done",
+   "by": "pkg:P3.7",
+   "green_commit": "b21e9598d",
+   "own_hash": "192741b096cf44ef",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.7, done"
+  },
+  "mod:compiler/backend/link/src/macho/object.rt": {
+   "status": "done",
+   "by": "pkg:P3.7",
+   "green_commit": "b21e9598d",
+   "own_hash": "5a129a7e5a4d8e58",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.7, done"
+  },
+  "mod:compiler/backend/link/src/macho/relocations.rt": {
+   "status": "done",
+   "by": "pkg:P3.7",
+   "green_commit": "b21e9598d",
+   "own_hash": "46232e437ff6634d",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.7, done"
+  },
+  "mod:compiler/backend/link/src/macho/symbols.rt": {
+   "status": "done",
+   "by": "pkg:P3.7",
+   "green_commit": "b21e9598d",
+   "own_hash": "2ef16e766f2af20d",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.7, done"
+  },
+  "mod:compiler/backend/link/src/section.rt": {
+   "status": "done",
+   "by": "pkg:P3.7",
+   "green_commit": "b21e9598d",
+   "own_hash": "2c0c2361a1ebdbb9",
+   "hash_basis": "file at the green commit",
+   "evidence": "owned by P3.7, done"
+  },
+  "mod:compiler/interpreter/src/machine/memory.rt": {
+   "status": "doing",
+   "evidence": "wave 4 agent W4.1 started 2026-12-19",
+   "own_hash": "6deb6c005ef5bbba",
+   "hash": "01161bf5bc37ef45",
+   "when": "2026-12-19T00:49:14",
+   "green_commit": null
+  },
+  "mod:compiler/interpreter/src/machine/platform.rt": {
+   "status": "doing",
+   "evidence": "wave 4 agent W4.1 started 2026-12-19",
+   "own_hash": "7bb203bfcd98bdb9",
+   "hash": "8b2b8610b1ae0837",
+   "when": "2026-12-19T00:49:14",
+   "green_commit": null
+  },
+  "mod:compiler/interpreter/src/machine/world.rt": {
+   "status": "doing",
+   "evidence": "wave 4 agent W4.1 started 2026-12-19",
+   "own_hash": "060bc9e0a5fcb821",
+   "hash": "b6dbf69bf2249e51",
+   "when": "2026-12-19T00:49:14",
+   "green_commit": null
+  },
+  "mod:compiler/interpreter/src/machine/atomics.rt": {
+   "status": "doing",
+   "evidence": "wave 4 agent W4.1 started 2026-12-19",
+   "own_hash": "c68675d519c2399d",
+   "hash": "2a66dfb78418ec6f",
+   "when": "2026-12-19T00:49:14",
+   "green_commit": null
+  },
+  "mod:compiler/interpreter/src/machine/clock.rt": {
+   "status": "doing",
+   "evidence": "wave 4 agent W4.1 started 2026-12-19",
+   "own_hash": "affb35477e20587a",
+   "hash": "5ba030bf192f068b",
+   "when": "2026-12-19T00:49:14",
+   "green_commit": null
+  },
+  "mod:compiler/backend/link/src/relink/image.rt": {
+   "status": "doing",
+   "evidence": "wave 4 agent W4.2 started 2026-12-19",
+   "own_hash": "8214facfeaa60b4d",
+   "hash": "4463cdbf38ad5679",
+   "when": "2026-12-19T00:49:16",
+   "green_commit": null
+  }
+ }
+}

@@ -173,6 +173,41 @@ def ref(insn, regs_in, flags_in):
         dst = insn["dst"]
         v = regs[insn["src"]] if holds(flags, insn["cond"]) else regs[dst]
         write(regs, dst, v, n)
+    elif op == "Mov":
+        src = insn["src"]
+        v = regs[src["reg"]] if "reg" in src else src["imm"] & mask(64)  # imm32 sign-extended
+        write(regs, insn["dst"], v, n)
+    elif op == "MovAbs":
+        regs[insn["dst"]] = insn["value"] & mask(64)
+    elif op == "Cqo":
+        regs["rdx"] = mask(64) if msb(regs["rax"], 64) else 0
+    elif op == "ZeroExtend":
+        # movzx r32, r8/r16 or mov r32, r32 (both clear bits 32-63); 64 bits is mov r64, r64.
+        r = insn["dst"]
+        regs[r] &= mask(n)
+    elif op == "SignExtend":
+        # movsx r64, r8/r16 or movsxd r64, r32; 64 bits is mov r64, r64.
+        r = insn["dst"]
+        regs[r] = sext(regs[r], n) & mask(64)
+    elif op == "Rorx":  # rorx r, r, imm8: the count is taken mod 64; no flag changes
+        assert n == 64
+        r, k = insn["dst"], insn["imm"] & 0x3F
+        a = regs[r]
+        regs[r] = ((a >> k) | (a << (64 - k))) & mask(64) if k else a
+    elif op == "Bits":  # popcnt, lzcnt, tzcnt r64, r64
+        a = regs[insn["src"]]
+        name = insn["bits"]
+        if name == "Popcnt":
+            x = bin(a).count("1")
+            flags.update(cf=0, pf=0, af=0, sf=0, of=0, zf=int(a == 0))
+        else:
+            if name == "Lzcnt":
+                x = 64 - a.bit_length()
+            else:
+                x = 64 if a == 0 else (a & -a).bit_length() - 1
+            flags.update(cf=int(a == 0), zf=int(x == 0))
+            undefined = ["pf", "af", "sf", "of"]
+        regs[insn["dst"]] = x
     else:
         raise ValueError("no reference for %r" % op)
     out_flags = {f: int(flags[f]) for f in FLAGS if f not in undefined}
