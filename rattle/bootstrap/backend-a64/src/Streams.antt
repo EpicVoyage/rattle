@@ -1,58 +1,106 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
--- Loops that write `rdx` bytes at `rdi`. They copy from `rsi`, or fill with the bytes of `rax`.
+-- Loops that write `x2` bytes at `x0`. They copy from `x1`, or fill with the bytes of `x6`. They use
+-- `x3` and `x9` and the flags, move `x0` and `x1` past what they did, and leave `x2` changed.
+--
+-- A loop of chunks counts `x2` down by the chunk until less than one is left. Since the chunk is a
+-- power of two, `x2`'s low bits still hold what is left, and a `tbz` on each of them does the rest.
 
 from Prim.Native.Nat use ℕ, ◌+◌
-from Rattle.assembler.specs.Instructions use
-    Alu, Below, Bits64, Bits8, Cmp, Imm, Lea, Load, Rax, Rdi, Rdx, Rsi, Store, Width
-from Rattle.assembler.specs.Machine use byte_count
-from RattleIntegers.Integer use pos
-from RattleMiniA64.Code use
-    Code, above, below, emit, jump_back, jump_if, jump_if_size, jump_size, size_of, ◌++◌
+from RattleIntegers.Integer use negative, pos
+from RattleMiniA64.A64.Instructions use
+    Access, AddSubImm, BCond, Bytes1, Bytes2, Bytes4, Bytes8, Cbz, Condition, Hs, Instruction, Ldr,
+    Lo, LoadStore, Ne, Pair, Pair64, PostIndex, PostIndexed, PreIndex, PreIndexed, Size64, Str, Sub,
+    Tbz, X0, X1, X2, X3, X6, X9
+from RattleMiniA64.Code use Code, emit, jump_if, size_of, ◌++◌
+from native.Bool use eqb
+from std.Bool use false, true
 
 -- Going down, the registers point past the bytes that are left.
 pub data Way : Type 0 where
   up down fill : Way
 
-abbrev pub count_down : (bytes : ℕ) → Code
-count_down bytes = emit (Lea Rdx (below Rdx bytes))
+-- `size` is 1, 2, 4, 8 or 16; a chunk of 16 is a pair of `x` registers.
+abbrev pub access_of_size : (size : ℕ) → Access
+access_of_size size = elim (eqb size 1) [
+  | true ↦ Bytes1
+  | false ↦ elim (eqb size 2) [
+    | true ↦ Bytes2
+    | false ↦ elim (eqb size 4) [ true ↦ Bytes4 | false ↦ Bytes8 ]
+  ]
+]
 
-abbrev pub turn : Way → Width → Code
-turn up w =
-    emit (Load Rax w (above Rsi 0))
-    ++ emit (Store w (above Rdi 0) Rax)
-    ++ emit (Lea Rsi (above Rsi (byte_count w)))
-    ++ emit (Lea Rdi (above Rdi (byte_count w)))
-    ++ count_down (byte_count w)
-turn down w =
-    emit (Load Rax w (below Rsi (byte_count w)))
-    ++ emit (Store w (below Rdi (byte_count w)) Rax)
-    ++ emit (Lea Rsi (below Rsi (byte_count w)))
-    ++ emit (Lea Rdi (below Rdi (byte_count w)))
-    ++ count_down (byte_count w)
-turn fill w =
-    emit (Store w (above Rdi 0) Rax)
-    ++ emit (Lea Rdi (above Rdi (byte_count w)))
-    ++ count_down (byte_count w)
+-- Moves one chunk: from `x1` to `x0`, or the bytes of `x6` to `x0`. Its pointers move on by it.
+unfoldable pub turn : Way → (size : ℕ) → Code
+turn up size = elim (eqb size 16) [
+  | true ↦
+      emit (Pair true Pair64 X3 X9 X1 PostIndexed (pos 16))
+      ++ emit (Pair false Pair64 X3 X9 X0 PostIndexed (pos 16))
+  | false ↦
+      emit (LoadStore (Ldr (access_of_size size)) X3 X1 (PostIndex (pos size)))
+      ++ emit (LoadStore (Str (access_of_size size)) X3 X0 (PostIndex (pos size)))
+]
+turn down size = elim (eqb size 16) [
+  | true ↦
+      emit (Pair true Pair64 X3 X9 X1 PreIndexed (negative 16))
+      ++ emit (Pair false Pair64 X3 X9 X0 PreIndexed (negative 16))
+  | false ↦
+      emit (LoadStore (Ldr (access_of_size size)) X3 X1 (PreIndex (negative size)))
+      ++ emit (LoadStore (Str (access_of_size size)) X3 X0 (PreIndex (negative size)))
+]
+turn fill size = elim (eqb size 16) [
+  | true ↦ emit (Pair false Pair64 X6 X6 X0 PostIndexed (pos 16))
+  | false ↦ emit (LoadStore (Str (access_of_size size)) X6 X0 (PostIndex (pos size)))
+]
 
-abbrev pub while_fits : Way → Width → Code
-while_fits way w =
-    let test = emit (Alu Cmp Rdx (Imm (pos (byte_count w)))) in
-    let body = turn way w in
-    test
-    ++ jump_if Below (size_of body + jump_size)
+abbrev pub count_down : (size : ℕ) → Instruction
+count_down size = AddSubImm Sub true Size64 X2 X2 size
+
+abbrev pub back_size : ℕ
+back_size = 4
+
+-- Back to the first byte of the code that is `distance` long and ends here, if the condition holds.
+abbrev pub back_if : Condition → (distance : ℕ) → Code
+back_if condition distance = emit (BCond condition (negative distance))
+
+-- Chunks while at least one is left: `subs`, `b.lo` past the loop, and a loop that ends in `subs`
+-- and `b.hs`.
+unfoldable pub chunks : Way → (size : ℕ) → Code
+chunks way size =
+    let body = turn way size ++ emit (count_down size) in
+    emit (count_down size)
+    ++ jump_if Lo (size_of body + back_size)
     ++ body
-    ++ jump_back (size_of test + jump_if_size + size_of body + jump_size)
+    ++ back_if Hs (size_of body)
 
+-- One chunk of `2^bit` bytes if that bit of `x2` is set.
+unfoldable pub if_bit : Way → (bit size : ℕ) → Code
+if_bit way bit size =
+    let body = turn way size in emit (Tbz false X2 bit (pos (size_of body + 4))) ++ body
+
+-- What is left after chunks of 8 or 16.
+unfoldable pub below_8 : Way → Code
+below_8 way = if_bit way 2 4 ++ if_bit way 1 2 ++ if_bit way 0 1
+
+unfoldable pub below_16 : Way → Code
+below_16 way = if_bit way 3 8 ++ below_8 way
+
+-- One byte at a time, as a move that may read a byte it wrote needs.
 unfoldable pub bytes_up : Code
-bytes_up = while_fits up Bits8
+bytes_up =
+    let body = turn up 1 ++ emit (AddSubImm Sub true Size64 X2 X2 1) in
+    emit (Cbz false Size64 X2 (pos (size_of body + 8))) ++ body ++ back_if Ne (size_of body)
+
+-- Never reads more than 8 bytes ahead of what it writes.
+unfoldable pub words_up : Code
+words_up = chunks up 8 ++ below_8 up
 
 unfoldable pub all_up : Code
-all_up = while_fits up Bits64 ++ bytes_up
+all_up = chunks up 16 ++ below_16 up
 
 unfoldable pub all_down : Code
-all_down = while_fits down Bits64 ++ while_fits down Bits8
+all_down = chunks down 16 ++ below_16 down
 
 unfoldable pub all_filled : Code
-all_filled = while_fits fill Bits64 ++ while_fits fill Bits8
+all_filled = chunks fill 16 ++ below_16 fill

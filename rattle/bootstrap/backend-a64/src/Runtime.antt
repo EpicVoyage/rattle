@@ -1,47 +1,64 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
--- The routines that start a program and call Linux. They are the compiler's own.
+-- The routines that start a program and call Linux, in A64, for arm64 macOS (variant (b): a C main
+-- in container/start.c calls Start). INTERFACES.md, section 8, is the contract.
+--
+-- Linux calls go to the C shim (compiler/backend/runtime/darwin/shim.c) through the table whose
+-- address Start keeps in Settings: table[0] is `rattle_linux_call`, which takes the arguments in
+-- x0-x5 and the Linux x86-64 number in x6, and answers in x0 as Linux would. The shim is a C
+-- function, so it runs on the Rattle stack below sp, and it may clobber x0-x18 and x30.
+--
+-- The only relocation is `WordLow`: a routine finds a symbol S through a 4-byte literal L after
+-- its code that the linker fills with S - L. So no size depends on where anything is placed.
 
-pub mod Drafts
-from Prim.Native.Nat use ℕ, ◌+◌
-from Rattle.assembler.specs.Instructions use Ud2
+from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
 from Rattle.base.specs.Item use item_id
 from Rattle.link.specs.Link use suits
-from Rattle.object.specs.Code use are_inside
+from Rattle.object.specs.Code use Code, are_inside, little_endian
 from Rattle.object.specs.Contents use align_of, pointers_of, relocations_of, size_of
 from Rattle.object.specs.Object use Definition, symbol_of
 from Rattle.object.specs.Symbol use key_of
 from Rattle.object.specs.Types.Contents use Contents
 from Rattle.object.types use
     IgnoreAction, MapPages, Overflow, Panic, RemapPages, Settings, Spawn, Start, UnmapPages, Wait,
-    Wake, contents-Contents as Kinds, relocation-Relocation as Relocation,
+    Wake, WordLow, contents-Contents as Kinds, relocation-Relocation as Relocation,
     symbol-Runtime as Runtime, symbol-Symbol as Symbol
 from Rattle.runtime.specs.Inputs use bounds_symbol
-from Rattle.runtime.specs.Object use breakpoint, call_named, ignore_action, routine_for, wants_clock
-from RattleIntegers.Integer use pos
+from Rattle.runtime.specs.Object use call_named, routine_for
+from RattleIntegers.Integer use difference, pos, ℤ
 from RattleLanguage.Options use all, any, bind, only_if
 from RattleLemmas.Text use codes
 from RattleLinux.SystemCalls use Entry, allowed
-from RattleListing.Launch use StartCode
-from RattleListing.Listing use Fragment, Is
-from RattleListing.Routines use
-    FillsTables, MapCode, RemapCode, ReportCode, SpawnCode, UnmapCode, WaitCode, WakeCode
-from RattleListing.Vdso use CallCode
-from RattleMiniA64.Runtime.Drafts use assembled
+from RattleMiniA64.A64.Encoding use encode
+from RattleMiniA64.A64.Instructions use
+    Add, AddSubImm, AddSubShifted, Adr, And, AtOffset, Blr, Brk, Bytes4, Bytes8, Cbz, CondSelect,
+    Csel, Csinc, Divide, Ge, Instruction, Ldr, Ldrs, LoadStore, LogicImm, Ls, Lsl, MovWide, Movk,
+    Movn, Movz, MulAdd, Ne, Pair, Pair64, PostIndexed, PreIndexed, Register, Ret, SP, Size32,
+    Size64, Str, Sub, Udf, Unsigned, X0, X1, X10, X11, X12, X16, X17, X19, X2, X20, X27, X28, X29,
+    X3, X30, X4, X5, X6, X9, ZR, cmp, cmp_imm, mov
 from native.Bool use eqb, ltb
-from native.List use length
+from native.List use length, replicate
 from std.Bool use Bool, false, not, true, ◌&&◌, ◌||◌
-from std.List use List, [], ◌∷◌
-from std.Option use Option, some
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
 
--- The convention's `reserved_stack`.
+-- What a prologue keeps free below the stack limit x27, for the shim's C code and libSystem. The
+-- shim's deepest frame is 16.5 KiB.
 abbrev pub reserve : ℕ
-reserve = 4112
+reserve = 65536
 
 -- Nothing builds a table, but the settings end with room for some.
 abbrev pub table_space : ℕ
 table_space = 4096
+
+-- Where Settings keeps the address of the shim's table. The x86 runtime leaves 32-104 unused.
+abbrev pub shim_slot : ℕ
+shim_slot = 64
+
+-- The page size of arm64 macOS. Map and unmap sizes are rounded up to it.
+abbrev pub page_bytes : ℕ
+page_bytes = 16384
 
 abbrev pub definition : Symbol → Contents → Definition
 definition symbol contents = record {
@@ -49,12 +66,258 @@ definition symbol contents = record {
   contents = contents;
 }
 
+-- ---- A small assembler
+
+-- A line of a routine. `To f label` is an instruction whose offset (from its own first byte, in
+-- bytes) is to the label: a branch or an `adr`. `Literal label S` is a 4-byte word at the label
+-- that the linker fills with S minus the word's address.
+pub data Line : Type 0 where
+  Do : Instruction → Line
+  To : (ℤ → Instruction) → (label : ℕ) → Line
+  Here : (label : ℕ) → Line
+  Literal : (label : ℕ) → Symbol → Line
+
+abbrev pub Lines : Type 0
+Lines = List Line
+
+abbrev pub line_size : Line → ℕ
+line_size (Here _) = 0
+line_size _ = 4
+
+-- The offset of a label, counting from `at` at the first line.
+unfoldable pub label_in : (label at : ℕ) → Lines → Option ℕ
+label_in _ _ [] = none
+label_in label at (Here it ∷ rest) = elim (eqb it label) [
+  | true ↦ some at
+  | false ↦ label_in label at rest
+]
+label_in label at (Literal it _ ∷ rest) = elim (eqb it label) [
+  | true ↦ some at
+  | false ↦ label_in label (at + 4) rest
+]
+label_in label at (line ∷ rest) = label_in label (at + line_size line) rest
+
+abbrev pub with_word : ℕ → Code → Code
+with_word word later = record later { bytes = little_endian 4 word ++ later.bytes }
+
+abbrev pub no_code : Code
+no_code = record { bytes = []; relocations = [] }
+
+mod _ (whole : Lines) where
+  -- The lines from offset `at` on.
+  unfoldable pub encoded : (at : ℕ) → Lines → Option Code
+  encoded _ [] = some no_code
+  encoded at (Do i ∷ rest) =
+      bind (encode i) λ word. bind (encoded (at + 4) rest) λ later. some (with_word word later)
+  encoded at (To f label ∷ rest) = bind (label_in label 0 whole) λ target.
+      bind (encode (f (difference target at)))
+        λ word. bind (encoded (at + 4) rest) λ later. some (with_word word later)
+  encoded at (Here _ ∷ rest) = encoded at rest
+  encoded at (Literal _ symbol ∷ rest) = bind (encoded (at + 4) rest) λ later. some (record {
+    bytes = 0 ∷ 0 ∷ 0 ∷ 0 ∷ later.bytes;
+    relocations = record { offset = at; field = WordLow; target = symbol } ∷ later.relocations;
+  })
+
+abbrev pub assembled : Lines → Option Code
+assembled lines = encoded lines 0 lines
+
+-- ---- Pieces of routines
+
+abbrev pub minus : ℕ → ℤ
+minus n = difference 0 n
+
+abbrev pub movz : Register → ℕ → Line
+movz rd n = Do (MovWide Movz Size64 rd n 0)
+
+abbrev pub moves : (rd rm : Register) → Line
+moves rd rm = Do (mov Size64 rd rm)
+
+-- `mov wd, wm`, which clears the high half.
+abbrev pub moves_low : (rd rm : Register) → Line
+moves_low rd rm = Do (mov Size32 rd rm)
+
+-- `stp x29, x30, [sp, #-bytes]!; mov x29, sp`
+abbrev pub enters : (bytes : ℕ) → Lines
+enters bytes = [ Do (Pair false Pair64 X29 X30 SP PreIndexed (minus bytes)), moves X29 SP ]
+
+-- `ldp x29, x30, [sp], #bytes; ret`
+abbrev pub leaves : (bytes : ℕ) → Lines
+leaves bytes = [ Do (Pair true Pair64 X29 X30 SP PostIndexed (pos bytes)), Do (Ret X30) ]
+
+-- The label of each literal. Settings is the only one most routines need.
+abbrev pub settings_label : ℕ
+settings_label = 100
+
+abbrev pub bounds_label : ℕ
+bounds_label = 101
+
+abbrev pub main_label : ℕ
+main_label = 102
+
+-- x16 = the address of the literal's symbol: `adr x16, L; ldrsw x17, [x16]; add x16, x16, x17`.
+abbrev pub finds : (label : ℕ) → Lines
+finds label = [ To (Adr X16) label, Do (LoadStore (Ldrs Size64 Bytes4) X17 X16 (Unsigned 0)),
+    Do (AddSubShifted Add false Size64 X16 X16 X17 Lsl 0) ]
+
+-- x0 = Linux call `number` of x0-x5, through table[0] of the shim. It needs the Settings literal.
+abbrev pub calls_linux : (number : ℕ) → Lines
+calls_linux number =
+    movz X6 number
+    ∷ (finds settings_label ++ [ Do (LoadStore (Ldr Bytes8) X16 X16 (Unsigned shim_slot)),
+        Do (LoadStore (Ldr Bytes8) X16 X16 (Unsigned 0)), Do (Blr X16) ])
+
+abbrev pub settings_literal : Line
+settings_literal = Literal settings_label (Symbol.Runtime Settings)
+
+-- The answer in x6, the frame gone, and the literal after the code.
+abbrev pub answers : (frame : ℕ) → Lines
+answers frame = moves X6 X0 ∷ leaves frame
+
+-- rd = rd rounded up to a page; 0 if that is past 2^64.
+abbrev pub rounds_up : Register → Lines
+rounds_up rd = [ Do (AddSubImm Add false Size64 rd rd page_bytes),
+    Do (AddSubImm Sub false Size64 rd rd 1), Do (LogicImm And Size64 rd rd (2 ^ 64 - page_bytes)) ]
+
+-- x6 = 0
+abbrev pub fails : Lines
+fails = [ movz X6 0, Do (Ret X30) ]
+
+-- ---- The routines
+
+-- A `#[system_call]` routine: arguments in x0-x5, the answer in x6. Bit i of `narrow` says that
+-- argument i is 32 bits wide, so its high half is cleared first (the x86 ClearsIfOdd).
+abbrev pub clears_if_odd : (bits : ℕ) → Register → Lines
+clears_if_odd bits r = elim (eqb (bits % 2) 1) [ true ↦ [ moves_low r r ] | false ↦ [] ]
+
+abbrev pub system_call : (number narrow : ℕ) → Lines
+system_call number narrow =
+    clears_if_odd narrow X0
+    ++ (clears_if_odd (narrow / 2) X1
+        ++ (clears_if_odd (narrow / 4) X2
+            ++ (clears_if_odd (narrow / 8) X3
+                ++ (clears_if_odd (narrow / 16) X4
+                    ++ (clears_if_odd (narrow / 32) X5
+                        ++ (enters 16
+                            ++ (calls_linux number ++ (answers 16 ++ [ settings_literal ]))))))))
+
+-- The C main calls Start as an AAPCS64 function: x0 = the six words of the inputs (static 2001's
+-- layout), x1 = the shim's table, x2 = the top of the stack, x3 = its bottom. It records the
+-- settings and the inputs, moves to the stack, calls main and answers main's u8 in w0.
+abbrev pub start_lines : (main : Symbol) → Lines
+start_lines main =
+    Do (Pair false Pair64 X29 X30 SP PreIndexed (minus 48))
+    ∷ Do (Pair false Pair64 X19 X20 SP AtOffset (pos 16))
+    ∷ Do (Pair false Pair64 X27 X28 SP AtOffset (pos 32))
+    ∷ moves X29 SP
+    ∷ moves X19 SP
+    ∷ (finds settings_label
+        ++ (Do (AddSubImm Add false Size64 X9 X16 128)
+            ∷ Do (LoadStore (Str Bytes8) X9 X16 (Unsigned 0))
+            ∷ movz X9 table_space
+            ∷ Do (LoadStore (Str Bytes8) X9 X16 (Unsigned 8))
+            ∷ Do (AddSubShifted Sub false Size64 X9 X2 X3 Lsl 0)
+            ∷ Do (LoadStore (Str Bytes8) X9 X16 (Unsigned 16))
+            ∷ Do (LoadStore (Str Bytes8) X1 X16 (Unsigned shim_slot))
+            ∷ (finds bounds_label
+                ++ (Do (Pair true Pair64 X9 X10 X0 AtOffset (pos 0))
+                    ∷ Do (Pair false Pair64 X9 X10 X16 AtOffset (pos 0))
+                    ∷ Do (Pair true Pair64 X9 X10 X0 AtOffset (pos 16))
+                    ∷ Do (Pair false Pair64 X9 X10 X16 AtOffset (pos 16))
+                    ∷ Do (Pair true Pair64 X9 X10 X0 AtOffset (pos 32))
+                    ∷ Do (Pair false Pair64 X9 X10 X16 AtOffset (pos 32))
+                    ∷ moves SP X2
+                    ∷ Do (AddSubImm Add false Size64 X27 X3 reserve)
+                    ∷ movz X28 0
+                    ∷ movz X29 0
+                    ∷ (finds main_label ++ [ Do (Blr X16), Do (LogicImm And Size32 X0 X6 0xff),
+                        moves SP X19, Do (Pair true Pair64 X27 X28 SP AtOffset (pos 32)),
+                        Do (Pair true Pair64 X19 X20 SP AtOffset (pos 16)),
+                        Do (Pair true Pair64 X29 X30 SP PostIndexed (pos 48)), Do (Ret X30),
+                        settings_literal, Literal bounds_label bounds_symbol,
+                        Literal main_label main ])))))
+
+-- MapPages(x0 size): x6 = the address of fresh zeroed pages, or 0. mmap(0, size, 3, 0x22, -1, 0),
+-- with a size of 0 taken as 1 and rounded up to a page.
+abbrev pub map_lines : Lines
+map_lines =
+    enters 16
+    ++ (Do (cmp_imm Size64 X0 0)
+        ∷ Do (CondSelect Csinc Size64 X1 X0 ZR Ne)
+        ∷ (rounds_up X1
+            ++ (movz X0 0
+                ∷ movz X2 3
+                ∷ movz X3 0x22
+                ∷ Do (MovWide Movn Size64 X4 0 0)
+                ∷ movz X5 0
+                ∷ (calls_linux 9
+                    ++ (Do (cmp_imm Size64 X0 0)
+                        ∷ Do (CondSelect Csel Size64 X6 X0 ZR Ge)
+                        ∷ (leaves 16 ++ [ settings_literal ]))))))
+
+-- UnmapPages(x0 address, x1 size): munmap of the size rounded up to a page; nothing if it is 0.
+abbrev pub unmap_lines : Lines
+unmap_lines =
+    To (Cbz false Size64 X1) 1
+    ∷ (enters 16
+        ++ (rounds_up X1
+            ++ (calls_linux 11 ++ (answers 16 ++ (Here 1 ∷ (fails ++ [ settings_literal ]))))))
+
+-- Wait(x0 address, x1 expected, x2 has_timeout, x3 nanoseconds): futex(address, WAIT_PRIVATE,
+-- expected, timeout), or sched_yield for a timeout of 0. The timespec is in the frame, since C
+-- code runs below sp.
+abbrev pub wait_lines : Lines
+wait_lines =
+    enters 32
+    ++ (Do (LogicImm And Size32 X2 X2 0xff)
+        ∷ moves X9 X3
+        ∷ movz X3 0
+        ∷ To (Cbz false Size32 X2) 1
+        ∷ To (Cbz false Size64 X9) 2
+        ∷ movz X10 0xca00
+        ∷ Do (MovWide Movk Size64 X10 0x3b9a 16)
+        ∷ Do (Divide false Size64 X11 X9 X10)
+        ∷ Do (MulAdd true Size64 X12 X11 X10 X9)
+        ∷ Do (Pair false Pair64 X11 X12 X29 AtOffset (pos 16))
+        ∷ Do (AddSubImm Add false Size64 X3 X29 16)
+        ∷ Here 1
+        ∷ moves_low X2 X1
+        ∷ movz X1 128
+        ∷ (calls_linux 202
+            ++ (answers 32 ++ (Here 2 ∷ (calls_linux 24 ++ (answers 32 ++ [ settings_literal ]))))))
+
+-- Wake(x0 address, x1 count): futex(address, WAKE_PRIVATE, min(count as u32, 2^31 - 1)).
+abbrev pub wake_lines : Lines
+wake_lines =
+    enters 16
+    ++ (moves_low X2 X1
+        ∷ movz X9 0xffff
+        ∷ Do (MovWide Movk Size64 X9 0x7fff 16)
+        ∷ Do (cmp Size64 X2 X9)
+        ∷ Do (CondSelect Csel Size64 X2 X2 X9 Ls)
+        ∷ movz X1 129
+        ∷ (calls_linux 202 ++ (answers 16 ++ [ settings_literal ])))
+
+-- report(x0 bytes, x1 count): pwritev2(2, the iovec, 1, -1, 0, 0). The iovec is in the frame.
+abbrev pub report_lines : Lines
+report_lines =
+    enters 32
+    ++ (Do (Pair false Pair64 X0 X1 X29 AtOffset (pos 16))
+        ∷ movz X0 2
+        ∷ Do (AddSubImm Add false Size64 X1 X29 16)
+        ∷ movz X2 1
+        ∷ Do (MovWide Movn Size64 X3 0 0)
+        ∷ movz X4 0
+        ∷ movz X5 0
+        ∷ (calls_linux 328 ++ (answers 32 ++ [ settings_literal ])))
+
+-- ---- The definitions
+
 abbrev pub Listed : Type 0
-Listed = List (Runtime × Fragment)
+Listed = List (Runtime × Lines)
 
 unfoldable pub assemble_all : Listed → Option (List Definition)
 assemble_all [] = some []
-assemble_all ((name, listing) ∷ rest) = bind (assembled listing) λ code.
+assemble_all ((name, lines) ∷ rest) = bind (assembled lines) λ code.
     bind (assemble_all rest)
       λ later. some (definition (Symbol.Runtime name) (Kinds.Code code) ∷ later)
 
@@ -63,34 +326,37 @@ mod _ (wanted : ℕ → Bool) where
   calls_among [] = []
   calls_among (it ∷ rest) = elim (wanted (item_id [ codes it.0 ])) [
     | true ↦
-        let call = routine_for it in (call_named call.0, CallCode call.1 call.2) ∷ calls_among rest
+        let call = routine_for it in
+        (call_named call.0, system_call call.1 call.2) ∷ calls_among rest
     | false ↦ calls_among rest
   ]
 
   abbrev pub with_report : (is_wanted : Bool) → Listed → Listed
-  with_report true rest = (call_named (codes "report"), ReportCode) ∷ rest
+  with_report true rest = (call_named (codes "report"), report_lines) ∷ rest
   with_report false rest = rest
 
-  abbrev pub listings : (main : Symbol) (stack_size : ℕ) → Listed
-  listings main stack_size =
-      (Start,
-        StartCode (wants_clock wanted) main stack_size table_space (pos reserve)
-          (FillsTables [] []))
-      ∷ (Panic, Is Ud2)
-      ∷ (MapPages, MapCode (pos reserve))
-      ∷ (UnmapPages, UnmapCode)
-      ∷ (RemapPages, RemapCode)
-      ∷ (Spawn, SpawnCode (pos reserve))
-      ∷ (Wait, WaitCode)
-      ∷ (Wake, WakeCode)
+  -- Spawn has no clone to call (the shim answers ENOSYS), so it fails as x86 Spawn does when clone
+  -- fails. RemapPages always fails, so its caller copies.
+  abbrev pub listings : (main : Symbol) → Listed
+  listings main =
+      (Start, start_lines main)
+      ∷ (Panic, [ Do (Udf 0) ])
+      ∷ (Overflow, [ Do (Brk 0) ])
+      ∷ (MapPages, map_lines)
+      ∷ (UnmapPages, unmap_lines)
+      ∷ (RemapPages, fails)
+      ∷ (Spawn, fails)
+      ∷ (Wait, wait_lines)
+      ∷ (Wake, wake_lines)
       ∷ with_report (wanted (item_id [ codes "report" ])) (calls_among allowed)
 
+-- IgnoreAction is unused (start.c ignores SIGPIPE), but keeps the x86 list of definitions.
 abbrev pub with_fixed : List Definition → List Definition
 with_fixed routines =
     definition (Symbol.Runtime Settings) (Kinds.Zeroed (128 + table_space) 8)
     ∷ definition bounds_symbol (Kinds.Zeroed 48 8)
-    ∷ definition (Symbol.Runtime Overflow) (Kinds.Code breakpoint)
-    ∷ definition (Symbol.Runtime IgnoreAction) (Kinds.Code ignore_action)
+    ∷ definition (Symbol.Runtime IgnoreAction)
+        (Kinds.Code (record { bytes = replicate 32 0; relocations = [] }))
     ∷ routines
 
 -- ---- What a linker needs
@@ -122,11 +388,10 @@ is_linkable main definitions it =
                             && all (λ (r : Relocation Symbol). is_known main definitions r.target)
                                 (relocations_of it.contents)))))))
 
--- `wanted` goes by the id of a system call's name.
+-- `wanted` goes by the id of a system call's name. The stack's size comes from start.c, so
+-- `stack_size` is unused; the type stays the x86 one.
 unfoldable pub runtime_definitions :
     (wanted : ℕ → Bool) (main : Symbol) (stack_size : ℕ) → Option (List Definition)
-runtime_definitions wanted main stack_size =
-    bind (assemble_all (listings wanted main stack_size)) λ routines.
-      let definitions = with_fixed routines in
-      only_if (are_distinct definitions && all (is_linkable main definitions) definitions)
-        definitions
+runtime_definitions wanted main _ = bind (assemble_all (listings wanted main)) λ routines.
+    let definitions = with_fixed routines in
+    only_if (are_distinct definitions && all (is_linkable main definitions) definitions) definitions

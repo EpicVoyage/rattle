@@ -2,19 +2,27 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 -- Calls, and the two ends of a function. Every value takes one word: itself, or its address.
+--
+-- A call computes its target into `x6`, puts the first six words in `x0` to `x5` and the rest at
+-- `sp`, the address of the result's home in `x8`, and then does `blr x6`. The callee keeps `x8` at
+-- depth 16 and the image base at depth 8 (`Frames.antt`). Nothing else lives across a call.
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌
-from Rattle.assembler.specs.Instructions use
-    Alu, Bits64, CallIndirect, Cmp, Jump, JumpIf, JumpIndirect, Lea, Less, LoadAddress, Mem, Mov,
-    MovAbs, R11, R15, Rax, Rbp, Reg, Register, Relative, RelativeOp, Ret, Rsp, Store
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌
+from Rattle.assembler.specs.Instructions use Bits64
 from Rattle.object.types use symbol-Runtime as Runtime
-from Rattle.x64_refinement.specs.Convention use padded, word_register
+from Rattle.x64_refinement.specs.Convention use padded
 from RattleDenotation.Context use Context, concrete
+from RattleIntegers.Integer use negative, negsuc, pos
 from RattleLanguage.Options use bind, only_if, ◌>>=◌
 from RattleLanguage.Syntax use Operand, Ty, constant, copy, i128, u128
 from RattleLanguage.Types use Concrete, scalar
+from RattleMiniA64.A64 use word_code
+from RattleMiniA64.A64.Instructions use
+    Blr, Br, Bytes8, LoadStore, Lt, Pair, Pair64, PostIndexed, PreIndexed, Register, SP, Size64,
+    Str, Unscaled, X0, X1, X16, X2, X27, X29, X3, X30, X4, X5, X6, X8, X9, cmp, mov, ret
 from RattleMiniA64.Code use
-    Code, above as over, assemble, below as under, emit, given, invalid, mention, nothing, size_of,
+    Code, above as over, add_offset, assemble, below as under, branch_at, branch_if_at, emit, given,
+    image_base, invalid, load_from, mention, nothing, point_to, set_number, size_of, store_into,
     ◌++◌
 from RattleMiniA64.Commands use command_code
 from RattleMiniA64.Frames use Home, Plan, image_depth, result_depth, spare_depth
@@ -23,10 +31,9 @@ from RattleMiniA64.Objects use object, size
 use RattleMiniA64.Operands
 use RattleMiniA64.Words as Words
 from RattleMiniA64.Words use Command, Word, above, address_of, below, load, skip, ◌⨾◌
-from RattleMiniA64.X64 use word_code
-from native.Bool use eqb, leb, ltb
-from native.List use length
-from std.Bool use Bool, false, true, ◌&&◌
+from native.Bool use leb, ltb
+from native.List use get_or, length
+from std.Bool use Bool, false, true
 from std.List use List, [], ◌∷◌
 from std.Option use Option, none, some
 
@@ -40,16 +47,25 @@ is_word (scalar (Ty.int i128)) = false
 is_word (scalar _) = true
 is_word _ = false
 
+-- The register of each of the first six words of a call.
+abbrev pub word_register : ℕ → Register
+word_register index = get_or [ X0, X1, X2, X3, X4 ] index X5
+
+-- `stur r, [x29, #-depth]`, for the frame's first words, whose depths are under 256.
+abbrev pub store_at_depth : Register → (depth : ℕ) → Code
+store_at_depth r depth = emit (LoadStore (Str Bytes8) r X29 (Unscaled (negative depth)))
+
 -- ---- Words that one instruction finds
 
 pub data Passed : Type 0 where
   word_at address_at : (depth : ℕ) → Passed
   a_number : ℕ → Passed
 
+-- It writes only `r`, `x16` and `x17`, and leaves the flags.
 unfoldable pub put : Register → Passed → Code
-put r (word_at depth) = emit (Mov r (Mem (under Rbp depth)))
-put r (address_at depth) = emit (Lea r (under Rbp depth))
-put r (a_number n) = emit (MovAbs r (n % 2 ^ 64))
+put r (word_at depth) = load_from Bits64 r (under X29 depth)
+put r (address_at depth) = point_to r (under X29 depth)
+put r (a_number n) = set_number r n
 
 -- A home is padded, so it has a whole word unless it is empty.
 unfoldable pub word_in : Home → Passed
@@ -58,13 +74,13 @@ word_in home = elim home.size [ zero ↦ a_number 0 | suc _ ↦ word_at home.dep
 unfoldable pub keep_result : Home → Code
 keep_result home = elim home.size [
   | zero ↦ nothing
-  | suc _ ↦ emit (Store Bits64 (under Rbp home.depth) Rax)
+  | suc _ ↦ store_into Bits64 (under X29 home.depth) X6
 ]
 
 unfoldable pub pass : (index : ℕ) → Passed → Code
 pass index it = elim (ltb index 6) [
   | true ↦ put (word_register index) it
-  | false ↦ put R11 it ++ emit (Store Bits64 (over Rsp (8 * (index - 6))) R11)
+  | false ↦ put X9 it ++ store_into Bits64 (over SP (8 * (index - 6))) X9
 ]
 
 unfoldable pub pass_all : (index : ℕ) → List Passed → Code
@@ -72,33 +88,28 @@ pass_all _ [] = nothing
 pass_all index (first ∷ rest) = pass index first ++ pass_all (suc index) rest
 
 unfoldable pub leave : Code
-leave = assemble [ Lea Rsp (over Rbp 8), Mov Rbp (Mem (over Rbp 0)), Ret ]
-
--- An instruction of this size, at this offset in the executable, that refers to another offset.
-unfoldable pub refer : RelativeOp → (size here target : ℕ) → Code
-refer op size here target =
-    let code = emit (Relative op ((target + 2 ^ 32 - (here + size)) % 2 ^ 32)) in
-    given (eqb (size_of code) size && (ltb (here + size) (2 ^ 31) && ltb target (2 ^ 31))) code
+leave = assemble [ mov Size64 SP X29, Pair true Pair64 X29 X30 SP PostIndexed (pos 16), ret ]
 
 mod _ (places : Places) where
   unfoldable pub go_to : Item → Code
-  go_to item = word_code places (address_of item) 0 ++ emit (JumpIndirect Rax)
+  go_to item = word_code places (address_of item) 0 ++ emit (Br X6)
 
-  unfoldable pub to_overflow : RelativeOp → (size here : ℕ) → Code
-  to_overflow op size here =
+  -- A branch to the runtime's `Overflow`, given its offset in the executable.
+  unfoldable pub to_overflow : (branch : ℕ → Code) → Code
+  to_overflow branch =
       mention (routine_item Runtime.Overflow)
-      ++ or_invalid
-          (bind (places (routine_item Runtime.Overflow)) λ target. some (refer op size here target))
+      ++ or_invalid (bind (places (routine_item Runtime.Overflow)) λ target. some (branch target))
 
-  -- All the code of a function that isn't compiled.
+  -- All the code of a function that isn't compiled: one `b`, whatever the places.
   unfoldable pub stub : (start : ℕ) → Code
-  stub = to_overflow Jump 5
+  stub start = to_overflow (branch_at start)
 
   unfoldable pub call_code : Plan → (target : Word) → List Passed → (result : Home) → Code
   call_code plan target passed result =
       given (leb (plan.limit + 8 * (length passed - 6)) plan.size) (word_code places target 0)
       ++ pass_all 0 passed
-      ++ assemble [ Lea R11 (under Rbp result.depth), CallIndirect Rax ]
+      ++ point_to X8 (under X29 result.depth)
+      ++ emit (Blr X6)
 
 -- ---- Entering
 
@@ -111,7 +122,7 @@ incoming index = elim (ltb index 6) [
 unfoldable pub spill_registers : (count : ℕ) → Code
 spill_registers zero = nothing
 spill_registers (suc index) = spill_registers index ++ elim (ltb index 6) [
-  | true ↦ emit (Store Bits64 (under Rbp (spare_depth index)) (word_register index))
+  | true ↦ store_at_depth (word_register index) (spare_depth index)
   | false ↦ nothing
 ]
 
@@ -128,17 +139,20 @@ receive_all plan (suc index) = do
   home ← plan.home index
   some (earlier ⨾ receive index home)
 
+-- The stack check goes first, while `x30` still returns to the caller: `x16` is where `sp` will be,
+-- and a frame may not take it below `x27`. Then `x29` and `x30` go below the caller's `sp`, and
+-- `sp` goes to `x29 - plan.size`.
 unfoldable pub prologue : Places → Plan → (parameters start : ℕ) → Code
 prologue places plan parameters start =
-    let test = assemble [ Lea Rax (under Rsp (plan.size + 8)), Alu Cmp Rax (Reg R15) ] in
-    let check = test ++ to_overflow places (JumpIf Less) 6 (start + size_of test) in
-    let link =
-      assemble [ Store Bits64 (under Rsp 8) Rbp, Lea Rbp (under Rsp 8), Mov Rsp (Reg Rax) ] in
+    let test = add_offset X16 SP (negative (plan.size + 16)) ++ emit (cmp Size64 X16 X27) in
+    let check = test ++ to_overflow places (branch_if_at Lt (start + size_of test)) in
+    let link = assemble [ Pair false Pair64 X29 X30 SP PreIndexed (negsuc 15), mov Size64 X29 SP,
+      mov Size64 SP X16 ] in
     check
     ++ link
-    ++ refer (LoadAddress Rax) 7 (start + size_of check + size_of link) 0
-    ++ assemble
-        [ Store Bits64 (under Rbp image_depth) Rax, Store Bits64 (under Rbp result_depth) R11 ]
+    ++ image_base X16 (start + size_of check + size_of link)
+    ++ store_at_depth X16 image_depth
+    ++ store_at_depth X8 result_depth
     ++ spill_registers parameters
     ++ or_invalid (bind (receive_all plan parameters) λ it. some (command_code places it))
 
@@ -188,7 +202,7 @@ mod _ (context : Context) (plan : Plan) (places : Places) where
   -- `result` is the function's result type.
   unfoldable pub return_code : (result : Concrete) → Operand → Option Code
   return_code result a = elim (is_word result) [
-    | true ↦ bind (as_word context plan a) λ it. some (put Rax it ++ leave)
+    | true ↦ bind (as_word context plan a) λ it. some (put X6 it ++ leave)
     | false ↦
         bind
           (Operands.write context plan places a (object (load Bits64 (below result_depth)) result))

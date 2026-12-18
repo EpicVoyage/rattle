@@ -54,9 +54,13 @@ if cut -d' ' -f2 items | uniq -d | sed 's/^/error: two items have the hash /' | 
 grep '^stub' items | cut -d' ' -f6- > stubs || :
 echo "$(wc -l < stubs) functions aren't compiled, and overflow if they are called; $PWD/stubs lists them" >&2
 
+# The page of the layout, as the backend's Linker/Directory.antt has it: 16 KiB on arm64 macOS, where the
+# header page and every section start on a multiple of it.
+[ "${BACKEND:-backend}" = backend-a64 ] && page=16384 || page=4096
+
 # Writes a module of entries for each batch, and the term for the hints.
-awk -v batch="$BATCH" -v bytes="${BATCH_BYTES:-300000}" '
-  function pages(size) { return (int(size / 4096) + 1) * 4096 }
+awk -v batch="$BATCH" -v bytes="${BATCH_BYTES:-300000}" -v page="$page" '
+  function pages(size) { return (int(size / page) + 1) * page }
   function entries(low, high,   middle) {
     if (low > high) return "no_entries"
     middle = int((low + high) / 2)
@@ -86,8 +90,8 @@ awk -v batch="$BATCH" -v bytes="${BATCH_BYTES:-300000}" '
   function slot(size, align,   room) { room = int((size + align + 14) / 16) * 16; return room < 16 ? 16 : room }
   { section = $1 == "stub" ? "code" : $1; line[section, ++lines[section]] = $0; size[section] += slot($3, $4); pointers += 24 * $5 }
   END {
-    rodata = 4096 + pages(pointers); text = rodata + pages(size["constant"]); data = text + pages(size["code"])
-    bss = data + pages(size["data"]); locals = bss + pages(size["zeros"]) + 4096
+    rodata = page + pages(pointers); text = rodata + pages(size["constant"]); data = text + pages(size["code"])
+    bss = data + pages(size["data"]); locals = bss + pages(size["zeros"]) + page
     printf "record { sizes = record { pointers = %d; rodata = %d; text = %d; variables = %d; bss = %d; locals = %d };",
       pointers, size["constant"], size["code"], size["data"], size["zeros"], size["local"]
     printf " rodata = %s; text = %s;", lay("constant", rodata), lay("code", text)
@@ -131,5 +135,11 @@ seq 0 $(($(cat Count) - 1)) | each piece
 for ((index = 0; index < $(cat Count); index++)); do
   { grep -oE '[0-9]+' "Piece$index" || [ $? = 1 ]; } | xargs -r printf '%016X\n'
 done | sed -E 's/(..)(..)(..)(..)(..)(..)(..)(..)/\8\7\6\5\4\3\2\1/' | basenc --base16 --decode > executable
-chmod +x executable
-mv executable "$output"
+if [ "${BACKEND:-backend}" = backend-a64 ]; then
+  # Not an executable by itself: the image [0, bss) with its layout record. link.sh splits it into
+  # link/text.bin and link/data.bin and has ld wrap them, with the entry stub and the shim, into a Mach-O.
+  "$BASH" "$here/backend-a64/container/link.sh" executable "$output"
+else
+  chmod +x executable
+  mv executable "$output"
+fi

@@ -15,9 +15,10 @@
     "RattleIntegers": "../../logic/semantics/integers",
     "RattleLanguage": "../../logic/semantics/language",
     "RattleLemmas": "../../compiler/lemmas",
-    "RattleListing": "../../build/mounts/listing",
     "RattleLinux": "../../logic/linux/calls",
+    "RattleListing": "../../build/mounts/listing",
     "RattleMachine": "../../logic/semantics/machine",
+    "RattleMiniX86": "../../bootstrap/backend",
     "native": "../../antt/lib/native",
     "std": "../../antt/lib"
   },

@@ -32,13 +32,15 @@ base=$(realpath -m "$1") manifest=$(realpath "$2") output=$(realpath -m "$3")
 work=$(realpath -m "${WORK:-$output.work}")
 
 # The front end's sources and settings, then a line for each crate. A crate's hash covers the paths and the
-# bytes of the .rt files in its root's folder, which are what stage0.sh's `pieces` reads.
+# bytes of the .rt files in its root's folder, which are what stage0.sh's `pieces` reads. The front end
+# (reference/stage0) mounts bootstrap/backend for its Source whatever BACKEND is, and backend-a64's Source
+# is that one, so all backends share the front line, and a base made with one serves the others.
 sums() {
   {
     echo "${MAX_TYPE_DEPTH:-} ${SEARCH_DEPTH:-} ${MAX_MACRO_DEPTH:-} ${SOURCE_BYTES:-}"
     cd "$here/.."
     find reference/src reference/stage0/src reference/stage0/imports reference/stage0/stage0.sh reference/mounts \
-      bootstrap/modules.sh "bootstrap/${BACKEND:-backend}/src/Source.antt" -type f -print0 | sort -z | xargs -0 sha256sum
+      bootstrap/modules.sh bootstrap/backend/src/Source.antt -type f -print0 | sort -z | xargs -0 sha256sum
   } | sha256sum | sed 's/ .*//; s/^/front /'
   local name root dependencies folder
   while read -r name root dependencies || [ "$name" ]; do

@@ -1,8 +1,387 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
--- A64 instructions and their encoding. The code generator for words comes here later.
+-- A64 instructions and their encoding, and the code for words. Word code uses the registers that
+-- `is_working` lists, x9 to x17, the flags, and temporaries below `sp`. A chain writes only its
+-- register, x16, x17 and the flags (and v16, for `count_ones`).
 
 pub mod Instructions
 pub mod Encoding
 pub mod Golden
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌
+from Rattle.assembler.specs.Instructions use Bits16, Bits32, Bits64, Bits8
+from RattleIntegers.Integer use negative, pos, ℤ
+from RattleLanguage.Options use bind, is_some, only_if
+from RattleMiniA64.A64.Instructions use
+    Add, AddSubImm, AddSubShifted, Addv8B, And, Asr, Carry, Clz, Cnt8B, Condition, Divide, Eor, Eq,
+    FloatToInt, FmovFromGeneral, FmovToGeneral, Fp64, Ge, Hi, Hs, Instruction, IntToFloat, Lo,
+    Logic, LogicImm, LogicShifted, Lsl, Lsr, Lt, MulAdd, MulHigh, Ne, OneSource, Orr, Rbit,
+    Register, SP, ShiftVar, Size32, Size64, Sub, V16, X0, X1, X16, X17, X2, X28, X29, X3, X4, X5,
+    X6, X7, asr_imm, cmn_imm, cmp, cmp_imm, cset, lsl_imm, lsr_imm, mov, mul, sign_extend,
+    zero_extend as clear_above
+from RattleMiniA64.Code use
+    Code, Place, above as over, add_offset, assemble, below as under, emit, given, invalid,
+    is_valid, jump, jump_back, jump_if, jump_size, load_from, mention, nothing, point_to,
+    set_number, set_offset, size_of, store_into, ◌++◌
+from RattleMiniA64.Frames use image_depth, temporary_bytes
+from RattleMiniA64.Item use Item, Places
+from RattleMiniA64.Words use
+    Binary, Half, Unary, Word, above, add, address_of, and, below, binary, choose, compare_bytes,
+    count_ones, divide, high, is_below, is_equal, is_less, leading_zeros, load, long_quotient,
+    long_remainder, low, multiply, multiply_high, number, or, remainder, shift_left, shift_right,
+    shift_right_signed, sign_extend_from, subtract, thread_pointer, trailing_zeros, unary, xor,
+    zero_extend
+from native.Bool use leb, ltb
+from std.Bool use Bool, false, true, ◌&&◌
+from std.List use [], ◌∷◌
+from std.Option use Option, none, some
+
+-- x0 to x7: the x86 working set {rdi rsi rdx rcx r8 r9 rax r10}.
+abbrev pub is_working : Register → Bool
+is_working X0 = true
+is_working X1 = true
+is_working X2 = true
+is_working X3 = true
+is_working X4 = true
+is_working X5 = true
+is_working X6 = true
+is_working X7 = true
+is_working _ = false
+
+-- ---- Temporaries, below `sp`
+
+abbrev pub temporary : (depth : ℕ) → Place
+temporary depth = under SP (8 * depth + 8)
+
+unfoldable pub spill : (depth : ℕ) → Code
+spill depth = given (leb (8 * depth + 8) temporary_bytes) (store_into Bits64 (temporary depth) X6)
+
+unfoldable pub reload : Register → (depth : ℕ) → Code
+reload r depth = load_from Bits64 r (temporary depth)
+
+-- ---- Operands that need no other register
+
+unfoldable pub small_number : Word → Option ℕ
+small_number (number n) = only_if (ltb n (2 ^ 64)) n
+small_number _ = none
+
+-- What this adds to its first operand.
+unfoldable pub displacement : Binary → Word → Option ℕ
+displacement add b = small_number b
+displacement _ _ = none
+
+unfoldable pub depth_of : Word → Option ℕ
+depth_of (below offset) = some offset
+depth_of _ = none
+
+unfoldable pub frame_address : Word → Option Place
+frame_address (below offset) = some (under X29 offset)
+frame_address (above offset) = some (over X29 offset)
+frame_address (binary op a b) =
+    bind (depth_of a)
+      λ offset. bind (displacement op b) λ n. only_if (leb n offset) (under X29 (offset - n))
+frame_address _ = none
+
+-- A second operand: a number, or code that puts it in x17 and changes only x16 and x17.
+pub data Operand : Type 0 where
+  immediate : ℕ → Operand
+  in_scratch : Code → Operand
+
+unfoldable pub source : Word → Option Operand
+source (load w address) = bind (frame_address address) λ it. some (in_scratch (load_from w X17 it))
+source word = bind (small_number word) λ n. some (immediate n)
+
+-- ---- Operators
+
+abbrev pub one : Instruction → Code
+one = emit
+
+unfoldable pub unary_code : Unary → Register → Code
+unary_code (zero_extend Bits8) r = one (clear_above 8 r r)
+unary_code (zero_extend Bits16) r = one (clear_above 16 r r)
+unary_code (zero_extend Bits32) r = one (mov Size32 r r)
+unary_code (zero_extend Bits64) _ = nothing
+unary_code (sign_extend_from Bits8) r = one (sign_extend 8 r r)
+unary_code (sign_extend_from Bits16) r = one (sign_extend 16 r r)
+unary_code (sign_extend_from Bits32) r = one (sign_extend 32 r r)
+unary_code (sign_extend_from Bits64) _ = nothing
+unary_code leading_zeros r = one (OneSource Clz Size64 r r)
+unary_code trailing_zeros r = assemble [ OneSource Rbit Size64 r r, OneSource Clz Size64 r r ]
+unary_code count_ones r = assemble [ IntToFloat FmovFromGeneral Fp64 Size64 V16 r, Cnt8B V16 V16,
+    Addv8B V16 V16, FloatToInt FmovToGeneral Size64 Fp64 r V16 ]
+
+-- The condition under which a test gives one.
+unfoldable pub holds_if : Binary → Condition
+holds_if is_below = Lo
+holds_if is_less = Lt
+holds_if _ = Eq
+
+-- `r` becomes `r op m`. It changes only `r`, x16 and the flags; `m` is not x16.
+unfoldable pub on_register : Binary → (r m : Register) → Code
+on_register add r m = one (AddSubShifted Add false Size64 r r m Lsl 0)
+on_register subtract r m = one (AddSubShifted Sub false Size64 r r m Lsl 0)
+on_register multiply r m = one (mul Size64 r r m)
+on_register multiply_high r m = one (MulHigh false r r m)
+on_register divide r m = one (Divide false Size64 r r m)
+on_register remainder r m = assemble [ Divide false Size64 X16 r m, MulAdd true Size64 r X16 m r ]
+on_register and r m = one (LogicShifted And false Size64 r r m Lsl 0)
+on_register or r m = one (LogicShifted Orr false Size64 r r m Lsl 0)
+on_register xor r m = one (LogicShifted Eor false Size64 r r m Lsl 0)
+on_register shift_left r m = one (ShiftVar Lsl Size64 r r m)
+on_register shift_right r m = one (ShiftVar Lsr Size64 r r m)
+on_register shift_right_signed r m = one (ShiftVar Asr Size64 r r m)
+on_register test r m = assemble [ cmp Size64 r m, cset Size64 r (holds_if test) ]
+
+-- `n`, a word, as a signed number.
+abbrev pub signed : ℕ → ℤ
+signed n = elim (ltb n (2 ^ 63)) [ true ↦ pos n | false ↦ negative (2 ^ 64 - n) ]
+
+-- Sets the flags as `cmp r, n` does. It changes only x17.
+unfoldable pub compare_with : Register → ℕ → Code
+compare_with r n =
+    let short = one (cmp_imm Size64 r n) in
+    let negated = one (cmn_imm Size64 r (2 ^ 64 - n)) in
+    elim (is_valid short) [
+      | true ↦ short
+      | false ↦ elim (is_valid negated) [
+        | true ↦ negated
+        | false ↦ set_number X17 n ++ one (cmp Size64 r X17)
+      ]
+    ]
+
+unfoldable pub with_mask : Logic → Register → ℕ → Code
+with_mask op r n =
+    let short = one (LogicImm op Size64 r r n) in
+    elim (is_valid short) [
+      | true ↦ short
+      | false ↦ set_number X17 n ++ one (LogicShifted op false Size64 r r X17 Lsl 0)
+    ]
+
+-- `r` becomes `r op n`, for a number under 2^64. It changes only `r`, x16, x17 and the flags.
+unfoldable pub on_number : Binary → Register → ℕ → Code
+on_number add r n = add_offset r r (signed n)
+on_number subtract r n = add_offset r r (signed ((2 ^ 64 - n) % 2 ^ 64))
+on_number and r n = with_mask And r n
+on_number or r n = with_mask Orr r n
+on_number xor r n = with_mask Eor r n
+on_number shift_left r n = one (lsl_imm Size64 r r (n % 64))
+on_number shift_right r n = one (lsr_imm Size64 r r (n % 64))
+on_number shift_right_signed r n = one (asr_imm Size64 r r (n % 64))
+on_number is_equal r n = compare_with r n ++ one (cset Size64 r Eq)
+on_number is_below r n = compare_with r n ++ one (cset Size64 r Lo)
+on_number is_less r n = compare_with r n ++ one (cset Size64 r Lt)
+on_number op r n = set_number X17 n ++ on_register op r X17
+
+unfoldable pub with_operand : Binary → Register → Operand → Code
+with_operand op r (immediate n) = on_number op r n
+with_operand op r (in_scratch code) = code ++ on_register op r X17
+
+-- Applies the operator to a register, and changes no other but x16, x17 and the flags.
+unfoldable pub direct : Binary → (b : Word) → Option (Register → Code)
+direct op b = bind (source b) λ operand. some λ r. with_operand op r operand
+
+-- The operands are in x6 and x3.
+abbrev pub on_registers : Binary → Code
+on_registers op = on_register op X6 X3
+
+-- The condition under which a test gives zero.
+unfoldable pub fails_if : Binary → Option Condition
+fails_if is_equal = some Ne
+fails_if is_below = some Hs
+fails_if is_less = some Ge
+fails_if _ = none
+
+-- ---- Loops
+
+-- Runs the body until the register is zero. The code before the test can't change it.
+unfoldable pub until_zero : Register → (body : Code) → Code
+until_zero r body =
+    let test = one (cmp_imm Size64 r 0) in
+    let leave = jump_if Eq (size_of body + jump_size) in
+    test ++ leave ++ body ++ jump_back (size_of test + size_of leave + size_of body + jump_size)
+
+-- x0:x1:x2:x6 becomes twice as much.
+abbrev pub double : Code
+double = assemble [ AddSubShifted Add true Size64 X6 X6 X6 Lsl 0, Carry Add true Size64 X2 X2 X2,
+    Carry Add true Size64 X1 X1 X1, Carry Add false Size64 X0 X0 X0 ]
+
+-- The carry is clear if x0:x1 is below x4:x3.
+abbrev pub compare_long : Code
+compare_long = assemble [ cmp Size64 X1 X3, Carry Sub true Size64 X7 X0 X4 ]
+
+abbrev pub take_divisor : Code
+take_divisor = assemble [ AddSubShifted Sub true Size64 X1 X1 X3 Lsl 0,
+    Carry Sub false Size64 X0 X0 X4, AddSubImm Add false Size64 X6 X6 1 ]
+
+unfoldable pub division_step : Code
+division_step =
+    double
+    ++ compare_long
+    ++ jump_if Lo (size_of take_divisor)
+    ++ take_divisor
+    ++ one (AddSubImm Sub false Size64 X5 X5 1)
+
+-- Divides x2:x6 by x4:x3, a bit at a time. The quotient is in x2:x6 and the remainder in x0:x1.
+unfoldable pub long_division : Code
+long_division =
+    set_number X1 0 ++ set_number X0 0 ++ set_number X5 128 ++ until_zero X5 division_step
+
+abbrev pub in_half : Half → (low_word high_word : Register) → Code
+in_half low r _ = one (mov Size64 X6 r)
+in_half high _ r = one (mov Size64 X6 r)
+
+abbrev pub next_byte : Code
+next_byte =
+    set_number X6 0
+    ++ assemble [ AddSubImm Add false Size64 X0 X0 1, AddSubImm Add false Size64 X1 X1 1,
+        AddSubImm Sub false Size64 X3 X3 1 ]
+
+unfoldable pub comparison_step : Code
+comparison_step =
+    let unless_above = jump_if Hi (size_of next_byte + jump_size) ++ next_byte in
+    let unless_below = set_number X6 1 ++ unless_above in
+    load_from Bits8 X2 (over X0 0)
+    ++ load_from Bits8 X4 (over X1 0)
+    ++ one (cmp Size64 X2 X4)
+    ++ set_number X6 (2 ^ 64 - 1)
+    ++ jump_if Lo (size_of unless_below + jump_size)
+    ++ unless_below
+
+abbrev pub next_word : Code
+next_word = assemble [ AddSubImm Add false Size64 X0 X0 8, AddSubImm Add false Size64 X1 X1 8,
+    AddSubImm Sub false Size64 X3 X3 8 ]
+
+unfoldable pub skip_equal_words : Code
+skip_equal_words =
+    let test = one (cmp_imm Size64 X3 8) in
+    let body =
+      load_from Bits64 X2 (over X0 0)
+      ++ load_from Bits64 X4 (over X1 0)
+      ++ one (cmp Size64 X2 X4)
+      ++ jump_if Ne (size_of next_word + jump_size)
+      ++ next_word in
+    let leave = jump_if Lo (size_of body + jump_size) in
+    test ++ leave ++ body ++ jump_back (size_of test + size_of leave + size_of body + jump_size)
+
+-- Compares x3 bytes at x6 and x1. The result is in x6.
+unfoldable pub comparison : Code
+comparison =
+    one (mov Size64 X0 X6) ++ set_number X6 0 ++ skip_equal_words ++ until_zero X3 comparison_step
+
+-- ---- Words
+
+-- It can be computed in one register.
+unfoldable pub is_chain : Word → Bool
+is_chain (load _ address) = is_chain address
+is_chain (unary _ a) = is_chain a
+is_chain (binary op a b) = is_some (direct op b) && is_chain a
+is_chain (choose _ _ _) = false
+is_chain (long_quotient _ _ _ _ _) = false
+is_chain (long_remainder _ _ _ _ _) = false
+is_chain (compare_bytes _ _ _) = false
+is_chain _ = true
+
+abbrev pub Target : Type 0
+Target = Register → (depth : ℕ) → Code
+
+-- Puts the first in x6, and the second in x3.
+unfoldable pub operands : (first second : Target) (second_is_chain : Bool) (depth : ℕ) → Code
+operands first second true depth = first X6 depth ++ second X3 depth
+operands first second false depth =
+    (second X6 depth ++ spill depth) ++ first X6 (depth + 1) ++ reload X3 depth
+
+-- Puts them in x6, x2, x3 and x4.
+unfoldable pub long_operands : (a b c d : Target) (depth : ℕ) → Code
+long_operands a b c d depth =
+    (d X6 depth ++ spill depth)
+    ++ (c X6 (depth + 1) ++ spill (depth + 1))
+    ++ (b X6 (depth + 2) ++ spill (depth + 2))
+    ++ a X6 (depth + 3)
+    ++ reload X4 depth
+    ++ reload X3 (depth + 1)
+    ++ reload X2 (depth + 2)
+
+unfoldable pub compare_operand : Register → Operand → Code
+compare_operand r (immediate n) = compare_with r n
+compare_operand r (in_scratch code) = code ++ one (cmp Size64 r X17)
+
+unfoldable pub comparing : (first second : Target) → Word → (depth : ℕ) → Code
+comparing first second b depth = elim (source b) [
+  | some operand ↦ first X6 depth ++ compare_operand X6 operand
+  | none ↦ operands first second (is_chain b) depth ++ one (cmp Size64 X6 X3)
+]
+
+unfoldable pub skipping : Option (Code × Condition) → Target → (depth distance : ℕ) → Code
+skipping (some compared) _ _ distance = compared.0 ++ jump_if compared.1 distance
+skipping none test depth distance =
+    test X6 depth ++ one (cmp_imm Size64 X6 0) ++ jump_if Eq distance
+
+mod _ (places : Places) where
+  -- Always 16 bytes, wherever the item is.
+  unfoldable pub item_address : Register → Item → Code
+  item_address r item = mention item ++ elim (places item) [
+    | some offset ↦
+        load_from Bits64 r (under X29 image_depth)
+        ++ set_offset X17 offset
+        ++ one (AddSubShifted Add false Size64 r r X17 Lsl 0)
+    | none ↦ invalid
+  ]
+
+  unfoldable mutual
+    -- The register has to be x6, unless the word is a chain.
+    pub into : Word → Target
+    into (number n) r _ = set_number r (n % 2 ^ 64)
+    into (below offset) r _ = point_to r (under X29 offset)
+    into (above offset) r _ = point_to r (over X29 offset)
+    into (address_of item) r _ = item_address r item
+    into thread_pointer r _ = one (mov Size64 r X28)
+    into (load w address) r depth = elim (frame_address address) [
+      | some it ↦ load_from w r it
+      | none ↦ elim (based address r depth) [
+        | some it ↦ it.0 ++ load_from w r (over r it.1)
+        | none ↦ into address r depth ++ load_from w r (over r 0)
+      ]
+    ]
+    into (unary op a) r depth = into a r depth ++ unary_code op r
+    into (binary op a b) r depth = elim (direct op b) [
+      | some code ↦ into a r depth ++ code r
+      | none ↦ operands (into a) (into b) (is_chain b) depth ++ on_registers op
+    ]
+    into (choose test a b) _ depth =
+        let first = into a X6 depth in
+        let second = into b X6 depth in
+        skipping (compared test depth) (into test) depth (size_of first + jump_size)
+        ++ first
+        ++ jump (size_of second)
+        ++ second
+    into (long_quotient half a b c d) _ depth =
+        long_operands (into a) (into b) (into c) (into d) depth
+        ++ long_division
+        ++ in_half half X6 X2
+    into (long_remainder half a b c d) _ depth =
+        long_operands (into a) (into b) (into c) (into d) depth
+        ++ long_division
+        ++ in_half half X1 X0
+    into (compare_bytes left right count) _ depth =
+        (into right X6 depth ++ spill depth)
+        ++ operands (into left) (into count) (is_chain count) (depth + 1)
+        ++ reload X1 depth
+        ++ comparison
+
+    -- Code for all of an address but a displacement.
+    pub based : Word → Register → (depth : ℕ) → Option (Code × ℕ)
+    based (binary op a b) r depth = bind (displacement op b) λ n. some (into a r depth, n)
+    based _ _ _ = none
+
+    -- Code that sets the flags, and the condition under which the word is zero.
+    pub compared : Word → (depth : ℕ) → Option (Code × Condition)
+    compared (binary op a b) depth =
+        bind (fails_if op) λ condition. some (comparing (into a) (into b) b depth, condition)
+    compared _ _ = none
+
+  abbrev pub word_code : Word → (depth : ℕ) → Code
+  word_code word = into word X6
+
+  -- Jumps this far past its end if the word is zero.
+  abbrev pub jump_if_zero : Word → (depth distance : ℕ) → Code
+  jump_if_zero test depth = skipping (compared test depth) (into test) depth

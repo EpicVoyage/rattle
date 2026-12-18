@@ -22,6 +22,7 @@ from RattleLanguage.Syntax use
 from RattleLanguage.Types use Concrete, Declarations, scalar
 from RattleLanguage.Value use Callee, is_signed, unsigned_of, width
 from RattleLemmas.Text use codes
+from RattleMiniA64.A64 use jump_if_zero
 from RattleMiniA64.Arithmetic use extended
 from RattleMiniA64.Code use
     Code, given, invalid, is_valid, jump, jump_back, jump_size, nothing, size_of, ◌++◌
@@ -38,7 +39,6 @@ from RattleMiniA64.Statements.Calls use
     routine_call, stub
 from RattleMiniA64.Statements.Floats use float_code
 from RattleMiniA64.Words use Word, below, binary, choose, is_equal, number, remainder, store, subtract
-from RattleMiniA64.X64 use jump_if_zero
 from native.Bool use eqb, leb, ltb
 from native.List use drop, get_elem?, length, take
 from std.Bool use Bool, false, true, ◌&&◌

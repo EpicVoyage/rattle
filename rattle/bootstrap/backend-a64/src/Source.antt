@@ -2,26 +2,18 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 -- A program, as the front end gives it.
+--
+-- This is bootstrap/backend's own `Source`, not a copy. The front end (reference/stage0) mounts that
+-- backend as its RattleMini whatever BACKEND is, so the program it builds has that type. A record
+-- of the same text in this library would be another type, and `Whole` would not fit `survey`.
 
-from RattleDenotation.Program use Program, no_foreign_code
-from RattleLanguage.Syntax use Function, FunctionId, Static, StaticId
-from RattleLanguage.Types use Declarations
-from RattleLinux.SystemCalls use linux_calls
+from RattleMiniX86.Source use Source as X86Source, program_with as x86_program_with
+from RattleDenotation.Program use Program
+from RattleLanguage.Syntax use Static
 from std.List use List
-from std.Option use Option
 
--- The program has only the statics that the build lists, so these may include unused ones.
-pub record Source : Type 0 where
-  pub declarations : Declarations
-  pub functions : FunctionId → Option Function
-  pub statics : StaticId → Option Static
-  pub main : FunctionId
+abbrev pub Source : Type 0
+Source = X86Source
 
 abbrev pub program_with : Source → List Static → Program
-program_with source statics = record {
-  declarations = source.declarations;
-  functions = source.functions;
-  statics = statics;
-  system_calls = linux_calls;
-  foreign = no_foreign_code;
-}
+program_with = x86_program_with

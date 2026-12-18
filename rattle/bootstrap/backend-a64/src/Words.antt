@@ -1,7 +1,7 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
--- A small language of 64-bit words, which `X64.antt` compiles.
+-- A small language of 64-bit words, which `A64.antt` compiles.
 --
 -- Its code can't call, abort or touch anything that other threads may be changing. So the proof
 -- reads it as a function of memory's bytes.

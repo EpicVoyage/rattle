@@ -1,57 +1,34 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
--- The first page. It has the compiler's program headers, and sections for tools to find the code by.
+-- The first page. On arm64 macOS the image is not an executable by itself: container/link.sh hands
+-- it to ld as two segments (variant (b) of tools/arm64-port/P1.1/NOTE.md), so there are no ELF
+-- headers. The page has the layout record that the C entry stub checks before it calls the entry,
+-- `struct rattle_image_header` of container/image.h, and then zeros.
+--
+--   0 "RATTLEA6"   8 entry   16 data   24 bss (end of the file)   32 end (of the image)
+--   40 pointers (PointersStart)   48 pointers_end (PointersEnd)
 
 from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌
-from Rattle.link.types use Bss, Data, Text
+from Rattle.link.types use Bss, Data
 from RattleLemmas.Digits use to_le_bytes
 from RattleLemmas.Lists use flat_map
-from RattleLemmas.Widths use w16, w32, w64
-from RattleMiniA64.Linker.Directory use Sizes, end_of_image, start_of
+from RattleLemmas.Widths use w64
+from RattleMiniA64.Linker.Directory use Sizes, end_of_image, header_bytes, start_of
 from native.List use replicate
 from std.List use List, [], ◌++◌, ◌∷◌
 
-abbrev pub segment : (kind flags start file_size memory_size alignment : ℕ) → List ℕ
-segment kind flags start file_size memory_size alignment =
-    flat_map (to_le_bytes w32) [ kind, flags ]
-    ++ flat_map (to_le_bytes w64) [ start, start, start ]
-    ++ flat_map (to_le_bytes w64) [ file_size, memory_size, alignment ]
+-- "RATTLEA6"
+abbrev pub magic : List ℕ
+magic = [ 82, 65, 84, 84, 76, 69, 65, 54 ]
 
-abbrev pub headers : (text variables zeros end entry : ℕ) → List ℕ
-headers text variables zeros end entry =
-    ([ 0x7f, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 ]
-      ++ flat_map (to_le_bytes w16) [ 3, 62 ]  -- position-independent, for x86-64
-      ++ to_le_bytes w32 1
-      ++ flat_map (to_le_bytes w64) [ entry, 64, 1024 ]
-      ++ to_le_bytes w32 0
-      ++ flat_map (to_le_bytes w16) [ 64, 56, 7 ]
-      ++ flat_map (to_le_bytes w16) [ 64, 4, 3 ])
-    ++ flat_map (λ it. it) [ segment 6 4 64 (456 - 64) (456 - 64) 8,
-        segment 1 4 0 (text - 0) (text - 0) 4096,
-        segment 1 5 text (variables - text) (variables - text) 4096,
-        segment 1 6 variables (zeros - variables) (end - variables) 4096,
-        segment 2 4 520 (680 - 520) (680 - 520) 8, segment 0x6474e551 6 0 0 0 0,
-        segment 4 4 456 (480 - 456) (480 - 456) 4 ]
+abbrev pub header_words : (entry variables zeros end pointers pointers_end : ℕ) → List ℕ
+header_words entry variables zeros end pointers pointers_end =
+    magic ++ flat_map (to_le_bytes w64) [ entry, variables, zeros, end, pointers, pointers_end ]
 
-abbrev section : (name kind flags address start size link entry_size : ℕ) → List ℕ
-section name kind flags address start size link entry_size =
-    flat_map (to_le_bytes w32) [ name, kind ]
-    ++ flat_map (to_le_bytes w64) [ flags, address, start, size, link, 1, entry_size ]
-
--- An empty one, `.text`, `.dynamic` and `.shstrtab`, and then their names.
-abbrev pub after_headers : (text variables : ℕ) → List ℕ
-after_headers text variables =
-    replicate (1024 - 456 + 64) 0
-    ++ section 1 1 6 text text (variables - text) 0 0
-    ++ section 7 6 2 520 520 (680 - 520) 3 16
-    ++ section 16 3 0 0 1280 26 0 0
-    ++ [ 0, 46, 116, 101, 120, 116, 0, 46, 100, 121, 110, 97, 109, 105, 99, 0 ]
-    ++ [ 46, 115, 104, 115, 116, 114, 116, 97, 98, 0 ]
-    ++ replicate (4096 - 1280 - 26) 0
-
+-- The record takes 8 + 6 * 8 = 56 bytes.
 unfoldable pub header_page : Sizes → (entry : ℕ) → List ℕ
 header_page sizes entry =
-    headers (start_of sizes Text) (start_of sizes Data) (start_of sizes Bss) (end_of_image sizes)
-      entry
-    ++ after_headers (start_of sizes Text) (start_of sizes Data)
+    header_words entry (start_of sizes Data) (start_of sizes Bss) (end_of_image sizes) header_bytes
+      (header_bytes + sizes.pointers)
+    ++ replicate (header_bytes - 56) 0

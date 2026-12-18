@@ -153,9 +153,13 @@ mod _ (by : (key offset : ℕ) → ℕ) (wanted : ℕ) where
 
 -- ---- Addresses
 
--- The page size of arm64 macOS. The header still takes 4096 bytes, and the pointers follow it.
+-- The page size of arm64 macOS. The header (Header.antt) takes one whole page, and the pointers
+-- follow it, so every section starts on a page boundary.
 abbrev pub page_size : ℕ
 page_size = 16384
+
+abbrev pub header_bytes : ℕ
+header_bytes = 16384
 
 abbrev pub in_pages : (size : ℕ) → ℕ
 in_pages size = (size / page_size + 1) * page_size
@@ -163,13 +167,13 @@ in_pages size = (size / page_size + 1) * page_size
 -- No section of tables has anything in it, but it takes a page.
 abbrev pub start_of : Sizes → Section → ℕ
 start_of sizes section =
-    let rodata = 4096 + in_pages sizes.pointers in
+    let rodata = header_bytes + in_pages sizes.pointers in
     let text = rodata + in_pages sizes.rodata in
     let variables = text + in_pages sizes.text in
     let bss = variables + in_pages sizes.variables in
     let tables = bss + in_pages sizes.bss in
     elim section [
-      | Pointers ↦ 4096
+      | Pointers ↦ header_bytes
       | Rodata ↦ rodata
       | Text ↦ text
       | Data ↦ variables
@@ -183,12 +187,12 @@ end_of_image sizes = start_of sizes ThreadLocals + in_pages sizes.locals
 
 abbrev pub marker_offset : Sizes → Marker → ℕ
 marker_offset _ LoadAddress = 0
-marker_offset _ PointersStart = 4096
-marker_offset sizes PointersEnd = 4096 + sizes.pointers
+marker_offset _ PointersStart = header_bytes
+marker_offset sizes PointersEnd = header_bytes + sizes.pointers
 marker_offset sizes LocalsStart = start_of sizes ThreadLocals
 marker_offset sizes FirstLocal = start_of sizes ThreadLocals
 marker_offset sizes LocalsEnd = end_of_image sizes
-marker_offset _ LocalsAlign = 4096
+marker_offset _ LocalsAlign = page_size
 
 mod _ (hints : Hints) where
   abbrev pub sections_for : Item → List Batches
