@@ -30,7 +30,7 @@ Rattle's guarantees yet.
 |---|---|
 | AnTT on macOS | builds and runs natively; its cache reads the build id from Mach-O LC_UUID |
 | Bootstrap scripts (`rattle/bootstrap/mac-env.sh`, `stage0-cache.sh`) | stage0 runs on the Mac with the native AnTT: core plus a tiny app in 7 min, 55 s on a cached base (x86 output so far) |
-| `rattle/bootstrap/backend-a64` | **M1 reached**: stage0 compiles Rattle programs on the Mac to signed arm64 Mach-O that run natively (exit code, a 9-argument call and recursion, hello through a system call). Floats and atomics are still stubs |
+| `rattle/bootstrap/backend-a64` | **M1 reached**: stage0 compiles Rattle programs on the Mac to signed arm64 Mach-O that run natively (exit code, a 9-argument call and recursion, hello through a system call). Floats and atomics done (202 harness cases). `std` programs run natively: `println!`, a `Vec`, an exit code |
 | Linux-over-libSystem shim | 212 Linux calls; 2,359 C checks pass, also under ASan and UBSan |
 | Target `aarch64-macos`, `arm64_encode`, arm64 relocations, Mach-O object writer | written; each tested through a C or Python reference against clang and ld; the Rattle code is not type-checked yet |
 | A64 assembler for the compiler (x86-shaped API, `compiler/backend/arm64/assembler`) | written; its C reference passes 216k checks and the x86-shaped lowering 440k sequences against an x86 model in a JIT; the Rattle code passes stage0's front end |
@@ -42,8 +42,8 @@ Rattle's guarantees yet.
 | | Goal | Estimate |
 |---|---|---|
 | M1 | a tiny Rattle program compiled on the Mac by stage0 with `BACKEND=backend-a64` runs natively: exit 42, then hello | **done** (2026-12-18) |
-| M2 | the whole stage-1 compiler runs natively; `std` programs through the shim | weeks |
-| M3 | the compiler targets `aarch64-macos` (baseline code); stage 1 emits arm64 and rebuilds itself | months |
+| M2 | the whole stage-1 compiler runs natively; `std` programs through the shim | in progress: `std` runs (the std base builds in 42 min, 3 GB peak; an app on it in 7-12 min); the stage-1 build is next |
+| M3 | the compiler targets `aarch64-macos` (baseline code); stage 1 emits arm64 and rebuilds itself | started: runtime, Mach-O object writer and link path, C calling convention table; next waves are planned by `rattle/tools/arm64-port/graph` |
 | M4 | the full `rattle` (AnTT linked in) builds itself on the Mac | months |
 | M5 | dev-speed code (quick) on arm64 | later |
 | M6, M7 | O3 and proofs for arm64 | later |
