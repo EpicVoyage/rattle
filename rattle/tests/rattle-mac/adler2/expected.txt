@@ -1,0 +1,5 @@
+0 bytes: rattle 00000001, adler2 00000001
+1 bytes: rattle 00620062, adler2 00620062
+9 bytes: rattle 11e60398, adler2 11e60398
+43 bytes: rattle 5bdc0fda, adler2 5bdc0fda
+100000 bytes: rattle da5566b9, adler2 da5566b9

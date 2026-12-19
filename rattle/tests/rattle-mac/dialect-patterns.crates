@@ -1,0 +1,2 @@
+# tests/dialect/patterns, for --check-with-rustc
+patterns ../dialect/patterns/src/main.rt std

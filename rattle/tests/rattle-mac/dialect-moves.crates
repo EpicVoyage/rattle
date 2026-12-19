@@ -1,0 +1,2 @@
+# tests/dialect/moves, for --check-with-rustc
+moves ../dialect/moves/src/main.rt std

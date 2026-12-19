@@ -1,0 +1,3 @@
+# tests/ffi/rust/handles: core only; a Rust String behind an opaque type (Bazel: rust_deps = [":code"]).
+code     rust:../ffi/rust/handles/code.rs edition=2024
+handles  ../ffi/rust/handles/src/main.rt core code

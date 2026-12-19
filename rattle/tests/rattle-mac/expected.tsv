@@ -1,0 +1,10 @@
+# name	crates file	exit status	stdout (- = empty)	build.sh options
+handles	handles.crates	42	-	-
+ffi-rust	ffi-rust.crates	0	-	-
+adler2	adler2/adler2.crates	0	adler2/expected.txt	-
+zlib	zlib/zlib.crates	0	zlib/expected.txt	-
+dialect-patterns	dialect-patterns.crates	0	../dialect/patterns/expected.txt	--check-with-rustc
+dialect-boxes	dialect-boxes.crates	0	../dialect/boxes/expected.txt	--check-with-rustc
+dialect-downcasts	dialect-downcasts.crates	0	../dialect/downcasts/expected.txt	--check-with-rustc
+dialect-moves	dialect-moves.crates	0	../dialect/moves/expected.txt	--check-with-rustc
+dialect-objects	dialect-objects.crates	0	../dialect/objects/expected.txt	--check-with-rustc

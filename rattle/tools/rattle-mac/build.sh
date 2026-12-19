@@ -1,0 +1,401 @@
+#!/bin/bash
+# Copyright 2026 Anthropic PBC
+# SPDX-License-Identifier: Apache-2.0
+#
+# build.sh CRATES -o OUT [OPTION...]: builds a Rattle program natively for arm64 macOS, with Rust crates
+# (and C files) as a fallback through `extern "Rust"` (and `extern "C"`). See README.md beside this.
+#
+#   1. plan       crates.py reads CRATES (`NAME ROOT DEPS...`, `NAME rust:X.rs`, `NAME rust:Cargo.toml`,
+#                 `NAME c:X.c`) and adds the library crates that are named but not given.
+#   2. rattle     W6.3's selfbuild.py runs `rattle interface`, `codegen-interface` and `object --baseline`
+#                 of every Rattle crate, --target aarch64-macos, into a content-keyed store (STORE).
+#   3. shims      `rattle shims` for each Rattle crate with an `extern "Rust"` block.
+#   4. rust       rustc (rlib) for each rust:X.rs, `cargo build --offline` for each rust:Cargo.toml; then
+#                 each crate's shims as an rlib, and one staticlib root over them all.
+#   5. c          clang -arch arm64 -O2 -c for each c: file.
+#   6. link       `rattle link --unproved --target aarch64-macos` (a Mach-O object with `_main`).
+#   7. mac-link   cc -arch arm64 linked.o shim.o threads.o C-objects librattle_foreign.a, then codesign -v.
+#                 With --self-link, P5.1's writer instead of cc (see README: what it cannot carry).
+#
+# Options:
+#   -o OUT                 the executable (required)
+#   --jobs N               compiler processes and cargo jobs (default 2)
+#   --store DIR            selfbuild's store (default ~/Library/Caches/rattle-mac/store-<rattle's sha256>)
+#   --work DIR             intermediate files (default OUT.build)
+#   --library DIR          the standard library's crates (default: this tree's library/)
+#   --axiom PATH           passed to `rattle link` (repeatable)
+#   --link-option OPT      another option of `rattle link`, e.g. "--stack-size 524288" (repeatable)
+#   --slot DIR             a lock folder, held (mkdir) while Rattle steps run (default: none)
+#   --self-link            link with P5.1's Mach-O writer instead of cc (experimental, see README)
+#   --check-with-rustc     also build the program crate (a dialect .rs crate) with rustc, run both, compare
+#   --run-args "ARGS"      the arguments of both runs of --check-with-rustc
+#   --run-timeout S        seconds that each of those runs may take (default 120; SIGALRM, 142, after)
+#   --prove                first run the proof driver over the Rattle crates (RATTLE_PROVE: M4.3's rattle-prove)
+#   --o3                   refused: the port's O3 and quick generators emit x86-64 only
+# Environment: RATTLE_BIN (default: `rattle` on PATH), RUSTC (default Homebrew's rustc), CARGO, CC, OBJCOPY,
+#   MACHO_EXEC (the writer's driver, for --self-link with a `rattle` that has no `link --executable`),
+#   RATTLE_PROVE. Exit status: 0 built (and the rustc check agreed), 1 build failed, 2 usage,
+#   3 --check-with-rustc found a difference, 4 rustc refused the dialect crate, 5 --prove failed.
+set -uo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+tree=$(cd "$here/../.." && pwd)
+LIBS=core,os,access,heap,global,alloc,std
+
+usage() { sed -n '5,/^#   RATTLE_PROVE\./p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+crates= out= jobs=2 store= work= library=$tree/library slot=none self_link=0 check=0 prove=0 run_args= run_timeout=120
+axioms=() link_options=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o) out=$2; shift 2 ;;
+    --jobs) jobs=$2; shift 2 ;;
+    --store) store=$2; shift 2 ;;
+    --work) work=$2; shift 2 ;;
+    --library) library=$2; shift 2 ;;
+    --axiom) axioms+=(--axiom "$2"); shift 2 ;;
+    --link-option) read -r -a more <<< "$2"; link_options+=("${more[@]}"); shift 2 ;;
+    --slot) slot=$2; shift 2 ;;
+    --self-link) self_link=1; shift ;;
+    --check-with-rustc) check=1; shift ;;
+    --run-args) run_args=$2; shift 2 ;;
+    --run-timeout) run_timeout=$2; shift 2 ;;
+    --prove) prove=1; shift ;;
+    --o3) echo "error: --o3: the port's O3 and quick generators write x86-64 code; on aarch64-macos only" \
+                "the baseline generator (object --baseline) writes arm64, so build.sh always uses it" >&2; exit 2 ;;
+    -h | --help) usage ;;
+    -*) echo "error: unknown option $1" >&2; usage ;;
+    *) [ -z "$crates" ] || { echo "error: one CRATES file only" >&2; exit 2; }; crates=$1; shift ;;
+  esac
+done
+[ -n "$crates" ] && [ -n "$out" ] || usage
+[ "$(uname -s)-$(uname -m)" = Darwin-arm64 ] || { echo "error: build.sh is for arm64 macOS" >&2; exit 2; }
+[ -f "$crates" ] || { echo "error: no crates file $crates" >&2; exit 2; }
+case $out in *.app) echo "error: $out ends in .app, which macOS kills at exec" >&2; exit 2 ;; esac
+absolute() { (cd "$(dirname "$1")" && echo "$(pwd -P)/$(basename "$1")"); }
+mkdir -p "$(dirname "$out")" && out=$(absolute "$out")
+work=${work:-$out.build}
+mkdir -p "$work" && work=$(cd "$work" && pwd -P)
+
+now() { perl -MTime::HiRes=time -e 'printf "%.2f", time'; }
+since() { perl -e "printf '%.1f', $(now) - $1"; }
+say() { echo "rattle-mac: $*" >&2; }
+die() { echo "error: rattle-mac: $*" >&2; exit 1; }
+t_all=$(now)
+
+# --- tools ------------------------------------------------------------------------------------------
+RATTLE_BIN=${RATTLE_BIN:-$(command -v rattle || true)}
+[ -n "$RATTLE_BIN" ] && [ -x "$RATTLE_BIN" ] || die "no rattle binary: put it on PATH or set RATTLE_BIN"
+RATTLE_BIN=$(absolute "$RATTLE_BIN")
+rsha=$(shasum -a 256 "$RATTLE_BIN" | cut -c 1-64)
+store=${store:-$HOME/Library/Caches/rattle-mac/store-${rsha:0:12}}
+mkdir -p "$store" && store=$(cd "$store" && pwd -P)
+say "rattle $RATTLE_BIN (sha256 ${rsha:0:16}), store $store, work $work"
+
+# --- 1. plan ----------------------------------------------------------------------------------------
+program=$(python3 "$here/crates.py" plan "$crates" "$library" "$work") || exit 1
+plan=$work/plan.json
+q() { python3 -c "import json,sys; p=json.load(open('$plan')); $1"; }
+n_rust=$(q 'print(len(p["rust"]))')
+n_c=$(q 'print(len(p["c"]))')
+say "program $program: $(q 'print(len(p["rattle"]))') Rattle crates, $n_rust Rust, $n_c C"
+
+if [ $check = 1 ] || [ "$n_rust" -gt 0 ] || grep -rlqs 'extern "Rust"' $(q 'print(" ".join(__import__("os").path.dirname(r["root"]) for r in p["rattle"] if not r["library"]))'); then
+  RUSTC=${RUSTC:-$( [ -x /opt/homebrew/bin/rustc ] && echo /opt/homebrew/bin/rustc || command -v rustc)}
+  [ -n "$RUSTC" ] || die "no rustc: brew install rust, or set RUSTC"
+  say "$("$RUSTC" --version) ($("$RUSTC" -vV | grep '^LLVM'))"
+fi
+
+# --- 0. --prove (the hook for M4.3's proved-build driver) -------------------------------------------
+if [ $prove = 1 ]; then
+  # The hook for M4.3's proved-build driver, `rattle-prove` (README.md, "--prove", has the interface that
+  # build.sh expects). It gets the Rattle crates only, as `NAME=FOLDER,DEPENDENCY...` with the library's
+  # left out; Rust and C crates are never proved, and the program's imports from them are axioms.
+  if [ -z "${RATTLE_PROVE:-}" ]; then
+    for c in "$tree"/tools/prove/rattle-prove "$tree"/tools/arm64-port/M4.3/rattle-prove \
+             "$(command -v rattle-prove)"; do
+      [ -n "$c" ] && [ -x "$c" ] && { RATTLE_PROVE=$c; break; }
+    done
+  fi
+  [ -n "${RATTLE_PROVE:-}" ] && [ -x "$RATTLE_PROVE" ] ||
+    { echo "error: --prove: no proof driver (M4.3's rattle-prove has not landed; set RATTLE_PROVE)" >&2; exit 5; }
+  mkdir -p "$work/prove/stage"
+  specs=()
+  while IFS=$'\t' read -r name root deps; do
+    folder=$(dirname "$root")
+    if [ "$(basename "$folder")" = src ]; then folder=$(dirname "$folder")
+    else mkdir -p "$work/prove/stage/$name"; ln -sfn "$folder" "$work/prove/stage/$name/src"
+         folder=$work/prove/stage/$name; fi
+    specs+=("$name=$folder${deps:+,$deps}")
+  done < <(q 'print("\n".join("%s\t%s\t%s" % (r["name"], r["root"], ",".join(r["direct"])) for r in p["rattle"] if not r["library"]))')
+  t=$(now)
+  # shellcheck disable=SC2086
+  "$RATTLE_PROVE" --rattle "$RATTLE_BIN" --source "$tree" --output "$work/prove/$program" --work "$work/prove/work" \
+    ${RATTLE_PROVE_ARGS:-} "${specs[@]}" > "$work/prove.log" 2>&1
+  st=$?
+  say "phase prove $(since "$t") s ($RATTLE_PROVE exit $st; $work/prove.log)"
+  [ $st = 0 ] || { tail -20 "$work/prove.log" >&2; exit 5; }
+fi
+
+# --- 2. Rattle crates by selfbuild -------------------------------------------------------------------
+t=$(now)
+lock=$store.lock
+until mkdir "$lock" 2>/dev/null; do sleep 1; done
+trap 'rmdir "$lock" 2>/dev/null' EXIT
+trap 'exit 130' INT TERM
+rm -f "$store/last-build.json"
+slotopt=(); [ "$slot" = none ] || slotopt=(--slot "$slot" --slot-poll 2)
+python3 "$tree/tools/arm64-port/W6.3/selfbuild.py" build --rattle "$tree" --crates "$work/rattle.crates" \
+  --stage1 "$RATTLE_BIN" --store "$store" --compile-target aarch64-macos --jobs "$jobs" ${slotopt[@]+"${slotopt[@]}"} \
+  > "$work/selfbuild.out" 2> "$work/selfbuild.err"
+st=$?
+cp "$store/last-build.json" "$work/last-build.json" 2>/dev/null
+rmdir "$lock"; trap - EXIT
+grep -hE '^(ok |PROBLEM)' "$work/selfbuild.out" >&2
+say "phase rattle $(since "$t") s (selfbuild exit $st)"
+if [ $st != 0 ]; then
+  python3 - "$work/last-build.json" >&2 <<'EOF'
+import json, sys
+try:
+    s = json.load(open(sys.argv[1]))
+except OSError:
+    sys.exit("selfbuild wrote no last-build.json; see selfbuild.err")
+for p in s["problems"]:
+    print("--- %s %s:" % (p["crate"], p["step"]))
+    print("\n".join(p["text"].rstrip().splitlines()[-25:]))
+EOF
+  die "a Rattle step failed ($work/selfbuild.err)"
+fi
+out_of() { python3 "$here/crates.py" keys "$work/last-build.json" "$store" "$1" "$2"; }
+deps_options() { # the --interface/--codegen-interface options of a crate's direct dependencies
+  local d
+  for d in $(q "print(' '.join(next(r for r in p['rattle'] if r['name'] == '$1')['deps']))"); do
+    echo "--interface"; out_of "$d" interface; echo "--codegen-interface"; out_of "$d" codegen-interface
+  done
+}
+
+# --- 3. shims ----------------------------------------------------------------------------------------
+t=$(now)
+shimmed=()
+mkdir -p "$work/rust"
+for name in $(q 'print(" ".join(r["name"] for r in p["rattle"] if not r["library"]))'); do
+  root=$(q "print(next(r for r in p['rattle'] if r['name'] == '$name')['root'])")
+  grep -rlqs 'extern "Rust"' "$(dirname "$root")" || continue
+  opts=(); while IFS= read -r line; do opts+=("$line"); done < <(deps_options "$name")
+  "$RATTLE_BIN" shims --library-crates $LIBS --crate-name "$name" --target aarch64-macos ${opts[@]+"${opts[@]}"} \
+    --output "$work/rust/$name.shims.rs" "$root" > "$work/rust/$name.shims.log" 2>&1 ||
+    { cat "$work/rust/$name.shims.log" >&2; die "rattle shims $name failed"; }
+  grep -q 'no_mangle' "$work/rust/$name.shims.rs" && shimmed+=("$name")
+done
+[ ${#shimmed[@]} = 0 ] || say "phase shims $(since "$t") s (${shimmed[*]})"
+
+# --- 4. Rust crates, the shims' rlibs, one staticlib ---------------------------------------------------
+foreign_a= native_libs=()
+if [ "$n_rust" -gt 0 ] || [ ${#shimmed[@]} -gt 0 ]; then
+  t=$(now)
+  externs=() deps_dirs=()
+  # 4a. Cargo packages: one carrier package that depends on each, so that one `cargo build --offline` builds
+  # them and their dependencies (nothing is written beside the packages: the lock file and target folder are
+  # the carrier's).
+  if [ "$(q 'print(sum(r["kind"] == "cargo" for r in p["rust"]))')" -gt 0 ]; then
+    if [ -z "${CARGO:-}" ]; then
+      for c in /opt/homebrew/bin/cargo "$(command -v cargo)" "$HOME"/.rustup/toolchains/stable-*/bin/cargo; do
+        [ -x "$c" ] && "$c" --version > /dev/null 2>&1 && { CARGO=$c; break; }
+      done
+    fi
+    [ -n "${CARGO:-}" ] || die "no working cargo (set CARGO)"
+    say "cargo $CARGO ($("$CARGO" --version)), rustc $RUSTC"
+    cw=$work/cargo
+    mkdir -p "$cw"
+    python3 - "$plan" "$cw" <<'EOF' || exit 1
+import json, os, sys, tomllib
+p = json.load(open(sys.argv[1])); cw = sys.argv[2]
+lines = ['[package]', 'name = "rattle_mac_carrier"', 'version = "0.0.0"', 'edition = "2021"', 'publish = false',
+         '[lib]', 'path = "lib.rs"', '[workspace]', '[dependencies]']
+for r in p["rust"]:
+    if r["kind"] != "cargo":
+        continue
+    package = tomllib.load(open(r["path"], "rb"))["package"]["name"]
+    spec = {"path": os.path.dirname(r["path"]), "package": package}
+    parts = ['path = %s' % json.dumps(spec["path"]), 'package = %s' % json.dumps(package)]
+    if r["features"]:
+        parts.append("features = %s" % json.dumps(r["features"]))
+    if not r["default_features"]:
+        parts.append("default-features = false")
+    lines.append("%s = { %s }" % (r["name"], ", ".join(parts)))
+open(os.path.join(cw, "Cargo.toml"), "w").write("\n".join(lines) + "\n")
+open(os.path.join(cw, "lib.rs"), "w").write("")
+EOF
+    env RUSTC="$RUSTC" RUSTC_WRAPPER= CARGO_BUILD_RUSTC_WRAPPER= CARGO_TARGET_DIR="$cw/target" \
+      "$CARGO" build --offline --release --lib -j "$jobs" --message-format=json-render-diagnostics \
+      --manifest-path "$cw/Cargo.toml" > "$cw/messages.json" 2> "$cw/cargo.log" ||
+      { tail -30 "$cw/cargo.log" >&2; die "cargo build --offline failed ($cw/cargo.log)"; }
+    while IFS= read -r line; do externs+=(--extern "$line"); done < <(python3 - "$plan" "$cw/messages.json" <<'EOF'
+import json, os, sys
+p = json.load(open(sys.argv[1]))
+art = {}
+for line in open(sys.argv[2]):
+    try:
+        m = json.loads(line)
+    except ValueError:
+        continue
+    if m.get("reason") == "compiler-artifact" and "lib" in m["target"]["kind"] + m["target"]["crate_types"]:
+        for f in m["filenames"]:
+            if f.endswith(".rlib"):
+                art[os.path.realpath(m["manifest_path"])] = f
+for r in p["rust"]:
+    if r["kind"] == "cargo":
+        f = art.get(os.path.realpath(r["path"]))
+        if not f:
+            sys.exit("error: cargo made no rlib for %s (is it a library package?)" % r["path"])
+        print("%s=%s" % (r["name"], f))
+EOF
+    )
+    deps_dirs+=(-L "dependency=$cw/target/release/deps")
+    say "cargo: ${externs[*]}"
+  fi
+  # 4b. single-file Rust crates, in the order given
+  for name in $(q 'print(" ".join(r["name"] for r in p["rust"] if r["kind"] == "rust"))'); do
+    path=$(q "print(next(r for r in p['rust'] if r['name'] == '$name')['path'])")
+    edition=$(q "print(next(r for r in p['rust'] if r['name'] == '$name')['edition'])")
+    "$RUSTC" --edition "$edition" --crate-type rlib --crate-name "$name" -O ${externs[@]+"${externs[@]}"} \
+      ${deps_dirs[@]+"${deps_dirs[@]}"} -L "dependency=$work/rust" "$path" -o "$work/rust/lib$name.rlib" \
+      > "$work/rust/$name.log" 2>&1 || { cat "$work/rust/$name.log" >&2; die "rustc $path failed"; }
+    externs+=(--extern "$name=$work/rust/lib$name.rlib")
+  done
+  # 4c. each Rattle crate's shims, as Bazel's compile_shims makes them: an rlib named CRATE_shims
+  rootrs=$work/rust/rattle_foreign.rs
+  : > "$rootrs"
+  shim_externs=()
+  for name in ${shimmed[@]+"${shimmed[@]}"}; do
+    "$RUSTC" --edition 2024 --crate-type rlib --crate-name "${name}_shims" -O ${externs[@]+"${externs[@]}"} \
+      ${deps_dirs[@]+"${deps_dirs[@]}"} -L "dependency=$work/rust" "$work/rust/$name.shims.rs" \
+      -o "$work/rust/lib${name}_shims.rlib" > "$work/rust/${name}_shims.log" 2>&1 ||
+      { cat "$work/rust/${name}_shims.log" >&2; die "rustc refused the shims of $name: an import's name or type does not match the Rust crate"; }
+    echo "extern crate ${name}_shims;" >> "$rootrs"
+    shim_externs+=(--extern "${name}_shims=$work/rust/lib${name}_shims.rlib")
+  done
+  # Every Rust crate is linked, even one that no shim uses (its constructors still run).
+  for name in $(q 'print(" ".join(r["name"] for r in p["rust"]))'); do echo "extern crate $name;" >> "$rootrs"; done
+  "$RUSTC" --edition 2024 --crate-type staticlib --crate-name rattle_foreign -O ${externs[@]+"${externs[@]}"} \
+    ${shim_externs[@]+"${shim_externs[@]}"} ${deps_dirs[@]+"${deps_dirs[@]}"} -L "dependency=$work/rust" "$rootrs" \
+    -o "$work/rust/librattle_foreign.a" --print native-static-libs > "$work/rust/rattle_foreign.log" 2>&1 ||
+    { cat "$work/rust/rattle_foreign.log" >&2; die "rustc failed on the staticlib root"; }
+  foreign_a=$work/rust/librattle_foreign.a
+  read -r -a native_libs < <(sed -n 's/.*native-static-libs: //p' "$work/rust/rattle_foreign.log" | head -1)
+  say "phase rust $(since "$t") s ($(wc -c < "$foreign_a" | tr -d ' ') bytes; native libs ${native_libs[*]-})"
+fi
+
+# --- 5. C files -----------------------------------------------------------------------------------------
+c_objects=()
+if [ "$n_c" -gt 0 ]; then
+  t=$(now)
+  mkdir -p "$work/c"
+  while IFS=$'\t' read -r name file flags; do
+    o=$work/c/$name-$(basename "$file" .c).o
+    # shellcheck disable=SC2086
+    clang -arch arm64 -O2 -c "$file" -o "$o" $flags 2> "$work/c/$name.log" || { cat "$work/c/$name.log" >&2; die "clang $file failed"; }
+    c_objects+=("$o")
+  done < <(q 'print("\n".join("%s\t%s\t%s" % (r["name"], f, " ".join(r["cflags"])) for r in p["c"] for f in r["files"]))')
+  say "phase c $(since "$t") s (${#c_objects[@]} objects)"
+fi
+
+# --- the runtime's C half, once per content (P5.2 changes shim.c) -------------------------------------
+rt=$tree/compiler/backend/runtime/darwin
+chash=$(cat "$rt/shim.c" "$rt/shim.h" "$rt/threads.c" "$rt/threads.h" 2>/dev/null | shasum -a 256 | cut -c 1-12)
+mac=$store/mac-$chash
+if [ ! -f "$mac/threads.o" ]; then
+  mkdir -p "$mac.tmp.$$" &&
+    clang -arch arm64 -Wall -Werror -O2 -c "$rt/shim.c" -o "$mac.tmp.$$/shim.o" &&
+    clang -arch arm64 -Wall -Werror -O2 -c "$rt/threads.c" -o "$mac.tmp.$$/threads.o" &&
+    { mv "$mac.tmp.$$" "$mac" 2>/dev/null || rm -rf "$mac.tmp.$$"; } || die "the runtime's C half did not compile"
+fi
+
+# --- 6. rattle link ---------------------------------------------------------------------------------------
+t=$(now)
+objs=()
+while IFS= read -r o; do objs+=("$o"); done < <(for n in $(q 'print(" ".join(sorted((r["name"] for r in p["rattle"]), key=lambda n: n + ".object")))'); do out_of "$n" object; done)
+linked=$work/$program.linked.o
+rm -f "$linked"
+[ "$slot" = none ] || until mkdir "$slot" 2>/dev/null; do sleep 2; done
+"$RATTLE_BIN" link --library-crates $LIBS --crate-name "$program" --output "$linked" --unproved --target aarch64-macos \
+  ${axioms[@]+"${axioms[@]}"} ${link_options[@]+"${link_options[@]}"} "${objs[@]}" > "$work/link.log" 2>&1
+st=$?
+[ "$slot" = none ] || rmdir "$slot"
+[ $st = 0 ] && [ -f "$linked" ] || { cat "$work/link.log" >&2; die "rattle link failed (exit $st)"; }
+say "phase link $(since "$t") s"
+
+# --- 7. the executable ---------------------------------------------------------------------------------
+t=$(now)
+rm -f "$out"
+if [ $self_link = 0 ]; then
+  ${CC:-cc} -arch arm64 "$linked" "$mac/shim.o" "$mac/threads.o" ${c_objects[@]+"${c_objects[@]}"} \
+    ${foreign_a:+"$foreign_a"} ${native_libs[@]+"${native_libs[@]}"} -o "$out" > "$work/cc.log" 2>&1 ||
+    { cat "$work/cc.log" >&2; die "cc failed"; }
+  how=cc
+else
+  # P5.1's writer reads relocatable Mach-O objects only, so the staticlib's members are handed over one by one.
+  natives=("$mac/shim.o" "$mac/threads.o" ${c_objects[@]+"${c_objects[@]}"})
+  if [ -n "$foreign_a" ]; then
+    rm -rf "$work/members"
+    python3 "$here/crates.py" unar "$foreign_a" "$work/members" > "$work/members.txt" || die "could not read $foreign_a"
+    # rustc's objects (the prebuilt std's too) carry LLVM bitcode in an `__LLVM` segment, which the writer
+    # refuses and ld ignores. It is removed from each member; the code is not touched.
+    OBJCOPY=${OBJCOPY:-$( [ -x /opt/homebrew/opt/llvm/bin/llvm-objcopy ] && echo /opt/homebrew/opt/llvm/bin/llvm-objcopy || command -v llvm-objcopy)}
+    [ -n "$OBJCOPY" ] || die "--self-link with Rust needs llvm-objcopy (brew install llvm, or set OBJCOPY)"
+    while IFS= read -r m; do
+      "$OBJCOPY" --remove-section=__LLVM,__bitcode --remove-section=__LLVM,__cmdline "$m" "$m.tmp" && mv "$m.tmp" "$m" ||
+        die "llvm-objcopy failed on $m"
+      natives+=("$m")
+    done < "$work/members.txt"
+  fi
+  if "$RATTLE_BIN" link --help 2>&1 | grep -q -- '--executable' ||
+     "$RATTLE_BIN" --help 2>&1 | grep -q -- '--executable'; then
+    nat=(); for f in "${natives[@]}"; do nat+=(--native-object "$f"); done
+    "$RATTLE_BIN" link --library-crates $LIBS --crate-name "$program" --output "$out" --unproved --target aarch64-macos \
+      --executable "${nat[@]}" ${axioms[@]+"${axioms[@]}"} ${link_options[@]+"${link_options[@]}"} "${objs[@]}" \
+      > "$work/self-link.log" 2>&1 || { tail -20 "$work/self-link.log" >&2; die "rattle link --executable failed"; }
+    how="rattle link --executable"
+  else
+    [ -n "${MACHO_EXEC:-}" ] && [ -x "$MACHO_EXEC" ] ||
+      die "--self-link: this rattle has no \`link --executable\` (P5.1); set MACHO_EXEC to P5.1's writer driver"
+    "$MACHO_EXEC" "$out" "$linked" "${natives[@]}" > "$work/self-link.log" 2>&1 ||
+      { tail -20 "$work/self-link.log" >&2; die "P5.1's writer ($MACHO_EXEC) failed"; }
+    chmod +x "$out"   # the driver writes the file with the default mode
+    how="P5.1 writer ($(basename "$MACHO_EXEC"))"
+  fi
+  [ -z "$foreign_a" ] || say "self-link: ${#natives[@]} native objects; native libs not linked: ${native_libs[*]-}" \
+    "(the writer binds every import to libSystem)"
+fi
+codesign -v "$out" 2> "$work/codesign.log" || { cat "$work/codesign.log" >&2; die "codesign -v rejects $out"; }
+say "phase mac-link $(since "$t") s ($how); built $out in $(since "$t_all") s"
+
+# --- --check-with-rustc: the program crate under rustc, a differential test -----------------------------------
+[ $check = 1 ] || exit 0
+root=$(q "print(next(r for r in p['rattle'] if r['name'] == '$program')['root'])")
+others=$(q "print(' '.join(d for d in next(r for r in p['rattle'] if r['name'] == '$program')['deps'] if d not in ('core','os','access','global','alloc','heap','std')))")
+[ -z "$others" ] || die "--check-with-rustc: $program uses Rattle crates ($others); only a crate over the standard library is checked"
+cw=$work/rustc-check
+rm -rf "$cw"; mkdir -p "$cw"
+cp -RL "$(dirname "$root")" "$cw/src"
+# The two mechanical edits of variant B's rustc-dialect.sh: no #![dialect(Rust)], .rt files renamed .rs; and
+# Rattle's `fn main() -> u8` (the exit status) is renamed, with a two-line main that calls it.
+find "$cw/src" -name '*.rt' | while read -r f; do sed '/^#!\[dialect(Rust)\]/d' "$f" > "${f%.rt}.rs"; rm "$f"; done
+rroot=$cw/src/$(basename "${root%.rt}").rs; [ -f "$rroot" ] || rroot=$cw/src/$(basename "$root")
+if grep -q '^fn main() -> u8' "$rroot"; then
+  sed -i '' 's/^fn main() -> u8/fn rattle_main() -> u8/' "$rroot"
+  printf '\nfn main() { std::process::exit(rattle_main() as i32) }\n' >> "$rroot"
+fi
+if ! "$RUSTC" --edition 2024 --crate-type bin --crate-name "$program" -O -o "$cw/prog" "$rroot" > "$cw/rustc.log" 2>&1; then
+  printf '%s\trustc-refused\t%s\n' "$program" "$(grep -m1 -E '^error' "$cw/rustc.log")" | tee "$work/check.tsv" >&2
+  exit 4
+fi
+run() { # BINARY TAG: runs it in a fresh folder, as a test would
+  mkdir -p "$cw/run-$2"
+  # shellcheck disable=SC2086
+  (cd "$cw/run-$2" && perl -e 'alarm shift; exec @ARGV' "$run_timeout" "$1" $run_args > stdout 2> stderr < /dev/null); echo $?
+}
+s_rattle=$(run "$out" rattle) s_rustc=$(run "$cw/prog" rustc)
+same=differs; cmp -s "$cw/run-rattle/stdout" "$cw/run-rustc/stdout" && same=same
+verdict=agree; [ "$s_rattle" = "$s_rustc" ] && [ $same = same ] || verdict=DIFFER
+printf '%s\t%s\trattle status %s, rustc status %s, stdout %s (%s bytes)\n' "$program" "$verdict" "$s_rattle" "$s_rustc" \
+  "$same" "$(wc -c < "$cw/run-rattle/stdout" | tr -d ' ')" | tee "$work/check.tsv" >&2
+[ $verdict = agree ] || exit 3

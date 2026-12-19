@@ -1,0 +1,3 @@
+# tests/ffi/rust: std, floats, threads, a Rust panic caught in Rust (Bazel: rust_deps = [":helpers"]).
+helpers  rust:../ffi/rust/helpers.rs edition=2024
+rust     ../ffi/rust/src/main.rt std helpers

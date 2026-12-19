@@ -1,0 +1,2 @@
+# tests/dialect/objects, for --check-with-rustc
+objects ../dialect/objects/src/main.rs std

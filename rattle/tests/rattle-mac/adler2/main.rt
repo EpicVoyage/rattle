@@ -1,0 +1,41 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! Adler-32 two ways: Rattle's own (RFC 1950, 9) and the `adler2` crate from crates.io, which
+//! build.sh builds with `cargo build --offline` from a `rust:.../Cargo.toml` line. It prints both for a
+//! few inputs and exits with the number of the first input on which they differ, or 0.
+
+#[rust_path = "adler2"]
+extern "Rust" {
+    fn adler32_slice(data: &[u8]) -> u32;
+}
+
+fn adler32(bytes: &[u8]) -> u32 {
+    let (mut s1, mut s2) = (1, 0);
+    for &byte in bytes {
+        s1 = (s1 + byte as u32) % 65521;
+        s2 = (s2 + s1) % 65521;
+    }
+    s2 * 65536 + s1
+}
+
+fn main() -> u8 {
+    let mut long = Vec::new();
+    let mut i: u32 = 0;
+    while i < 100000 {
+        long.push((i * 7 + i / 13) as u8);
+        i += 1;
+    }
+    let inputs: [&[u8]; 5] = [b"", b"a", b"Wikipedia", b"The quick brown fox jumps over the lazy dog", long.as_slice()];
+    let mut number = 0;
+    while number < inputs.len() {
+        let input = inputs[number];
+        number += 1;
+        let (ours, theirs) = (adler32(input), adler32_slice(input));
+        println!("{} bytes: rattle {:08x}, adler2 {:08x}", input.len(), ours, theirs);
+        if ours != theirs {
+            return number as u8;
+        }
+    }
+    0
+}

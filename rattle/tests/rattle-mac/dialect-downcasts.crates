@@ -1,0 +1,2 @@
+# tests/dialect/downcasts, for --check-with-rustc
+downcasts ../dialect/downcasts/src/main.rs std

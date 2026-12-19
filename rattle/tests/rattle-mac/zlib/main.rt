@@ -1,0 +1,54 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A zlib round trip across the two languages. A crates.io crate, miniz_oxide, compresses (through
+//! zglue.rs), and `format::decode`, the reference decoder of examples/zlib whose contract is RFC 1950's
+//! meaning (`twin.decode`), inflates the stream and checks its Adler-32. examples/zlib has its own
+//! verified compressor too; here Rust's stands for a crate that Rattle has no port of. It exits with the
+//! number of the first case that fails, or 0.
+
+#[rust_path = "zglue"]
+extern "Rust" {
+    type Packed: Drop + Send + Sync;
+
+    #[rust_name = "Packed::compress"]
+    fn compress(data: &[u8], level: u8) -> Packed;
+
+    #[rust_name = "Packed::bytes"]
+    fn bytes(packed: &Packed) -> &[u8];
+}
+
+fn text(copies: usize) -> Vec<u8> {
+    let line = b"Rattle proves the decoder; Rust's crate does the compressing. ";
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < copies {
+        out.extend_from_slice(line);
+        out.push(b'0' + (i % 10) as u8);
+        i += 1;
+    }
+    out
+}
+
+fn main() -> u8 {
+    let cases: [(usize, u8); 4] = [(0, 6), (1, 0), (100, 6), (5000, 9)];
+    let mut number = 0;
+    while number < cases.len() {
+        let (copies, level) = cases[number];
+        number += 1;
+        let data = text(copies);
+        let packed = compress(data.as_slice(), level);
+        let stream = bytes(&packed);
+        let Some(back) = format::decode(stream) else {
+            println!("case {}: the decoder refused the stream", number);
+            return number as u8;
+        };
+        let same = back.as_slice() == data.as_slice();
+        println!("case {}: {} bytes, level {}, zlib {} bytes, decoded {} bytes, same: {}",
+                 number, data.len(), level, stream.len(), back.len(), same);
+        if !same {
+            return number as u8;
+        }
+    }
+    0
+}

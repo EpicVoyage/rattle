@@ -1,0 +1,4 @@
+case 1: 0 bytes, level 6, zlib 8 bytes, decoded 0 bytes, same: true
+case 2: 63 bytes, level 0, zlib 74 bytes, decoded 63 bytes, same: true
+case 3: 6300 bytes, level 6, zlib 136 bytes, decoded 6300 bytes, same: true
+case 4: 315000 bytes, level 9, zlib 1635 bytes, decoded 315000 bytes, same: true

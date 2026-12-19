@@ -1,0 +1,2 @@
+# tests/dialect/boxes, for --check-with-rustc
+boxes ../dialect/boxes/src/main.rt std
