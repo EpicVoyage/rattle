@@ -34,7 +34,7 @@ while [ ! -e "$stop" ]; do
   wanted=" "
   if [ "$want" -gt 0 ]; then
     wanted=" $(echo "$procs" | awk -v prio="$PRIO" -v cur="$fast" '
-      $3 ~ /(antt|lean|cadical|stage1\/bootstrap|stage1b?\/rattle)$/ && $2 > 15 {
+      ($3 ~ /(antt|lean|cadical|stage1\/bootstrap|stage1b?\/rattle)$/ || (prio != "" && $0 ~ prio)) && $2 > 15 {
         s = $2; if (prio != "" && $0 ~ prio) s += 10000; if (index(cur, " " $1 " ")) s += 20; print s, $1 }' |
       sort -rn | head -n "$want" | awk '{print $2}' | tr '\n' ' ')"
   fi
