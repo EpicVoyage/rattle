@@ -74,8 +74,8 @@ int64_t rattle_darwin_wait(uint64_t word, uint64_t expected, uint64_t has_timeou
 // are more; 0 wakes none. Answers 0.
 int64_t rattle_darwin_wake(uint64_t word, uint64_t count);
 
-// report: writes `size` bytes at `text` to standard error, as the x86 routine's pwritev2 of one
-// iovec at the cursor does, through the shim. Answers the bytes written or minus a Linux errno.
+// report: writes `size` bytes at `text` to standard error with one write(2), as the x86 routine's
+// pwritev2 of one iovec at the cursor does. Answers the bytes written or minus a Linux errno.
 int64_t rattle_darwin_report(uint64_t text, uint64_t size);
 
 // The second half of the Spawn routine, called on the new thread's own pthread stack. It moves to

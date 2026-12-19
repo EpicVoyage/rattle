@@ -1,0 +1,18 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! x86_64-linux: the system calls that std makes, as it always made them. Each function is a `use` of the
+//! same item, so a call through here is the call it was, with the same code and the same proof.
+
+/// The calls of `intrinsics`, which take raw pointers and sizes.
+pub(crate) mod raw {
+    pub(crate) use crate::intrinsics::{close, fstat, getdents64, newfstatat, openat, read, write};
+}
+
+pub(crate) use crate::os::linux::{
+    clock_gettime, close, exit_group, fstat, getdents64, lstat, newfstatat, openat, read, statx, write,
+};
+
+/// Linux's clocks, which `clock_gettime` takes.
+pub(crate) const CLOCK_REALTIME: u32 = 0;
+pub(crate) const CLOCK_MONOTONIC: u32 = 1;

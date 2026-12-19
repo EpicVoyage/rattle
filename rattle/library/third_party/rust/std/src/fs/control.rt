@@ -10,6 +10,7 @@ use crate::fs::{AsPath, File, Metadata, OpenOptions, Permissions};
 use crate::io::{self, Error, ErrorKind, message};
 use crate::os::fd::checked;
 use crate::os::linux;
+use crate::sys;
 use crate::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
 const LOCK_SH: u32 = 1;
@@ -62,7 +63,7 @@ impl File {
     #[unconfined]
     fn status(&self) -> io::Result<Metadata> {
         let mut status = [0; STATUS_BYTES];
-        to_unit(linux::fstat(self.descriptor(), &mut status))?;
+        to_unit(sys::fstat(self.descriptor(), &mut status))?;
         Ok(Metadata::of(&status))
     }
 

@@ -1,0 +1,58 @@
+core /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/library/core/src/lib.rt
+os /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/library/os/src/lib.rt core
+access /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/library/access/src/lib.rt core os
+global /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/library/global/src/lib.rt core
+alloc /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/library/alloc/src/lib.rt core global
+heap /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/library/heap/src/lib.rt core access os
+std /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/library/std/src/lib.rt core access alloc global heap os
+std_lemmas /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/lemmas/std/src/lib.rt core std
+goal_lemmas /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/lemmas/goals/src/lib.rt core std_lemmas std
+limits /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/limits/src/lib.rt core goal_lemmas std
+base /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/base/src/lib.rt core goal_lemmas std_lemmas limits std
+encoding /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/encoding/src/lib.rt core base goal_lemmas std_lemmas limits std
+stack /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/base/stack/src/lib.rt core goal_lemmas limits std
+mir /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/mir/src/lib.rt core base stack encoding goal_lemmas std_lemmas limits std
+memo /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/base/memo/src/lib.rt core goal_lemmas std
+walk /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/base/walk/src/lib.rt core base goal_lemmas limits std
+pool /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/pool/src/lib.rt core goal_lemmas limits std
+parallel /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/pool/parallel/src/lib.rt core base goal_lemmas std_lemmas limits pool std
+types /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/types/src/lib.rt core base memo walk encoding goal_lemmas std_lemmas limits pool parallel std
+foreign /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/abi/ffi/foreign/src/lib.rt core base encoding goal_lemmas limits mir types std
+layout /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/abi/layout/src/lib.rt core base stack goal_lemmas std_lemmas limits mir std
+object /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/object/src/lib.rt core base encoding goal_lemmas std_lemmas limits pool std
+link /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/link/src/lib.rt core object base goal_lemmas std_lemmas limits pool std
+link_prune /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/link/prune/src/lib.rt core object base encoding goal_lemmas limits pool parallel std
+field_order /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/lower/order/src/lib.rt core layout base goal_lemmas limits mir types std
+syntax /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/syntax/src/lib.rt core base goal_lemmas std_lemmas limits std
+expansion /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/syntax/expand/src/lib.rt core base encoding goal_lemmas limits syntax std
+traits /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/traits/src/lib.rt core base stack walk goal_lemmas limits pool parallel types std
+resolve /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/resolve/src/lib.rt core base memo stack walk encoding foreign goal_lemmas limits field_order pool parallel syntax expansion traits types os alloc std
+file_header /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/cli/header/src/lib.rt core goal_lemmas std
+sparse_file /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/cli/sparse/src/lib.rt core object goal_lemmas std
+body /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/body/src/lib.rt core base walk goal_lemmas std_lemmas types std
+known /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/known/src/lib.rt core base body goal_lemmas limits types std
+borrowck /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/borrowck/src/lib.rt core base stack walk body known goal_lemmas std_lemmas limits types std
+files /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/driver/files/src/lib.rt core base goal_lemmas std_lemmas std
+held /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/traits/held/src/lib.rt core base walk goal_lemmas limits traits types std
+typeck /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/typeck/src/lib.rt core base memo walk encoding goal_lemmas limits resolve syntax traits types std
+elaborate /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/elaborate/src/lib.rt core foreign base stack walk body goal_lemmas std_lemmas limits syntax traits held typeck types std
+engine /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/engine/src/lib.rt core base goal_lemmas std_lemmas pool std
+interpreter /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/interpreter/src/lib.rt core layout base stack goal_lemmas std_lemmas limits mir std
+lower /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/lower/src/lib.rt core foreign object base stack walk body known goal_lemmas std_lemmas limits mir types std
+lang_items /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/types/lang_items/src/lib.rt core goal_lemmas types std
+arm64_encode /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/arm64/encode/src/lib.rt core std
+assembler /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/arm64/assembler/src/lib.rt core arm64_encode object limits std
+adapters /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/abi/ffi/adapters/src/lib.rt core foreign layout object assembler base encoding goal_lemmas limits mir std
+runtime /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/runtime/src/lib.rt core object assembler base goal_lemmas limits std
+hosted /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/abi/ffi/hosted/src/lib.rt core adapters object runtime assembler base goal_lemmas limits std
+table_listings /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/build/compiler/backend/abi/tables/listings/src/lib.rt core assembler std
+recipes /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/abi/tables/recipes/src/lib.rt core layout object assembler base goal_lemmas limits mir std
+tables /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/abi/tables/src/lib.rt core table_listings recipes object assembler base goal_lemmas limits std
+x64_backend /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/codegen/baseline/src/lib.rt core layout recipes object assembler base stack encoding goal_lemmas std_lemmas limits mir std
+codegen /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/codegen/src/lib.rt core hosted layout tables recipes x64_backend link object runtime assembler base encoding goal_lemmas std_lemmas limits mir pool parallel std
+mir_library /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/bodies/src/lib.rt core foreign layout codegen object base memo encoding goal_lemmas std_lemmas limits mir pool std
+link_versions /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/backend/link/versions/src/lib.rt core codegen base encoding goal_lemmas resolve std
+compiler_source /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/build/compiler/cli/source-hash/src/lib.rt core
+driver /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/driver/src/lib.rt core foreign layout recipes mir_library codegen x64_backend object assembler base memo stack body borrowck files elaborate encoding engine interpreter known goal_lemmas std_lemmas limits lower field_order mir pool parallel resolve syntax expansion traits held typeck types lang_items std
+cli /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/cli/src/lib.rt core adapters foreign hosted mir_library codegen link link_prune link_versions object runtime base file_header compiler_source sparse_file driver files elaborate encoding engine goal_lemmas limits lower pool parallel resolve syntax traits alloc global std
+bootstrap /Volumes/StorSSD/rattle/scratch/p5-2/tree/rattle/compiler/cli/bootstrap/src/main.rt core cli goal_lemmas pool std

@@ -1,0 +1,6 @@
+base: bench: clock read 54.0 ns, write 406.4 ns (best of 5 rounds of 1000000)
+tree: bench: clock read 2950.8 ns, write 6412.6 ns (best of 5 rounds of 1000000)
+base: bench: clock read 1220.8 ns, write 6345.2 ns (best of 5 rounds of 1000000)
+tree: bench: clock read 2726.4 ns, write 6727.4 ns (best of 5 rounds of 1000000)
+base: bench: clock read 792.5 ns, write 6485.7 ns (best of 5 rounds of 1000000)
+tree: bench: clock read 2685.1 ns, write 6935.5 ns (best of 5 rounds of 1000000)

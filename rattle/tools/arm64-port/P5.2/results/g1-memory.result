@@ -1,0 +1,5 @@
+exit 0
+memory: 4194304 words, sum 26388272775168
+memory: 100000 boxes, total 4999950000
+memory: a string of 38890 bytes
+memory: the thread gave 7340032

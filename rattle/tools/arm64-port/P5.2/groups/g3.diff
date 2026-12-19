@@ -1,0 +1,141 @@
+diff --git a/rattle/library/std/src/sys/darwin.rt b/rattle/library/std/src/sys/darwin.rt
+--- a/rattle/library/std/src/sys/darwin.rt
++++ b/rattle/library/std/src/sys/darwin.rt
+@@ -25,6 +25,9 @@
+     #[link_name = "_exit"]
+     pub(crate) fn exit_now(status: i32);
+ 
++    #[partial]
++    pub(crate) fn clock_gettime(clock: u32, time: *mut Timespec) -> i32;
++
+     /// Where this thread's `errno` is.
+     #[partial]
+     #[link_name = "__error"]
+@@ -65,3 +68,20 @@
+ pub(crate) fn errno() -> i32 {
+     unsafe { *errno_location() }
+ }
++
++// ---- time
++
++/// A `struct timespec`. Linux's has the same layout: seconds, then nanoseconds, each 8 bytes.
++#[derive(Clone, Copy)]
++#[repr(C)]
++pub(crate) struct Timespec {
++    pub(crate) seconds: i64,
++    pub(crate) nanoseconds: i64,
++}
++
++/// Darwin's `clockid_t` values.
++pub(crate) const CLOCK_REALTIME: u32 = 0;
++/// It counts the time the machine sleeps: Linux's BOOTTIME.
++pub(crate) const CLOCK_MONOTONIC: u32 = 6;
++/// It stops while the machine sleeps, as Linux's MONOTONIC does. Rust's `Instant` uses it on macOS.
++pub(crate) const CLOCK_UPTIME_RAW: u32 = 8;
+diff --git a/rattle/library/std/src/sys/linux.rt b/rattle/library/std/src/sys/linux.rt
+--- a/rattle/library/std/src/sys/linux.rt
++++ b/rattle/library/std/src/sys/linux.rt
+@@ -9,4 +9,8 @@
+     pub(crate) use crate::intrinsics::{close, read, write};
+ }
+ 
+-pub(crate) use crate::os::linux::{close, exit_group, read, write};
++pub(crate) use crate::os::linux::{clock_gettime, close, exit_group, read, write};
++
++/// Linux's clocks, which `clock_gettime` takes.
++pub(crate) const CLOCK_REALTIME: u32 = 0;
++pub(crate) const CLOCK_MONOTONIC: u32 = 1;
+diff --git a/rattle/library/std/src/sys/macos.rt b/rattle/library/std/src/sys/macos.rt
+--- a/rattle/library/std/src/sys/macos.rt
++++ b/rattle/library/std/src/sys/macos.rt
+@@ -70,3 +70,37 @@
+     unsafe { darwin::exit_now(status as i32) };
+     crate::intrinsics::abort()
+ }
++
++// ---- time
++
++/// The clocks that `clock_gettime` takes, in Darwin's numbers.
++pub(crate) const CLOCK_REALTIME: u32 = darwin::CLOCK_REALTIME;
++/// Linux's monotonic clock stops while the machine sleeps, as Darwin's CLOCK_UPTIME_RAW does; Darwin's
++/// CLOCK_MONOTONIC would count the sleep too.
++pub(crate) const CLOCK_MONOTONIC: u32 = darwin::CLOCK_UPTIME_RAW;
++
++/// `clock` is one of Darwin's clocks, such as `CLOCK_MONOTONIC` here. The 16 bytes are Linux's `timespec`,
++/// which is Darwin's too.
++#[partial]
++pub(crate) fn clock_gettime(clock: u32, buffer: &mut [u8]) -> isize {
++    let mut time = darwin::Timespec { seconds: 0, nanoseconds: 0 };
++    if unsafe { darwin::clock_gettime(clock, &raw mut time) } < 0 {
++        return failed();
++    }
++    put8(buffer, 0, time.seconds as u64);
++    put8(buffer, 8, time.nanoseconds as u64);
++    0
++}
++
++// ---- bytes
++
++/// Puts a little-endian u64 at `at`.
++#[partial]
++fn put8(bytes: &mut [u8], at: usize, value: u64) {
++    let all = value.to_le_bytes();
++    let mut index = 0;
++    while index < 8 {
++        bytes[at + index] = all[index];
++        index += 1;
++    }
++}
+diff --git a/rattle/library/std/src/time/clock.rt b/rattle/library/std/src/time/clock.rt
+--- a/rattle/library/std/src/time/clock.rt
++++ b/rattle/library/std/src/time/clock.rt
+@@ -1,17 +1,14 @@
+ // Copyright 2026 Anthropic PBC
+ // SPDX-License-Identifier: Apache-2.0
+ 
+-//! Linux's clocks, and its forms of a time.
++//! The system's clocks (`sys` picks Linux's or Darwin's), and Linux's forms of a time.
+ 
+ use core::time::Duration;
+ use crate::fmt::{self, Formatter};
+ use crate::io;
+ use crate::os::fd::checked;
+-use crate::os::linux;
++use crate::sys::{self, CLOCK_MONOTONIC, CLOCK_REALTIME};
+ 
+-const CLOCK_REALTIME: u32 = 0;
+-const CLOCK_MONOTONIC: u32 = 1;
+-
+ const SIGN_BIT: u64 = 0x8000_0000_0000_0000;
+ 
+ /// A clock's reading, which may be before its zero.
+@@ -75,9 +72,9 @@
+     {
+         let mut bytes = [0; 16];
+         let answer = if is_monotonic {
+-            linux::clock_gettime(CLOCK_MONOTONIC, &mut bytes)
++            sys::clock_gettime(CLOCK_MONOTONIC, &mut bytes)
+         } else {
+-            linux::clock_gettime(CLOCK_REALTIME, &mut bytes)
++            sys::clock_gettime(CLOCK_REALTIME, &mut bytes)
+         };
+         if answer != 0 {
+             abort();
+@@ -90,7 +87,7 @@
+     #[unconfined]
+     pub(super) fn try_monotonic() -> io::Result<Reading> {
+         let mut bytes = [0; 16];
+-        checked(linux::clock_gettime(CLOCK_MONOTONIC, &mut bytes))?;
++        checked(sys::clock_gettime(CLOCK_MONOTONIC, &mut bytes))?;
+         Ok(Reading::decode(bytes))
+     }
+ 
+@@ -102,7 +99,7 @@
+         ensures io { specs.time.Asks false io.old io.new λ now. specs.time.at_if_ok specs.time.place result ≡ now }
+     {
+         let mut bytes = [0; 16];
+-        checked(linux::clock_gettime(CLOCK_REALTIME, &mut bytes))?;
++        checked(sys::clock_gettime(CLOCK_REALTIME, &mut bytes))?;
+         Ok(Reading::decode(bytes))
+     }
+ 

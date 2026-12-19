@@ -1,0 +1,6 @@
+exit 0
+time: 1000 readings, 0 went back
+time: at least 20 ms passed: true
+time: under 10 s passed: true
+time: after 2026-01-01: true
+time: before 2100-01-01: true

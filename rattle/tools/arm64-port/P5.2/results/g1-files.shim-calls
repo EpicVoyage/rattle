@@ -1,0 +1,11 @@
+ 610 openat
+ 302 unlinkat
+  12 getdents64
+   8 statx
+   4 newfstatat
+   3 lstat
+   2 fstat
+   1 symlink
+   1 mkdir
+   1 lseek
+   1 clock_gettime

@@ -1,0 +1,4 @@
+ 302 unlinkat
+   1 symlink
+   1 mkdir
+   1 lseek

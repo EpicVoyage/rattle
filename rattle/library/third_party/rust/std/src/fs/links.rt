@@ -19,6 +19,7 @@ use crate::ffi::{OsString, RefOsStr};
 use crate::io::{self, Error, ErrorKind};
 use crate::os::fd::checked;
 use crate::os::linux;
+use crate::sys;
 use crate::path::{PathBuf, RefPath};
 use crate::vec::Vec;
 
@@ -68,7 +69,7 @@ pub fn symlink_metadata<P: AsPath + Drop>(path: P) -> io::Result<Metadata> {
         return extended::described(answer);
     }
     let mut status = [0; STATUS_BYTES];
-    to_unit(linux::lstat(path.as_slice(), &mut status))?;
+    to_unit(sys::lstat(path.as_slice(), &mut status))?;
     Ok(Metadata::of(&status))
 }
 

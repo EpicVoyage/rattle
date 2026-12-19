@@ -1,0 +1,10 @@
+stage A: exit 0; ok 58 / 58; ran 174 steps; adopted 0 crates from selfbuild-2; linked: /Volumes/StorSSD/rattle/scratch/p5-2/selfhost/stageA/bootstrap exit 0 wall 1829 s 
+stage B: exit 0; ok 58 / 58; ran 174 steps; adopted 0 crates from selfbuild-2; linked: /Volumes/StorSSD/rattle/scratch/p5-2/selfhost/stageB/bootstrap exit 0 wall 1285 s 
+ed04ae30034c7e63659258f3a38b125de4ca09eb57d2631717e1c19b5360d891  /Volumes/StorSSD/rattle/scratch/p5-2/bin/native
+a60bbcf8c97f78c7fecda2c4ac486759fccc585367f062d68c940c78784cf92d  stageA/bootstrap
+a60bbcf8c97f78c7fecda2c4ac486759fccc585367f062d68c940c78784cf92d  stageB/bootstrap
+stageA/bootstrap = stageB/bootstrap
+compare-stores: exit 1
+link B a60bbcf8c97f78c7fecda2c4ac486759fccc585367f062d68c940c78784cf92d /Volumes/StorSSD/rattle/scratch/p5-2/selfhost/stageB/bootstrap
+link same
+outputs: 0 same, 174 differ, 0 missing

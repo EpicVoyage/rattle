@@ -1,0 +1,172 @@
+Analysis of sampling p52_bench (pid 32030) every 1 millisecond
+Process:         p52_bench [32030]
+Path:            /Volumes/VOLUME/*/p52_bench
+Load Address:    0x1044d8000
+Identifier:      p52_bench
+Version:         0
+Code Type:       ARM64
+Platform:        macOS
+Parent Process:  zsh [32029]
+Target Type:     live task
+
+Date/Time:       2026-12-19 22:05:55.821 +0100
+Launch Time:     2026-12-19 22:05:54.766 +0100
+OS Version:      macOS 26.7.2 (25G332)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+----
+
+Call graph:
+    1032 Thread_54157640   DispatchQueue_1: com.apple.main-thread  (serial)
+      1032 main  (in p52_bench) + 204  [0x10451176c]
+        1032 hosted_main  (in p52_bench) + 204  [0x1045233bc]
+          757 <deduplicated_symbol>  (in p52_bench) + 1084  [0x104500b3c]
+          + 754 std::fs::file::impl-Write-for-File::write  (in p52_bench) + 128  [0x1045078c0]
+          + ! 753 std::io::write  (in p52_bench) + 104  [0x104502548]
+          + ! : 749 std::sys::macos::write  (in p52_bench) + 188  [0x10450b11c]
+          + ! : | 747 std::sys::macos::raw::write  (in p52_bench) + 80  [0x10450ad40]
+          + ! : | + 743 std::sys::darwin::write  (in p52_bench) + 72  [0x10450a8a8]
+          + ! : | + ! 740 std::sys::darwin::write::adapter  (in p52_bench) + 168  [0x104511248]
+          + ! : | + ! : 740 write  (in libsystem_kernel.dylib) + 8  [0x184b98834]
+          + ! : | + ! 3 std::sys::darwin::write::adapter  (in p52_bench) + 4,52,...  [0x1045111a4,0x1045111d4,...]
+          + ! : | + 4 std::sys::darwin::write  (in p52_bench) + 64,0,...  [0x10450a8a0,0x10450a860,...]
+          + ! : | 2 std::sys::macos::raw::write  (in p52_bench) + 56,72  [0x10450ad28,0x10450ad38]
+          + ! : 2 std::sys::macos::write  (in p52_bench) + 200  [0x10450b128]
+          + ! : 1 std::sys::macos::write  (in p52_bench) + 120  [0x10450b0d8]
+          + ! : | 1 core::slice::impl-RefSlice-a-T-3::len  (in p52_bench) + 0  [0x1044e2d30]
+          + ! : 1 std::sys::macos::write  (in p52_bench) + 160  [0x10450b100]
+          + ! :   1 std::io::start_for  (in p52_bench) + 68  [0x1045025c4]
+          + ! 1 std::io::write  (in p52_bench) + 116  [0x104502554]
+          + !   1 std::io::decode  (in p52_bench) + 60  [0x10450264c]
+          + 2 std::fs::file::impl-Write-for-File::write  (in p52_bench) + 0  [0x104507840]
+          + 1 std::fs::file::impl-Write-for-File::write  (in p52_bench) + 152  [0x1045078d8]
+          +   1 std::io::error::described  (in p52_bench) + 0  [0x104508110]
+          250 <deduplicated_symbol>  (in p52_bench) + 600  [0x104500958]
+          + 246 std::time::instant::impl-Instant::now  (in p52_bench) + 36  [0x10450c2a4]
+          + ! 178 std::time::clock::impl-Reading::now  (in p52_bench) + 168  [0x10450bcc8]
+          + ! : 61 std::sys::macos::clock_gettime  (in p52_bench) + 340  [0x10450b294]
+          + ! : | 52 std::sys::macos::put8  (in p52_bench) + 124,100,...  [0x10450b32c,0x10450b314,...]
+          + ! : | 9 std::sys::macos::put8  (in p52_bench) + 76  [0x10450b2fc]
+          + ! : |   5 core::num::bits::impl-u64-3::to_le_bytes  (in p52_bench) + 64  [0x1044ebc80]
+          + ! : |   ! 5 rattle_fill  (in p52_bench) + 128,184,...  [0x104522af0,0x104522b28,...]
+          + ! : |   3 core::num::bits::impl-u64-3::to_le_bytes  (in p52_bench) + 184,40  [0x1044ebcf8,0x1044ebc68]
+          + ! : |   1 core::num::bits::impl-u64-3::to_le_bytes  (in p52_bench) + 100  [0x1044ebca4]
+          + ! : |     1 core::slice::loading::store_u64  (in p52_bench) + 104  [0x1044ec308]
+          + ! : 56 std::sys::macos::clock_gettime  (in p52_bench) + 268  [0x10450b24c]
+          + ! : | 54 std::sys::macos::put8  (in p52_bench) + 100,124,...  [0x10450b314,0x10450b32c,...]
+          + ! : | 2 std::sys::macos::put8  (in p52_bench) + 76  [0x10450b2fc]
+          + ! : |   1 core::num::bits::impl-u64-3::to_le_bytes  (in p52_bench) + 64  [0x1044ebc80]
+          + ! : |   ! 1 rattle_fill  (in p52_bench) + 184  [0x104522b28]
+          + ! : |   1 core::num::bits::impl-u64-3::to_le_bytes  (in p52_bench) + 100  [0x1044ebca4]
+          + ! : |     1 core::slice::loading::store_u64  (in p52_bench) + 24  [0x1044ec2b8]
+          + ! : 52 std::sys::macos::clock_gettime  (in p52_bench) + 124  [0x10450b1bc]
+          + ! : | 49 std::sys::darwin::clock_gettime  (in p52_bench) + 60  [0x10450a94c]
+          + ! : | + 39 std::sys::darwin::clock_gettime::adapter  (in p52_bench) + 160  [0x1045113e0]
+          + ! : | + ! 35 clock_gettime  (in libsystem_c.dylib) + 60  [0x184a74d60]
+          + ! : | + ! : 32 clock_gettime_nsec_np  (in libsystem_c.dylib) + 384  [0x184a6715c]
+          + ! : | + ! : | 32 mach_absolute_time  (in libsystem_kernel.dylib) + 108,112,...  [0x184b9510c,0x184b95110,...]
+          + ! : | + ! : 2 clock_gettime_nsec_np  (in libsystem_c.dylib) + 240  [0x184a670cc]
+          + ! : | + ! : | 1 DYLD-STUB$$mach_timebase_info  (in libsystem_c.dylib) + 8  [0x184adfc08]
+          + ! : | + ! : | 1 mach_timebase_info  (in libsystem_kernel.dylib) + 28  [0x184b94fe8]
+          + ! : | + ! : 1 mach_timebase_info  (in libsystem_kernel.dylib) + 80  [0x184b9501c]
+          + ! : | + ! 4 clock_gettime  (in libsystem_c.dylib) + 16,12,...  [0x184a74d34,0x184a74d30,...]
+          + ! : | + 9 std::sys::darwin::clock_gettime::adapter  (in p52_bench) + 44,12,...  [0x10451136c,0x10451134c,...]
+          + ! : | + 1 std::sys::darwin::clock_gettime  (in p52_bench) + 60  [0x10450a94c]
+          + ! : | +   1 std::sys::darwin::clock_gettime::adapter  (in p52_bench) + 148  [0x1045113d4]
+          + ! : | 3 std::sys::darwin::clock_gettime  (in p52_bench) + 0,60  [0x10450a910,0x10450a94c]
+          + ! : 9 std::sys::macos::clock_gettime  (in p52_bench) + 80,108,...  [0x10450b190,0x10450b1ac,...]
+          + ! 57 std::time::clock::impl-Reading::now  (in p52_bench) + 324  [0x10450bd64]
+          + ! : 33 std::time::clock::impl-Reading::decode  (in p52_bench) + 1128,0,...  [0x10450c1f8,0x10450bd90,...]
+          + ! : 18 std::time::clock::impl-Reading::decode  (in p52_bench) + 1136  [0x10450c200]
+          + ! : | 15 core::num::bytes::impl-i64::from_le_bytes  (in p52_bench) + 44  [0x1044ec17c]
+          + ! : | + 12 core::num::bits::impl-u64-3::from_le_bytes  (in p52_bench) + 44  [0x1044ebbbc]
+          + ! : | + ! 12 core::slice::loading::join_u64  (in p52_bench) + 112,0,...  [0x1044ec290,0x1044ec220,...]
+          + ! : | + 3 core::num::bits::impl-u64-3::from_le_bytes  (in p52_bench) + 0,72,...  [0x1044ebb90,0x1044ebbd8,...]
+          + ! : | 2 core::num::bytes::impl-i64::from_le_bytes  (in p52_bench) + 56  [0x1044ec188]
+          + ! : | + 2 core::num::unsigned::mixed::impl-u64::cast_signed  (in p52_bench) + 0,52  [0x1044ec790,0x1044ec7c4]
+          + ! : | 1 core::num::bytes::impl-i64::from_le_bytes  (in p52_bench) + 36  [0x1044ec174]
+          + ! : 5 std::time::clock::impl-Reading::decode  (in p52_bench) + 1204  [0x10450c244]
+          + ! : | 4 core::num::bits::impl-u32-3::from_le_bytes  (in p52_bench) + 0,68,...  [0x1044eb8e0,0x1044eb924,...]
+          + ! : | 1 core::num::bits::impl-u32-3::from_le_bytes  (in p52_bench) + 44  [0x1044eb90c]
+          + ! : |   1 core::slice::loading::join_u32  (in p52_bench) + 108  [0x1044ec20c]
+          + ! : 1 core::num::bytes::impl-i64::from_le_bytes  (in p52_bench) + 72  [0x1044ec198]
+          + ! 7 std::time::clock::impl-Reading::now  (in p52_bench) + 44,268,...  [0x10450bc4c,0x10450bd2c,...]
+          + ! 4 std::time::clock::impl-Reading::now  (in p52_bench) + 68  [0x10450bc64]
+          + !   4 rattle_fill  (in p52_bench) + 0,100,...  [0x104522a70,0x104522ad4,...]
+          + 2 std::time::clock::impl-Reading::now  (in p52_bench) + 352  [0x10450bd80]
+          + 2 std::time::instant::impl-Instant::now  (in p52_bench) + 24,76  [0x10450c298,0x10450c2cc]
+          19 <deduplicated_symbol>  (in p52_bench) + 1152  [0x104500b80]
+          + 10 core::option::expect::impl-Unwrap-for-Result-T-E::unwrap  (in p52_bench) + 164,212,...  [0x1044e7474,0x1044e74a4,...]
+          + 6 core::option::expect::impl-Unwrap-for-Result-T-E::unwrap  (in p52_bench) + 208  [0x1044e74a0]
+          + ! 6 table_read_variant  (in p52_bench) + 0,140,...  [0x1045225e0,0x10452266c,...]
+          + 1 core::option::expect::impl-Unwrap-for-Result-T-E::unwrap  (in p52_bench) + 288  [0x1044e74f0]
+          + ! 1 rattle_copy  (in p52_bench) + 0  [0x1045227e0]
+          + 1 core::option::expect::impl-Unwrap-for-Result-T-E::unwrap  (in p52_bench) + 312  [0x1044e7508]
+          + ! 1 rattle_copy  (in p52_bench) + 44  [0x10452280c]
+          + 1 core::option::expect::impl-Unwrap-for-Result-T-E::unwrap  (in p52_bench) + 424  [0x1044e7578]
+          +   1 rattle_copy  (in p52_bench) + 32  [0x104522800]
+          6 <deduplicated_symbol>  (in p52_bench) + 580,532,...  [0x104500944,0x104500914,...]
+
+Total number in stack (recursive counted multiple, when >=5):
+
+Sort by top of stack, same collapsed (when >= 5):
+        write  (in libsystem_kernel.dylib)        740
+        std::sys::macos::put8  (in p52_bench)        106
+        std::time::clock::impl-Reading::decode  (in p52_bench)        33
+        mach_absolute_time  (in libsystem_kernel.dylib)        32
+        core::slice::loading::join_u64  (in p52_bench)        12
+        core::option::expect::impl-Unwrap-for-Result-T-E::unwrap  (in p52_bench)        10
+        rattle_fill  (in p52_bench)        10
+        std::sys::darwin::clock_gettime::adapter  (in p52_bench)        10
+        std::sys::macos::clock_gettime  (in p52_bench)        9
+        std::time::clock::impl-Reading::now  (in p52_bench)        9
+        <deduplicated_symbol>  (in p52_bench)        6
+        table_read_variant  (in p52_bench)        6
+
+Binary Images:
+       0x1044d8000 -        0x10452f94f +p52_bench (0) <075BFDBC-18DE-3002-A29A-8946BF2CAB0C> /Volumes/*/p52_bench
+       0x184764000 -        0x1847b6b4b  libobjc.A.dylib (951.7) <74772A34-83D8-3B3B-82A0-B5678E177C8D> /usr/lib/libobjc.A.dylib
+       0x1847b7000 -        0x1847ec115  libdyld.dylib (1387.2) <41529082-1172-3CFC-8ADF-A682ABE693F8> /usr/lib/system/libdyld.dylib
+       0x1847ed000 -        0x1848a0523  dyld (1.0.0 - 1387.2) <57F4E7E7-A497-38BB-A3D2-A459C622460B> /usr/lib/dyld
+       0x1848a1000 -        0x1848a4228  libsystem_blocks.dylib (96) <974D6EDA-1213-3D11-B95D-267A66BADDCF> /usr/lib/system/libsystem_blocks.dylib
+       0x1848a5000 -        0x1848f955f  libxpc.dylib (3102.160.5.700.1) <4E6ADFFF-C2F0-3404-B820-46F7AE2554FF> /usr/lib/system/libxpc.dylib
+       0x1848fa000 -        0x18491aa1f  libsystem_trace.dylib (1861.160.4.700.1) <CFC3D51E-6886-3520-9DCB-C11E276E416D> /usr/lib/system/libsystem_trace.dylib
+       0x18491b000 -        0x1849c96b7  libcorecrypto.dylib (1922.160.10.700.1) <1AB30A65-3FE6-3A5A-9078-796D9D590B7C> /usr/lib/system/libcorecrypto.dylib
+       0x1849ca000 -        0x184a1a257  libsystem_malloc.dylib (812.160.5) <8CF02A42-BC33-38BF-B14A-FA9B13B3CA3F> /usr/lib/system/libsystem_malloc.dylib
+       0x184a1b000 -        0x184a6223f  libdispatch.dylib (1542.160.2) <7202DA41-6AF6-3268-9EA3-00013AF42D10> /usr/lib/system/libdispatch.dylib
+       0x184a63000 -        0x184a65ffb  libsystem_featureflags.dylib (103) <2E4939D0-6A88-38BC-B0A3-612870FBC436> /usr/lib/system/libsystem_featureflags.dylib
+       0x184a66000 -        0x184ae71e7  libsystem_c.dylib (1752.160.4) <8CA64BC9-6B11-3685-84AE-F0AF4247B0C8> /usr/lib/system/libsystem_c.dylib
+       0x184ae8000 -        0x184b78ae7  libc++.1.dylib (2100.43) <04D82867-1CBD-3AC4-B744-B27DCD09692F> /usr/lib/libc++.1.dylib
+       0x184b79000 -        0x184b9375f  libc++abi.dylib (2100.43) <45F8930E-87C7-3EE1-9638-31B9F476CF68> /usr/lib/libc++abi.dylib
+       0x184b94000 -        0x184bd12f7  libsystem_kernel.dylib (12377.161.15.701.48) <ABE830C7-CBE9-3FEC-8F6D-97E5C691BD54> /usr/lib/system/libsystem_kernel.dylib
+       0x184bd2000 -        0x184bdeb3b  libsystem_pthread.dylib (539.100.4) <275D7230-23C1-32EF-B22B-14F61E30AA89> /usr/lib/system/libsystem_pthread.dylib
+       0x184bdf000 -        0x184be7963  libsystem_platform.dylib (375.120.2) <8BC876D3-95BB-3D23-B7CB-0948531E49EB> /usr/lib/system/libsystem_platform.dylib
+       0x184be8000 -        0x184c176eb  libsystem_info.dylib (600) <309040CE-F9D3-3BC0-8464-C9F9C96B2F90> /usr/lib/system/libsystem_info.dylib
+       0x188bbf000 -        0x188bc8e5f  libsystem_darwin.dylib (1752.160.4) <51EF635C-A89E-336B-8409-4E44C2443F55> /usr/lib/system/libsystem_darwin.dylib
+       0x189028000 -        0x18903a1b6  libsystem_notify.dylib (348.160.3) <455CFD7F-6F0F-3F8B-83CC-C0B5172E4A00> /usr/lib/system/libsystem_notify.dylib
+       0x18b2fd000 -        0x18b317f7b  libsystem_networkextension.dylib (2226.161.1.700.2) <76849D08-8FBB-3D8A-A1C5-23FE8D7EDD7D> /usr/lib/system/libsystem_networkextension.dylib
+       0x18b39a000 -        0x18b3b1fdf  libsystem_asl.dylib (406) <C2379107-E507-325E-BADE-A9E32156D38A> /usr/lib/system/libsystem_asl.dylib
+       0x18cf57000 -        0x18cf5f387  libsystem_symptoms.dylib (2169.160.3.701.1) <23506ADC-641A-348A-BBEF-590787FD73FC> /usr/lib/system/libsystem_symptoms.dylib
+       0x1911fc000 -        0x191234373  libsystem_containermanager.dylib (725.160.3.701.2) <FEB99D23-5EDA-3471-9982-D5EABEB0444B> /usr/lib/system/libsystem_containermanager.dylib
+       0x192610000 -        0x1926145d7  libsystem_configuration.dylib (1405.160.3.702.2) <2B64BA6F-6B26-3743-A977-D485645E6408> /usr/lib/system/libsystem_configuration.dylib
+       0x192615000 -        0x19261b99f  libsystem_sandbox.dylib (2680.160.6.701.1) <48D7EC25-49F3-3557-B08C-58CBF6A9495B> /usr/lib/system/libsystem_sandbox.dylib
+       0x193c70000 -        0x193c731db  libquarantine.dylib (196.160.2.701.3) <DA61E1C2-CAC1-3573-84F7-C90BB204A615> /usr/lib/system/libquarantine.dylib
+       0x19440f000 -        0x194415d03  libsystem_coreservices.dylib (191.5.1) <65440E1E-5462-330D-B538-F16B45F4275C> /usr/lib/system/libsystem_coreservices.dylib
+       0x19499e000 -        0x1949dba77  libsystem_m.dylib (3312.100.1) <9BFFB8D5-AB8F-3396-AF0F-98A8A4BFBD42> /usr/lib/system/libsystem_m.dylib
+       0x1949dd000 -        0x1949e0527  libmacho.dylib (1387.2) <A482169A-B97C-30E5-8A3A-2E98DFBA74E7> /usr/lib/system/libmacho.dylib
+       0x1949fa000 -        0x194a073a7  libcommonCrypto.dylib (600035) <3F3A9815-0AB5-378D-BDF9-9981EE44AB03> /usr/lib/system/libcommonCrypto.dylib
+       0x194a08000 -        0x194a11ca3  libunwind.dylib (2100.2) <EF950883-F36C-3B59-9960-8FAD4BDD66D5> /usr/lib/system/libunwind.dylib
+       0x194a1a000 -        0x194a24d2b  libcopyfile.dylib (240.160.2.703.1) <8AB5AFDF-C952-3E66-8BE7-F1B22AE7B1E0> /usr/lib/system/libcopyfile.dylib
+       0x194a25000 -        0x194a28987  libcompiler_rt.dylib (103.3) <C6F39A7B-4194-3C96-B35C-E1007EA16736> /usr/lib/system/libcompiler_rt.dylib
+       0x194a29000 -        0x194a2d78b  libsystem_collections.dylib (1752.160.4) <40857856-B232-32C2-B91D-7D13B3D889C4> /usr/lib/system/libsystem_collections.dylib
+       0x194a2e000 -        0x194a314cf  libsystem_secinit.dylib (168.100.7) <FC9F3012-C4B8-3EE4-A6EC-90E2738A46BB> /usr/lib/system/libsystem_secinit.dylib
+       0x194a32000 -        0x194a34bf7  libremovefile.dylib (85.100.6) <332434B4-C80C-36C1-8C0B-4813EEE16F55> /usr/lib/system/libremovefile.dylib
+       0x194a35000 -        0x194a35f27  libkeymgr.dylib (31) <7DC4E9CC-C237-3F67-846F-2CCCFAB9000C> /usr/lib/system/libkeymgr.dylib
+       0x194a36000 -        0x194a3ee3f  libsystem_dnssd.dylib (2881.160.4.703.1) <E0DAC488-6562-3A27-929E-20BEFC6A11E4> /usr/lib/system/libsystem_dnssd.dylib
+       0x194a3f000 -        0x194a4409b  libcache.dylib (95) <D4FAC022-C551-3A65-8EF1-8285532030C7> /usr/lib/system/libcache.dylib
+       0x194a45000 -        0x194a46ce3  libSystem.B.dylib (1356) <8A197E38-519D-32D1-9011-49E892FA320D> /usr/lib/libSystem.B.dylib
+       0x288746000 -        0x28874d349  libRosetta.dylib (367.9) <81C8280C-CB3A-3F3D-82C9-38C2C1E176FB> /usr/lib/libRosetta.dylib
+       0x28a35b000 -        0x28a35ea4b  libsystem_darwindirectory.dylib (122) <27786CEA-2A9E-38F0-8949-D3CB8CCF1DE1> /usr/lib/system/libsystem_darwindirectory.dylib
+       0x28a35f000 -        0x28a36939b  libsystem_eligibility.dylib (319.160.17) <B0F822FD-F94D-3C30-BCDE-FDA9C93DB5F1> /usr/lib/system/libsystem_eligibility.dylib
+       0x28a36a000 -        0x28a37188b  libsystem_sanitizers.dylib (26.1) <35C9CE3E-7ABA-3872-AF41-429F4CA3B51D> /usr/lib/system/libsystem_sanitizers.dylib
+       0x28a372000 -        0x28a372bbf  libsystem_trial.dylib (474.2.18.2.1) <698A199E-73E6-3D12-AB87-C8E100BEA52E> /usr/lib/system/libsystem_trial.dylib

@@ -1,0 +1,98 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.2, group 4 (files): open, the three kinds of status (fstat, a path's, a link's), listing a directory
+// of 300 entries (several getdents64 calls), and errors that Linux and Darwin number differently.
+use std::fs::{self, File, OpenOptions};
+use std::io::Read;
+use std::os::unix::fs::{DirEntryExt, MetadataExt, OpenOptionsExt};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+fn xs(count: u32) -> String {
+    let mut text = String::new();
+    let mut i = 0;
+    while i < count {
+        text.push('x');
+        i += 1;
+    }
+    text
+}
+
+fn main() -> u8 {
+    let dir = "p52-files";
+    let _ = fs::remove_dir_all(dir);
+    fs::create_dir(dir).unwrap();
+    let mut i = 0u32;
+    while i < 300 {
+        let name = format!("{}/entry-{}-{}", dir, 1000 + i, xs(i % 50));
+        fs::write(&name, format!("{}", i)).unwrap();
+        i += 1;
+    }
+
+    let mut names: Vec<String> = Vec::new();
+    let mut inode_of_7 = 0u64;
+    for entry in fs::read_dir(dir).unwrap() {
+        let entry = entry.unwrap();
+        let name = entry.file_name().into_string().unwrap();
+        if name == format!("entry-1007-{}", xs(7)) {
+            inode_of_7 = entry.ino();
+        }
+        names.push(name);
+    }
+    names.sort();
+    let mut hash = 0u64;
+    for name in &names {
+        for byte in name.bytes() {
+            hash = hash.wrapping_mul(31).wrapping_add(byte as u64);
+        }
+    }
+    println!("files: {} entries, first {}, last {}, hash {}", names.len(), names[0], names[names.len() - 1], hash);
+
+    let path = format!("{}/entry-1007-{}", dir, xs(7));
+    let status = fs::metadata(&path).unwrap();
+    println!("files: metadata: len {} file {} dir {}", status.len(), status.is_file(), status.is_dir());
+    let opened = File::open(&path).unwrap();
+    let own = opened.metadata().unwrap();
+    println!("files: fstat: len {} file {}", own.len(), own.is_file());
+    println!("files: the directory is a directory: {}", fs::metadata(dir).unwrap().is_dir());
+    println!("files: the same inode by stat, fstat and the listing: {}", status.ino() == own.ino() && own.ino() == inode_of_7);
+    println!("files: the same device: {}, links {}, kind and permissions {:o}", status.dev() == own.dev(), status.nlink(), status.mode());
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64;
+    println!("files: modified within the hour: {}, changed within the hour: {}", (now - status.mtime()).abs() < 3600, (now - status.ctime()).abs() < 3600);
+    let mut text = String::new();
+    File::open(&path).unwrap().read_to_string(&mut text).unwrap();
+    println!("files: content {}", text);
+
+    let link = format!("{}/link", dir);
+    std::os::unix::fs::symlink(format!("entry-1007-{}", xs(7)), &link).unwrap();
+    let of_link = fs::symlink_metadata(&link).unwrap();
+    println!("files: lstat: symlink {}; followed: len {}", of_link.file_type().is_symlink(), fs::metadata(&link).unwrap().len());
+
+    match File::open("p52-no-such-file") {
+        Err(error) => println!("files: missing: {:?} {:?}", error.kind(), error.raw_os_error()),
+        Ok(_) => println!("files: missing: opened"),
+    }
+    match OpenOptions::new().write(true).create_new(true).open(&path) {
+        Err(error) => println!("files: create_new: {:?} {:?}", error.kind(), error.raw_os_error()),
+        Ok(_) => println!("files: create_new: opened"),
+    }
+    // Linux's O_NOFOLLOW, on the link: ELOOP, 40 in Linux's numbers and 62 in Darwin's.
+    match OpenOptions::new().read(true).custom_flags(0o400000).open(&link) {
+        Err(error) => println!("files: nofollow: {:?}", error.raw_os_error()),
+        Ok(_) => println!("files: nofollow: opened"),
+    }
+    // ENAMETOOLONG: 36 in Linux's numbers, 63 in Darwin's.
+    match File::open(xs(300)) {
+        Err(error) => println!("files: long name: {:?}", error.raw_os_error()),
+        Ok(_) => println!("files: long name: opened"),
+    }
+    // ENOTDIR: 20 in both.
+    match File::open(format!("{}/inner", path)) {
+        Err(error) => println!("files: not a directory: {:?}", error.raw_os_error()),
+        Ok(_) => println!("files: not a directory: opened"),
+    }
+    drop(opened);
+    fs::remove_dir_all(dir).unwrap();
+    println!("files: removed: {}", fs::metadata(dir).is_err());
+    0
+}

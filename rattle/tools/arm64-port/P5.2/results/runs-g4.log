@@ -1,0 +1,4 @@
+io: exit 7,        4 lines; shim calls: unlinkat 1, lseek 1, 
+memory: exit 0,        4 lines; shim calls: 
+time: exit 0,        5 lines; shim calls: nanosleep 1, 
+files: exit 0,       15 lines; shim calls: unlinkat 302, symlink 1, mkdir 1, lseek 1, 

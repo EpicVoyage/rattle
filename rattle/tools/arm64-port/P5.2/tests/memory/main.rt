@@ -1,0 +1,50 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.2, group 2 (memory): the heap's pages (a vector grown to 32 MiB, many small boxes, a long string)
+// and a spawned thread's stack, all of which the runtime maps.
+fn main() -> u8 {
+    let mut words: Vec<u64> = Vec::new();
+    let mut i = 0u64;
+    while i < (4u64 << 20) {
+        words.push(i * 3);
+        i += 1;
+    }
+    let mut sum = 0u64;
+    for word in &words {
+        sum = sum.wrapping_add(*word);
+    }
+    println!("memory: {} words, sum {}", words.len(), sum);
+    drop(words);
+
+    let mut boxes = Vec::new();
+    let mut j = 0u32;
+    while j < 100000 {
+        boxes.push(Box::new(j));
+        j += 1;
+    }
+    let mut total = 0u64;
+    for one in &boxes {
+        total += **one as u64;
+    }
+    println!("memory: {} boxes, total {}", boxes.len(), total);
+
+    let mut text = String::new();
+    let mut k = 0u32;
+    while k < 10000 {
+        text.push_str(&k.to_string());
+        k += 1;
+    }
+    println!("memory: a string of {} bytes", text.len());
+
+    let handle = std::thread::spawn(|| {
+        let bytes: Vec<u8> = vec![7; 1 << 20];
+        let mut all = 0u64;
+        for byte in &bytes {
+            all += *byte as u64;
+        }
+        all
+    });
+    println!("memory: the thread gave {}", handle.join());
+    0
+}

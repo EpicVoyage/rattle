@@ -1,0 +1,4 @@
+io: exit 7,        4 lines; shim calls: openat 2, unlinkat 1, lseek 1, fstat 1, 
+memory: exit 0,        4 lines; shim calls: 
+time: exit 0,        5 lines; shim calls: clock_gettime 1003, nanosleep 1, 
+files: exit 0,       15 lines; shim calls: openat 610, unlinkat 302, getdents64 12, statx 8, newfstatat 4, lstat 3, fstat 2, symlink 1, mkdir 1, lseek 1, clock_gettime 1, 

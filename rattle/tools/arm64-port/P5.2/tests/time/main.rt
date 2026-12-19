@@ -1,0 +1,29 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.2, group 3 (time): the monotonic clock (Instant) and the real-time clock (SystemTime).
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+fn main() -> u8 {
+    let start = Instant::now();
+    let mut last = start;
+    let mut backwards = 0u32;
+    let mut readings = 0u32;
+    while readings < 1000 {
+        let now = Instant::now();
+        if now < last {
+            backwards += 1;
+        }
+        last = now;
+        readings += 1;
+    }
+    println!("time: {} readings, {} went back", readings, backwards);
+    std::thread::sleep(Duration::from_millis(20));
+    let slept = start.elapsed();
+    println!("time: at least 20 ms passed: {}", slept >= Duration::from_millis(20));
+    println!("time: under 10 s passed: {}", slept < Duration::from_secs(10));
+    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    println!("time: after 2026-01-01: {}", since.as_secs() > 1_767_225_600);
+    println!("time: before 2100-01-01: {}", since.as_secs() < 4_102_444_800);
+    0
+}

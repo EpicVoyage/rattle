@@ -1,0 +1,4 @@
+   2 openat
+   1 unlinkat
+   1 lseek
+   1 fstat

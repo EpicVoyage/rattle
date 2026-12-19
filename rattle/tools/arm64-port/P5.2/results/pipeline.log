@@ -1,0 +1,27 @@
+== x86 base
+io: built ELF 64-bit LSB pie executable, x86-64; sha256 da7450ca612cae09
+memory: built ELF 64-bit LSB pie executable, x86-64; sha256 25d40473418cb833
+time: built ELF 64-bit LSB pie executable, x86-64; sha256 b9ac9bd27f2a10bc
+files: built ELF 64-bit LSB pie executable, x86-64; sha256 c434157498f75581
+tools/run-tests.sh: line 49: syntax error near unexpected token `)'
+tools/run-tests.sh: line 49: `"$d/stdout") lines; shim calls: $(awk '{printf "%s %s, ", $2, $1}' "$d/shim-calls")"'
+== x86 tree
+io: built ELF 64-bit LSB pie executable, x86-64; sha256 da7450ca612cae09
+memory: built ELF 64-bit LSB pie executable, x86-64; sha256 25d40473418cb833
+time: built ELF 64-bit LSB pie executable, x86-64; sha256 b9ac9bd27f2a10bc
+files: built ELF 64-bit LSB pie executable, x86-64; sha256 c434157498f75581
+== bench
+bench: exit 0; bench: clock read 1099.3 ns, write 4607.4 ns (best of 5 rounds of 1000000)
+bench: exit 0; bench: clock read 1993.2 ns, write 4891.7 ns (best of 5 rounds of 1000000)
+== selfhost start lør. 19 des. 2026 22.01.13 CET
+== selfhost end lør. 19 des. 2026 22.53.13 CET
+stage A: exit 0; ok 58 / 58; ran 174 steps; adopted 0 crates from selfbuild-2; linked: /Volumes/StorSSD/rattle/scratch/p5-2/selfhost/stageA/bootstrap exit 0 wall 1829 s 
+stage B: exit 0; ok 58 / 58; ran 174 steps; adopted 0 crates from selfbuild-2; linked: /Volumes/StorSSD/rattle/scratch/p5-2/selfhost/stageB/bootstrap exit 0 wall 1285 s 
+ed04ae30034c7e63659258f3a38b125de4ca09eb57d2631717e1c19b5360d891  /Volumes/StorSSD/rattle/scratch/p5-2/bin/native
+a60bbcf8c97f78c7fecda2c4ac486759fccc585367f062d68c940c78784cf92d  stageA/bootstrap
+a60bbcf8c97f78c7fecda2c4ac486759fccc585367f062d68c940c78784cf92d  stageB/bootstrap
+stageA/bootstrap = stageB/bootstrap
+compare-stores: exit 1
+link B a60bbcf8c97f78c7fecda2c4ac486759fccc585367f062d68c940c78784cf92d /Volumes/StorSSD/rattle/scratch/p5-2/selfhost/stageB/bootstrap
+link same
+outputs: 0 same, 174 differ, 0 missing

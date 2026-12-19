@@ -209,11 +209,11 @@ static void test_files(void) {
     EQ(L(fdatasync, fd), 0);
     EQ(L(close, fd), 0);
 
-    // The kernel's convention: the fourth argument comes in x7 (r10), and x3 is ignored.
+    // A pipe: a write, then pread64 on it is ESPIPE.
     int fds[2];
     EQ(L(pipe2, A(fds), 0), 0);
-    EQ(rattle_linux_syscall(fds[1], A("kernel"), 6, 0x5555, 0, 0, RATTLE_LINUX_SYS_write, 0), 6);
-    EQ(rattle_linux_syscall(fds[0], A(buffer), 6, 0x5555, 0, 0, RATTLE_LINUX_SYS_pread64, 0), -29);
+    EQ(L(write, fds[1], A("kernel"), 6), 6);
+    EQ(L(pread64, fds[0], A(buffer), 6, 0), -29);
     EQ(L(read, fds[0], A(buffer), 6), 6);
     CHECK(!memcmp(buffer, "kernel", 6), "read %.6s", buffer);
     L(close, fds[0]);
@@ -551,73 +551,16 @@ static void test_random(void) {
     EQ(L(getrandom, A(c), 8, 8), -22);
 }
 
-static void test_memory(void) {
-    size_t page = (size_t)getpagesize();
-    long p = L(mmap, 0, 100000, 3 /* READ | WRITE */, 0x22 /* PRIVATE | ANONYMOUS */, -1, 0);
-    CHECK(p > 0 && (p & (long)(page - 1)) == 0, "mmap gave %#lx", p);
-    unsigned char *m = (unsigned char *)(uintptr_t)p;
-    memset(m, 0xab, 100000);
-    EQ(L(madvise, p, page, 4 /* DONTNEED */), 0);
-    EQ(m[0] | m[page - 1], 0);  // Zero pages, as on Linux.
-    EQ(m[page], 0xab);
-    EQ(L(madvise, p, page, 14 /* HUGEPAGE */), 0);
-    EQ(L(madvise, p + 1, page, 0), -22);
-    // Grow: the first bytes stay.
-    long q = L(mremap, p, 100000, 4 << 20, 1 /* MAYMOVE */);
-    CHECK(q > 0, "mremap gave %ld", q);
-    unsigned char *n = (unsigned char *)(uintptr_t)q;
-    EQ(n[page], 0xab);
-    EQ(n[99999], 0xab);
-    n[(4 << 20) - 1] = 1;
-    // Shrink in place.
-    EQ(L(mremap, q, 4 << 20, page, 0), q);
-    EQ(L(munmap, q, page), 0);
-    EQ(L(munmap, q + 1, page), -22);
-    EQ(L(mmap, 0, 0, 3, 0x22, -1, 0), -22);
-    EQ(L(mmap, 0, page, 3, 0x20 /* no type */, -1, 0), -22);
-    // MAP_FIXED_NOREPLACE over a mapping.
-    long r = L(mmap, 0, 2 * page, 3, 0x22, -1, 0);
-    EQ(L(mmap, r, page, 3, 0x22 | 0x100000, -1, 0), -17);
-    EQ(L(munmap, r, 2 * page), 0);
-    // A stack, as the runtime maps one.
-    long s = L(mmap, 0, 1 << 20, 3, 0x22 | 0x20000, -1, 0);
-    CHECK(s > 0, "MAP_STACK gave %ld", s);
-    EQ(L(munmap, s, 1 << 20), 0);
-    printf("# page size %zu\n", page);
-}
-
-static uint32_t word;
-static long woken;
-
-static void *waiter(void *unused) {
-    (void)unused;
-    woken = L(futex, A(&word), 128 /* FUTEX_WAIT_PRIVATE */, 7, 0);
-    return NULL;
-}
-
-static void test_futex(void) {
-    word = 7;
-    EQ(L(futex, A(&word), 128, 8, 0), -11);
-    struct timespec t = {0, 20 * 1000 * 1000};
-    struct timespec start, end;
-    clock_gettime(CLOCK_UPTIME_RAW, &start);
-    EQ(L(futex, A(&word), 128, 7, A(&t)), -110);
-    clock_gettime(CLOCK_UPTIME_RAW, &end);
-    long long passed = (end.tv_sec - start.tv_sec) * 1000000000ll + (end.tv_nsec - start.tv_nsec);
-    CHECK(passed >= 19000000, "a 20 ms futex wait took %lld ns", passed);
-    EQ(L(futex, A(&word), 129 /* FUTEX_WAKE_PRIVATE */, 1), 0);
-    pthread_t thread;
-    woken = 99;
-    pthread_create(&thread, NULL, waiter, NULL);
-    long answer = 0;
-    for (int tries = 0; tries < 2000 && answer == 0; tries++) {
-        usleep(1000);
-        answer = L(futex, A(&word), 129, 0x7fffffff);
-    }
-    pthread_join(thread, NULL);
-    EQ(answer, 1);
-    EQ(woken, 0);
-    EQ(L(futex, A(&word), 9 /* WAIT_BITSET */, 7, 0), -38);
+// P5.2: no futex or memory handler is left (the macOS runtime waits, wakes and maps pages in
+// threads.c), so their numbers answer ENOSYS here. sched_yield stays.
+static void test_gone(void) {
+    EQ(L(futex, 0, 128, 7, 0), -38);
+    EQ(L(mmap, 0, 16384, 3, 0x22, -1, 0), -38);
+    EQ(L(munmap, 0, 16384), -38);
+    EQ(L(madvise, 0, 16384, 4), -38);
+    EQ(L(mremap, 0, 16384, 32768, 1), -38);
+    EQ(rattle_linux_call_support(RATTLE_LINUX_SYS_mmap), 0);
+    EQ(rattle_linux_call_support(RATTLE_LINUX_SYS_futex), 0);
     EQ(L(sched_yield, 0), 0);
 }
 
@@ -706,8 +649,9 @@ static void test_signals(void) {
     // The runtime's stack probe: a bad `how` answers EINVAL for a readable set and EFAULT for
     // an unreadable one.
     EQ(L(rt_sigprocmask, 3, A(&set), 0, 8), -22);
-    long gone = L(mmap, 0, getpagesize(), 3, 0x22, -1, 0);
-    L(munmap, gone, getpagesize());
+    void *unmapped = mmap(NULL, (size_t)getpagesize(), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    munmap(unmapped, (size_t)getpagesize());
+    long gone = (long)(uintptr_t)unmapped;
     EQ(L(rt_sigprocmask, 3, gone, 0, 8), -14);
     EQ(L(rt_sigprocmask, 3, 0, 0, 8), 0);
     EQ(L(signalfd4, -1, A(&set), 8, 0x80000), -38);
@@ -1077,10 +1021,8 @@ int main(int argc, char **argv) {
     test_clocks();
     printf("# random\n");
     test_random();
-    printf("# memory\n");
-    test_memory();
-    printf("# futex\n");
-    test_futex();
+    printf("# gone\n");
+    test_gone();
     printf("# process\n");
     test_process();
     printf("# signals\n");

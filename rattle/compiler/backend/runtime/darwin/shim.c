@@ -59,8 +59,11 @@
 //  Control     P fcntl (DUPFD, DUPFD_CLOEXEC, GETFD, SETFD, GETFL, SETFL, GETLK, SETLK,
 //              SETLKW, OFD_*, GETOWN, SETOWN)  E flock  P ioctl (TCGETS, TIOCGWINSZ,
 //              FIONREAD, TIOCOUTQ, FIONBIO)  E pipe pipe2 poll ppoll select pselect6
-//  Memory      E mmap munmap madvise (DONTNEED zero-fills) mremap (grows in place, else moves)
-//  Waiting     P futex (WAIT and WAKE, private or shared, by __ulock)  E sched_yield
+//  Memory      N mmap munmap madvise mremap: no Rattle program on macOS makes them here. std
+//              has none, and the runtime maps its pages and stacks with mmap in threads.c
+//              (P5.2 removed these handlers).
+//  Waiting     N futex: std has none, and the runtime waits and wakes with __ulock in threads.c
+//              (P5.2 removed the handler)  E sched_yield
 //              E nanosleep clock_nanosleep
 //  Clocks      E clock_gettime clock_getres (REALTIME, MONOTONIC, PROCESS_CPUTIME_ID,
 //              THREAD_CPUTIME_ID, MONOTONIC_RAW, REALTIME_COARSE, MONOTONIC_COARSE, BOOTTIME)
@@ -93,9 +96,7 @@
 // Every handler takes six longs in Linux's order and returns >= 0 or minus a Linux errno. An
 // argument that Linux reads as a u32 or int is cast here, so a dirty upper half doesn't matter.
 // A pointer that the shim itself reads or writes, such as a `struct stat`, must be valid: a bad
-// one faults instead of giving EFAULT. Pages are this machine's (16 KiB), as on a Linux kernel
-// built with 16 KiB pages: mmap rounds sizes up to them, and munmap and madvise need aligned
-// addresses.
+// one faults instead of giving EFAULT.
 
 #define _DARWIN_C_SOURCE 1
 
@@ -361,11 +362,6 @@ static size_t page_bytes(void) {
     static size_t bytes;
     if (!bytes) bytes = (size_t)getpagesize();
     return bytes;
-}
-
-static size_t round_to_pages(size_t size) {
-    size_t mask = page_bytes() - 1;
-    return (size + mask) & ~mask;
 }
 
 // Whether `[address, address + size)` is readable memory, so that a call can say EFAULT where
@@ -1406,196 +1402,7 @@ HANDLER(pselect6) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Memory.
-
-enum {
-    LMAP_SHARED = 1, LMAP_PRIVATE = 2, LMAP_SHARED_VALIDATE = 3, LMAP_TYPE = 0xf,
-    LMAP_FIXED = 0x10, LMAP_ANONYMOUS = 0x20, LMAP_GROWSDOWN = 0x100, LMAP_DENYWRITE = 0x800,
-    LMAP_EXECUTABLE = 0x1000, LMAP_LOCKED = 0x2000, LMAP_NORESERVE = 0x4000,
-    LMAP_POPULATE = 0x8000, LMAP_NONBLOCK = 0x10000, LMAP_STACK = 0x20000,
-    LMAP_HUGETLB = 0x40000, LMAP_SYNC = 0x80000, LMAP_FIXED_NOREPLACE = 0x100000,
-};
-
-HANDLER(mmap) {
-    uintptr_t address = (uintptr_t)a0;
-    size_t size = (size_t)a1;
-    int prot = INT(a2) & (PROT_READ | PROT_WRITE | PROT_EXEC);
-    unsigned flags = UINT(a3);
-    if (!size || size > (1ull << 47)) return size ? -L_ENOMEM : -L_EINVAL;
-    if ((uint64_t)a5 & (page_bytes() - 1)) return -L_EINVAL;
-    int d;
-    switch (flags & LMAP_TYPE) {
-    case LMAP_SHARED:
-    case LMAP_SHARED_VALIDATE: d = MAP_SHARED; break;
-    case LMAP_PRIVATE: d = MAP_PRIVATE; break;
-    default: return -L_EINVAL;
-    }
-    if (flags & LMAP_ANONYMOUS) d |= MAP_ANON;
-    if (flags & LMAP_NORESERVE) d |= MAP_NORESERVE;
-    if (flags & LMAP_FIXED) d |= MAP_FIXED;
-    if (flags & (LMAP_FIXED | LMAP_FIXED_NOREPLACE) && address & (page_bytes() - 1))
-        return -L_EINVAL;
-    if (flags & LMAP_SYNC) return refuse(L_EOPNOTSUPP, "MAP_SYNC");
-    int fd = flags & LMAP_ANONYMOUS ? -1 : INT(a4);
-    void *got = mmap((void *)address, round_to_pages(size), prot, d, fd,
-                     flags & LMAP_ANONYMOUS ? 0 : (off_t)a5);
-    if (got == MAP_FAILED) return fail();
-    if (flags & LMAP_FIXED_NOREPLACE && !(flags & LMAP_FIXED) && (uintptr_t)got != address) {
-        munmap(got, round_to_pages(size));
-        return -L_EEXIST;
-    }
-    if (flags & LMAP_LOCKED) mlock(got, size);
-    return (long)(uintptr_t)got;
-}
-
-HANDLER(munmap) {
-    uintptr_t address = (uintptr_t)a0;
-    if (address & (page_bytes() - 1) || !a1) return -L_EINVAL;
-    return answer(munmap((void *)address, round_to_pages((size_t)a1)));
-}
-
-// Gives each private region in the range fresh zero pages, with the region's protection, as
-// Linux's MADV_DONTNEED does. A shared region keeps its pages, which then still hold the file's
-// data, as on Linux.
-static long discard(uintptr_t start, size_t size) {
-    mach_vm_address_t at = start, end = start + size;
-    while (at < end) {
-        mach_vm_address_t region = at;
-        mach_vm_size_t region_size = 0;
-        vm_region_extended_info_data_t info;
-        mach_msg_type_number_t count = VM_REGION_EXTENDED_INFO_COUNT;
-        mach_port_t object = MACH_PORT_NULL;
-        kern_return_t result = mach_vm_region(mach_task_self(), &region, &region_size,
-                                              VM_REGION_EXTENDED_INFO, (vm_region_info_t)&info,
-                                              &count, &object);
-        if (result != KERN_SUCCESS || region > at) return -L_ENOMEM;
-        mach_vm_address_t stop = region + region_size < end ? region + region_size : end;
-        int shared = info.share_mode == SM_SHARED || info.share_mode == SM_TRUESHARED ||
-                     info.share_mode == SM_SHARED_ALIASED;
-        if (!shared) {
-            vm_region_basic_info_data_64_t basic;
-            mach_msg_type_number_t basic_count = VM_REGION_BASIC_INFO_COUNT_64;
-            mach_vm_address_t again = at;
-            mach_vm_size_t again_size = 0;
-            if (mach_vm_region(mach_task_self(), &again, &again_size, VM_REGION_BASIC_INFO_64,
-                               (vm_region_info_t)&basic, &basic_count, &object) != KERN_SUCCESS)
-                return -L_ENOMEM;
-            int prot = (basic.protection & VM_PROT_READ ? PROT_READ : 0) |
-                       (basic.protection & VM_PROT_WRITE ? PROT_WRITE : 0) |
-                       (basic.protection & VM_PROT_EXECUTE ? PROT_EXEC : 0);
-            if (mmap((void *)(uintptr_t)at, (size_t)(stop - at), prot,
-                     MAP_FIXED | MAP_PRIVATE | MAP_ANON, -1, 0) == MAP_FAILED)
-                return fail();
-        }
-        at = stop;
-    }
-    return 0;
-}
-
-HANDLER(madvise) {
-    uintptr_t address = (uintptr_t)a0;
-    size_t size = round_to_pages((size_t)a1);
-    if (address & (page_bytes() - 1)) return -L_EINVAL;
-    if (!size) return 0;
-    int advice = INT(a2);
-    switch (advice) {
-    case 0: return answer(madvise((void *)address, size, MADV_NORMAL));
-    case 1: return answer(madvise((void *)address, size, MADV_RANDOM));
-    case 2: return answer(madvise((void *)address, size, MADV_SEQUENTIAL));
-    case 3: return answer(madvise((void *)address, size, MADV_WILLNEED));
-    case 4:   // DONTNEED
-    case 9:   // REMOVE
-        return discard(address, size);
-    case 8: return answer(madvise((void *)address, size, MADV_FREE));
-    // Hints that Darwin has no use for: DONTFORK, DOFORK, MERGEABLE, UNMERGEABLE, HUGEPAGE,
-    // NOHUGEPAGE, DONTDUMP, DODUMP, WIPEONFORK, KEEPONFORK, COLD, PAGEOUT, POPULATE_*, COLLAPSE.
-    case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 17: case 18: case 19:
-    case 20: case 21: case 22: case 23: case 25:
-        return is_readable((void *)address, 1) ? 0 : -L_ENOMEM;
-    default: return -L_EINVAL;
-    }
-}
-
-// Grows in place if the pages after are free, or else moves the pages (mach_vm_remap, which
-// copies none), or at worst copies them. It shrinks in place.
-HANDLER(mremap) {
-    enum { MAYMOVE = 1, FIXED = 2, DONTUNMAP = 4 };
-    uintptr_t old = (uintptr_t)a0;
-    size_t old_size = round_to_pages((size_t)a1), new_size = round_to_pages((size_t)a2);
-    unsigned flags = UINT(a3);
-    if (old & (page_bytes() - 1) || flags & ~7u || !new_size) return -L_EINVAL;
-    if (flags & (FIXED | DONTUNMAP)) return refuse(L_EINVAL, "MREMAP_FIXED and MREMAP_DONTUNMAP");
-    if (!old_size) return refuse(L_EINVAL, "mremap of a shared mapping's alias");
-    if (new_size <= old_size) {
-        if (new_size < old_size && munmap((void *)(old + new_size), old_size - new_size) < 0)
-            return fail();
-        return (long)old;
-    }
-    vm_region_basic_info_data_64_t basic;
-    mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
-    mach_port_t object = MACH_PORT_NULL;
-    mach_vm_address_t region = old;
-    mach_vm_size_t region_size = 0;
-    if (mach_vm_region(mach_task_self(), &region, &region_size, VM_REGION_BASIC_INFO_64,
-                       (vm_region_info_t)&basic, &count, &object) != KERN_SUCCESS || region > old)
-        return -L_EFAULT;
-    int prot = (basic.protection & VM_PROT_READ ? PROT_READ : 0) |
-               (basic.protection & VM_PROT_WRITE ? PROT_WRITE : 0) |
-               (basic.protection & VM_PROT_EXECUTE ? PROT_EXEC : 0);
-    void *wanted = (void *)(old + old_size);
-    void *tail = mmap(wanted, new_size - old_size, prot, MAP_PRIVATE | MAP_ANON, -1, 0);
-    if (tail == wanted) return (long)old;
-    if (tail != MAP_FAILED) munmap(tail, new_size - old_size);
-    if (!(flags & MAYMOVE)) return -L_ENOMEM;
-
-    void *fresh = mmap(NULL, new_size, prot, MAP_PRIVATE | MAP_ANON, -1, 0);
-    if (fresh == MAP_FAILED) return fail();
-    mach_vm_address_t target = (mach_vm_address_t)(uintptr_t)fresh;
-    vm_prot_t current, maximum;
-    kern_return_t moved = mach_vm_remap(mach_task_self(), &target, old_size, 0,
-                                        VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, mach_task_self(),
-                                        old, FALSE, &current, &maximum, VM_INHERIT_DEFAULT);
-    if (moved != KERN_SUCCESS) memcpy(fresh, (void *)old, old_size);
-    munmap((void *)old, old_size);
-    return (long)(uintptr_t)fresh;
-}
-
-// ---------------------------------------------------------------------------------------------
 // Waiting.
-
-HANDLER(futex) {
-    enum { WAIT = 0, WAKE = 1, PRIVATE = 128, REALTIME = 256 };
-    uint32_t *word = PTR(a0);
-    int operation = INT(a1);
-    int command = operation & ~(PRIVATE | REALTIME);
-    uint32_t kind = operation & PRIVATE ? UL_COMPARE_AND_WAIT : UL_COMPARE_AND_WAIT_SHARED;
-    if (command == WAIT) {
-        uint32_t expected = UINT(a2);
-        if (__atomic_load_n(word, __ATOMIC_SEQ_CST) != expected) return -L_EAGAIN;
-        uint64_t timeout = 0;
-        if (a3) {
-            struct timespec t;
-            memcpy(&t, PTR(a3), sizeof t);
-            if (t.tv_sec < 0 || t.tv_nsec < 0 || t.tv_nsec >= 1000000000) return -L_EINVAL;
-            timeout = ns_of(&t);
-            if (!timeout) return -L_ETIMEDOUT;
-        }
-        int result = __ulock_wait2(kind | ULF_NO_ERRNO, word, expected, timeout, 0);
-        if (result >= 0) return 0;
-        if (-result == ETIMEDOUT) return -L_ETIMEDOUT;
-        if (-result == EINTR) return -L_EINTR;
-        if (-result == EFAULT) return -L_EFAULT;
-        return 0;  // A spurious wake, which Linux's caller allows for.
-    }
-    if (command == WAKE) {
-        int count = INT(a2);
-        if (count <= 0) return 0;
-        uint32_t how = kind | ULF_NO_ERRNO | (count > 1 ? ULF_WAKE_ALL : 0);
-        int result = __ulock_wake(how, word, 0);
-        return result == 0 ? 1 : 0;  // Darwin doesn't say how many woke.
-    }
-    return refuse(L_ENOSYS, "futex operation beyond WAIT and WAKE");
-}
 
 HANDLER(sched_yield) {
     sched_yield();
@@ -2617,9 +2424,9 @@ HANDLER(getsockopt) {
 static const handler handlers[RATTLE_LINUX_SYS_LIMIT] = {
 #define ENTRY(name) [RATTLE_LINUX_SYS_##name] = sys_##name,
     ENTRY(read) ENTRY(write) ENTRY(open) ENTRY(close) ENTRY(stat) ENTRY(fstat) ENTRY(lstat)
-    ENTRY(poll) ENTRY(lseek) ENTRY(mmap) ENTRY(munmap) ENTRY(rt_sigaction) ENTRY(rt_sigprocmask)
+    ENTRY(poll) ENTRY(lseek) ENTRY(rt_sigaction) ENTRY(rt_sigprocmask)
     ENTRY(ioctl) ENTRY(pread64) ENTRY(pwrite64) ENTRY(readv) ENTRY(writev) ENTRY(access)
-    ENTRY(pipe) ENTRY(select) ENTRY(sched_yield) ENTRY(mremap) ENTRY(madvise) ENTRY(dup)
+    ENTRY(pipe) ENTRY(select) ENTRY(sched_yield) ENTRY(dup)
     ENTRY(dup2) ENTRY(nanosleep) ENTRY(getpid) ENTRY(sendfile) ENTRY(socket) ENTRY(connect)
     ENTRY(accept) ENTRY(sendto) ENTRY(recvfrom) ENTRY(sendmsg) ENTRY(recvmsg) ENTRY(shutdown)
     ENTRY(bind) ENTRY(listen) ENTRY(getsockname) ENTRY(getpeername) ENTRY(socketpair)
@@ -2636,7 +2443,7 @@ static const handler handlers[RATTLE_LINUX_SYS_LIMIT] = {
     ENTRY(prctl) ENTRY(chroot) ENTRY(sync) ENTRY(settimeofday) ENTRY(sethostname) ENTRY(gettid)
     ENTRY(readahead) ENTRY(setxattr) ENTRY(lsetxattr) ENTRY(fsetxattr) ENTRY(getxattr)
     ENTRY(lgetxattr) ENTRY(fgetxattr) ENTRY(listxattr) ENTRY(llistxattr) ENTRY(flistxattr)
-    ENTRY(removexattr) ENTRY(lremovexattr) ENTRY(fremovexattr) ENTRY(time) ENTRY(futex)
+    ENTRY(removexattr) ENTRY(lremovexattr) ENTRY(fremovexattr) ENTRY(time)
     ENTRY(sched_getaffinity) ENTRY(getdents64) ENTRY(fadvise64) ENTRY(clock_settime)
     ENTRY(clock_gettime) ENTRY(clock_getres) ENTRY(clock_nanosleep) ENTRY(exit_group)
     ENTRY(utimes) ENTRY(openat) ENTRY(mkdirat) ENTRY(mknodat) ENTRY(fchownat) ENTRY(futimesat)
@@ -2686,10 +2493,4 @@ long rattle_linux_call(long a0, long a1, long a2, long a3, long a4, long a5, lon
     }
     current = saved;
     return result;
-}
-
-long rattle_linux_syscall(long a0, long a1, long a2, long ignored_rcx, long a4, long a5,
-                          long number, long a3) {
-    (void)ignored_rcx;
-    return rattle_linux_call(a0, a1, a2, a3, a4, a5, number);
 }

@@ -1,0 +1,16 @@
+exit 0
+files: 300 entries, first entry-1000-, last entry-1299-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, hash 687622020583499520
+files: metadata: len 1 file true dir false
+files: fstat: len 1 file true
+files: the directory is a directory: true
+files: the same inode by stat, fstat and the listing: true
+files: the same device: true, links 1, kind and permissions 100644
+files: modified within the hour: true, changed within the hour: true
+files: content 7
+files: lstat: symlink true; followed: len 1
+files: missing: NotFound Some(2)
+files: create_new: AlreadyExists Some(17)
+files: nofollow: Some(40)
+files: long name: Some(36)
+files: not a directory: Some(20)
+files: removed: true

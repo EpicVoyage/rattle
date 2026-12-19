@@ -1,0 +1,5 @@
+exit 7
+io: println
+io: write_all to stdout
+io: read back 16 bytes: 0123456789abcdef
+io: stdin 14 bytes, 3 lines

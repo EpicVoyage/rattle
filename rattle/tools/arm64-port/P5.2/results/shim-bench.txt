@@ -1,0 +1,6 @@
+clock_gettime: shim 13.7 ns, direct 11.1 ns
+write 1 byte to /dev/null: shim 390.9 ns, direct 382.6 ns
+clock_gettime: shim 55.0 ns, direct 42.4 ns
+write 1 byte to /dev/null: shim 2627.5 ns, direct 2838.0 ns
+clock_gettime: shim 66.8 ns, direct 49.0 ns
+write 1 byte to /dev/null: shim 2634.8 ns, direct 2755.8 ns

@@ -219,9 +219,11 @@ int64_t rattle_darwin_wake(uint64_t word, uint64_t count) {
   return 0;
 }
 
+// One write(2) at the cursor, as the x86 routine's pwritev2 of one iovec is (P5.2: no longer through the
+// shim). Only the answer's errno is the shim's, in Linux's numbers.
 int64_t rattle_darwin_report(uint64_t text, uint64_t size) {
-  uint64_t vector[2] = {text, size};
-  return rattle_linux_call(2, (long)(uintptr_t)vector, 1, -1, 0, 0, RATTLE_LINUX_SYS_pwritev2);
+  ssize_t wrote = write(2, (const void *)(uintptr_t)text, (size_t)size);
+  return wrote < 0 ? -(int64_t)rattle_linux_errno(errno) : (int64_t)wrote;
 }
 
 uint64_t rattle_darwin_region_bytes(uint64_t size, uint64_t reserve, uint64_t locals_size,

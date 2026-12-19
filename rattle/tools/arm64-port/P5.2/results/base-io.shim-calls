@@ -1,0 +1,7 @@
+   7 write
+   4 read
+   2 openat
+   2 close
+   1 unlinkat
+   1 lseek
+   1 fstat

@@ -6,6 +6,7 @@
 use crate::fs::File;
 use crate::intrinsics;
 use crate::io::{self, Errno};
+use crate::sys;
 
 pub(super) const SEEK_SET: u32 = 0;
 pub(super) const SEEK_CUR: u32 = 1;
@@ -120,7 +121,7 @@ impl File {
         panics_only_if { ⊥ }
     {
         let start = buffer.as_mut_ptr();
-        unsafe { intrinsics::getdents64(self.descriptor, start, size) }
+        unsafe { sys::raw::getdents64(self.descriptor, start, size) }
     }
 }
 

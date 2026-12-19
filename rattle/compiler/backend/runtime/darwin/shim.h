@@ -8,17 +8,14 @@
 // call goes here instead. The shim does the work with libSystem and answers as Linux would. See
 // shim.c for the list of calls and how each is answered.
 //
-// Two entry points, so that a stub need not move registers. Under the port's register map
-// (rdi rsi rdx rcx r8 r9 rax r10 -> x0 x1 x2 x3 x4 x5 x6 x7):
+// One entry point, rattle_linux_call, a `#[system_call]` routine's convention. Under the port's
+// register map (rdi rsi rdx rcx r8 r9 rax r10 -> x0 x1 x2 x3 x4 x5 x6 x7) the arguments are in
+// rdi, rsi, rdx, rcx, r8 and r9 (x0-x5), and the number is in rax (x6). A stub is
+// `mov x6, #number; b _rattle_linux_call`. (P5.2 removed rattle_linux_syscall, the kernel's
+// convention for the runtime's own `linux::call`: the macOS runtime makes its calls in threads.c,
+// so nothing called it.)
 //
-//  - rattle_linux_call: a `#[system_call]` routine's convention. The arguments are in rdi, rsi,
-//    rdx, rcx, r8 and r9 (x0-x5), and the number is in rax (x6). A stub is
-//    `mov x6, #number; b _rattle_linux_call`.
-//  - rattle_linux_syscall: the kernel's convention, as the runtime's own `linux::call` uses it.
-//    The fourth argument is in r10 (x7) and rcx (x3) is ignored. A stub for a `syscall`
-//    instruction is `bl _rattle_linux_syscall`.
-//
-// Both follow AAPCS64, so they clobber x0-x18 and x30 as any C function does. A stub must save
+// It follows AAPCS64, so they clobber x0-x18 and x30 as any C function does. A stub must save
 // what the x86 routine contract promised to keep.
 //
 // Set RATTLE_SHIM_LOG=1 to log, on standard error, every call that is answered with ENOSYS and
@@ -94,10 +91,6 @@ enum {
 
 // The `#[system_call]` routine's convention: the number comes last, in x6.
 long rattle_linux_call(long a0, long a1, long a2, long a3, long a4, long a5, long number);
-
-// The kernel's convention: the fourth argument is in x7 (r10), and x3 (rcx) is ignored.
-long rattle_linux_syscall(long a0, long a1, long a2, long ignored_rcx, long a4, long a5,
-                          long number, long a3);
 
 // The name of a Linux system call, or NULL if the shim doesn't know the number.
 const char *rattle_linux_call_name(long number);

@@ -6,6 +6,7 @@ pub use core::process::abort;
 use crate::fmt::{self, Debug, Formatter};
 use crate::io::shared_stream::OUTPUT;
 use crate::os::linux;
+use crate::sys;
 use core::marker::Model;
 
 /// Empties standard output's buffer, ends every thread at once, and drops nothing.
@@ -16,7 +17,7 @@ pub fn exit(code: i32) -> !
     panics_only_if { ⊥ }
 {
     OUTPUT.stop_buffering();
-    linux::exit_group((code.cast_unsigned() % 256) as u8)
+    sys::exit_group((code.cast_unsigned() % 256) as u8)
 }
 
 #[partial]

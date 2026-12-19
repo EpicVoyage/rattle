@@ -1,0 +1,33 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.2, group 1 (I/O): write, read and close through std, and the exit code of process::exit.
+// Run with a known standard input (run-tests.sh gives it three lines); it exits 7.
+use std::fs::File;
+use std::io::{Read, Write};
+
+fn main() -> u8 {
+    println!("io: println");
+    eprintln!("io: eprintln");
+    std::io::stdout().write_all(b"io: write_all to stdout\n").unwrap();
+    let path = "p52-io.txt";
+    {
+        let mut file = File::create(path).unwrap();
+        file.write_all(b"0123456789").unwrap();
+        file.write_all(b"abcdef").unwrap();
+    }
+    let mut text = String::new();
+    File::open(path).unwrap().read_to_string(&mut text).unwrap();
+    println!("io: read back {} bytes: {}", text.len(), text);
+    let mut input = String::new();
+    std::io::stdin().read_to_string(&mut input).unwrap();
+    let mut lines = 0;
+    for byte in input.bytes() {
+        if byte == b'\n' {
+            lines += 1;
+        }
+    }
+    println!("io: stdin {} bytes, {} lines", input.len(), lines);
+    std::fs::remove_file(path).unwrap();
+    std::process::exit(7)
+}

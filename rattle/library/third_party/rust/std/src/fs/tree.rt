@@ -12,6 +12,7 @@ use crate::fs::{AsPath, ReadDir, remove_file, symlink_metadata};
 use crate::io::{self, ErrorKind};
 use crate::os::fd::checked;
 use crate::os::linux;
+use crate::sys;
 use crate::path::RefPath;
 use crate::vec::Vec;
 
@@ -155,7 +156,7 @@ impl Emptied {
     #[unconfined]
     fn open(parent: u32, name: &OsString) -> io::Result<Emptied> {
         let string = to_string(name)?;
-        let opened = checked(linux::openat(parent, string.as_slice(), READING + O_DIRECTORY + O_NOFOLLOW, 0))?;
+        let opened = checked(sys::openat(parent, string.as_slice(), READING + O_DIRECTORY + O_NOFOLLOW, 0))?;
         let descriptor = (opened & 0xffff_ffff) as u32;
         Ok(Emptied { parent, name: name.clone(), descriptor, entries: ReadDir::new(descriptor, name.as_ref()) })
     }

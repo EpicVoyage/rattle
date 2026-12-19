@@ -1,0 +1,436 @@
+diff --git a/rattle/compiler/backend/runtime/darwin/shim.c b/rattle/compiler/backend/runtime/darwin/shim.c
+--- a/rattle/compiler/backend/runtime/darwin/shim.c
++++ b/rattle/compiler/backend/runtime/darwin/shim.c
+@@ -59,8 +59,11 @@
+ //  Control     P fcntl (DUPFD, DUPFD_CLOEXEC, GETFD, SETFD, GETFL, SETFL, GETLK, SETLK,
+ //              SETLKW, OFD_*, GETOWN, SETOWN)  E flock  P ioctl (TCGETS, TIOCGWINSZ,
+ //              FIONREAD, TIOCOUTQ, FIONBIO)  E pipe pipe2 poll ppoll select pselect6
+-//  Memory      E mmap munmap madvise (DONTNEED zero-fills) mremap (grows in place, else moves)
+-//  Waiting     P futex (WAIT and WAKE, private or shared, by __ulock)  E sched_yield
++//  Memory      N mmap munmap madvise mremap: no Rattle program on macOS makes them here. std
++//              has none, and the runtime maps its pages and stacks with mmap in threads.c
++//              (P5.2 removed these handlers).
++//  Waiting     N futex: std has none, and the runtime waits and wakes with __ulock in threads.c
++//              (P5.2 removed the handler)  E sched_yield
+ //              E nanosleep clock_nanosleep
+ //  Clocks      E clock_gettime clock_getres (REALTIME, MONOTONIC, PROCESS_CPUTIME_ID,
+ //              THREAD_CPUTIME_ID, MONOTONIC_RAW, REALTIME_COARSE, MONOTONIC_COARSE, BOOTTIME)
+@@ -93,9 +96,7 @@
+ // Every handler takes six longs in Linux's order and returns >= 0 or minus a Linux errno. An
+ // argument that Linux reads as a u32 or int is cast here, so a dirty upper half doesn't matter.
+ // A pointer that the shim itself reads or writes, such as a `struct stat`, must be valid: a bad
+-// one faults instead of giving EFAULT. Pages are this machine's (16 KiB), as on a Linux kernel
+-// built with 16 KiB pages: mmap rounds sizes up to them, and munmap and madvise need aligned
+-// addresses.
++// one faults instead of giving EFAULT.
+ 
+ #define _DARWIN_C_SOURCE 1
+ 
+@@ -363,11 +364,6 @@
+     return bytes;
+ }
+ 
+-static size_t round_to_pages(size_t size) {
+-    size_t mask = page_bytes() - 1;
+-    return (size + mask) & ~mask;
+-}
+-
+ // Whether `[address, address + size)` is readable memory, so that a call can say EFAULT where
+ // Linux would.
+ static int is_readable(const void *start, size_t size) {
+@@ -1406,196 +1402,7 @@
+ }
+ 
+ // ---------------------------------------------------------------------------------------------
+-// Memory.
+-
+-enum {
+-    LMAP_SHARED = 1, LMAP_PRIVATE = 2, LMAP_SHARED_VALIDATE = 3, LMAP_TYPE = 0xf,
+-    LMAP_FIXED = 0x10, LMAP_ANONYMOUS = 0x20, LMAP_GROWSDOWN = 0x100, LMAP_DENYWRITE = 0x800,
+-    LMAP_EXECUTABLE = 0x1000, LMAP_LOCKED = 0x2000, LMAP_NORESERVE = 0x4000,
+-    LMAP_POPULATE = 0x8000, LMAP_NONBLOCK = 0x10000, LMAP_STACK = 0x20000,
+-    LMAP_HUGETLB = 0x40000, LMAP_SYNC = 0x80000, LMAP_FIXED_NOREPLACE = 0x100000,
+-};
+-
+-HANDLER(mmap) {
+-    uintptr_t address = (uintptr_t)a0;
+-    size_t size = (size_t)a1;
+-    int prot = INT(a2) & (PROT_READ | PROT_WRITE | PROT_EXEC);
+-    unsigned flags = UINT(a3);
+-    if (!size || size > (1ull << 47)) return size ? -L_ENOMEM : -L_EINVAL;
+-    if ((uint64_t)a5 & (page_bytes() - 1)) return -L_EINVAL;
+-    int d;
+-    switch (flags & LMAP_TYPE) {
+-    case LMAP_SHARED:
+-    case LMAP_SHARED_VALIDATE: d = MAP_SHARED; break;
+-    case LMAP_PRIVATE: d = MAP_PRIVATE; break;
+-    default: return -L_EINVAL;
+-    }
+-    if (flags & LMAP_ANONYMOUS) d |= MAP_ANON;
+-    if (flags & LMAP_NORESERVE) d |= MAP_NORESERVE;
+-    if (flags & LMAP_FIXED) d |= MAP_FIXED;
+-    if (flags & (LMAP_FIXED | LMAP_FIXED_NOREPLACE) && address & (page_bytes() - 1))
+-        return -L_EINVAL;
+-    if (flags & LMAP_SYNC) return refuse(L_EOPNOTSUPP, "MAP_SYNC");
+-    int fd = flags & LMAP_ANONYMOUS ? -1 : INT(a4);
+-    void *got = mmap((void *)address, round_to_pages(size), prot, d, fd,
+-                     flags & LMAP_ANONYMOUS ? 0 : (off_t)a5);
+-    if (got == MAP_FAILED) return fail();
+-    if (flags & LMAP_FIXED_NOREPLACE && !(flags & LMAP_FIXED) && (uintptr_t)got != address) {
+-        munmap(got, round_to_pages(size));
+-        return -L_EEXIST;
+-    }
+-    if (flags & LMAP_LOCKED) mlock(got, size);
+-    return (long)(uintptr_t)got;
+-}
+-
+-HANDLER(munmap) {
+-    uintptr_t address = (uintptr_t)a0;
+-    if (address & (page_bytes() - 1) || !a1) return -L_EINVAL;
+-    return answer(munmap((void *)address, round_to_pages((size_t)a1)));
+-}
+-
+-// Gives each private region in the range fresh zero pages, with the region's protection, as
+-// Linux's MADV_DONTNEED does. A shared region keeps its pages, which then still hold the file's
+-// data, as on Linux.
+-static long discard(uintptr_t start, size_t size) {
+-    mach_vm_address_t at = start, end = start + size;
+-    while (at < end) {
+-        mach_vm_address_t region = at;
+-        mach_vm_size_t region_size = 0;
+-        vm_region_extended_info_data_t info;
+-        mach_msg_type_number_t count = VM_REGION_EXTENDED_INFO_COUNT;
+-        mach_port_t object = MACH_PORT_NULL;
+-        kern_return_t result = mach_vm_region(mach_task_self(), &region, &region_size,
+-                                              VM_REGION_EXTENDED_INFO, (vm_region_info_t)&info,
+-                                              &count, &object);
+-        if (result != KERN_SUCCESS || region > at) return -L_ENOMEM;
+-        mach_vm_address_t stop = region + region_size < end ? region + region_size : end;
+-        int shared = info.share_mode == SM_SHARED || info.share_mode == SM_TRUESHARED ||
+-                     info.share_mode == SM_SHARED_ALIASED;
+-        if (!shared) {
+-            vm_region_basic_info_data_64_t basic;
+-            mach_msg_type_number_t basic_count = VM_REGION_BASIC_INFO_COUNT_64;
+-            mach_vm_address_t again = at;
+-            mach_vm_size_t again_size = 0;
+-            if (mach_vm_region(mach_task_self(), &again, &again_size, VM_REGION_BASIC_INFO_64,
+-                               (vm_region_info_t)&basic, &basic_count, &object) != KERN_SUCCESS)
+-                return -L_ENOMEM;
+-            int prot = (basic.protection & VM_PROT_READ ? PROT_READ : 0) |
+-                       (basic.protection & VM_PROT_WRITE ? PROT_WRITE : 0) |
+-                       (basic.protection & VM_PROT_EXECUTE ? PROT_EXEC : 0);
+-            if (mmap((void *)(uintptr_t)at, (size_t)(stop - at), prot,
+-                     MAP_FIXED | MAP_PRIVATE | MAP_ANON, -1, 0) == MAP_FAILED)
+-                return fail();
+-        }
+-        at = stop;
+-    }
+-    return 0;
+-}
+-
+-HANDLER(madvise) {
+-    uintptr_t address = (uintptr_t)a0;
+-    size_t size = round_to_pages((size_t)a1);
+-    if (address & (page_bytes() - 1)) return -L_EINVAL;
+-    if (!size) return 0;
+-    int advice = INT(a2);
+-    switch (advice) {
+-    case 0: return answer(madvise((void *)address, size, MADV_NORMAL));
+-    case 1: return answer(madvise((void *)address, size, MADV_RANDOM));
+-    case 2: return answer(madvise((void *)address, size, MADV_SEQUENTIAL));
+-    case 3: return answer(madvise((void *)address, size, MADV_WILLNEED));
+-    case 4:   // DONTNEED
+-    case 9:   // REMOVE
+-        return discard(address, size);
+-    case 8: return answer(madvise((void *)address, size, MADV_FREE));
+-    // Hints that Darwin has no use for: DONTFORK, DOFORK, MERGEABLE, UNMERGEABLE, HUGEPAGE,
+-    // NOHUGEPAGE, DONTDUMP, DODUMP, WIPEONFORK, KEEPONFORK, COLD, PAGEOUT, POPULATE_*, COLLAPSE.
+-    case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 17: case 18: case 19:
+-    case 20: case 21: case 22: case 23: case 25:
+-        return is_readable((void *)address, 1) ? 0 : -L_ENOMEM;
+-    default: return -L_EINVAL;
+-    }
+-}
+-
+-// Grows in place if the pages after are free, or else moves the pages (mach_vm_remap, which
+-// copies none), or at worst copies them. It shrinks in place.
+-HANDLER(mremap) {
+-    enum { MAYMOVE = 1, FIXED = 2, DONTUNMAP = 4 };
+-    uintptr_t old = (uintptr_t)a0;
+-    size_t old_size = round_to_pages((size_t)a1), new_size = round_to_pages((size_t)a2);
+-    unsigned flags = UINT(a3);
+-    if (old & (page_bytes() - 1) || flags & ~7u || !new_size) return -L_EINVAL;
+-    if (flags & (FIXED | DONTUNMAP)) return refuse(L_EINVAL, "MREMAP_FIXED and MREMAP_DONTUNMAP");
+-    if (!old_size) return refuse(L_EINVAL, "mremap of a shared mapping's alias");
+-    if (new_size <= old_size) {
+-        if (new_size < old_size && munmap((void *)(old + new_size), old_size - new_size) < 0)
+-            return fail();
+-        return (long)old;
+-    }
+-    vm_region_basic_info_data_64_t basic;
+-    mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
+-    mach_port_t object = MACH_PORT_NULL;
+-    mach_vm_address_t region = old;
+-    mach_vm_size_t region_size = 0;
+-    if (mach_vm_region(mach_task_self(), &region, &region_size, VM_REGION_BASIC_INFO_64,
+-                       (vm_region_info_t)&basic, &count, &object) != KERN_SUCCESS || region > old)
+-        return -L_EFAULT;
+-    int prot = (basic.protection & VM_PROT_READ ? PROT_READ : 0) |
+-               (basic.protection & VM_PROT_WRITE ? PROT_WRITE : 0) |
+-               (basic.protection & VM_PROT_EXECUTE ? PROT_EXEC : 0);
+-    void *wanted = (void *)(old + old_size);
+-    void *tail = mmap(wanted, new_size - old_size, prot, MAP_PRIVATE | MAP_ANON, -1, 0);
+-    if (tail == wanted) return (long)old;
+-    if (tail != MAP_FAILED) munmap(tail, new_size - old_size);
+-    if (!(flags & MAYMOVE)) return -L_ENOMEM;
+-
+-    void *fresh = mmap(NULL, new_size, prot, MAP_PRIVATE | MAP_ANON, -1, 0);
+-    if (fresh == MAP_FAILED) return fail();
+-    mach_vm_address_t target = (mach_vm_address_t)(uintptr_t)fresh;
+-    vm_prot_t current, maximum;
+-    kern_return_t moved = mach_vm_remap(mach_task_self(), &target, old_size, 0,
+-                                        VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, mach_task_self(),
+-                                        old, FALSE, &current, &maximum, VM_INHERIT_DEFAULT);
+-    if (moved != KERN_SUCCESS) memcpy(fresh, (void *)old, old_size);
+-    munmap((void *)old, old_size);
+-    return (long)(uintptr_t)fresh;
+-}
+-
+-// ---------------------------------------------------------------------------------------------
+ // Waiting.
+-
+-HANDLER(futex) {
+-    enum { WAIT = 0, WAKE = 1, PRIVATE = 128, REALTIME = 256 };
+-    uint32_t *word = PTR(a0);
+-    int operation = INT(a1);
+-    int command = operation & ~(PRIVATE | REALTIME);
+-    uint32_t kind = operation & PRIVATE ? UL_COMPARE_AND_WAIT : UL_COMPARE_AND_WAIT_SHARED;
+-    if (command == WAIT) {
+-        uint32_t expected = UINT(a2);
+-        if (__atomic_load_n(word, __ATOMIC_SEQ_CST) != expected) return -L_EAGAIN;
+-        uint64_t timeout = 0;
+-        if (a3) {
+-            struct timespec t;
+-            memcpy(&t, PTR(a3), sizeof t);
+-            if (t.tv_sec < 0 || t.tv_nsec < 0 || t.tv_nsec >= 1000000000) return -L_EINVAL;
+-            timeout = ns_of(&t);
+-            if (!timeout) return -L_ETIMEDOUT;
+-        }
+-        int result = __ulock_wait2(kind | ULF_NO_ERRNO, word, expected, timeout, 0);
+-        if (result >= 0) return 0;
+-        if (-result == ETIMEDOUT) return -L_ETIMEDOUT;
+-        if (-result == EINTR) return -L_EINTR;
+-        if (-result == EFAULT) return -L_EFAULT;
+-        return 0;  // A spurious wake, which Linux's caller allows for.
+-    }
+-    if (command == WAKE) {
+-        int count = INT(a2);
+-        if (count <= 0) return 0;
+-        uint32_t how = kind | ULF_NO_ERRNO | (count > 1 ? ULF_WAKE_ALL : 0);
+-        int result = __ulock_wake(how, word, 0);
+-        return result == 0 ? 1 : 0;  // Darwin doesn't say how many woke.
+-    }
+-    return refuse(L_ENOSYS, "futex operation beyond WAIT and WAKE");
+-}
+ 
+ HANDLER(sched_yield) {
+     sched_yield();
+@@ -2617,9 +2424,9 @@
+ static const handler handlers[RATTLE_LINUX_SYS_LIMIT] = {
+ #define ENTRY(name) [RATTLE_LINUX_SYS_##name] = sys_##name,
+     ENTRY(read) ENTRY(write) ENTRY(open) ENTRY(close) ENTRY(stat) ENTRY(fstat) ENTRY(lstat)
+-    ENTRY(poll) ENTRY(lseek) ENTRY(mmap) ENTRY(munmap) ENTRY(rt_sigaction) ENTRY(rt_sigprocmask)
++    ENTRY(poll) ENTRY(lseek) ENTRY(rt_sigaction) ENTRY(rt_sigprocmask)
+     ENTRY(ioctl) ENTRY(pread64) ENTRY(pwrite64) ENTRY(readv) ENTRY(writev) ENTRY(access)
+-    ENTRY(pipe) ENTRY(select) ENTRY(sched_yield) ENTRY(mremap) ENTRY(madvise) ENTRY(dup)
++    ENTRY(pipe) ENTRY(select) ENTRY(sched_yield) ENTRY(dup)
+     ENTRY(dup2) ENTRY(nanosleep) ENTRY(getpid) ENTRY(sendfile) ENTRY(socket) ENTRY(connect)
+     ENTRY(accept) ENTRY(sendto) ENTRY(recvfrom) ENTRY(sendmsg) ENTRY(recvmsg) ENTRY(shutdown)
+     ENTRY(bind) ENTRY(listen) ENTRY(getsockname) ENTRY(getpeername) ENTRY(socketpair)
+@@ -2636,7 +2443,7 @@
+     ENTRY(prctl) ENTRY(chroot) ENTRY(sync) ENTRY(settimeofday) ENTRY(sethostname) ENTRY(gettid)
+     ENTRY(readahead) ENTRY(setxattr) ENTRY(lsetxattr) ENTRY(fsetxattr) ENTRY(getxattr)
+     ENTRY(lgetxattr) ENTRY(fgetxattr) ENTRY(listxattr) ENTRY(llistxattr) ENTRY(flistxattr)
+-    ENTRY(removexattr) ENTRY(lremovexattr) ENTRY(fremovexattr) ENTRY(time) ENTRY(futex)
++    ENTRY(removexattr) ENTRY(lremovexattr) ENTRY(fremovexattr) ENTRY(time)
+     ENTRY(sched_getaffinity) ENTRY(getdents64) ENTRY(fadvise64) ENTRY(clock_settime)
+     ENTRY(clock_gettime) ENTRY(clock_getres) ENTRY(clock_nanosleep) ENTRY(exit_group)
+     ENTRY(utimes) ENTRY(openat) ENTRY(mkdirat) ENTRY(mknodat) ENTRY(fchownat) ENTRY(futimesat)
+@@ -2687,9 +2494,3 @@
+     current = saved;
+     return result;
+ }
+-
+-long rattle_linux_syscall(long a0, long a1, long a2, long ignored_rcx, long a4, long a5,
+-                          long number, long a3) {
+-    (void)ignored_rcx;
+-    return rattle_linux_call(a0, a1, a2, a3, a4, a5, number);
+-}
+diff --git a/rattle/compiler/backend/runtime/darwin/shim.h b/rattle/compiler/backend/runtime/darwin/shim.h
+--- a/rattle/compiler/backend/runtime/darwin/shim.h
++++ b/rattle/compiler/backend/runtime/darwin/shim.h
+@@ -8,17 +8,14 @@
+ // call goes here instead. The shim does the work with libSystem and answers as Linux would. See
+ // shim.c for the list of calls and how each is answered.
+ //
+-// Two entry points, so that a stub need not move registers. Under the port's register map
+-// (rdi rsi rdx rcx r8 r9 rax r10 -> x0 x1 x2 x3 x4 x5 x6 x7):
++// One entry point, rattle_linux_call, a `#[system_call]` routine's convention. Under the port's
++// register map (rdi rsi rdx rcx r8 r9 rax r10 -> x0 x1 x2 x3 x4 x5 x6 x7) the arguments are in
++// rdi, rsi, rdx, rcx, r8 and r9 (x0-x5), and the number is in rax (x6). A stub is
++// `mov x6, #number; b _rattle_linux_call`. (P5.2 removed rattle_linux_syscall, the kernel's
++// convention for the runtime's own `linux::call`: the macOS runtime makes its calls in threads.c,
++// so nothing called it.)
+ //
+-//  - rattle_linux_call: a `#[system_call]` routine's convention. The arguments are in rdi, rsi,
+-//    rdx, rcx, r8 and r9 (x0-x5), and the number is in rax (x6). A stub is
+-//    `mov x6, #number; b _rattle_linux_call`.
+-//  - rattle_linux_syscall: the kernel's convention, as the runtime's own `linux::call` uses it.
+-//    The fourth argument is in r10 (x7) and rcx (x3) is ignored. A stub for a `syscall`
+-//    instruction is `bl _rattle_linux_syscall`.
+-//
+-// Both follow AAPCS64, so they clobber x0-x18 and x30 as any C function does. A stub must save
++// It follows AAPCS64, so they clobber x0-x18 and x30 as any C function does. A stub must save
+ // what the x86 routine contract promised to keep.
+ //
+ // Set RATTLE_SHIM_LOG=1 to log, on standard error, every call that is answered with ENOSYS and
+@@ -95,10 +92,6 @@
+ // The `#[system_call]` routine's convention: the number comes last, in x6.
+ long rattle_linux_call(long a0, long a1, long a2, long a3, long a4, long a5, long number);
+ 
+-// The kernel's convention: the fourth argument is in x7 (r10), and x3 (rcx) is ignored.
+-long rattle_linux_syscall(long a0, long a1, long a2, long ignored_rcx, long a4, long a5,
+-                          long number, long a3);
+-
+ // The name of a Linux system call, or NULL if the shim doesn't know the number.
+ const char *rattle_linux_call_name(long number);
+ 
+diff --git a/rattle/compiler/backend/runtime/darwin/tests/test_shim.c b/rattle/compiler/backend/runtime/darwin/tests/test_shim.c
+--- a/rattle/compiler/backend/runtime/darwin/tests/test_shim.c
++++ b/rattle/compiler/backend/runtime/darwin/tests/test_shim.c
+@@ -209,11 +209,11 @@
+     EQ(L(fdatasync, fd), 0);
+     EQ(L(close, fd), 0);
+ 
+-    // The kernel's convention: the fourth argument comes in x7 (r10), and x3 is ignored.
++    // A pipe: a write, then pread64 on it is ESPIPE.
+     int fds[2];
+     EQ(L(pipe2, A(fds), 0), 0);
+-    EQ(rattle_linux_syscall(fds[1], A("kernel"), 6, 0x5555, 0, 0, RATTLE_LINUX_SYS_write, 0), 6);
+-    EQ(rattle_linux_syscall(fds[0], A(buffer), 6, 0x5555, 0, 0, RATTLE_LINUX_SYS_pread64, 0), -29);
++    EQ(L(write, fds[1], A("kernel"), 6), 6);
++    EQ(L(pread64, fds[0], A(buffer), 6, 0), -29);
+     EQ(L(read, fds[0], A(buffer), 6), 6);
+     CHECK(!memcmp(buffer, "kernel", 6), "read %.6s", buffer);
+     L(close, fds[0]);
+@@ -549,75 +549,18 @@
+     CHECK(memcmp(b, c, 32), "two draws were the same");
+     EQ(L(getrandom, A(c), 0, 0), 0);
+     EQ(L(getrandom, A(c), 8, 8), -22);
+-}
+-
+-static void test_memory(void) {
+-    size_t page = (size_t)getpagesize();
+-    long p = L(mmap, 0, 100000, 3 /* READ | WRITE */, 0x22 /* PRIVATE | ANONYMOUS */, -1, 0);
+-    CHECK(p > 0 && (p & (long)(page - 1)) == 0, "mmap gave %#lx", p);
+-    unsigned char *m = (unsigned char *)(uintptr_t)p;
+-    memset(m, 0xab, 100000);
+-    EQ(L(madvise, p, page, 4 /* DONTNEED */), 0);
+-    EQ(m[0] | m[page - 1], 0);  // Zero pages, as on Linux.
+-    EQ(m[page], 0xab);
+-    EQ(L(madvise, p, page, 14 /* HUGEPAGE */), 0);
+-    EQ(L(madvise, p + 1, page, 0), -22);
+-    // Grow: the first bytes stay.
+-    long q = L(mremap, p, 100000, 4 << 20, 1 /* MAYMOVE */);
+-    CHECK(q > 0, "mremap gave %ld", q);
+-    unsigned char *n = (unsigned char *)(uintptr_t)q;
+-    EQ(n[page], 0xab);
+-    EQ(n[99999], 0xab);
+-    n[(4 << 20) - 1] = 1;
+-    // Shrink in place.
+-    EQ(L(mremap, q, 4 << 20, page, 0), q);
+-    EQ(L(munmap, q, page), 0);
+-    EQ(L(munmap, q + 1, page), -22);
+-    EQ(L(mmap, 0, 0, 3, 0x22, -1, 0), -22);
+-    EQ(L(mmap, 0, page, 3, 0x20 /* no type */, -1, 0), -22);
+-    // MAP_FIXED_NOREPLACE over a mapping.
+-    long r = L(mmap, 0, 2 * page, 3, 0x22, -1, 0);
+-    EQ(L(mmap, r, page, 3, 0x22 | 0x100000, -1, 0), -17);
+-    EQ(L(munmap, r, 2 * page), 0);
+-    // A stack, as the runtime maps one.
+-    long s = L(mmap, 0, 1 << 20, 3, 0x22 | 0x20000, -1, 0);
+-    CHECK(s > 0, "MAP_STACK gave %ld", s);
+-    EQ(L(munmap, s, 1 << 20), 0);
+-    printf("# page size %zu\n", page);
+-}
+-
+-static uint32_t word;
+-static long woken;
+-
+-static void *waiter(void *unused) {
+-    (void)unused;
+-    woken = L(futex, A(&word), 128 /* FUTEX_WAIT_PRIVATE */, 7, 0);
+-    return NULL;
+ }
+ 
+-static void test_futex(void) {
+-    word = 7;
+-    EQ(L(futex, A(&word), 128, 8, 0), -11);
+-    struct timespec t = {0, 20 * 1000 * 1000};
+-    struct timespec start, end;
+-    clock_gettime(CLOCK_UPTIME_RAW, &start);
+-    EQ(L(futex, A(&word), 128, 7, A(&t)), -110);
+-    clock_gettime(CLOCK_UPTIME_RAW, &end);
+-    long long passed = (end.tv_sec - start.tv_sec) * 1000000000ll + (end.tv_nsec - start.tv_nsec);
+-    CHECK(passed >= 19000000, "a 20 ms futex wait took %lld ns", passed);
+-    EQ(L(futex, A(&word), 129 /* FUTEX_WAKE_PRIVATE */, 1), 0);
+-    pthread_t thread;
+-    woken = 99;
+-    pthread_create(&thread, NULL, waiter, NULL);
+-    long answer = 0;
+-    for (int tries = 0; tries < 2000 && answer == 0; tries++) {
+-        usleep(1000);
+-        answer = L(futex, A(&word), 129, 0x7fffffff);
+-    }
+-    pthread_join(thread, NULL);
+-    EQ(answer, 1);
+-    EQ(woken, 0);
+-    EQ(L(futex, A(&word), 9 /* WAIT_BITSET */, 7, 0), -38);
++// P5.2: no futex or memory handler is left (the macOS runtime waits, wakes and maps pages in
++// threads.c), so their numbers answer ENOSYS here. sched_yield stays.
++static void test_gone(void) {
++    EQ(L(futex, 0, 128, 7, 0), -38);
++    EQ(L(mmap, 0, 16384, 3, 0x22, -1, 0), -38);
++    EQ(L(munmap, 0, 16384), -38);
++    EQ(L(madvise, 0, 16384, 4), -38);
++    EQ(L(mremap, 0, 16384, 32768, 1), -38);
++    EQ(rattle_linux_call_support(RATTLE_LINUX_SYS_mmap), 0);
++    EQ(rattle_linux_call_support(RATTLE_LINUX_SYS_futex), 0);
+     EQ(L(sched_yield, 0), 0);
+ }
+ 
+@@ -706,8 +649,9 @@
+     // The runtime's stack probe: a bad `how` answers EINVAL for a readable set and EFAULT for
+     // an unreadable one.
+     EQ(L(rt_sigprocmask, 3, A(&set), 0, 8), -22);
+-    long gone = L(mmap, 0, getpagesize(), 3, 0x22, -1, 0);
+-    L(munmap, gone, getpagesize());
++    void *unmapped = mmap(NULL, (size_t)getpagesize(), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
++    munmap(unmapped, (size_t)getpagesize());
++    long gone = (long)(uintptr_t)unmapped;
+     EQ(L(rt_sigprocmask, 3, gone, 0, 8), -14);
+     EQ(L(rt_sigprocmask, 3, 0, 0, 8), 0);
+     EQ(L(signalfd4, -1, A(&set), 8, 0x80000), -38);
+@@ -1077,10 +1021,8 @@
+     test_clocks();
+     printf("# random\n");
+     test_random();
+-    printf("# memory\n");
+-    test_memory();
+-    printf("# futex\n");
+-    test_futex();
++    printf("# gone\n");
++    test_gone();
+     printf("# process\n");
+     test_process();
+     printf("# signals\n");

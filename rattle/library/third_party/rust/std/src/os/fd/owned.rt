@@ -5,6 +5,7 @@ use crate::fmt::{self, Debug, Formatter};
 use crate::io::{self, Error};
 use crate::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, RawFd};
 use crate::os::linux;
+use crate::sys;
 
 const F_DUPFD_CLOEXEC: u32 = 1030;
 
@@ -52,7 +53,7 @@ impl Drop for OwnedFd {
     #[never_panics]
     #[unconfined]
     fn drop(&mut self) {
-        unsafe { linux::close(self.descriptor) };
+        unsafe { sys::close(self.descriptor) };
     }
 }
 
