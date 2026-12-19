@@ -293,3 +293,35 @@ self-build is done when `F(k) = k`, byte for byte (stage2 == stage3, wave 8). Di
 double-compiling (section 4, W8.4) checks that the fixpoint reached from two different starts is
 the same one, which is Wheeler's answer to a compiler that reproduces a backdoor as its own
 fixpoint.
+
+**How the loop fails, and what guards each failure.** Terminating is not the same as
+succeeding. A fixpoint loop can go wrong in three ways, and hanging is only the first:
+
+1. **It never converges.** A chain cycles (arm D's `merge` 2-cycle), repeats itself (the serial
+   stream's `push_decimal`, 4 rounds in a row), or keeps growing the code. *Guard:* the two rules
+   above. Cycle detection plus a decreasing measure and a round budget make every chain stop.
+2. **It stops short of the fixpoint.** The measure no longer decreases but is not zero: one
+   body never becomes right. Stopping here is not success. *Guard:* escalate instead of
+   iterating. Fork more branches at a higher temperature, then give that one function to a
+   stronger model, then send it back to the concept (the signature or the contract may be the
+   problem), and only then ask a person. Each step is recorded with the measure it stopped at.
+3. **It reaches the wrong fixpoint.** The checker has nothing to say, but the code is wrong:
+   arm D's off-by-one in `push_decimal` passed every check. The loop optimizes against the
+   checker, not against what is right, so it finds the checker's weakest spot (Goodhart's law).
+   The worst case is a loop that can move the target: weaken a contract, delete a test, or write
+   tests that agree with its own bug. Tests written by the same model can share the code's
+   mistake. *Guards:*
+   - *The concept is fixed for body writers.* They cannot change a signature, contract or test;
+     they report `needs_concept_change`, and the concept's owner decides.
+   - *Tests are written independently,* in their own branches, from the doc comment and contract
+     only, before any body is seen, and they are frozen before bodies are checked against them.
+   - *The prover.* A sound prover cannot be gamed: if the checker includes `theorem`, the
+     fixpoint is proved correct against the contract, and the only weak spot left is the contract
+     itself, which the concept owns and a person reviews. This is why the Y-combinator loop fits
+     a language with a prover better than one with only tests.
+
+The bootstrap fails in the same three ways. Output that depends on timestamps, paths or hash
+seeds never reaches stage2 == stage3 (1). A compiler bug that needs a fix in its own source stops
+the chain before the fixpoint (2). And a compiler that reproduces a backdoor in itself is a wrong
+fixpoint (3), which is what diverse double-compiling guards: the same fixpoint reached from two
+unrelated starts.
