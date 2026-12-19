@@ -43,8 +43,8 @@ Rattle's guarantees yet.
 |---|---|---|
 | M1 | a tiny Rattle program compiled on the Mac by stage0 with `BACKEND=backend-a64` runs natively: exit 42, then hello | **done** (2026-12-18) |
 | M2 | the whole stage-1 compiler runs natively; `std` programs through the shim | **done** (2026-12-19): stage0 built all 76 crates of stage 1 into a native arm64 executable in 4 h (8.7 GB peak); it compiles `core` and an app and links them (x86 output until M3). 19 of 23 `std` ladder programs pass natively |
-| M3 | the compiler targets `aarch64-macos` (baseline code); stage 1 emits arm64 and rebuilds itself | in progress: assembler target hooks, macOS runtime, Mach-O object writer and link path, hosted entry done; stage 1 with the A64 assembler (P3.10) is being built |
-| M4 | the full `rattle` (AnTT linked in) builds itself on the Mac | months |
+| M3 | the compiler targets `aarch64-macos` (baseline code); stage 1 emits arm64 and rebuilds itself | in progress: the native stage 1 builds all 76 of its own crates with itself in about 10 min (`tools/arm64-port/W6.3`, x86 output), and C calls work on Mach-O (W5.B). The arm64-emitting compiler is being made by Rattle alone (W8.4: the native stage 1 builds it as an x86-64 program, which compiles and links the compiler for arm64 on an x86 machine); then it rebuilds itself natively and must reach a byte-identical fixpoint (wave 8). The stage0 route to it (W6.1) worked up to link and was stopped |
+| M4 | the full `rattle` (AnTT linked in) builds itself on the Mac | started: C calls on Mach-O arm64 done (W5.B); what the full CLI and the prover need is being mapped (W9.1) |
 | M5 | dev-speed code (quick) on arm64 | later |
 | M6, M7 | O3 and proofs for arm64 | later |
 
