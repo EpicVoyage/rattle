@@ -1,0 +1,21 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A stand-in root for //compiler/backend/abi/ffi/hosted, as 4B.3's (tools/arm64-port/4B.3/stage0/hosted):
+//! the real boundary.rt, enter.rt and routines.rt (make_tree.py copies them here), without the ELF
+//! modules, which nothing on Mach-O reaches. `with_exports` gives the test a boundary with the exports
+//! that the adapters' real crossings would give (`adapters::exports`), and no thread-end function.
+
+mod boundary;
+mod enter;
+mod routines;
+
+use base::{ItemId, Name};
+pub use boundary::{Boundary, ExportError};
+pub use routines::{entry, library_runtime, mach_exports, runtime};
+
+pub fn with_exports(main: ItemId, exports: Vec<(Name, ItemId)>) -> Boundary {
+    let mut boundary = Boundary::importing(Vec::new(), main);
+    boundary.exports = exports;
+    boundary
+}

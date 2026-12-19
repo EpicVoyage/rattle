@@ -1,0 +1,77 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A stand-in for //compiler/backend/abi/ffi/foreign with what the adapters use of it, after P4.1's
+//! stand-in, but live: a test program makes each crossing with `Crossing::new`. `adapter_name` is the
+//! real one's.
+
+#![targets("x86_64-linux")]
+
+use base::{ItemId, Name};
+use mir::PackedFunction;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    Import = 0,
+    ShimImport = 1,
+    CallOfPointer = 2,
+    Entry = 3,
+    ThreadEnd = 4,
+}
+
+pub struct Crossing {
+    function: ItemId,
+    name: Name,
+    role: Role,
+    symbol: Option<Name>,
+    header: PackedFunction,
+}
+
+impl Crossing {
+    /// `name` is the Rattle path of the import or the function, and `symbol` C's name, if it has one.
+    pub fn new(function: ItemId, name: &str, role: Role, symbol: Option<&str>, header: PackedFunction) -> Crossing {
+        let symbol = match symbol {
+            Some(text) => Some(Name::new(text)),
+            None => None,
+        };
+        Crossing {
+            function,
+            name: Name::new(name),
+            role,
+            symbol,
+            header,
+        }
+    }
+
+    pub fn function(&self) -> ItemId {
+        self.function
+    }
+
+    pub fn name(&self) -> &Name {
+        &self.name
+    }
+
+    pub fn role(&self) -> Role {
+        self.role
+    }
+
+    pub fn symbol(&self) -> Option<&Name> {
+        self.symbol.as_ref()
+    }
+
+    pub fn header(&self) -> &PackedFunction {
+        &self.header
+    }
+
+    pub fn is_slice(&self, parameter: usize) -> bool {
+        let _ = parameter;
+        false
+    }
+}
+
+/// As foreign's own.
+pub fn adapter_name(path: &str) -> Name {
+    let mut name = String::from(path);
+    name.push_str("::adapter");
+    Name::from_string(name)
+}

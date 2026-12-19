@@ -213,7 +213,9 @@ pub fn check_versions(objects: &[Versions]) -> Result<(), String> {
 /// Loads only the code that stays, unless the program has an image.
 ///
 /// For `aarch64-macos` the output is a Mach-O object, which a script links with the C shim and
-/// signs: `cc prog.o shim.o -o prog`. Nothing is ever joined to it, so it takes no `--image`.
+/// signs: `cc prog.o shim.o threads.o -o prog`. Nothing is ever joined to it, so it takes no
+/// `--image`. A program that calls C is linked hosted with Apple's convention
+/// ([`link_hosted_mach_object`]), and `ld` links the C code with it too.
 #[unconfined]
 pub fn link_inputs(
     arguments: &Arguments<'_>,
@@ -232,8 +234,8 @@ pub fn link_inputs(
     }
     {
         let crossings = stored::load_crossings(&inputs, pool)?;
-        if is_mach_object {
-            check_mach_calls_no_c(arguments, &crossings)?;
+        if is_mach_object && adapters::needs_image(&crossings).is_some() {
+            return link_hosted_mach_object(arguments, stored::load_whole(inputs, pool)?, pool);
         }
         check_needs_no_image(&crossings)?;
     }
@@ -280,20 +282,47 @@ fn link_mach_object(
     outcome
 }
 
-/// A Mach-O program that calls C needs adapters for Apple's arm64 convention, which `adapters`
-/// doesn't make yet (System V's would pass and return values in the wrong places), and codegen's
-/// hosted Mach-O link. Until both are in, it is refused here, where x86-64 Linux asks for an image.
-/// As there, exports alone don't make a program hosted.
-fn check_mach_calls_no_c(arguments: &Arguments<'_>, objects: &[Object]) -> Result<(), String> {
-    match adapters::needs_image(objects) {
-        Some(it) => Err(format!(
-            "error: the program calls foreign code through `{}`, which this compiler can't link for \
-             {} yet",
-            it.as_str(),
+/// A Mach-O program that calls C (or that C calls back): the hosted link, with no image and no join,
+/// and adapters for Apple's arm64 convention. `ld` binds each import to the undefined `_name` that
+/// the Mach-O writer gives a foreign function, and finds each export by its C name. As on x86-64
+/// Linux, exports alone don't make a program hosted.
+#[unconfined]
+fn link_hosted_mach_object(
+    arguments: &Arguments<'_>,
+    objects: Vec<Object>,
+    pool: &Pool,
+) -> Result<(), String> {
+    let boundary = boundary_of(arguments, &objects)?;
+    if boundary.is_library() {
+        return Err(format!(
+            "error: a library that C starts isn't supported for {} yet",
             arguments.target.name()
-        )),
-        None => Ok(()),
+        ));
     }
+    let Some(convention) = adapters::Convention::of_target(arguments.target.name()) else {
+        return Err(format!("error: no C convention for {}", arguments.target.name()));
+    };
+    let objects = adapters::add_for(objects, arguments.limits, convention).map_err(
+        |error| format!("error: {}", messages::adapter_error(&error)),
+    )?;
+    let mut needed = pruned(objects, boundary.roots(), pool);
+    let exports = hosted::mach_exports(&boundary, &needed);
+    needed.push(exports);
+
+    let (limits, config) = (arguments.limits, arguments.runtime());
+    let file = codegen::link_hosted_mach_object(
+        needed,
+        arguments.crate_name,
+        limits,
+        config,
+        arguments.foreign_stack,
+        pool,
+    )
+    .map_err(|error| link_error(arguments, &error))?;
+    // Write-then-rename, as for an executable. The mode doesn't matter to `ld`.
+    let outcome = disk::write_executable(arguments.output, &file);
+    parallel::leave(pool, file.into_runs());
+    outcome
 }
 
 pub fn check_needs_no_image(objects: &[Object]) -> Result<(), String> {

@@ -1,0 +1,634 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! W5.B's end-to-end test of C calls on arm64 macOS, with no compiler: P4.1's C-interop program, made of
+//! what the compiler would make of it, through the real crates.
+//!
+//! - The Rattle side is `prog`'s functions in x86-shaped instructions, through the real A64 `assembler`,
+//!   as the baseline generator would emit them for this program (see `e2e/c/twin.c`, which is the same
+//!   program in C): `main` calls C (strlen, a struct {double; long}, an HFA result, printf twice,
+//!   qsort with a Rattle callback that reads and writes thread locals, 19 arguments with stack ones on
+//!   both sides, narrow numbers with junk above them, a 24-byte struct both ways), and C calls Rattle's
+//!   exports, on main's thread and on a thread that C starts.
+//! - Each crossing is a `foreign::Crossing` (the stand-in's) of a signature in `mir` and `layout` (the
+//!   stand-ins'), and the adapter is the real `adapters::define_for(.., Convention::Apple)`: the real
+//!   aapcs.rt, classes.rt, plan.rt and code.rt classify, place and adapt it.
+//! - The rest is what `link_hosted_mach_object` in cli's steps.rt does: `hosted::mach_exports` for the
+//!   exports, then `program::link_hosted_mach_object`, which is the function of that name cut out of
+//!   codegen's program.rt (run.sh), over the real runtime (`Starter::MacosArm64`), hosted's real
+//!   `runtime` (`_enter` and the rest) and the real Mach-O writer, `link::link_macho_object`.
+//!
+//! It writes `w5b.o`, and `w5b_p41.o` with P4.1's own Apple adapter in place of W5.B's (crate
+//! `adapters_p41`): that one follows the `_enter` contract that P4.1 assumed, which hosted's A64 `_enter`
+//! doesn't keep, so it is the negative control. run.sh links each with `cc X.o driver.o shim.o
+//! threads.o` and runs it.
+//!
+//! Codegen's `unproved_runtime` also adds the tables and the byte routines. As in 4B.2, the stand-in in
+//! `program` leaves them out (their crates aren't in this test); `prog` defines `Runtime::Copy` itself,
+//! a byte loop, since adapters call it.
+
+mod program;
+
+use assembler::AluOp::{Add, Cmp, Sub};
+use assembler::Instruction::{
+    Alu, Cmov, Float, FloatToFloat, Imul, Lea, Load, Mov, MovAbs, Ret, Store, ToXmm,
+};
+use assembler::Register::{R8, R9, R10, R14, Rax, Rbp, Rcx, Rdi, Rdx, Rsi, Rsp};
+use assembler::RelativeOp::{Call, Jump, JumpIf, LoadAddress};
+use assembler::Source::{Imm, Mem, Reg};
+use assembler::Width::{Bits8, Bits64};
+use assembler::{Address, Assembler, Condition, FloatOp, Instruction, Precision, Register, Xmm};
+use base::{ItemId, Name};
+use foreign::{Crossing, Role};
+use layout::{ItemMap, Types};
+use mir::{Format, IntTy, PackedFunction, Ty};
+use object::{Code, Contents, Data, Declaration, Definition, Object, Runtime, Symbol, foreign_id};
+use pool::Pool;
+
+const F64: Ty = Ty::Float(Format::Binary64);
+const F32: Ty = Ty::Float(Format::Binary32);
+const PTR: Ty = Ty::RawPointer;
+const USIZE: Ty = Ty::Usize;
+const UNIT: Ty = Ty::Unit;
+const BOOL: Ty = Ty::Bool;
+
+fn int(bytes: u8, signed: bool) -> Ty {
+    Ty::Int(IntTy::new(bytes, signed))
+}
+
+fn prog(name: &str) -> ItemId {
+    ItemId::root("prog").child(name)
+}
+
+/// The structs of the test: `SDL` is {double; long}, `H3` three doubles (an HFA of 24 bytes) and
+/// `S24` three longs.
+struct Structs {
+    sdl: Ty,
+    h3: Ty,
+    s24: Ty,
+}
+
+fn structs(items: &mut ItemMap) -> Structs {
+    let i64 = int(8, true);
+    Structs {
+        sdl: items.add(&[(0, F64), (8, i64)], 16, 8),
+        h3: items.add(&[(0, F64), (8, F64), (16, F64)], 24, 8),
+        s24: items.add(&[(0, i64), (8, i64), (16, i64)], 24, 8),
+    }
+}
+
+/// A C function that `prog` imports as `prog::NAME`, by its C name.
+fn import(name: &str, symbol: &str, parameters: Vec<Ty>, result: Ty) -> Crossing {
+    let path = format!("prog::{name}");
+    Crossing::new(prog(name), &path, Role::Import, Some(symbol), PackedFunction::new(parameters, result))
+}
+
+/// A Rattle function that C calls, exported as `symbol` if it has one.
+fn entry(name: &str, symbol: Option<&str>, parameters: Vec<Ty>, result: Ty) -> Crossing {
+    let path = format!("prog::{name}");
+    Crossing::new(prog(name), &path, Role::Entry, symbol, PackedFunction::new(parameters, result))
+}
+
+fn ten_words() -> Vec<Ty> {
+    let mut words = Vec::new();
+    'words: for _ in 0..10 {
+        words.push(int(8, true));
+    }
+    words
+}
+
+/// Ten words, then nine floats.
+fn many_parameters() -> Vec<Ty> {
+    let mut many = Vec::new();
+    'words: for _ in 0..10 {
+        many.push(int(8, true));
+    }
+    'floats: for _ in 0..9 {
+        many.push(F64);
+    }
+    many
+}
+
+fn crossings(s: &Structs) -> Vec<Crossing> {
+    let (i8, i16, i32, i64, u8) = (int(1, true), int(2, true), int(4, true), int(8, true), int(1, false));
+    let many = many_parameters();
+    vec![
+        import("strlen", "strlen", vec![PTR], USIZE),
+        import("sdl", "sdl", vec![s.sdl], F64),
+        import("h3", "h3", vec![F64], s.h3),
+        import("printf_a", "printf", vec![PTR, UNIT, i32, F64], i32),
+        import("printf_b", "printf", vec![PTR, UNIT, PTR, i32, F64, i64], i32),
+        import("c_array", "c_array", Vec::new(), PTR),
+        import("qsort", "qsort", vec![PTR, USIZE, USIZE, PTR], UNIT),
+        import("print_array", "print_array", vec![PTR, USIZE], UNIT),
+        import("many", "many", many, i64),
+        import("ext", "ext", vec![i8, i16, BOOL, u8], i32),
+        import("s24", "s24", vec![s.s24], i64),
+        import("mk24", "mk24", vec![i64], s.s24),
+        import("report", "report", vec![i32, i64], UNIT),
+        import("report_f", "report_f", vec![i32, F64], UNIT),
+        import("c_driver", "c_driver", Vec::new(), UNIT),
+        entry("cmp", None, vec![PTR, PTR], i32),
+        entry("twice", Some("rattle_twice"), vec![i32], i32),
+        entry("sum10", Some("rattle_sum10"), ten_words(), i64),
+        entry("mk24r", Some("rattle_mk24"), vec![i64], s.s24),
+        entry("hfa_bits", Some("rattle_hfa_bits"), vec![s.h3], i64),
+        entry("sdl_bits", Some("rattle_sdl"), vec![s.sdl], i64),
+        entry("fmix", Some("rattle_fmix"), vec![F64, F32, F64], F64),
+    ]
+}
+
+/// What Rattle code calls for an import, or what C's pointer points to for an entry.
+fn adapter_symbol(name: &str) -> Symbol {
+    Symbol::Function(foreign_id(foreign::adapter_name(&format!("prog::{name}")).as_str()))
+}
+
+fn at(base: Register, offset: i32) -> Address {
+    Address { base, offset }
+}
+
+/// The bits of the doubles that the program uses, so that no float goes through stage0's constants.
+const HALF: u64 = 0x3fe0_0000_0000_0000;
+const ONE_AND_A_HALF: u64 = 0x3ff8_0000_0000_0000;
+const ONE_AND_A_QUARTER: u64 = 0x3ff4_0000_0000_0000;
+const TWO_AND_A_HALF: u64 = 0x4004_0000_0000_0000;
+/// 1.5, 2.5, .., 8.5, and then 9.5.
+const HALVES: [u64; 9] = [
+    0x3ff8_0000_0000_0000,
+    0x4004_0000_0000_0000,
+    0x400c_0000_0000_0000,
+    0x4012_0000_0000_0000,
+    0x4016_0000_0000_0000,
+    0x401a_0000_0000_0000,
+    0x401e_0000_0000_0000,
+    0x4021_0000_0000_0000,
+    0x4023_0000_0000_0000,
+];
+
+/// This thread's copy of the thread local, as the baseline addresses it (assign.rt).
+fn local(asm: &mut Assembler, to: Register, name: &str) {
+    asm.refer(LoadAddress(to), Symbol::ThreadLocal(prog(name)));
+    asm.emit(Alu(Add, to, Reg(R14)));
+}
+
+fn pair(asm: &mut Assembler, two: [Instruction; 2]) {
+    asm.emit(two[0]);
+    asm.emit(two[1]);
+}
+
+fn call(asm: &mut Assembler, name: &str) {
+    asm.refer(Call, adapter_symbol(name));
+}
+
+/// `report(id, rsi)`.
+fn report(asm: &mut Assembler, id: i32) {
+    asm.emit(Mov(Rdi, Imm(id)));
+    call(asm, "report");
+}
+
+fn float(asm: &mut Assembler, xmm: Xmm, value: u64) {
+    asm.emit(MovAbs(Rax, value));
+    asm.emit(ToXmm(xmm, Rax));
+}
+
+const XMMS: [Xmm; 8] = [
+    Xmm::Xmm0,
+    Xmm::Xmm1,
+    Xmm::Xmm2,
+    Xmm::Xmm3,
+    Xmm::Xmm4,
+    Xmm::Xmm5,
+    Xmm::Xmm6,
+    Xmm::Xmm7,
+];
+
+/// `prog::main`, the same steps as twin.c's `main`.
+fn main_code() -> Code {
+    let mut asm = Assembler::new();
+    pair(&mut asm, Instruction::open_frame());
+    asm.emit(Lea(Rsp, at(Rsp, -80)));
+
+    // ORDER = -1, so that qsort's callback sorts down.
+    local(&mut asm, Rax, "ORDER");
+    asm.emit(Mov(Rcx, Imm(-1)));
+    asm.emit(Store(Bits64, at(Rax, 0), Rcx));
+
+    // 1: strlen.
+    asm.refer(LoadAddress(Rdi), Symbol::Static(prog("MSG")));
+    call(&mut asm, "strlen");
+    asm.emit(Mov(Rsi, Reg(Rax)));
+    report(&mut asm, 1);
+
+    // 2: sdl({1.5, 7}), a double back in xmm0, which report_f takes as it is.
+    asm.emit(MovAbs(Rdi, ONE_AND_A_HALF));
+    asm.emit(Mov(Rsi, Imm(7)));
+    call(&mut asm, "sdl");
+    asm.emit(Mov(Rdi, Imm(2)));
+    call(&mut asm, "report_f");
+
+    // 3-5: h3(0.5), three doubles that C gives back in d0-d2 and Rattle in rax, rdx, rcx.
+    float(&mut asm, Xmm::Xmm0, HALF);
+    call(&mut asm, "h3");
+    asm.emit(Store(Bits64, at(Rbp, -8), Rdx));
+    asm.emit(Store(Bits64, at(Rbp, -16), Rcx));
+    asm.emit(Mov(Rsi, Reg(Rax)));
+    report(&mut asm, 3);
+    asm.emit(Mov(Rsi, Mem(at(Rbp, -8))));
+    report(&mut asm, 4);
+    asm.emit(Mov(Rsi, Mem(at(Rbp, -16))));
+    report(&mut asm, 5);
+
+    // 6: printf("printf a: %d %f\n", 42, 2.5), whose variadic arguments go on the stack.
+    asm.refer(LoadAddress(Rdi), Symbol::Static(prog("FMT_A")));
+    asm.emit(Mov(Rsi, Imm(42)));
+    float(&mut asm, Xmm::Xmm0, TWO_AND_A_HALF);
+    call(&mut asm, "printf_a");
+    asm.emit(Mov(Rsi, Reg(Rax)));
+    report(&mut asm, 6);
+
+    // 7: qsort(c_array(), 6, 8, cmp), then the array and how often cmp ran.
+    call(&mut asm, "c_array");
+    asm.emit(Store(Bits64, at(Rbp, -24), Rax));
+    asm.emit(Mov(Rdi, Reg(Rax)));
+    asm.emit(Mov(Rsi, Imm(6)));
+    asm.emit(Mov(Rdx, Imm(8)));
+    asm.refer(LoadAddress(Rcx), adapter_symbol("cmp"));
+    call(&mut asm, "qsort");
+    asm.emit(Mov(Rdi, Mem(at(Rbp, -24))));
+    asm.emit(Mov(Rsi, Imm(6)));
+    call(&mut asm, "print_array");
+    local(&mut asm, Rax, "CALLS");
+    asm.emit(Mov(Rsi, Mem(at(Rax, 0))));
+    report(&mut asm, 7);
+
+    // 8: many(11, 22, .., 110, 1.5, 2.5, .., 9.5). Rattle has the 7th to 10th words and the 9th float
+    // on the stack, C the 9th and 10th words and the 9th float.
+    let words = [Rdi, Rsi, Rdx, Rcx, R8, R9];
+    'stack: for index in 0..4 {
+        asm.emit(Mov(Rax, Imm(11 * (7 + index as i32))));
+        asm.emit(Store(Bits64, at(Rsp, 8 * index as i32), Rax));
+    }
+    asm.emit(MovAbs(Rax, HALVES[8]));
+    asm.emit(Store(Bits64, at(Rsp, 32), Rax));
+    'floats: for index in 0..8 {
+        float(&mut asm, XMMS[index], HALVES[index]);
+    }
+    'words: for index in 0..6 {
+        asm.emit(Mov(words[index], Imm(11 * (index as i32 + 1))));
+    }
+    call(&mut asm, "many");
+    asm.emit(Mov(Rsi, Reg(Rax)));
+    report(&mut asm, 8);
+
+    // 9: ext(-3, -300, true, 200), with junk above each, which the adapter must clear.
+    asm.emit(MovAbs(Rdi, 0x5a5a_5a5a_5a5a_5afd));
+    asm.emit(MovAbs(Rsi, 0x5a5a_5a5a_5a5a_fed4));
+    asm.emit(MovAbs(Rdx, 0x5a5a_5a5a_5a5a_5a01));
+    asm.emit(MovAbs(Rcx, 0x5a5a_5a5a_5a5a_5ac8));
+    call(&mut asm, "ext");
+    asm.emit(Mov(Rsi, Reg(Rax)));
+    report(&mut asm, 9);
+
+    // 10: s24({5, 6, 7}), which Rattle passes by address and C by the address of a copy.
+    asm.refer(LoadAddress(Rdi), Symbol::Static(prog("S24_ARG")));
+    call(&mut asm, "s24");
+    asm.emit(Mov(Rsi, Reg(Rax)));
+    report(&mut asm, 10);
+
+    // 11-13: mk24(9), which C writes where x8 points.
+    asm.emit(Mov(Rdi, Imm(9)));
+    call(&mut asm, "mk24");
+    asm.emit(Store(Bits64, at(Rbp, -8), Rdx));
+    asm.emit(Store(Bits64, at(Rbp, -16), Rcx));
+    asm.emit(Mov(Rsi, Reg(Rax)));
+    report(&mut asm, 11);
+    asm.emit(Mov(Rsi, Mem(at(Rbp, -8))));
+    report(&mut asm, 12);
+    asm.emit(Mov(Rsi, Mem(at(Rbp, -16))));
+    report(&mut asm, 13);
+
+    // 14: printf("printf b: %s %d %.3f %ld\n", "word", 7, 1.25, -5).
+    asm.refer(LoadAddress(Rdi), Symbol::Static(prog("FMT_B")));
+    asm.refer(LoadAddress(Rsi), Symbol::Static(prog("WORD")));
+    asm.emit(Mov(Rdx, Imm(7)));
+    float(&mut asm, Xmm::Xmm0, ONE_AND_A_QUARTER);
+    asm.emit(Mov(Rcx, Imm(-5)));
+    call(&mut asm, "printf_b");
+    asm.emit(Mov(Rsi, Reg(Rax)));
+    report(&mut asm, 14);
+
+    // C calls the exports, here and on a thread of its own.
+    call(&mut asm, "c_driver");
+
+    asm.emit(Mov(Rax, Imm(0)));
+    pair(&mut asm, Instruction::close_frame());
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// `cmp(a: *const i64, b: *const i64) -> i32`: ORDER times the sign of `*a - *b`, and CALLS goes up.
+fn cmp_code() -> Code {
+    let mut asm = Assembler::new();
+    asm.emit(Mov(R9, Mem(at(Rdi, 0))));
+    asm.emit(Mov(R10, Mem(at(Rsi, 0))));
+    asm.emit(Mov(Rax, Imm(0)));
+    asm.emit(Mov(Rdx, Imm(1)));
+    asm.emit(Mov(R8, Imm(-1)));
+    asm.emit(Alu(Cmp, R9, Reg(R10)));
+    asm.emit(Cmov(Condition::Greater, Rax, Rdx));
+    asm.emit(Cmov(Condition::Less, Rax, R8));
+    local(&mut asm, Rcx, "ORDER");
+    asm.emit(Mov(Rcx, Mem(at(Rcx, 0))));
+    asm.emit(Imul(Rax, Reg(Rcx)));
+    local(&mut asm, Rdx, "CALLS");
+    asm.emit(Mov(R8, Mem(at(Rdx, 0))));
+    asm.emit(Alu(Add, R8, Imm(1)));
+    asm.emit(Store(Bits64, at(Rdx, 0), R8));
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// `twice(x: i32) -> i32`: 2x + ORDER, which is -1 on main's thread and 0 on a new one.
+fn twice_code() -> Code {
+    let mut asm = Assembler::new();
+    asm.emit(Mov(Rax, Reg(Rdi)));
+    asm.emit(Alu(Add, Rax, Reg(Rdi)));
+    local(&mut asm, Rcx, "ORDER");
+    asm.emit(Mov(Rcx, Mem(at(Rcx, 0))));
+    asm.emit(Alu(Add, Rax, Reg(Rcx)));
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// `sum10(a1, .., a10) -> i64`: the sum of k * ak. Rattle has a7 to a10 on the stack.
+fn sum10_code() -> Code {
+    let mut asm = Assembler::new();
+    let words = [Rdi, Rsi, Rdx, Rcx, R8, R9];
+    asm.emit(Mov(Rax, Imm(0)));
+    'words: for index in 0..6 {
+        asm.emit(Mov(R10, Reg(words[index])));
+        asm.emit(Imul(R10, Imm(index as i32 + 1)));
+        asm.emit(Alu(Add, Rax, Reg(R10)));
+    }
+    'stack: for index in 0..4 {
+        asm.emit(Mov(R10, Mem(at(Rsp, 8 * index as i32))));
+        asm.emit(Imul(R10, Imm(index as i32 + 7)));
+        asm.emit(Alu(Add, Rax, Reg(R10)));
+    }
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// `mk24r(x) -> S24`: {x, 3x, -x}, which Rattle gives back in rax, rdx and rcx.
+fn mk24_code() -> Code {
+    let mut asm = Assembler::new();
+    asm.emit(Mov(Rax, Reg(Rdi)));
+    asm.emit(Mov(Rdx, Reg(Rdi)));
+    asm.emit(Imul(Rdx, Imm(3)));
+    asm.emit(Mov(Rcx, Imm(0)));
+    asm.emit(Alu(Sub, Rcx, Reg(Rdi)));
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// `hfa_bits(h: H3) -> i64`: the bits of h.a + 2 h.b + 3 h.c, from the address that Rattle has.
+fn hfa_bits_code() -> Code {
+    let mut asm = Assembler::new();
+    asm.emit(Mov(Rax, Mem(at(Rdi, 0))));
+    'rest: for index in 1..3 {
+        asm.emit(Mov(R10, Mem(at(Rdi, 8 * index))));
+        asm.emit(Imul(R10, Imm(index + 1)));
+        asm.emit(Alu(Add, Rax, Reg(R10)));
+    }
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// `sdl_bits(s: SDL) -> i64`: the bits of s.d + 5 s.l, from Rattle's two words.
+fn sdl_bits_code() -> Code {
+    let mut asm = Assembler::new();
+    asm.emit(Mov(Rax, Reg(Rsi)));
+    asm.emit(Imul(Rax, Imm(5)));
+    asm.emit(Alu(Add, Rax, Reg(Rdi)));
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// `fmix(a: f64, b: f32, c: f64) -> f64`: a c + b.
+fn fmix_code() -> Code {
+    let mut asm = Assembler::new();
+    asm.emit(FloatToFloat(Precision::Double, Xmm::Xmm1, Xmm::Xmm1));
+    asm.emit(Float(FloatOp::Mul, Precision::Double, Xmm::Xmm0, Xmm::Xmm2));
+    asm.emit(Float(FloatOp::Add, Precision::Double, Xmm::Xmm0, Xmm::Xmm1));
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// `Runtime::Copy`, which codegen's byte routines would give: rdx bytes from rsi to rdi.
+fn copy_code() -> Code {
+    let mut asm = Assembler::new();
+    let top = asm.label_here();
+    let done = asm.new_label();
+    asm.emit(Alu(Cmp, Rdx, Imm(0)));
+    asm.jump(JumpIf(Condition::Equal), done.label());
+    asm.emit(Load(Rax, Bits8, at(Rsi, 0)));
+    asm.emit(Store(Bits8, at(Rdi, 0), Rax));
+    asm.emit(Lea(Rsi, at(Rsi, 1)));
+    asm.emit(Lea(Rdi, at(Rdi, 1)));
+    asm.emit(Alu(Sub, Rdx, Imm(1)));
+    asm.jump(Jump, top);
+    asm.bind(done);
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+fn function(name: &str, code: Code) -> Definition {
+    let declaration = Declaration::new(Symbol::Function(prog(name)), Name::new(&format!("prog::{name}")), Vec::new());
+    Definition::new(declaration, Contents::Code(code))
+}
+
+fn constant(name: &str, bytes: Vec<u8>, align: u64) -> Definition {
+    let declaration = Declaration::new(Symbol::Static(prog(name)), Name::new(&format!("prog::{name}")), Vec::new());
+    Definition::new(declaration, Contents::Constant(Data::new(bytes, Vec::new(), align)))
+}
+
+fn text(value: &str) -> Vec<u8> {
+    let mut bytes = value.as_bytes().to_vec();
+    bytes.push(0);
+    bytes
+}
+
+fn thread_local(name: &str) -> Definition {
+    let declaration = Declaration::new(Symbol::ThreadLocal(prog(name)), Name::new(&format!("prog::{name}")), Vec::new());
+    Definition::new(declaration, Contents::ThreadLocal(8, 8))
+}
+
+/// `prog`'s object, with these adapters: its functions, statics, thread locals and `Runtime::Copy`,
+/// and as imports each C function and `_enter`.
+fn prog_object(main: &Declaration, adapters: Vec<Definition>, all: &[Crossing]) -> Object {
+    let mut definitions = vec![Definition::new(main.clone(), Contents::Code(main_code()))];
+    definitions.push(function("cmp", cmp_code()));
+    definitions.push(function("twice", twice_code()));
+    definitions.push(function("sum10", sum10_code()));
+    definitions.push(function("mk24r", mk24_code()));
+    definitions.push(function("hfa_bits", hfa_bits_code()));
+    definitions.push(function("sdl_bits", sdl_bits_code()));
+    definitions.push(function("fmix", fmix_code()));
+    definitions.push(constant("MSG", text("hello, world"), 1));
+    definitions.push(constant("FMT_A", text("printf a: %d %f\n"), 1));
+    definitions.push(constant("FMT_B", text("printf b: %s %d %.3f %ld\n"), 1));
+    definitions.push(constant("WORD", text("word"), 1));
+    let mut s24 = Vec::new();
+    'words: for value in 5..8u64 {
+        'bytes: for index in 0..8u64 {
+            s24.push((value >> (8 * index)) as u8);
+        }
+    }
+    definitions.push(constant("S24_ARG", s24, 8));
+    definitions.push(thread_local("ORDER"));
+    definitions.push(thread_local("CALLS"));
+    let copy = Declaration::new(Symbol::Runtime(Runtime::Copy), Name::new("rattle_copy"), Vec::new());
+    definitions.push(Definition::new(copy, Contents::Code(copy_code())));
+    'adapters: for adapter in adapters {
+        definitions.push(adapter);
+    }
+
+    let mut imports = vec![adapters::enter()];
+    'crossings: for index in 0..all.len() {
+        if let (Role::Import, Some(symbol)) = (all[index].role(), all[index].symbol()) {
+            let mut is_new = true;
+            'before: for earlier in 0..index {
+                if let Some(other) = all[earlier].symbol() {
+                    if other.as_str() == symbol.as_str() {
+                        is_new = false;
+                    }
+                }
+            }
+            if is_new {
+                imports.push(Declaration::foreign(symbol.as_str()));
+            }
+        }
+    }
+    Object::new(definitions, imports)
+}
+
+/// The exports, as `cli::steps::link_hosted_mach_object` gives them to `hosted::mach_exports`: each
+/// export's C name, with its adapter.
+fn exports(all: &[Crossing]) -> Vec<(Name, ItemId)> {
+    let mut found = Vec::new();
+    'crossings: for crossing in all {
+        if let (Role::Entry, Some(name)) = (crossing.role(), crossing.symbol()) {
+            let adapter = foreign_id(foreign::adapter_name(crossing.name().as_str()).as_str());
+            found.push((name.clone(), adapter));
+        }
+    }
+    found
+}
+
+/// The adapters with W5.B's crate.
+fn adapters_now(types: &mut Types<'_>, all: &[Crossing]) -> Option<Vec<Definition>> {
+    let mut definitions = Vec::new();
+    'crossings: for crossing in all {
+        match adapters::define_for(types, crossing, adapters::Convention::Apple) {
+            Ok(definition) => definitions.push(definition),
+            Err(_) => {
+                println!("no adapter for {}", crossing.name().as_str());
+                return None;
+            }
+        }
+    }
+    Some(definitions)
+}
+
+/// The same with P4.1's own Apple adapter.
+fn adapters_p41(types: &mut Types<'_>, all: &[Crossing]) -> Option<Vec<Definition>> {
+    let mut definitions = Vec::new();
+    'crossings: for crossing in all {
+        match adapters_p41::define_for(types, crossing, adapters_p41::Convention::Apple) {
+            Ok(definition) => definitions.push(definition),
+            Err(_) => {
+                println!("p41: no adapter for {}", crossing.name().as_str());
+                return None;
+            }
+        }
+    }
+    Some(definitions)
+}
+
+fn print_words(definitions: &[Definition]) {
+    'definitions: for definition in definitions {
+        if let Contents::Code(code) = definition.contents() {
+            println!(
+                "adapter {}: {} bytes, {} relocations",
+                definition.declaration().name().as_str(),
+                code.bytes().len(),
+                code.relocations().len()
+            );
+        }
+    }
+}
+
+fn write(path: &str, adapters: Vec<Definition>, all: &[Crossing], pool: &Pool) -> bool {
+    let main = program::declare_main("prog");
+    let objects = vec![prog_object(&main, adapters, all)];
+    let boundary = hosted::with_exports(prog("main"), exports(all));
+    let mut needed = objects;
+    let exported = hosted::mach_exports(&boundary, &needed);
+    needed.push(exported);
+
+    let depth = limits::CompilationConfig::new(limits::DEFAULT_TYPE_DEPTH);
+    let config = runtime::RuntimeConfig::new(4112);
+    match program::link_hosted_mach_object(
+        needed,
+        "prog",
+        depth,
+        config,
+        limits::DEFAULT_FOREIGN_STACK_BYTES,
+        pool,
+    ) {
+        Ok(file) => {
+            let bytes = file.to_vec();
+            match std::fs::write(path, bytes.as_slice()) {
+                Ok(()) => {
+                    println!("{}: {} bytes", path, bytes.len());
+                    true
+                }
+                Err(_) => {
+                    println!("{}: can't write", path);
+                    false
+                }
+            }
+        }
+        Err(error) => {
+            println!("{}: {}", path, program::error_name(&error));
+            false
+        }
+    }
+}
+
+fn main() -> u8 {
+    let pool = Pool::new(1);
+    let mut items = ItemMap::new();
+    let s = structs(&mut items);
+    let all = crossings(&s);
+
+    let mut types = Types::new(&items);
+    let Some(now) = adapters_now(&mut types, &all) else {
+        return 1;
+    };
+    print_words(now.as_slice());
+    if !write("w5b.o", now, &all, &pool) {
+        return 2;
+    }
+
+    let mut types = Types::new(&items);
+    let Some(old) = adapters_p41(&mut types, &all) else {
+        return 3;
+    };
+    if !write("w5b_p41.o", old, &all, &pool) {
+        return 4;
+    }
+    // As the compiler does before it exits.
+    std::mem::forget(pool);
+    0
+}

@@ -1,0 +1,17 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! W5.B's front-end check (run.sh front): stage0 type-checks and lowers every item of every listed crate,
+//! so this program only names what W5.B added to the checked crates.
+
+fn main() -> u8 {
+    let apple = adapters::Convention::of_target("aarch64-macos");
+    let sysv = adapters::Convention::of_target("x86_64-linux");
+    let floats = adapters::bound_floats_for(adapters::Convention::Apple);
+    let prefixed = adapters::Convention::Apple.linker_name("strlen");
+    if apple.is_some() && sysv.is_some() && floats.is_none() && prefixed.as_str() == "_strlen" {
+        0
+    } else {
+        1
+    }
+}

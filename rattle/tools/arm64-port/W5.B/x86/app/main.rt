@@ -1,0 +1,148 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! W5.B's x86 byte-identity check of the adapters. On the x86 `assembler`, for each crossing below (every
+//! kind of argument and result that System V places differently, in all four roles), it makes the adapter
+//! with git HEAD's crate (`adapters_head::define`) and with W5.B's (`adapters::define`, which is
+//! `define_for(.., Convention::SysV)`, and `define_for` itself), and compares their code: bytes,
+//! relocations (offset, field, target) and declarations. It prints `same NAME` or `DIFFERENT NAME`.
+//!
+//! Negative control: the same comparison of HEAD's System V adapter with W5.B's Apple one must find every
+//! adapter different (`apple-differs N of N`), so the comparison can fail.
+
+use base::ItemId;
+use foreign::{Crossing, Role};
+use layout::{ItemMap, Types};
+use mir::{Format, IntTy, PackedFunction, Ty};
+use object::{Contents, Definition};
+
+const F64: Ty = Ty::Float(Format::Binary64);
+const F32: Ty = Ty::Float(Format::Binary32);
+const PTR: Ty = Ty::RawPointer;
+const USIZE: Ty = Ty::Usize;
+const UNIT: Ty = Ty::Unit;
+const BOOL: Ty = Ty::Bool;
+
+fn int(bytes: u8, signed: bool) -> Ty {
+    Ty::Int(IntTy::new(bytes, signed))
+}
+
+fn crossing(name: &str, role: Role, symbol: Option<&str>, parameters: Vec<Ty>, result: Ty) -> Crossing {
+    let path = format!("prog::{name}");
+    Crossing::new(ItemId::root("prog").child(name), &path, role, symbol, PackedFunction::new(parameters, result))
+}
+
+fn all(items: &mut ItemMap) -> Vec<Crossing> {
+    let (i8, i16, i32, i64, u8, u16, u32) =
+        (int(1, true), int(2, true), int(4, true), int(8, true), int(1, false), int(2, false), int(4, false));
+    let sdl = items.add(&[(0, F64), (8, i64)], 16, 8);
+    let ld = items.add(&[(0, i64), (8, F64)], 16, 8);
+    let ff = items.add(&[(0, F32), (4, F32)], 8, 4);
+    let h3 = items.add(&[(0, F64), (8, F64), (16, F64)], 24, 8);
+    let s24 = items.add(&[(0, i64), (8, i64), (16, i64)], 24, 8);
+    let s64 = items.add(&[(0, i64), (8, i64), (16, i64), (24, i64), (32, i64), (40, i64), (48, i64), (56, i64)], 64, 8);
+    let small = items.add(&[(0, u8), (2, i16)], 4, 2);
+    let mut many = Vec::new();
+    'words: for _ in 0..10 {
+        many.push(i64);
+    }
+    'floats: for _ in 0..9 {
+        many.push(F64);
+    }
+    let mut out = Vec::new();
+    'roles: for (tag, role) in [("import", Role::Import), ("entry", Role::Entry), ("pointer", Role::CallOfPointer)] {
+        let symbol = match role {
+            Role::Import => Some("c_function"),
+            _ => None,
+        };
+        out.push(crossing(&format!("{tag}_strlen"), role, symbol, vec![PTR], USIZE));
+        out.push(crossing(&format!("{tag}_sdl"), role, symbol, vec![sdl], F64));
+        out.push(crossing(&format!("{tag}_ld"), role, symbol, vec![ld, ld], ld));
+        out.push(crossing(&format!("{tag}_ff"), role, symbol, vec![ff, F32], ff));
+        out.push(crossing(&format!("{tag}_h3"), role, symbol, vec![F64], h3));
+        out.push(crossing(&format!("{tag}_h3_arg"), role, symbol, vec![h3, i32], F64));
+        out.push(crossing(&format!("{tag}_printf"), role, symbol, vec![PTR, UNIT, i32, F64], i32));
+        out.push(crossing(&format!("{tag}_qsort"), role, symbol, vec![PTR, USIZE, USIZE, PTR], UNIT));
+        out.push(crossing(&format!("{tag}_many"), role, symbol, many.clone(), i64));
+        out.push(crossing(&format!("{tag}_ext"), role, symbol, vec![i8, i16, BOOL, u8, u16, u32], i32));
+        out.push(crossing(&format!("{tag}_narrow"), role, symbol, Vec::new(), i8));
+        out.push(crossing(&format!("{tag}_flag"), role, symbol, vec![BOOL], BOOL));
+        out.push(crossing(&format!("{tag}_s24"), role, symbol, vec![s24], i64));
+        out.push(crossing(&format!("{tag}_mk24"), role, symbol, vec![i64], s24));
+        out.push(crossing(&format!("{tag}_mk64"), role, symbol, vec![s64, i64], s64));
+        out.push(crossing(&format!("{tag}_small"), role, symbol, vec![small, small], small));
+        out.push(crossing(&format!("{tag}_void"), role, symbol, Vec::new(), UNIT));
+    }
+    out
+}
+
+/// Whether the two adapters are the same, as a link would see them.
+fn same(a: &Definition, b: &Definition) -> bool {
+    if a.declaration().symbol() != b.declaration().symbol()
+        || a.declaration().name().as_str() != b.declaration().name().as_str()
+    {
+        return false;
+    }
+    let (Contents::Code(x), Contents::Code(y)) = (a.contents(), b.contents()) else {
+        return false;
+    };
+    if x.bytes() != y.bytes() || x.relocations().len() != y.relocations().len() {
+        return false;
+    }
+    'relocations: for index in 0..x.relocations().len() {
+        let (r, s) = (&x.relocations()[index], &y.relocations()[index]);
+        if r.offset() != s.offset() || r.field() != s.field() || r.target() != s.target() {
+            return false;
+        }
+    }
+    true
+}
+
+fn main() -> u8 {
+    let mut items = ItemMap::new();
+    let crossings = all(&mut items);
+    let (mut equal, mut apple_differs, mut failed) = (0usize, 0usize, 0usize);
+    'crossings: for crossing in &crossings {
+        let name = crossing.name().as_str();
+        let mut types = Types::new(&items);
+        let head = adapters_head::define(&mut types, crossing);
+        let mut types = Types::new(&items);
+        let now = adapters::define(&mut types, crossing);
+        let mut types = Types::new(&items);
+        let sysv = adapters::define_for(&mut types, crossing, adapters::Convention::SysV);
+        let mut types = Types::new(&items);
+        let apple = adapters::define_for(&mut types, crossing, adapters::Convention::Apple);
+        match (head, now, sysv) {
+            (Ok(head), Ok(now), Ok(sysv)) => {
+                let bytes = match head.contents() {
+                    Contents::Code(code) => code.bytes().len(),
+                    _ => 0,
+                };
+                if same(&head, &now) && same(&head, &sysv) {
+                    equal += 1;
+                    println!("same {name} ({bytes} bytes)");
+                } else {
+                    failed += 1;
+                    println!("DIFFERENT {name}");
+                }
+                match apple {
+                    Ok(apple) if !same(&head, &apple) => apple_differs += 1,
+                    Ok(_) => println!("apple-same {name}"),
+                    Err(_) => println!("apple-none {name}"),
+                }
+            }
+            (Err(_), Err(_), Err(_)) => println!("none-in-both {name}"),
+            _ => {
+                failed += 1;
+                println!("DIFFERENT {name}: one crate has no adapter");
+            }
+        }
+    }
+    println!("summary same {equal} different {failed} of {}", crossings.len());
+    println!("apple-differs {apple_differs} of {}", crossings.len());
+    if failed == 0 && equal == crossings.len() && apple_differs == crossings.len() {
+        0
+    } else {
+        1
+    }
+}

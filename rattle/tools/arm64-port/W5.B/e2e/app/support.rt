@@ -1,0 +1,77 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// What codegen's program.rt has around `link_hosted_mach_object`, for the copy of that function that
+// make_tree.py appends here: the same names and types, less the tables and the byte routines (as in
+// 4B.2's test), whose crates this test doesn't build.
+
+use base::{ItemId, Name};
+use limits::CompilationConfig;
+use link::Rope;
+use object::{Declaration, Object, Symbol};
+use pool::Pool;
+use runtime::{Calls, Fills, RuntimeConfig, Starter};
+
+/// codegen's, with the variants that this path gives.
+pub enum BuildError {
+    Link(link::Error),
+    ForeignStackTooLarge,
+}
+
+pub fn error_name(error: &BuildError) -> &'static str {
+    match error {
+        BuildError::ForeignStackTooLarge => "ForeignStackTooLarge",
+        BuildError::Link(link::Error::Duplicate(_)) => "Link(Duplicate)",
+        BuildError::Link(link::Error::Collision(_, _)) => "Link(Collision)",
+        BuildError::Link(link::Error::Undefined(_)) => "Link(Undefined)",
+        BuildError::Link(link::Error::Stale(_)) => "Link(Stale)",
+        BuildError::Link(link::Error::UnknownTarget(_, _)) => "Link(UnknownTarget)",
+        BuildError::Link(link::Error::BadAlignment(_)) => "Link(BadAlignment)",
+        BuildError::Link(link::Error::Malformed(_)) => "Link(Malformed)",
+        BuildError::Link(link::Error::NoStart) => "Link(NoStart)",
+        BuildError::Link(link::Error::TooLarge) => "Link(TooLarge)",
+        BuildError::Link(link::Error::TooFar(_)) => "Link(TooFar)",
+        BuildError::Link(link::Error::NamesTooLong) => "Link(NamesTooLong)",
+    }
+}
+
+/// As codegen's, with abi/tables' `stack_reserve()`, which is 4112.
+fn hosted_reserve(foreign_stack: u64) -> Result<u32, BuildError> {
+    if foreign_stack > i32::MAX as u64 {
+        return Err(BuildError::ForeignStackTooLarge);
+    }
+    let reserve = 4112u32;
+    if (reserve as u64) < foreign_stack {
+        Ok(foreign_stack as u32)
+    } else {
+        Ok(reserve)
+    }
+}
+
+/// The program has no statics to fill.
+fn hosted_fills(objects: &[Object], has_main: bool) -> Result<Fills, BuildError> {
+    let _ = (objects, has_main);
+    Ok(Fills::new())
+}
+
+/// codegen's, less `tables::object(limits)` and `byte_routines()`.
+fn unproved_runtime(
+    main: Declaration,
+    starter: Starter,
+    calls: &Calls,
+    fills: &Fills,
+    limits: CompilationConfig,
+    config: RuntimeConfig,
+    reserve: u32,
+) -> Vec<Object> {
+    let _ = limits;
+    vec![runtime::unproved_object(main, starter, calls, fills, config, reserve)]
+}
+
+/// As codegen's, with no interface: the program's `main` has the same declaration.
+pub fn declare_main(main_crate: &str) -> Declaration {
+    let symbol = Symbol::Function(ItemId::root(main_crate).child("main"));
+    Declaration::new(symbol, Name::new(&format!("{main_crate}::main")), Vec::new())
+}
+
+// What follows is cut out of compiler/backend/codegen/src/program.rt by make_tree.py.

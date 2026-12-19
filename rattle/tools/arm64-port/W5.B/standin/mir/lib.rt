@@ -1,0 +1,124 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A stand-in for //compiler/mir with what the adapters read of it, after P4.1's stand-in
+//! (tools/arm64-port/P4.1/stage0/mir), but live: W5.B's test programs describe C signatures with it, and
+//! the real adapters (classes.rt, plan.rt, code.rt) classify and place them. `Named` is a struct of
+//! layout's table. A `List` is a slice here.
+
+#![targets("x86_64-linux")]
+
+use base::ItemId;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Binary32,
+    Binary64,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct IntTy {
+    bytes: u8,
+    signed: bool,
+}
+
+impl IntTy {
+    pub fn new(bytes: u8, signed: bool) -> IntTy {
+        IntTy { bytes, signed }
+    }
+
+    pub fn is_signed(self) -> bool {
+        self.signed
+    }
+
+    pub fn bytes(self) -> u8 {
+        self.bytes
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Ty {
+    Unit,
+    Bool,
+    Usize,
+    Isize,
+    RawPointer,
+    Int(IntTy),
+    Float(Format),
+    MaybeNan(Format),
+    /// The struct at this index of layout's `ItemMap`.
+    Named(u32),
+}
+
+#[derive(Clone, Copy)]
+pub struct List<'a, T> {
+    items: &'a [T],
+    at: usize,
+}
+
+impl<'a, T> List<'a, T> {
+    pub fn new(items: &'a [T]) -> List<'a, T> {
+        List { items, at: 0 }
+    }
+}
+
+impl<'a, T: Copy> Iterator for List<'a, T> {
+    type Item = T;
+
+    fn next(&mut self) -> Option<T> {
+        match self.items.get(self.at) {
+            Some(item) => {
+                self.at += 1;
+                Some(*item)
+            }
+            None => None,
+        }
+    }
+}
+
+pub struct Generics<'a> {
+    pub parameter_count: u32,
+    pub terms: List<'a, Ty>,
+}
+
+pub struct Function<'a> {
+    pub generics: Generics<'a>,
+    pub parameters: List<'a, Ty>,
+    pub result: Ty,
+}
+
+pub struct Repr {
+    pub tag: Option<IntTy>,
+}
+
+pub struct TypeDefinition<'a> {
+    pub generics: Generics<'a>,
+    pub repr: Repr,
+}
+
+pub enum Declaration<'a> {
+    Type(TypeDefinition<'a>),
+    Static(ItemId),
+}
+
+pub struct PackedFunction {
+    parameters: Vec<Ty>,
+    result: Ty,
+}
+
+impl PackedFunction {
+    pub fn new(parameters: Vec<Ty>, result: Ty) -> PackedFunction {
+        PackedFunction { parameters, result }
+    }
+
+    pub fn get(&self) -> Function<'_> {
+        Function {
+            generics: Generics {
+                parameter_count: 0,
+                terms: List::new(&[]),
+            },
+            parameters: List::new(self.parameters.as_slice()),
+            result: self.result,
+        }
+    }
+}

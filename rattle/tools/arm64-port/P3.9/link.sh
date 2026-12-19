@@ -6,12 +6,15 @@
 # (MH_OBJECT) that `rattle link --target aarch64-macos` wrote, or anything else that goes through
 # link::link_macho_object. This is P3.9's link path:
 #
-#   cc -arch arm64 PROG.o shim.o -o OUT && codesign -v OUT
+#   cc -arch arm64 PROG.o shim.o threads.o -o OUT && codesign -v OUT
 #
 # shim.o is the Linux-over-libSystem shim (compiler/backend/runtime/darwin/shim.c), built here
-# unless SHIM_O names one. ld adds dyld, libSystem, LC_MAIN at the object's `_main` (the runtime's
-# start) and the ad hoc signature, so nothing may patch OUT afterwards. The intermediate files go
-# in LINK_DIR (default: OUT's folder). Extra arguments go to cc, after the objects.
+# unless SHIM_O names one. threads.o is the macOS runtime's C half (compiler/backend/runtime/darwin/
+# threads.c: rattle_darwin_start, pages, wait/wake, spawn), which the runtime's start calls, built
+# here unless THREADS_O names one. ld adds dyld, libSystem, LC_MAIN at the object's `_main` (the
+# runtime's start) and the ad hoc signature, so nothing may patch OUT afterwards. The intermediate
+# files go in LINK_DIR (default: OUT's folder). Extra arguments go to cc, after the objects: for a
+# program that calls C, the C objects or libraries.
 #
 # Do not give OUT a name that ends in `.app`: macOS kills such a file at exec (exit 137).
 
@@ -42,6 +45,16 @@ else
   clang -arch arm64 -Wall -Werror -O2 -c "$shim_c" -o "$shim"
 fi
 
+if [ -n "${THREADS_O:-}" ]; then
+  threads=$THREADS_O
+  [ -f "$threads" ] || fail "no threads object $threads"
+else
+  threads_c=$root/compiler/backend/runtime/darwin/threads.c
+  [ -f "$threads_c" ] || fail "missing $threads_c"
+  threads=$work/threads.o
+  clang -arch arm64 -Wall -Werror -O2 -c "$threads_c" -o "$threads"
+fi
+
 rm -f "$out"
-cc -arch arm64 "$object" "$shim" -o "$out" "$@"
+cc -arch arm64 "$object" "$shim" "$threads" -o "$out" "$@"
 codesign -v "$out" || fail "codesign -v rejects $out"

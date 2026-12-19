@@ -1,0 +1,212 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A stand-in for //compiler/backend/abi/layout with the names and signatures that the adapters use,
+//! after P4.1's stand-in, but live: a `Concrete` is a type itself, and the `ItemMap` is a table of
+//! structs (one variant, no tag), each with its fields' offsets, its size and its alignment.
+
+#![targets("x86_64-linux")]
+
+use base::ItemId;
+use mir::{Declaration, Format, Generics, Ty};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Concrete {
+    ty: Ty,
+}
+
+impl Concrete {
+    pub fn scalar(ty: Ty) -> Concrete {
+        Concrete { ty }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Error {
+    code: u32,
+}
+
+#[derive(Clone, Copy)]
+pub struct Layout {
+    size: u64,
+    align: u64,
+}
+
+impl Layout {
+    pub fn size(self) -> u64 {
+        self.size
+    }
+
+    pub fn align(self) -> u64 {
+        self.align
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Tag {
+    offset: u64,
+    size: u64,
+}
+
+impl Tag {
+    pub fn offset(self) -> u64 {
+        self.offset
+    }
+
+    pub fn size(self) -> u64 {
+        self.size
+    }
+}
+
+pub struct Shape {
+    tag: Tag,
+    fields: Vec<(u64, Concrete)>,
+}
+
+impl Shape {
+    pub fn variant_count(&self) -> u32 {
+        1
+    }
+
+    pub fn field_count(&self, variant: u32) -> Option<u64> {
+        if variant == 0 { Some(self.fields.len() as u64) } else { None }
+    }
+
+    pub fn field(&self, variant: u32, index: u64) -> Option<(u64, Concrete)> {
+        if variant != 0 {
+            return None;
+        }
+        match self.fields.get(index as usize) {
+            Some(field) => Some(*field),
+            None => None,
+        }
+    }
+
+    pub fn tag(&self) -> Tag {
+        self.tag
+    }
+}
+
+#[derive(Clone, Copy)]
+pub enum View {
+    Scalar(Ty),
+    Array(Concrete, u64),
+    Simd(Concrete, u64),
+    MaybeUninit(Concrete),
+    Instance(ItemId),
+    Const(u64),
+    Witness(ItemId),
+}
+
+pub struct Environment {
+    count: u32,
+}
+
+impl Environment {
+    pub fn resolve(&self, ty: Ty) -> Result<Concrete, Error> {
+        let _ = self.count;
+        Ok(Concrete { ty })
+    }
+}
+
+struct Struct {
+    shape: Shape,
+    size: u64,
+    align: u64,
+}
+
+pub struct ItemMap {
+    structs: Vec<Struct>,
+}
+
+impl ItemMap {
+    pub fn new() -> ItemMap {
+        ItemMap { structs: Vec::new() }
+    }
+
+    /// A struct of these fields, at these offsets: `Ty::Named` of it.
+    pub fn add(&mut self, fields: &[(u64, Ty)], size: u64, align: u64) -> Ty {
+        let mut list = Vec::new();
+        for field in fields {
+            list.push((field.0, Concrete { ty: field.1 }));
+        }
+        self.structs.push(Struct {
+            shape: Shape {
+                tag: Tag { offset: 0, size: 0 },
+                fields: list,
+            },
+            size,
+            align,
+        });
+        Ty::Named((self.structs.len() - 1) as u32)
+    }
+}
+
+pub struct Types<'a> {
+    items: &'a ItemMap,
+}
+
+impl<'a> Types<'a> {
+    pub fn new(items: &'a ItemMap) -> Self {
+        Types { items }
+    }
+
+    pub fn declaration(&self, id: ItemId) -> Option<Declaration<'a>> {
+        let _ = id;
+        None
+    }
+
+    pub fn owns(&self, handle: Concrete) -> bool {
+        match handle.ty {
+            Ty::Named(index) => (index as usize) < self.items.structs.len(),
+            _ => true,
+        }
+    }
+
+    pub fn owns_all(&self, handles: &[Concrete]) -> bool {
+        for handle in handles {
+            if !self.owns(*handle) {
+                return false;
+            }
+        }
+        true
+    }
+
+    pub fn try_view(&self, handle: Concrete) -> Option<View> {
+        match handle.ty {
+            Ty::Named(_) => Some(View::Instance(ItemId::root("w5b_struct"))),
+            ty => Some(View::Scalar(ty)),
+        }
+    }
+
+    pub fn instantiate(&mut self, generics: &Generics<'_>, arguments: &[Concrete]) -> Result<Environment, Error> {
+        let _ = arguments;
+        Ok(Environment { count: generics.parameter_count })
+    }
+
+    pub fn layout(&mut self, ty: Concrete) -> Result<Layout, Error> {
+        let (size, align) = match ty.ty {
+            Ty::Unit => (0, 1),
+            Ty::Bool => (1, 1),
+            Ty::Usize | Ty::Isize | Ty::RawPointer => (8, 8),
+            Ty::Int(int) => (int.bytes() as u64, int.bytes() as u64),
+            Ty::Float(Format::Binary32) | Ty::MaybeNan(Format::Binary32) => (4, 4),
+            Ty::Float(Format::Binary64) | Ty::MaybeNan(Format::Binary64) => (8, 8),
+            Ty::Named(index) => match self.items.structs.get(index as usize) {
+                Some(it) => (it.size, it.align),
+                None => return Err(Error { code: 1 }),
+            },
+        };
+        Ok(Layout { size, align })
+    }
+
+    pub fn try_shape(&self, ty: Concrete) -> Option<&Shape> {
+        match ty.ty {
+            Ty::Named(index) => match self.items.structs.get(index as usize) {
+                Some(it) => Some(&it.shape),
+                None => None,
+            },
+            _ => None,
+        }
+    }
+}
