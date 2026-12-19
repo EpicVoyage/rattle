@@ -1,0 +1,73 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! W7.2's native check of what backend-a64 compiles since W7.2: the float remainder, `mul_add`,
+//! `round` (ties away from zero), `copysign`, and the casts between floats and 128-bit integers. The
+//! expected bits are a C twin's (tools/arm64-port/W7.2/twin.c). It exits with 0, or with a bit for each
+//! group that failed.
+
+use core::hint::black_box;
+use core::num::MaybeNan;
+use core::num::casts::FloatCast;
+
+fn remainders_hold() -> bool {
+    let (huge, three, seven, minus_four, two): (f64, f64, f64, f64, f64) =
+        (black_box(1e300), black_box(3.0), black_box(7.0), black_box(-4.0), black_box(2.0));
+    let (tiny, small, largest): (f64, f64, f64) =
+        (black_box(5e-324), black_box(1e-320), black_box(f64::MAX));
+    let (wide, narrow_seven): (f32, f32) = (black_box(1e30), black_box(7.0));
+    ((huge % seven).to_bits() == 0x3ff0_0000_0000_0000)
+        & ((huge % three).to_bits() == 0)
+        & ((minus_four % two).to_bits() == 0x8000_0000_0000_0000)
+        & ((tiny % small).to_bits() == 1)
+        & ((largest % three).to_bits() == 0x4000_0000_0000_0000)
+        & ((wide % narrow_seven).to_bits() == 0x3f80_0000)
+        & (black_box(7.5f64) % black_box(2.0) == 1.5)
+}
+
+fn fused_hold() -> bool {
+    (black_box(0.1f64).mul_add(black_box(10.0), black_box(-1.0)).to_bits() == 0x3c90_0000_0000_0000)
+        & (black_box(0.1f32).mul_add(black_box(10.0), black_box(-1.0)).to_bits() == 0x3280_0000)
+}
+
+fn rounding_holds() -> bool {
+    (black_box(2.5f64).round() == 3.0)
+        & (black_box(-2.5f64).round() == -3.0)
+        & (black_box(0.49999999999999994f64).round().to_bits() == 0)
+        & (black_box(-0.5f32).round() == -1.0)
+}
+
+fn signs_hold() -> bool {
+    (black_box(2.5f64).copysign(black_box(-0.0)) == -2.5)
+        & (black_box(-1.5f32).copysign(black_box(1.0)) == 1.5)
+}
+
+fn to_floats_hold() -> bool {
+    let top: u128 = black_box(u128::MAX);
+    let tie: u128 = black_box((1 << 64) + 2049);
+    let least: i128 = black_box(i128::MIN);
+    ((top as f64).to_bits() == 0x47f0_0000_0000_0000)
+        & ((top as f32).to_bits() == 0x7f80_0000)
+        & ((tie as f64).to_bits() == 0x43f0_0000_0000_0001)
+        & ((least as f64).to_bits() == 0xc7e0_0000_0000_0000)
+}
+
+fn from_floats_hold() -> bool {
+    let (big, near_top, below): (MaybeNan<f64>, MaybeNan<f32>, MaybeNan<f64>) =
+        (black_box(1e30), black_box(3.0e38), black_box(-300.75));
+    let (big_wide, near_wide, below_signed, below_wide): (u128, u128, i128, u128) =
+        (big.cast(), near_top.cast(), below.cast(), below.cast());
+    (big_wide == 0xc_9f2c_9cd0_4675_0000_0000_0000)
+        & (near_wide == 0xe1b1_e600_0000_0000_0000_0000_0000_0000)
+        & (below_signed == -300)
+        & (below_wide == 0)
+}
+
+fn main() -> u8 {
+    (!remainders_hold() as u8)
+        | ((!fused_hold() as u8) << 1)
+        | ((!rounding_holds() as u8) << 2)
+        | ((!signs_hold() as u8) << 3)
+        | ((!to_floats_hold() as u8) << 4)
+        | ((!from_floats_hold() as u8) << 5)
+}

@@ -1,0 +1,861 @@
+diff --git a/rattle/bootstrap/backend-a64/src/A64/Encoding.antt b/rattle/bootstrap/backend-a64/src/A64/Encoding.antt
+index a4f8719..321be94 100644
+--- a/rattle/bootstrap/backend-a64/src/A64/Encoding.antt
++++ b/rattle/bootstrap/backend-a64/src/A64/Encoding.antt
+@@ -15,20 +15,20 @@ from RattleMiniA64.A64.Instructions use
+     Bytes1, Bytes2, Bytes4, Bytes8, Carry, Cbz, Cls, Clz, Cnt8B, CompareSwap, CondCompare,
+     CondCompareImm, CondSelect, Condition, Csel, Csinc, Csinv, Csneg, Divide, Dmb, Eor, Eq, Extend,
+     Extr, FRegister, Fabs, Fadd, Fcvt, Fcvtzs, Fcvtzu, Fdiv, FloatArith, FloatCompare,
+-    FloatCompareZero, FloatLoadStore, FloatOne, FloatOp, FloatPair, FloatSelect, FloatToInt,
+-    FloatUnary, Fmax, Fmaxnm, Fmin, Fminnm, Fmov, FmovFromGeneral, FmovToGeneral, Fmul, Fneg, Fnmul,
+-    Fp128, Fp32, Fp64, FpSize, Frintm, Frintn, Frintp, Frintz, FromInt, Fsqrt, Fsub, Ge, Gt, Hi, Hs,
+-    Indexed, Indexing, Instruction, IntToFloat, Isb, Ish, IshLd, IshSt, Ldadd, Ldclr, Ldeor, Ldr,
+-    Ldrs, Ldset, Le, Lo, LoadAcquire, LoadStore, Logic, LogicImm, LogicShifted, Ls, Lsl, Lsr, Lt,
+-    Mi, MovWide, Movk, Movn, Movz, MulAdd, MulHigh, Ne, Nop, Offset, OneOp, OneSource, Orr, Pair,
+-    Pair32, Pair64, PairSigned32, PairSize, Pl, PostIndex, PostIndexed, PreIndex, PreIndexed, Rbit,
+-    Register, Ret, Rev, Rev16, Rev32, Ror, SP, Sbfm, Scvtf, SelectOp, Shift, ShiftVar, Size, Size32,
+-    Size64, StoreRelease, Str, Sub, Svc, Swp, Sxtb, Sxth, Sxtw, Sxtx, Sy, Tbz, ToInt, Transfer,
+-    Ubfm, Ucvtf, Udf, Unscaled, Unsigned, Uxtb, Uxth, Uxtw, Uxtx, V0, V1, V10, V11, V12, V13, V14,
+-    V15, V16, V17, V18, V19, V2, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, V3, V30, V31, V4,
+-    V5, V6, V7, V8, V9, Vc, VectorMove, Vs, WideOp, X0, X1, X10, X11, X12, X13, X14, X15, X16, X17,
+-    X18, X19, X2, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29, X3, X30, X4, X5, X6, X7, X8, X9,
+-    ZR
++    FloatCompareZero, FloatLoadStore, FloatMulAdd, FloatOne, FloatOp, FloatPair, FloatSelect,
++    FloatToInt, FloatUnary, Fmax, Fmaxnm, Fmin, Fminnm, Fmov, FmovFromGeneral, FmovToGeneral, Fmul,
++    Fneg, Fnmul, Fp128, Fp32, Fp64, FpSize, Frinta, Frintm, Frintn, Frintp, Frintz, FromInt, Fsqrt,
++    Fsub, Ge, Gt, Hi, Hs, Indexed, Indexing, Instruction, IntToFloat, Isb, Ish, IshLd, IshSt, Ldadd,
++    Ldclr, Ldeor, Ldr, Ldrs, Ldset, Le, Lo, LoadAcquire, LoadStore, Logic, LogicImm, LogicShifted,
++    Ls, Lsl, Lsr, Lt, Mi, MovWide, Movk, Movn, Movz, MulAdd, MulHigh, Ne, Nop, Offset, OneOp,
++    OneSource, Orr, Pair, Pair32, Pair64, PairSigned32, PairSize, Pl, PostIndex, PostIndexed,
++    PreIndex, PreIndexed, Rbit, Register, Ret, Rev, Rev16, Rev32, Ror, SP, Sbfm, Scvtf, SelectOp,
++    Shift, ShiftVar, Size, Size32, Size64, StoreRelease, Str, Sub, Svc, Swp, Sxtb, Sxth, Sxtw, Sxtx,
++    Sy, Tbz, ToInt, Transfer, Ubfm, Ucvtf, Udf, Unscaled, Unsigned, Uxtb, Uxth, Uxtw, Uxtx, V0, V1,
++    V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V2, V20, V21, V22, V23, V24, V25, V26, V27,
++    V28, V29, V3, V30, V31, V4, V5, V6, V7, V8, V9, Vc, VectorMove, Vs, WideOp, X0, X1, X10, X11,
++    X12, X13, X14, X15, X16, X17, X18, X19, X2, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29,
++    X3, X30, X4, X5, X6, X7, X8, X9, ZR
+ from native.Bool use eqb, ltb
+ from std.Bool use Bool, cond, false, true, ◌&&◌
+ from std.List use List, [], ◌∷◌
+@@ -343,6 +343,7 @@ float_unary_code Frintn = 8
+ float_unary_code Frintp = 9
+ float_unary_code Frintm = 10
+ float_unary_code Frintz = 11
++float_unary_code Frinta = 12
+ 
+ -- An `fmov` between registers of a size and its precision.
+ abbrev pub is_same_size : Size → FpSize → Bool
+@@ -609,6 +610,8 @@ encode (IntToFloat op precision size rd rn) = bind (zr_form rn) λ n.
+ encode (Cnt8B rd rn) = some (0x0E20_5800 + three (fp_number rd) (fp_number rn) 0)
+ encode (Addv8B rd rn) = some (0x0E31_B800 + three (fp_number rd) (fp_number rn) 0)
+ encode (VectorMove rd rn) = some (0x4EA0_1C00 + three (fp_number rd) (fp_number rn) (fp_number rn))
++encode (FloatMulAdd precision rd rn rm ra) = bind (fp_type precision) λ type. some (
++    0x1F00_0000 + type + 1024 * fp_number ra + three (fp_number rd) (fp_number rn) (fp_number rm))
+ 
+ -- The words of a list of instructions, if each has one.
+ unfoldable pub encode_all : List Instruction → Option (List ℕ)
+diff --git a/rattle/bootstrap/backend-a64/src/A64/Golden.antt b/rattle/bootstrap/backend-a64/src/A64/Golden.antt
+index 1c3d4e0..9a17db6 100644
+--- a/rattle/bootstrap/backend-a64/src/A64/Golden.antt
++++ b/rattle/bootstrap/backend-a64/src/A64/Golden.antt
+@@ -12,17 +12,17 @@ from RattleMiniA64.A64.Instructions use
+     Atomic, B, BCond, Bfm, Bitfield, Bl, Blr, Br, Brk, Bytes1, Bytes2, Bytes4, Bytes8, Carry, Cbz,
+     Cls, Clz, Cnt8B, CompareSwap, CondCompare, CondCompareImm, CondSelect, Csel, Csinc, Csneg,
+     Divide, Dmb, Eor, Eq, Fabs, Fadd, Fcvt, Fcvtzs, Fcvtzu, Fdiv, FloatArith, FloatCompare,
+-    FloatCompareZero, FloatLoadStore, FloatOne, FloatPair, FloatSelect, FloatToInt, Fmaxnm, Fmin,
+-    Fmov, FmovFromGeneral, FmovToGeneral, Fmul, Fneg, Fp128, Fp32, Fp64, Frintm, Frintz, Fsqrt,
+-    Fsub, Ge, Hi, Hs, Indexed, Instruction, IntToFloat, Isb, Ish, IshLd, Ldadd, Ldclr, Ldeor, Ldr,
+-    Ldrs, Ldset, Le, Lo, LoadAcquire, LoadStore, LogicImm, LogicShifted, Lsl, Lsr, Lt, Mi, MovWide,
+-    Movk, Movn, Movz, MulAdd, MulHigh, Ne, Nop, OneSource, Orr, Pair, Pair32, Pair64, PairSigned32,
+-    PostIndex, PostIndexed, PreIndex, PreIndexed, Rbit, Ret, Rev, Rev16, Rev32, Ror, SP, Scvtf,
+-    ShiftVar, Size32, Size64, StoreRelease, Str, Sub, Svc, Swp, Sxtw, Sy, Tbz, Ubfm, Ucvtf, Udf,
+-    Unscaled, Unsigned, Uxtb, Uxtw, Uxtx, V0, V1, V10, V2, V3, V30, V31, V4, V5, V6, V7, V8, V9,
+-    VectorMove, Vs, X0, X1, X10, X11, X12, X13, X14, X15, X16, X17, X19, X2, X29, X3, X30, X4, X5,
+-    X6, X7, X8, X9, ZR, asr_imm, cmn_imm, cmp, cmp_imm, cset, csetm, load_constant, lsl_imm,
+-    lsr_imm, mov, mul, mvn, neg, ret, ror_imm, sign_extend, tst, zero_extend
++    FloatCompareZero, FloatLoadStore, FloatMulAdd, FloatOne, FloatPair, FloatSelect, FloatToInt,
++    Fmaxnm, Fmin, Fmov, FmovFromGeneral, FmovToGeneral, Fmul, Fneg, Fp128, Fp32, Fp64, Frinta,
++    Frintm, Frintz, Fsqrt, Fsub, Ge, Hi, Hs, Indexed, Instruction, IntToFloat, Isb, Ish, IshLd,
++    Ldadd, Ldclr, Ldeor, Ldr, Ldrs, Ldset, Le, Lo, LoadAcquire, LoadStore, LogicImm, LogicShifted,
++    Lsl, Lsr, Lt, Mi, MovWide, Movk, Movn, Movz, MulAdd, MulHigh, Ne, Nop, OneSource, Orr, Pair,
++    Pair32, Pair64, PairSigned32, PostIndex, PostIndexed, PreIndex, PreIndexed, Rbit, Ret, Rev,
++    Rev16, Rev32, Ror, SP, Scvtf, ShiftVar, Size32, Size64, StoreRelease, Str, Sub, Svc, Swp, Sxtw,
++    Sy, Tbz, Ubfm, Ucvtf, Udf, Unscaled, Unsigned, Uxtb, Uxtw, Uxtx, V0, V1, V10, V17, V2, V3, V30,
++    V31, V4, V5, V6, V7, V8, V9, VectorMove, Vs, X0, X1, X10, X11, X12, X13, X14, X15, X16, X17,
++    X19, X2, X29, X3, X30, X4, X5, X6, X7, X8, X9, ZR, asr_imm, cmn_imm, cmp, cmp_imm, cset, csetm,
++    load_constant, lsl_imm, lsr_imm, mov, mul, mvn, neg, ret, ror_imm, sign_extend, tst, zero_extend
+ from std.Bool use false, true
+ from std.List use List, [], ◌∷◌
+ from std.Option use none, some
+@@ -149,9 +149,12 @@ golden = [ [ MovWide Movz Size64 X3 0x1234 0 ], [ MovWide Movz Size64 X3 0xBEEF
+     load_constant X1 0xFFFF_FFFF_FFFF_FFFF, load_constant X2 0x1234_5678,
+     load_constant X3 0xBEEF_0000_0000, load_constant X4 0xFFFF_FFFF_EDCC_FFFF,
+     load_constant X5 0x1111_2222_3333_4444, load_constant X6 0xFFFF_1234_FFFF_FFFF,
+-    load_constant X7 0xFFFF_0000_1234_FFFF, [ AddSubImm Add false Size64 X0 X1 4097 ],
+-    [ AddSubImm Add false Size64 X0 X1 0x100_0000 ], [ AddSubImm Add true Size64 SP X1 1 ],
+-    [ AddSubImm Add false Size64 X0 ZR 1 ], [ AddSubShifted Add false Size64 SP X1 X2 Lsl 0 ],
++    load_constant X7 0xFFFF_0000_1234_FFFF, [ FloatOne Frinta Fp64 V0 V1 ],
++    [ FloatOne Frinta Fp32 V7 V30 ], [ FloatMulAdd Fp64 V0 V0 V1 V2 ],
++    [ FloatMulAdd Fp32 V3 V4 V5 V6 ], [ FloatMulAdd Fp64 V31 V17 V9 V30 ],
++    [ AddSubImm Add false Size64 X0 X1 4097 ], [ AddSubImm Add false Size64 X0 X1 0x100_0000 ],
++    [ AddSubImm Add true Size64 SP X1 1 ], [ AddSubImm Add false Size64 X0 ZR 1 ],
++    [ AddSubShifted Add false Size64 SP X1 X2 Lsl 0 ],
+     [ AddSubShifted Add false Size64 X0 X1 X2 Ror 1 ],
+     [ AddSubShifted Add false Size32 X0 X1 X2 Lsl 32 ],
+     [ AddSubExtended Add false Size64 X0 X1 X2 Uxtx 5 ],
+@@ -181,7 +184,8 @@ golden = [ [ MovWide Movz Size64 X3 0x1234 0 ], [ MovWide Movz Size64 X3 0xBEEF
+     [ CondCompareImm false Size64 X0 32 0 Eq ], [ CondCompare false Size64 X0 X1 16 Eq ],
+     [ FloatArith Fadd Fp128 V0 V1 V2 ], [ Fcvt Fp64 Fp64 V0 V1 ],
+     [ FloatToInt FmovToGeneral Size32 Fp64 X0 V1 ],
+-    [ IntToFloat FmovFromGeneral Fp64 Size32 V0 X1 ], [ FloatToInt Fcvtzs Size64 Fp64 SP V1 ] ]
++    [ IntToFloat FmovFromGeneral Fp64 Size32 V0 X1 ], [ FloatToInt Fcvtzs Size64 Fp64 SP V1 ],
++    [ FloatMulAdd Fp128 V0 V1 V2 V3 ] ]
+ 
+ abbrev pub words : List ℕ
+ words = all_words golden
+diff --git a/rattle/bootstrap/backend-a64/src/A64/Instructions.antt b/rattle/bootstrap/backend-a64/src/A64/Instructions.antt
+index 0136dcb..913b18a 100644
+--- a/rattle/bootstrap/backend-a64/src/A64/Instructions.antt
++++ b/rattle/bootstrap/backend-a64/src/A64/Instructions.antt
+@@ -93,6 +93,7 @@ pub data FloatOp : Type 0 where
+ 
+ pub data FloatUnary : Type 0 where
+   Fmov Fabs Fneg Fsqrt Frintn Frintp Frintm Frintz : FloatUnary
++  Frinta : FloatUnary  -- to nearest, ties away from zero (W7.2)
+ 
+ pub data ToInt : Type 0 where
+   Fcvtzs Fcvtzu FmovToGeneral : ToInt
+@@ -165,6 +166,8 @@ pub data Instruction : Type 0 where
+   IntToFloat : FromInt → FpSize → Size → (rd : FRegister) (rn : Register) → Instruction
+   Cnt8B Addv8B : (rd rn : FRegister) → Instruction  -- cnt vd.8b, vn.8b; addv bd, vn.8b
+   VectorMove : (rd rn : FRegister) → Instruction  -- mov vd.16b, vn.16b
++  -- `fmadd`: rd = rn * rm + ra, rounded once (W7.2).
++  FloatMulAdd : FpSize → (rd rn rm ra : FRegister) → Instruction
+ 
+ -- ---- Conditions
+ 
+diff --git a/rattle/bootstrap/backend-a64/src/Statements/Floats.antt b/rattle/bootstrap/backend-a64/src/Statements/Floats.antt
+index a6f9ef1..bb53ac6 100644
+--- a/rattle/bootstrap/backend-a64/src/Statements/Floats.antt
++++ b/rattle/bootstrap/backend-a64/src/Statements/Floats.antt
+@@ -15,27 +15,38 @@
+ -- and every other comparison false. After `fcmp` an unordered pair sets NZCV = 0011 (`Vs`), so
+ -- `Eq`, `Ne`, `Gt` and `Ge` already say the right thing, but `Lt` and `Le` would be true; `lt`
+ -- takes `Mi` and `le` takes `Ls` instead, which are false when unordered.
++--
++-- W7.2 added what has no single instruction: the remainder (a loop of exact subtractions), the
++-- casts between floats and 128-bit integers (in `x6` and `x7`, the low word first), `mul_add`
++-- (`fmadd`), `copy_sign` and rounding with ties away from zero (`frinta`). These also use
++-- `d3`-`d6`, `x7` and `x9`-`x13`, which are in the working set too.
+ 
+-from Prim.Native.Nat use ◌-◌, ◌^◌
++from Prim.Native.Nat use ℕ, ◌%◌, ◌-◌, ◌/◌, ◌^◌
++from Rattle.assembler.specs.Instructions use Bits64
+ from RattleDenotation.Context use Context, concrete
+-from RattleIeee.Arithmetic use Rounding, ties_even, toward_negative, toward_positive, toward_zero
++from RattleIeee.Arithmetic use
++    Rounding, ties_away, ties_even, toward_negative, toward_positive, toward_zero
+ from RattleIeee.Float use Format, binary32, binary64
++from RattleIntegers.Integer use negsuc, pos
+ from RattleLanguage.Options use bind, only_if, ◌>>=◌
+ from RattleLanguage.Syntax use
+-    BinaryOp, IntTy, Operand, Rvalue, Ty, UnaryOp, abs, add, binary, cast, div, eq, ge, gt, le, lt,
+-    max, maximum, min, minimum, mul, ne, neg, rounding_cast, saturating_cast, sqrt, strict, sub,
+-    to_whole, truncating_cast, unary
++    BinaryOp, IntTy, Operand, Rvalue, Ty, UnaryOp, abs, add, binary, cast, constant, copy,
++    copy_sign, div, eq, ge, gt, le, lt, max, maximum, min, minimum, mul, mul_add, ne, neg, rem,
++    rounding_cast, saturating_cast, sqrt, strict, sub, to_whole, truncating_cast, unary
+ from RattleLanguage.Types use Concrete, scalar
+ from RattleLanguage.Value use is_signed, width
+ from RattleMiniA64.A64.Instructions use
+-    Bitfield, CondSelect, Condition, Csel, Eq, FRegister, Fabs, Fadd, Fcvt, Fcvtzs, Fcvtzu, Fdiv,
+-    FloatArith, FloatCompare, FloatOne, FloatOp, FloatSelect, FloatToInt, FloatUnary, Fmax, Fmin,
+-    FmovFromGeneral, FmovToGeneral, Fmul, Fneg, Fp32, Fp64, FpSize, Frintm, Frintn, Frintp, Frintz,
+-    Fsqrt, Fsub, Ge, Gt, Instruction, IntToFloat, Lo, Ls, Lt, Mi, MovWide, Movn, Movz, Ne, Sbfm,
+-    Scvtf, Size, Size32, Size64, Ubfm, Ucvtf, V0, V1, V2, Vs, X6, X9, cmp, cset
+-from RattleMiniA64.Code use Code, assemble, emit, ◌++◌
++    AddSubShifted, And, B, BCond, Bitfield, Carry, Cbz, Clz, CondSelect, Condition, Csel, Csinv, Eq,
++    FRegister, Fabs, Fadd, Fcvt, Fcvtzs, Fcvtzu, Fdiv, FloatArith, FloatCompare, FloatCompareZero,
++    FloatMulAdd, FloatOne, FloatOp, FloatSelect, FloatToInt, FloatUnary, Fmax, Fmin, Fmov,
++    FmovFromGeneral, FmovToGeneral, Fmul, Fneg, Fp32, Fp64, FpSize, Frinta, Frintm, Frintn, Frintp,
++    Frintz, Fsqrt, Fsub, Ge, Gt, Hi, Instruction, IntToFloat, Lo, LogicImm, LogicShifted, Ls, Lsl,
++    Lsr, Lt, Mi, MovWide, Movn, Movz, Ne, OneSource, Orr, Sbfm, Scvtf, ShiftVar, Size, Size32,
++    Size64, Sub, Tbz, Ubfm, Ucvtf, V0, V1, V2, V3, V4, V5, V6, Vs, X10, X11, X12, X13, X6, X7, X9,
++    ZR, cmn_imm, cmp, cmp_imm, cset, lsl_imm, lsr_imm, mov, mvn
++from RattleMiniA64.Code use Code, assemble, emit, in_frame, store_into, ◌++◌
+ from RattleMiniA64.Frames use Home, Plan
+-from RattleMiniA64.Statements.Calls use as_word, keep_result, put
++from RattleMiniA64.Statements.Calls use Passed, a_number, as_word, keep_result, put, word_at
+ from native.Bool use leb, ltb
+ from std.Bool use Bool, false, true
+ from std.List use List, [], ◌++◌ as append, ◌∷◌
+@@ -57,6 +68,11 @@ abbrev pub integer_of : Concrete → Option IntTy
+ integer_of (scalar (Ty.int ty)) = only_if (leb (width ty) 64) ty
+ integer_of _ = none
+ 
++-- An integer of two words: `u128` or `i128`.
++abbrev pub long_of : Concrete → Option IntTy
++long_of (scalar (Ty.int ty)) = only_if (ltb 64 (width ty)) ty
++long_of _ = none
++
+ -- The size of the general register that holds a float's bits.
+ abbrev pub bits_size : FpSize → Size
+ bits_size Fp32 = Size32
+@@ -70,6 +86,46 @@ from_x6 p v = IntToFloat FmovFromGeneral p (bits_size p) v X6
+ abbrev pub into_x6 : FpSize → Instruction
+ into_x6 p = FloatToInt FmovToGeneral (bits_size p) p X6 V0
+ 
++-- `fmov` of the bits in `x9` into a float register.
++abbrev pub from_x9 : FpSize → FRegister → Instruction
++from_x9 p v = IntToFloat FmovFromGeneral p (bits_size p) v X9
++
++-- The place of the sign bit in a float's bits.
++abbrev pub sign_bit : FpSize → ℕ
++sign_bit Fp32 = 31
++sign_bit _ = 63
++
++-- `x9` gets a float whose bits are 0 but for the top 16, `top`.
++abbrev pub top_bits : FpSize → (top : ℕ) → Instruction
++top_bits Fp32 top = MovWide Movz Size32 X9 top 16
++top_bits _ top = MovWide Movz Size64 X9 top 48
++
++-- The top 16 bits of 0.5, of a quiet NaN, of 2^64 and of 2^-64.
++abbrev pub half_top : FpSize → ℕ
++half_top Fp32 = 0x3F00
++half_top _ = 0x3FE0
++
++abbrev pub nan_top : FpSize → ℕ
++nan_top Fp32 = 0x7FC0
++nan_top _ = 0x7FF8
++
++abbrev pub two_64_top : FpSize → ℕ
++two_64_top Fp32 = 0x5F80
++two_64_top _ = 0x43F0
++
++abbrev pub two_minus_64_top : FpSize → ℕ
++two_minus_64_top Fp32 = 0x1F80
++two_minus_64_top _ = 0x3BF0
++
++-- The bits of the fraction, and the exponent field of 2^64.
++abbrev pub fraction_bits : FpSize → ℕ
++fraction_bits Fp32 = 23
++fraction_bits _ = 52
++
++abbrev pub exponent_of_2_64 : FpSize → ℕ
++exponent_of_2_64 Fp32 = 191
++exponent_of_2_64 _ = 1087
++
+ -- ---- Operators
+ 
+ abbrev pub arithmetic : FloatOp → FpSize → List Instruction
+@@ -85,6 +141,40 @@ picked condition p = [
+     FloatCompare p V0 V1, FloatSelect p V2 V1 V0 condition,
+     FloatCompare p V0 V0, FloatSelect p V0 V1 V2 Vs, into_x6 p ]
+ 
++-- The remainder of `d0` by `d1`, exactly, with the sign of `d0`, as C's `fmod` (and
++-- `RattleIeee.Arithmetic.rem`) has it: a NaN if either is a NaN, `d0` is infinite or `d1` is 0,
++-- and `d0` itself if `|d0| < |d1|` (so also if `d1` is infinite). Otherwise `t` starts at `|d1|`
++-- and doubles while `t + t <= |d0|`; then, down to `t = |d1|`, `|d0|` loses `t` if it is at least
++-- `t`, and `t` halves. Each step is exact: doubling and halving `|d1| * 2^k` only move its
++-- exponent (no flush to zero), and `t <= |d0| < 2t` before each subtraction, so Sterbenz's lemma
++-- makes `|d0| - t` exact. That is at most about 2 * 2100 rounds for an `f64`. `d2` is `|d0|`, `d3`
++-- `|d1|`, `d4` `t`, `d5` `t + t` and `d6` 0.5. The numbers on the right are the instructions'
++-- places, which the offsets (in bytes, from the branch) count.
++abbrev pub remainder : FpSize → List Instruction
++remainder p = [
++    FloatOne Fabs p V2 V0, FloatOne Fabs p V3 V1,  -- 0, 1
++    FloatCompare p V2 V3, BCond Vs (pos 108), BCond Mi (pos 112),  -- 2-4: to 30 (NaN), to 32
++    FloatCompareZero p V3, BCond Eq (pos 96),  -- 5, 6: |d1| = 0, to 30
++    FloatArith Fsub p V4 V2 V2, FloatCompare p V4 V4, BCond Vs (pos 84),  -- 7-9: |d0| = inf, to 30
++    top_bits p (half_top p), from_x9 p V6, FloatOne Fmov p V4 V3,  -- 10-12
++    FloatArith Fadd p V5 V4 V4, FloatCompare p V5 V2, BCond Hi (pos 12),  -- 13-15: up; to 18
++    FloatOne Fmov p V4 V5, B (negsuc 15),  -- 16, 17: to 13
++    FloatCompare p V2 V4, BCond Mi (pos 8), FloatArith Fsub p V2 V2 V4,  -- 18-20: down; to 21
++    FloatCompare p V4 V3, BCond Eq (pos 12), FloatArith Fmul p V4 V4 V6, B (negsuc 23),  -- 21-24
++    FloatToInt FmovToGeneral (bits_size p) p X9 V0, Tbz false X9 (sign_bit p) (pos 8),  -- 25, 26
++    FloatOne Fneg p V2 V2, FloatOne Fmov p V0 V2, B (pos 12),  -- 27-29: to 32
++    top_bits p (nan_top p), from_x9 p V0,  -- 30, 31
++    into_x6 p ]  -- 32
++
++-- `copy_sign`: the first's bits but for the sign, which is the second's. This is right for a NaN
++-- too, whose bits Rattle lets be any NaN's.
++abbrev pub sign_copied : FpSize → List Instruction
++sign_copied p = [
++    FloatToInt FmovToGeneral (bits_size p) p X6 V0, FloatToInt FmovToGeneral (bits_size p) p X9 V1,
++    LogicImm And (bits_size p) X6 X6 (2 ^ sign_bit p - 1),
++    LogicImm And (bits_size p) X9 X9 (2 ^ sign_bit p),
++    LogicShifted Orr false (bits_size p) X6 X6 X9 Lsl 0 ]
++
+ -- `min` and `max` give the second if the first is a NaN or the second is past it, so a tie gives
+ -- the first and a NaN gives way to a number: `Gt` and `Mi` are ordered. `minimum` and `maximum`
+ -- are `fmin` and `fmax`: a NaN wins, and -0 is below +0.
+@@ -103,6 +193,8 @@ float_binary gt p = some (compared Gt p)
+ float_binary ge p = some (compared Ge p)
+ float_binary lt p = some (compared Mi p)
+ float_binary le p = some (compared Ls p)
++float_binary (rem _) p = some (remainder p)
++float_binary copy_sign p = some (sign_copied p)
+ float_binary _ _ = none
+ 
+ abbrev pub one : FloatUnary → FpSize → List Instruction
+@@ -113,7 +205,7 @@ whole_op toward_zero = some Frintz
+ whole_op toward_negative = some Frintm
+ whole_op toward_positive = some Frintp
+ whole_op ties_even = some Frintn
+-whole_op _ = none
++whole_op ties_away = some Frinta
+ 
+ -- `fneg` and `fabs` change only the sign bit, even of a NaN, as `neg` and `with_sign` do.
+ abbrev pub float_unary : UnaryOp → FpSize → Option (List Instruction)
+@@ -176,6 +268,58 @@ abbrev pub to_integer : (saturates : Bool) → IntTy → FpSize → List Instruc
+ to_integer true ty p = to_register ty p ∷ clamped ty
+ to_integer false ty p = [ to_register ty p ]
+ 
++-- ---- 128-bit integers, in `x6` (low) and `x7` (high)
++
++-- An unsigned one to `d0` (or `s0`), rounded to nearest even. With a high word, `x9` is its leading
++-- zeros n, and `x10` the top 64 bits of the number shifted left by n, with a 1 at the bottom if
++-- any bit below them is 1 (a sticky bit, below the rounding bit of either precision). `ucvtf`
++-- rounds that once, and a multiplication by 2^(64 - n), which only moves the exponent, puts it back
++-- (overflowing to infinity as rounding would, for an `f32`).
++abbrev pub from_unsigned_long : FpSize → List Instruction
++from_unsigned_long p = [
++    Cbz true Size64 X7 (pos 12), IntToFloat Ucvtf p Size64 V0 X6, B (pos 72),  -- 0-2: to 3, 20
++    OneSource Clz Size64 X9 X7, ShiftVar Lsl Size64 X10 X7 X9,  -- 3, 4
++    lsr_imm Size64 X11 X6 1, MovWide Movz Size64 X12 63 0,  -- 5, 6
++    AddSubShifted Sub false Size64 X12 X12 X9 Lsl 0, ShiftVar Lsr Size64 X11 X11 X12,  -- 7, 8
++    LogicShifted Orr false Size64 X10 X10 X11 Lsl 0, ShiftVar Lsl Size64 X11 X6 X9,  -- 9, 10
++    cmp_imm Size64 X11 0, cset Size64 X11 Ne, LogicShifted Orr false Size64 X10 X10 X11 Lsl 0,
++    IntToFloat Ucvtf p Size64 V0 X10,  -- 14
++    MovWide Movz Size64 X12 (exponent_of_2_64 p) 0, AddSubShifted Sub false Size64 X12 X12 X9 Lsl 0,
++    lsl_imm Size64 X12 X12 (fraction_bits p), IntToFloat FmovFromGeneral p (bits_size p) V1 X12,
++    FloatArith Fmul p V0 V0 V1 ]  -- 19
++
++-- A signed one is the unsigned magnitude, negated (`negs`, `sbc`) if `x7` is negative, and the
++-- float then negated; `x13` keeps the sign.
++abbrev pub from_long : (signed : Bool) → FpSize → List Instruction
++from_long false p = append (from_unsigned_long p) [ into_x6 p ]
++from_long true p = append
++    [ mov Size64 X13 X7, Tbz false X7 63 (pos 12), AddSubShifted Sub true Size64 X6 ZR X6 Lsl 0,
++      Carry Sub false Size64 X7 ZR X7 ]
++    (append (from_unsigned_long p) [ Tbz false X13 63 (pos 8), FloatOne Fneg p V0 V0, into_x6 p ])
++
++-- A float in `v` to an unsigned one, toward zero: 0 for a NaN or below 1, and all ones from 2^128.
++-- `x7` is `fcvtzu` of v * 2^-64, and `x6` `fcvtzu` of v - x7 * 2^64. That difference is exact (it
++-- is v's bits below 2^64), and so is x7 as a float (v's bits from 2^64). `fcvtzu` saturates `x7`
++-- from 2^128, which no smaller v gives an `x7` of all ones, and then `x6` is all ones too.
++abbrev pub to_unsigned_long : FpSize → FRegister → List Instruction
++to_unsigned_long p v = [
++    top_bits p (two_minus_64_top p), from_x9 p V1, FloatArith Fmul p V2 v V1,
++    FloatToInt Fcvtzu Size64 p X7 V2, IntToFloat Ucvtf p Size64 V2 X7,
++    top_bits p (two_64_top p), from_x9 p V1, FloatArith Fmul p V2 V2 V1, FloatArith Fsub p V2 v V2,
++    FloatToInt Fcvtzu Size64 p X6 V2, cmn_imm Size64 X7 1, CondSelect Csinv Size64 X6 X6 ZR Ne ]
++
++-- A signed one converts the magnitude (`d3`) and then stops at the ends: a magnitude of 2^127 or
++-- more gives the largest i128, or the least one (its complement) for a negative float. A smaller
++-- one is negated for a negative float. `x13` has the float's bits, for its sign.
++abbrev pub to_long : (signed : Bool) → FpSize → List Instruction
++to_long false p = to_unsigned_long p V0
++to_long true p = append (FloatOne Fabs p V3 V0 ∷ to_unsigned_long p V3) [
++    FloatToInt FmovToGeneral (bits_size p) p X13 V0,
++    Tbz false X7 63 (pos 28), MovWide Movn Size64 X7 0x8000 48, MovWide Movn Size64 X6 0 0,  -- 0-2
++    Tbz false X13 (sign_bit p) (pos 28), mvn Size64 X7 X7, mvn Size64 X6 X6, B (pos 16),  -- 3-6
++    Tbz false X13 (sign_bit p) (pos 12), AddSubShifted Sub true Size64 X6 ZR X6 Lsl 0,  -- 7, 8
++    Carry Sub false Size64 X7 ZR X7 ]  -- 9; the end is 10
++
+ abbrev pub first_of : Option Code → Option Code → Option Code
+ first_of (some code) _ = some code
+ first_of none other = other
+@@ -206,17 +350,46 @@ mod _ (context : Context) (plan : Plan) where
+     first ← in_register V0 p a
+     some (first ++ assemble (to_integer saturates ty p))
+ 
++  -- The two words of a 128-bit integer operand.
++  unfoldable pub long_words : Operand → Option (Passed × Passed)
++  long_words (copy local) = bind (plan.home local) λ home.
++      bind (long_of home.type) λ _. some (word_at home.depth, word_at (home.depth - 8))
++  long_words (constant ty bits) = bind (concrete context ty) λ own.
++      bind (long_of own) λ _. some (a_number (bits % 2 ^ 64), a_number (bits / 2 ^ 64 % 2 ^ 64))
++
++  unfoldable pub long_to_float : (from to : Concrete) → Operand → Option Code
++  long_to_float from to a = do
++    ty ← long_of from
++    q ← precision_of to
++    words ← long_words a
++    some (
++      put plan.size X6 words.0 ++ put plan.size X7 words.1 ++ assemble (from_long (is_signed ty) q))
++
++  -- Every cast to a 128-bit integer stops at its ends, which is right for one that has to fit too.
++  -- Its home gets both words.
++  unfoldable pub float_to_long : (from to : Concrete) → Operand → (result : Home) → Option Code
++  float_to_long from to a result = do
++    p ← precision_of from
++    ty ← long_of to
++    first ← in_register V0 p a
++    some (
++      first
++      ++ assemble (to_long (is_signed ty) p)
++      ++ store_into Bits64 (in_frame plan.size result.depth) X6
++      ++ store_into Bits64 (in_frame plan.size (result.depth - 8)) X7)
++
+   -- A plain cast never changes the number, so whatever it converts fits; a rounding cast gives a
+   -- float.
+   unfoldable pub converted : Rvalue → Option Code
+   converted (cast from to a) = do
+     f ← concrete context from
+     t ← concrete context to
+-    first_of (float_to_float f t a) (first_of (int_to_float f t a) (float_to_int false f t a))
++    first_of (float_to_float f t a)
++      (first_of (int_to_float f t a) (first_of (long_to_float f t a) (float_to_int false f t a)))
+   converted (rounding_cast _ from to a) = do
+     f ← concrete context from
+     t ← concrete context to
+-    first_of (float_to_float f t a) (int_to_float f t a)
++    first_of (float_to_float f t a) (first_of (int_to_float f t a) (long_to_float f t a))
+   converted (truncating_cast from to a) = do
+     f ← concrete context from
+     t ← concrete context to
+@@ -227,7 +400,33 @@ mod _ (context : Context) (plan : Plan) where
+     float_to_int true f t a
+   converted _ = none
+ 
++  -- A cast to a 128-bit integer, which writes its result itself.
++  unfoldable pub long_result : Rvalue → (result : Home) → Option Code
++  long_result (cast from to a) result =
++      bind (concrete context from) λ f. bind (concrete context to) λ t. float_to_long f t a result
++  long_result (truncating_cast from to a) result =
++      bind (concrete context from) λ f. bind (concrete context to) λ t. float_to_long f t a result
++  long_result (saturating_cast from to a) result =
++      bind (concrete context from) λ f. bind (concrete context to) λ t. float_to_long f t a result
++  long_result _ _ = none
++
++  -- A cast: to a 128-bit integer, or as `converted` says.
++  unfoldable pub cast_code : Rvalue → (result : Home) → Option Code
++  cast_code rvalue result = first_of (long_result rvalue result)
++      (bind (converted rvalue) λ code. some (code ++ keep_result plan.size result))
++
+   unfoldable pub float_code : Rvalue → (result : Home) → Option Code
++  float_code (cast from to a) result = cast_code (cast from to a) result
++  float_code (truncating_cast from to a) result = cast_code (truncating_cast from to a) result
++  float_code (saturating_cast from to a) result = cast_code (saturating_cast from to a) result
++  float_code (mul_add _ ty a b c) result = do
++    p ← concrete context ty >>= precision_of
++    first ← in_register V0 p a
++    second ← in_register V1 p b
++    third ← in_register V2 p c
++    some (
++      first ++ second ++ third ++ assemble [ FloatMulAdd p V0 V0 V1 V2, into_x6 p ]
++      ++ keep_result plan.size result)
+   float_code (binary op ty a b) result = do
+     p ← concrete context ty >>= precision_of
+     code ← float_binary op p
+diff --git a/rattle/tools/a64-harness/floats/floats.c b/rattle/tools/a64-harness/floats/floats.c
+index 79be0c8..c7ec11f 100644
+--- a/rattle/tools/a64-harness/floats/floats.c
++++ b/rattle/tools/a64-harness/floats/floats.c
+@@ -28,15 +28,21 @@
+ enum { K_RUN, K_INVALID };
+ enum {
+   T_NONE, T_UNIT, T_BOOL, T_PTR, T_F32, T_F64,
+-  T_U8, T_U16, T_U32, T_U64, T_I8, T_I16, T_I32, T_I64
++  T_U8, T_U16, T_U32, T_U64, T_I8, T_I16, T_I32, T_I64, T_U128, T_I128
+ };
+ enum {
+   OP_NONE, OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_MIN, OP_MAX, OP_MINIMUM, OP_MAXIMUM,
+   OP_EQ, OP_NE, OP_LT, OP_LE, OP_GT, OP_GE,
+   OP_NEG, OP_ABS, OP_SQRT, OP_TRUNC, OP_FLOOR, OP_CEIL, OP_RINT, OP_ISNAN,
+   OP_ROUND, OP_CAST, OP_SAT, OP_TRUNCCAST,
+-  OP_LOAD, OP_STORE, OP_SWAP, OP_CAS, OP_FADD, OP_FSUB, OP_FAND, OP_FOR, OP_FXOR, OP_FENCE
++  OP_LOAD, OP_STORE, OP_SWAP, OP_CAS, OP_FADD, OP_FSUB, OP_FAND, OP_FOR, OP_FXOR, OP_FENCE,
++  OP_REM, OP_ROUNDAWAY, OP_FMA, OP_COPYSIGN  // W7.2
+ };
++static int is_long(int t) { return t == T_U128 || t == T_I128; }
++static int is_binary_op(int op) {
++  return (op >= OP_ADD && op <= OP_GE) || op == OP_REM || op == OP_COPYSIGN;
++}
++static int is_unary_op(int op) { return (op >= OP_NEG && op <= OP_ISNAN) || op == OP_ROUNDAWAY; }
+ 
+ struct fcase {
+   int id;
+@@ -218,6 +224,11 @@ static uint64_t int_to_float_soft(uint64_t mag, int negative, int t) {
+ 
+ static struct expect float_binary(int op, int t, uint64_t a, uint64_t b) {
+   struct expect e = {1, 0, 0};
++  if (op == OP_COPYSIGN) {  // the bits of a but for the sign, which is b's (W7.2)
++    e.value = (a & ~sign_bit(t)) | (b & sign_bit(t));
++    e.any_nan = nan_bits(t, e.value);
++    return e;
++  }
+   if (t == T_F64) {
+     volatile double x = d_of(a), y = d_of(b);
+     double r = 0;
+@@ -226,6 +237,7 @@ static struct expect float_binary(int op, int t, uint64_t a, uint64_t b) {
+       case OP_SUB: r = x - y; break;
+       case OP_MUL: r = x * y; break;
+       case OP_DIV: r = x / y; break;
++      case OP_REM: r = fmod(x, y); break;  // exact, with the sign of x
+       case OP_MIN: e.value = (isnan(x) || y < x) ? b : a; e.any_nan = nan_bits(t, e.value); return e;
+       case OP_MAX: e.value = (isnan(x) || x < y) ? b : a; e.any_nan = nan_bits(t, e.value); return e;
+       case OP_MINIMUM: case OP_MAXIMUM: {
+@@ -250,6 +262,7 @@ static struct expect float_binary(int op, int t, uint64_t a, uint64_t b) {
+       case OP_SUB: r = x - y; break;
+       case OP_MUL: r = x * y; break;
+       case OP_DIV: r = x / y; break;
++      case OP_REM: r = fmodf(x, y); break;
+       case OP_MIN: e.value = (isnan(x) || y < x) ? b : a; e.any_nan = nan_bits(t, e.value); return e;
+       case OP_MAX: e.value = (isnan(x) || x < y) ? b : a; e.any_nan = nan_bits(t, e.value); return e;
+       case OP_MINIMUM: case OP_MAXIMUM: {
+@@ -285,6 +298,7 @@ static struct expect float_unary(int op, int t, uint64_t a) {
+       case OP_FLOOR: r = floor(x); break;
+       case OP_CEIL: r = ceil(x); break;
+       case OP_RINT: r = nearbyint(x); break;
++      case OP_ROUNDAWAY: r = round(x); break;
+     }
+     e.value = b_of_d(r);
+   } else {
+@@ -296,6 +310,7 @@ static struct expect float_unary(int op, int t, uint64_t a) {
+       case OP_FLOOR: r = floorf(x); break;
+       case OP_CEIL: r = ceilf(x); break;
+       case OP_RINT: r = nearbyintf(x); break;
++      case OP_ROUNDAWAY: r = roundf(x); break;
+     }
+     e.value = b_of_f(r);
+   }
+@@ -435,11 +450,16 @@ static uint64_t with_junk(int t, uint64_t v) {
+   return (v & mask_of(bits)) | (next_random() & ~mask_of(bits));
+ }
+ 
++// A 128-bit operand's high word, at x29-56, when `high_on` (W7.2).
++static int high_on;
++static uint64_t high_word;
++
+ // Runs the code with locals a, b, c. Returns 0, or 1 with a message.
+ static int run(const struct code *c, uint64_t a, uint64_t b, uint64_t cc, char *why, size_t n) {
+   struct rw_state s, before;
+   rw_preset(&machine, &s);
+   s.x[8] = 0x0808080808080808ull;
++  set_frame(56, high_on ? high_word : RESULT_JUNK);
+   set_frame(64, a);
+   set_frame(72, b);
+   set_frame(80, cc);
+@@ -481,7 +501,7 @@ static void run_float_case(const struct fcase *k, const struct code *c) {
+   uint64_t va[N], vb[N];
+   size_t na = is_float(k->ta) ? float_values(k->ta, va, N) : int_values(k->ta, va, N);
+   size_t nb = 1;
+-  int binary = k->op >= OP_ADD && k->op <= OP_GE;
++  int binary = is_binary_op(k->op);
+   if (binary) {
+     if (k->has_bconst) vb[0] = k->bconst;
+     else nb = float_values(k->tb, vb, 90);
+@@ -491,7 +511,7 @@ static void run_float_case(const struct fcase *k, const struct code *c) {
+     for (size_t j = 0; j < nb; j++) {
+       struct expect e;
+       if (binary) e = float_binary(k->op, k->ta, va[i], vb[j]);
+-      else if (k->op >= OP_NEG && k->op <= OP_ISNAN) e = float_unary(k->op, k->ta, va[i]);
++      else if (is_unary_op(k->op)) e = float_unary(k->op, k->ta, va[i]);
+       else e = conversion(k->op, k->ta, k->tr, va[i]);
+       if (!e.ok) { runs_skipped++; continue; }
+       snprintf(inputs, sizeof inputs, "a=%#llx b=%#llx", (unsigned long long)va[i],
+@@ -506,6 +526,189 @@ static void run_float_case(const struct fcase *k, const struct code *c) {
+     }
+ }
+ 
++// ---- W7.2: mul_add, and the casts between floats and 128-bit integers
++
++typedef unsigned __int128 u128;
++typedef __int128 i128;
++
++static void run_fma_case(const struct fcase *k, const struct code *c) {
++  enum { N = 120 };
++  uint64_t va[N], vb[N], vc[N];
++  size_t na = float_values(k->ta, va, N), nb = float_values(k->tb, vb, 70),
++         nc = float_values(k->tc, vc, N);
++  char why[256], inputs[160];
++  for (size_t i = 0; i < na; i++)
++    for (size_t j = 0; j < nb; j++)
++      for (int pass = 0; pass < 2; pass++) {
++        uint64_t a = va[i], b = vb[j], cc, value;
++        if (k->ta == T_F64) {
++          volatile double x = d_of(a), y = d_of(b), p = x * y;
++          cc = pass ? b_of_d(-p) : vc[(i * 31 + j * 17) % nc];  // -(x * y) leaves the rounding error
++          value = b_of_d(fma(x, y, d_of(cc)));
++        } else {
++          volatile float x = f_of(a), y = f_of(b), p = x * y;
++          cc = pass ? b_of_f(-p) : vc[(i * 31 + j * 17) % nc];
++          value = b_of_f(fmaf(x, y, f_of(cc)));
++        }
++        struct expect e = {1, nan_bits(k->ta, value), value};
++        snprintf(inputs, sizeof inputs, "a=%#llx b=%#llx c=%#llx", (unsigned long long)a,
++                 (unsigned long long)b, (unsigned long long)cc);
++        runs_done++;
++        if (run(c, with_junk(k->ta, a), with_junk(k->tb, b), with_junk(k->tc, cc), why,
++                sizeof why)) {
++          fail(k, inputs, why);
++          continue;
++        }
++        if (check_value(k, frame(88), e, why, sizeof why)) fail(k, inputs, why);
++      }
++}
++
++static int clz128(u128 v) {
++  uint64_t hi = (uint64_t)(v >> 64), lo = (uint64_t)v;
++  return hi ? __builtin_clzll(hi) : 64 + __builtin_clzll(lo);
++}
++
++// Round-to-nearest-even of a 128-bit magnitude, as bits, infinity past the largest float.
++static uint64_t long_to_float_soft(u128 mag, int negative, int t) {
++  int prec = t == T_F64 ? 53 : 24, bias = t == T_F64 ? 1023 : 127, frac = prec - 1;
++  int all_ones = t == T_F64 ? 2047 : 255;
++  uint64_t sign = negative ? sign_bit(t) : 0;
++  if (mag == 0) return sign;
++  int h = 127 - clz128(mag), shift;
++  u128 q;
++  if (h <= frac) {
++    q = mag << (frac - h);
++    shift = -(frac - h);
++  } else {
++    shift = h - frac;
++    q = mag >> shift;
++    u128 rem = mag & (((u128)1 << shift) - 1), half = (u128)1 << (shift - 1);
++    if (rem > half || (rem == half && (q & 1))) q++;
++    if (q >> prec) {
++      q >>= 1;
++      shift++;
++    }
++  }
++  int exponent = frac + shift + bias;
++  if (exponent >= all_ones) return sign | ((uint64_t)all_ones << frac);
++  return sign | ((uint64_t)exponent << frac) | ((uint64_t)q & ((1ull << frac) - 1));
++}
++
++static size_t long_values(int t, u128 *out, size_t cap) {
++  size_t n = 0;
++  const u128 one = 1;
++  u128 list[] = {0, 1, 2, 3, 100, ~(uint64_t)0, one << 64, (one << 64) + 1, (one << 64) - 1,
++                 (one << 64) + (one << 11), (one << 64) + (one << 11) + 1,
++                 (one << 64) + 3 * (one << 11), (one << 64) + (one << 40),
++                 (one << 64) + (one << 40) + 1, (one << 64) + 3 * (one << 40),
++                 (one << 127), (one << 127) - 1, (one << 127) + 1, ~(u128)0, ~(u128)0 - 1,
++                 (one << 53) + 1, (one << 24) + 1, ((u128)0xFFFFFF8000000000ull << 64),
++                 ((u128)0xFFFFFF7FFFFFFFFFull << 64) | ~(uint64_t)0,
++                 ((u128)0xFFFFFFFFFFFFF800ull << 64), ((u128)0xFFFFFFFFFFFFFC00ull << 64),
++                 ((u128)0x1FFFFFFFFFFFFFull << 70) | 1, ((u128)1 << 100) | (1ull << 46),
++                 ((u128)1 << 100) | (1ull << 47), ((u128)3 << 100) | (1ull << 47),
++                 ((u128)1 << 75) + ((u128)1 << 51), ((u128)1 << 75) + ((u128)1 << 51) + 1};
++  for (size_t i = 0; i < sizeof list / sizeof list[0] && n < cap; i++) {
++    out[n++] = list[i];
++    if (t == T_I128 && n < cap) out[n++] = (u128)(-(i128)list[i]);
++  }
++  while (n < cap) {
++    u128 r = ((u128)next_random() << 64) | next_random();
++    r >>= (next_random() & 127);
++    if (t == T_I128 && (next_random() & 1)) r = (u128)(-(i128)r);
++    out[n++] = r;
++  }
++  return n;
++}
++
++static int check_long(const struct fcase *k, u128 want, char *why, size_t n) {
++  u128 got = ((u128)frame(80) << 64) | frame(88);
++  if (got == want) return 0;
++  snprintf(why, n, "gave %#llx:%016llx, expected %#llx:%016llx", (unsigned long long)(got >> 64),
++           (unsigned long long)got, (unsigned long long)(want >> 64), (unsigned long long)want);
++  (void)k;
++  return 1;
++}
++
++static void run_long_case(const struct fcase *k, const struct code *c) {
++  char why[256], inputs[160];
++  if (is_long(k->ta)) {  // to a float
++    enum { N = 400 };
++    u128 v[N];
++    size_t nv = long_values(k->ta, v, N);
++    if (k->has_bconst) {  // the constant operand 2^128 - 3
++      v[0] = ~(u128)0 - 2;
++      nv = 1;
++    }
++    for (size_t i = 0; i < nv; i++) {
++      int negative = k->ta == T_I128 && (i128)v[i] < 0;
++      u128 mag = negative ? (u128)(-(i128)v[i]) : v[i];
++      if (negative && v[i] == ((u128)1 << 127)) mag = v[i];
++      uint64_t want = long_to_float_soft(mag, negative, k->tr);
++      uint64_t cv = k->tr == T_F64 ? (k->ta == T_I128 ? b_of_d((double)(i128)v[i]) : b_of_d((double)v[i]))
++                                  : (k->ta == T_I128 ? b_of_f((float)(i128)v[i]) : b_of_f((float)v[i]));
++      if (cv != want) {
++        fprintf(stderr, "floats: soft and C 128-bit int -> float disagree on %#llx:%016llx: %llx %llx\n",
++                (unsigned long long)(v[i] >> 64), (unsigned long long)v[i],
++                (unsigned long long)want, (unsigned long long)cv);
++        exit(2);
++      }
++      int prec = k->tr == T_F64 ? 53 : 24;
++      if (k->op == OP_CAST && mag > ((u128)1 << prec)) { runs_skipped++; continue; }
++      snprintf(inputs, sizeof inputs, "a=%#llx:%016llx", (unsigned long long)(v[i] >> 64),
++               (unsigned long long)v[i]);
++      runs_done++;
++      high_on = 1;
++      high_word = (uint64_t)(v[i] >> 64);
++      int bad = run(c, (uint64_t)v[i], 0, 0, why, sizeof why);
++      high_on = 0;
++      if (bad) { fail(k, inputs, why); continue; }
++      struct expect e = {1, 0, want};
++      if (check_value(k, frame(88), e, why, sizeof why)) fail(k, inputs, why);
++    }
++    return;
++  }
++  // from a float
++  enum { N = 220 };
++  uint64_t va[N];
++  size_t na = float_values(k->ta, va, 160);
++  const double more[] = {0x1p127, -0x1p127, 0x1p128, -0x1p128, 0x1p64, -0x1p64, 0x1p63, 0x1p126,
++                         0x1.fffffffffffffp127, -0x1.fffffffffffffp127, 0x1.fffffffffffffp126,
++                         0x1.fffffffffffffp63, 0x1.fffffffffffffp64, 0x1.0000000000001p64,
++                         0x1.0000000000001p127, 12345678901234567890.0, -300.75, 1e30, -1e30,
++                         0x1.8p100, 0.75, -0.75, 0x1.fffffep127, -0x1.fffffep127, 0x1.fffffep126};
++  for (size_t i = 0; i < sizeof more / sizeof more[0] && na < N; i++)
++    va[na++] = k->ta == T_F64 ? b_of_d(more[i]) : b_of_f((float)more[i]);
++  int is_signed = k->tr == T_I128;
++  for (size_t i = 0; i < na; i++) {
++    double x = as_double(k->ta, va[i]);
++    double top = ldexp(1.0, is_signed ? 127 : 128), bottom = is_signed ? -top : 0.0;
++    u128 want;
++    if (k->op == OP_SAT) {
++      if (isnan(x)) want = 0;
++      else if (x >= top) want = is_signed ? (((u128)1 << 127) - 1) : ~(u128)0;
++      else if (x <= bottom) want = is_signed ? ((u128)1 << 127) : 0;
++      else want = is_signed ? (u128)(i128)trunc(x) : (u128)trunc(x);
++    } else {
++      if (isnan(x) || isinf(x)) { runs_skipped++; continue; }
++      double t = trunc(x);
++      if (!(t < top && t >= bottom)) { runs_skipped++; continue; }
++      if (k->op == OP_CAST) {
++        int prec = k->ta == T_F64 ? 53 : 24;
++        if (t != x || fabs(x) > ldexp(1.0, prec) || (x == 0 && signbit(x))) { runs_skipped++; continue; }
++      }
++      want = is_signed ? (u128)(i128)t : (u128)t;
++    }
++    snprintf(inputs, sizeof inputs, "a=%#llx", (unsigned long long)va[i]);
++    runs_done++;
++    if (run(c, with_junk(k->ta, va[i]), 0, RESULT_JUNK, why, sizeof why)) {
++      fail(k, inputs, why);
++      continue;
++    }
++    if (check_long(k, want, why, sizeof why)) fail(k, inputs, why);
++  }
++}
++
+ static void run_atomic_case(const struct fcase *k, const struct code *c) {
+   int bits = k->tr == T_UNIT ? bits_of(k->tb) : bits_of(k->tr);
+   int bytes = bits / 8;
+@@ -629,7 +832,11 @@ int main(int argc, char **argv) {
+       if (c.valid) fail(k, "-", "has code, expected none (invalid)");
+     } else if (!c.valid) {
+       fail(k, "-", "the code is not valid");
+-    } else if (k->op >= OP_LOAD) {
++    } else if (k->op == OP_FMA) {
++      run_fma_case(k, &c);
++    } else if (is_long(k->ta) || is_long(k->tr)) {
++      run_long_case(k, &c);
++    } else if (k->op >= OP_LOAD && k->op <= OP_FENCE) {
+       run_atomic_case(k, &c);
+     } else {
+       run_float_case(k, &c);
+diff --git a/rattle/tools/a64-harness/floats/gen.py b/rattle/tools/a64-harness/floats/gen.py
+index 5fdc54a..a8d75f7 100644
+--- a/rattle/tools/a64-harness/floats/gen.py
++++ b/rattle/tools/a64-harness/floats/gen.py
+@@ -31,7 +31,8 @@ T = {
+     "bool": ("Ty.bool", "T_BOOL", 1),
+     "unit": ("Ty.unit", "T_UNIT", 0),
+     "ptr": ("Ty.raw_pointer", "T_PTR", 8),
+-    "u128": ("(Ty.int u128)", "T_NONE", 16),
++    "u128": ("(Ty.int u128)", "T_U128", 16),
++    "i128": ("(Ty.int i128)", "T_I128", 16),
+ }
+ INTS = ["u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64"]
+ for i in INTS:
+@@ -46,7 +47,9 @@ def case(name, op, code, ta="unit", tb="unit", tc="unit", tr="unit", kind="K_RUN
+ 
+ 
+ def plan(ta, tb="unit", tc="unit"):
+-    return f"(plan_of {T[ta][0]} {T[tb][0]} {T[tc][0]})"
++    # A 128-bit local's home has 16 bytes (local 0's high word is at x29-56); every other has 8.
++    sizes = " ".join("16" if T[t][2] == 16 else "8" for t in (ta, tb, tc))
++    return f"(plan_of {T[ta][0]} {T[tb][0]} {T[tc][0]} {sizes})"
+ 
+ 
+ def res(tr):
+@@ -106,14 +109,39 @@ add("f32 lt constant 1.5", "OP_LT",
+     f"(binary lt {T['f32'][0]} {A} (constant {T['f32'][0]} {0x3FC00000}))", "f32", "f32", "bool",
+     bconst=0x3FC00000)
+ 
++# W7.2: the remainder, copy_sign, rounding with ties away from zero, mul_add, and casts between floats and
++# 128-bit integers (whose homes have 16 bytes: an operand's high word is at x29-56, a result's at
++# x29-80).
++for f in ["f64", "f32", "m64", "m32"]:
++    mode = "any_nan" if f[0] == "m" else "strict"
++    add(f"{f} rem {mode}", "OP_REM", f"(binary (rem {mode}) {T[f][0]} {A} {B})", f, f, f)
++for f, g in [("f64", "f64"), ("f32", "f32"), ("m64", "f64"), ("m32", "f32")]:
++    add(f"{f} copy_sign {g}", "OP_COPYSIGN", f"(binary copy_sign {T[f][0]} {A} {B})", f, g, f)
++for f in ["f64", "f32"]:
++    add(f"{f} to_whole ties_away", "OP_ROUNDAWAY",
++        f"(unary (to_whole strict ties_away) {T[f][0]} {A})", f, "unit", f)
++    case(f"{f} mul_add", "OP_FMA",
++         f"float_code context {plan(f, f, f)} (mul_add strict {T[f][0]} {A} {B} (copy 2)) {res(f)}",
++         ta=f, tb=f, tc=f, tr=f)
++    for i in ["u128", "i128"]:
++        add(f"rounding_cast {i} -> {f}", "OP_ROUND",
++            f"(rounding_cast strict {T[i][0]} {T[f][0]} {A})", i, "unit", f)
++        add(f"cast {i} -> {f}", "OP_CAST", f"(cast {T[i][0]} {T[f][0]} {A})", i, "unit", f)
++        add(f"saturating_cast {f} -> {i}", "OP_SAT", f"(saturating_cast {T[f][0]} {T[i][0]} {A})",
++            f, "unit", i)
++        add(f"truncating_cast {f} -> {i}", "OP_TRUNCCAST",
++            f"(truncating_cast {T[f][0]} {T[i][0]} {A})", f, "unit", i)
++        add(f"cast {f} -> {i}", "OP_CAST", f"(cast {T[f][0]} {T[i][0]} {A})", f, "unit", i)
++add("rounding_cast u128 -> maybe_nan f32", "OP_ROUND",
++    f"(rounding_cast strict {T['u128'][0]} {T['m32'][0]} {A})", "u128", "unit", "m32")
++add("saturating_cast maybe_nan f64 -> i128", "OP_SAT",
++    f"(saturating_cast {T['m64'][0]} {T['i128'][0]} {A})", "m64", "unit", "i128")
++add("rounding_cast constant u128 -> f64", "OP_ROUND",
++    f"(rounding_cast strict {T['u128'][0]} {T['f64'][0]} (constant {T['u128'][0]} {2**128 - 3}))",
++    "u128", "unit", "f64", bconst=0)
++
+ # What has no A64 code yet: each must be `invalid` (the function becomes a stub).
+ for name, rvalue, ta in [
+-        ("f64 rem", f"(binary (rem strict) {T['f64'][0]} {A} {B})", "f64"),
+-        ("f64 copy_sign", f"(binary copy_sign {T['f64'][0]} {A} {B})", "f64"),
+-        ("f64 to_whole ties_away", f"(unary (to_whole strict ties_away) {T['f64'][0]} {A})", "f64"),
+-        ("f64 mul_add", f"(mul_add strict {T['f64'][0]} {A} {B} {B})", "f64"),
+-        ("u128 -> f64", f"(rounding_cast strict {T['u128'][0]} {T['f64'][0]} {A})", "u128"),
+-        ("f64 -> u128", f"(saturating_cast {T['f64'][0]} {T['u128'][0]} {A})", "f64"),
+         ("u64 add (no float)", f"(binary (add wrapping) {T['u64'][0]} {A} {B})", "u64"),
+         ("u32 -> u64 (no float)", f"(cast {T['u32'][0]} {T['u64'][0]} {A})", "u32")]:
+     add(name, "OP_NONE", rvalue, ta, ta, "f64", kind="K_INVALID")
+@@ -153,7 +181,7 @@ from RattleIeee.Arithmetic use ties_away, ties_even, toward_negative, toward_pos
+ from RattleIeee.Float use binary32, binary64
+ from RattleLanguage.Syntax use
+     Ty, UnaryOp, abs, add, any_nan, binary, bit_and, bit_nand, bit_or, bit_xor, cast, constant,
+-    copy, copy_sign, div, eq, ge, gt, i16, i32, i64, i8, le, lt, max, maximum, min, minimum, mul,
++    copy, copy_sign, div, eq, ge, gt, i128, i16, i32, i64, i8, le, lt, max, maximum, min, minimum, mul,
+     mul_add, ne, neg, rem, rounding_cast, saturating_cast, sqrt, strict, sub, to_whole,
+     truncating_cast, u128, u16, u32, u64, u8, unary, wrapping
+ from RattleLanguage.Target use x86_64
+@@ -181,13 +209,13 @@ context = record {
+   environment = [];
+ }
+ 
+-abbrev pub home_at : (depth : ℕ) → Ty → Home
+-home_at depth ty = record { depth = depth; size = 8; type = scalar ty }
++abbrev pub home_at : (depth : ℕ) → Ty → (size : ℕ) → Home
++home_at depth ty size = record { depth = depth; size = size; type = scalar ty }
+ 
+--- Locals 0, 1 and 2 at depths 64, 72 and 80.
+-abbrev pub plan_of : (a b c : Ty) → Plan
+-plan_of a b c = record {
+-  home = λ k. get_elem? [ home_at 64 a, home_at 72 b, home_at 80 c ] k;
++-- Locals 0, 1 and 2 at depths 64, 72 and 80, of 8 bytes, or 16 for a 128-bit integer.
++abbrev pub plan_of : (a b c : Ty) → (sa sb sc : ℕ) → Plan
++plan_of a b c sa sb sc = record {
++  home = λ k. get_elem? [ home_at 64 a sa, home_at 72 b sb, home_at 80 c sc ] k;
+   homes_end = 96;
+   limit = 96;
+   size = 112;

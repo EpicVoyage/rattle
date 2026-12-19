@@ -1,0 +1,414 @@
+diff --git a/rattle/reference/src/Names/Attributes.antt b/rattle/reference/src/Names/Attributes.antt
+index 790a719..5167f01 100644
+--- a/rattle/reference/src/Names/Attributes.antt
++++ b/rattle/reference/src/Names/Attributes.antt
+@@ -4,14 +4,20 @@
+ -- An item's visibility and attributes.
+ 
+ from Rattle.syntax.specs.Ast use Ast, Sort
++from Rattle.syntax.specs.Input use from_source, group_len
++from Rattle.syntax.specs.Tokens use
++    closed_block_len, is_quote, is_word_byte, quoted, raw_string, skip_trivia, starts_block,
++    starts_prefixed, starts_raw, starts_raw_name, word_end
++from Rattle.syntax.types use token-TokenKind as TokenKind
++from RattleLemmas.Lists use get_or_zero, prefix_length
+ from RattleReference.Macros.Hygiene use unmarked
+ from RattleReference.Names.Items use Id, Item, Visibility
+ from RattleReference.Names.Outlines use Segment, is_just, lone, unqualified
+ from RattleReference.Prelude use
+-    Bool, List, Option, Result, String, Text, [], any, done, false, filter_map, invalid, is_empty,
+-    length, list_of, map, maybe_of, none, pure, require, some, spells, take, text, try_flat_map,
+-    try_map, unwrap_or, without, without_last, if◌then◌else◌, ◌&&◌, ◌++◌, ◌<◌, ◌==◌, ◌>>=◌, ◌>>◌,
+-    ◌∷◌
++    Bool, List, Option, Result, String, Text, [], all, any, done, false, filter, filter_map,
++    for_each, invalid, is_empty, length, list_of, map, maybe_of, none, not, pure, require, skip,
++    some, spells, suc, take, text, true, try_flat_map, try_map, undecided, unwrap_or, when, without,
++    without_last, zero, ℕ, if◌then◌else◌, ◌&&◌, ◌++◌, ◌+◌, ◌<◌, ◌==◌, ◌>>=◌, ◌>>◌, ◌||◌, ◌∷◌
+ 
+ abbrev pub visibility_of : (address : List Id) → Ast Sort.visibility → Result Visibility
+ visibility_of _ Ast.public = pure []
+@@ -73,6 +79,217 @@ attributes_of in_core (Ast.attribute_named _ written value arguments) = do
+     word _ = []
+ attributes_of _ Ast.malformed = pure []
+ 
++-- What the compiler erases before it parses (compiler/syntax/expand/src/erase.rt), for a build without
++-- tests. A tool's attribute that the grammar has no place for is written over with spaces, in a file or in
++-- what a macro wrote, so each line keeps its number. Then `sifted` puts each of an item's `cfg_attr` in place
++-- of what it stands for, and leaves out the item if one of its `cfg` doesn't hold or it is a `#[test]`.
++
++-- A formatter's attribute, or a lint of `clippy` or `diagnostic`, which can't change a program. Only proofs
++-- read the attributes with those four names. `first` and `second` begin its path.
++abbrev is_inert_tool : (first second : Text) → Bool
++is_inert_tool first second =
++    spells "clippy" first
++    || spells "diagnostic" first
++    || (spells "skip" second
++      && not (any (λ it. spells it first) [ "never_panics", "partial", "total", "unconfined" ]))
++
++-- At the byte after a `[`: a name and then `::`, with no space between.
++abbrev starts_tool_path : Text → Bool
++starts_tool_path source =
++    let len = prefix_length is_word_byte source in
++    (0 < len) && (get_or_zero source len == b':') && (get_or_zero source (len + 1) == b':')
++
++-- Where the `[` is if the text starts with `#[` or `#![`.
++abbrev bracket_at : Text → ℕ
++bracket_at source = if get_or_zero source 1 == b'!' then 2 else 1
++
++abbrev opens_tool_path : Text → Bool
++opens_tool_path source =
++    let at = bracket_at source in
++    (get_or_zero source at == b'[') && starts_tool_path (skip (at + 1) source)
++
++-- Whether some attribute may be erased. It doesn't pass over strings and comments, so it is cheap.
++abbrev may_have_tools : Text → Bool
++may_have_tools [] = false
++may_have_tools (byte ∷ rest) =
++    let later = may_have_tools rest in
++    elim (byte == b'#') [ true ↦ opens_tool_path (byte ∷ rest) || later | false ↦ later ]
++
++-- The length of the inert attribute that the text starts with, if it does.
++abbrev inert_len : Text → Option ℕ
++inert_len source = elim (opens_tool_path source) [
++  | true ↦
++      let at = bracket_at source in
++      elim (group_len (from_source (skip at source))) [
++        | some len ↦
++            let inside = skip (at + 1) source in
++            let first = take (prefix_length is_word_byte inside) inside in
++            let after = skip_trivia false (skip (length first + 2) inside) in
++            let second = take (prefix_length is_word_byte after) after in
++            if is_inert_tool first second then some (at + len) else none
++        | none ↦ none
++      ]
++  | false ↦ none
++]
++
++-- The length of the token, comment or byte that the text starts with, at least 1. Each is a `let`, which
++-- waits until it is used.
++abbrev unit_len : Text → ℕ
++unit_len source =
++    let byte = get_or_zero source 0 in
++    let comment = prefix_length (λ it. not (it == b'\n')) source in
++    let block = closed_block_len source in
++    let quote = (quoted source).1 in
++    let raw = (raw_string source).1 in
++    let prefixed = 1 + (quoted (skip 1 source)).1 in
++    let word = word_end source (if starts_raw_name source then 2 else 0) in
++    if (byte == b'/') && (get_or_zero source 1 == b'/') then comment
++    else if starts_block source then (if 0 < block then block else length source)
++    else if is_quote byte then quote
++    else if not (is_word_byte byte) then 1
++    else if starts_raw source then raw
++    else if starts_prefixed source then prefixed
++    else word
++
++-- Spaces in place of a text, but for its line breaks.
++abbrev blanked : Text → Text
++blanked = map (λ byte. if byte == b'\n' then byte else 0x20)
++
++abbrev without_inert : (fuel : ℕ) → Text → Text
++without_inert zero source = source
++without_inert _ [] = []
++without_inert (suc fuel) (byte ∷ rest) =
++    let source = byte ∷ rest in
++    let len = unit_len source in
++    let later = take len source ++ without_inert fuel (skip len source) in
++    elim (byte == b'#') [
++      | true ↦ elim (inert_len source) [
++        | some erased ↦ blanked (take erased source) ++ without_inert fuel (skip erased source)
++        | none ↦ later
++      ]
++      | false ↦ later
++    ]
++
++abbrev pub without_tools : Text → Text
++without_tools source = elim (may_have_tools source) [
++  | true ↦ without_inert (suc (length source)) source
++  | false ↦ source
++]
++
++-- Whether a `cfg` holds, as compiler/syntax/expand/src/conditions.rt says. The build has no features and
++-- no tests. The target's processor, system and vendor aren't the front end's to know.
++abbrev option_holds : Text → Bool
++option_holds name = any (λ it. spells it name) [ "debug_assertions", "true", "unix" ]
++
++abbrev value_holds : (name value : Text) → Result Bool
++value_holds name value =
++    let equals = λ (it : String). spells it value in
++    if any (λ it. spells it name) [ "target_arch", "target_os", "target_vendor" ]
++    then undecided "a condition on the target"
++    else pure (
++        (spells "panic" name && equals "abort")
++        || ((spells "target_abi" name || spells "target_env" name) && is_empty value)
++        || (spells "target_endian" name && equals "little")
++        || (spells "target_family" name && equals "unix")
++        || (spells "target_has_atomic" name && any equals [ "8", "16", "32", "64", "ptr" ])
++        || (spells "target_pointer_width" name && equals "64"))
++
++abbrev holds : (fuel : ℕ) → Ast Sort.expr → Result Bool
++holds zero _ = invalid "a condition is too deep"
++holds (suc _) (Ast.named path) = elim (lone path) [
++  | some name ↦ pure (option_holds (unmarked name))
++  | none ↦ invalid "a malformed condition"
++]
++holds (suc _) (Ast.literal token) = pure (spells "true" token)
++holds (suc fuel) (Ast.call (Ast.named path) arguments) = do
++  values ← try_map (list_of arguments) (holds fuel)
++  if is_just (text "all") path then pure (all (λ it. it) values)
++  else if is_just (text "any") path then pure (any (λ it. it) values)
++  else if is_just (text "not") path then elim values [
++    | [ it ] ↦ pure (not it)
++    | _ ↦ invalid "a malformed condition"
++  ]
++  else invalid "a malformed condition"
++holds (suc _) (Ast.binary (Ast.named path) operator (Ast.literal token)) = elim operator [
++  | TokenKind.Eq ↦ elim (lone path) [
++    | some name ↦ value_holds (unmarked name) (without (◌== 0x22) token)
++    | none ↦ invalid "a malformed condition"
++  ]
++  | _ ↦ invalid "a malformed condition"
++]
++holds _ _ = invalid "a malformed condition"
++
++-- What one of a `cfg_attr`'s attributes is.
++abbrev part_of :
++    (is_inner : Bool) → Ast Sort.path → Ast (Sort.maybe Sort.expr) → Ast (Sort.many Sort.expr)
++    → Result (List (Ast Sort.attribute))
++part_of is_inner path value arguments = elim (lone path) [
++  | some name ↦ pure [ Ast.attribute_named is_inner name value arguments ]
++  | none ↦ elim (map (λ (it : Segment). it.name) (unqualified path)) [
++    | first ∷ second ∷ _ ↦
++        if is_inert_tool first second then pure [] else invalid "an unknown attribute"
++    | _ ↦ invalid "an unknown attribute"
++  ]
++]
++
++abbrev parts_of : (is_inner : Bool) → Ast Sort.expr → Result (List (Ast Sort.attribute))
++parts_of is_inner (Ast.named path) = part_of is_inner path Ast.none Ast.nil
++parts_of is_inner (Ast.call (Ast.named path) arguments) = part_of is_inner path Ast.none arguments
++parts_of is_inner (Ast.binary (Ast.named path) operator value) = elim operator [
++  | TokenKind.Eq ↦ part_of is_inner path (Ast.some value) Ast.nil
++  | _ ↦ invalid "a malformed cfg_attr"
++]
++parts_of _ _ = invalid "a malformed cfg_attr"
++
++-- A `cfg_attr` gives way to the attributes that it stands for, if its condition holds.
++abbrev expanded : (fuel : ℕ) → Ast Sort.attribute → Result (List (Ast Sort.attribute))
++expanded zero _ = invalid "a cfg_attr is too deep"
++expanded (suc fuel) (Ast.attribute_named is_inner written value arguments) =
++    elim (spells "cfg_attr" (unmarked written)) [
++      | true ↦ elim (list_of arguments) [
++        | condition ∷ parts ↦ do
++          kept ← holds 64 condition
++          elim kept [
++            | true ↦ try_flat_map parts (parts_of is_inner) >>= λ them. try_flat_map them (expanded fuel)
++            | false ↦ pure []
++          ]
++        | [] ↦ invalid "a malformed cfg_attr"
++      ]
++      | false ↦ pure [ Ast.attribute_named is_inner written value arguments ]
++    ]
++expanded (suc _) Ast.malformed = pure [ Ast.malformed ]
++
++abbrev is_condition : Ast Sort.attribute → Bool
++is_condition (Ast.attribute_named _ name _ _) = spells "cfg" (unmarked name)
++is_condition _ = false
++
++-- Whether a build without tests leaves out what has the attribute.
++abbrev is_left_out : Ast Sort.attribute → Result Bool
++is_left_out (Ast.attribute_named is_inner written _ arguments) =
++    let name = unmarked written in
++    if spells "test" name then pure (not is_inner)
++    else if spells "cfg" name then elim (list_of arguments) [
++      | [ condition ] ↦ holds 64 condition >>= λ it. pure (not it)
++      | _ ↦ invalid "a malformed condition"
++    ]
++    else pure false
++is_left_out _ = pure false
++
++-- An item's attributes without `cfg_attr` and `cfg`, or none if a build without tests leaves it out.
++abbrev pub sifted : List (Ast Sort.attribute) → Result (Option (List (Ast Sort.attribute)))
++sifted attributes = do
++  written ← try_flat_map attributes (expanded 8)
++  left_out ← try_map written is_left_out
++  pure (if any (λ it. it) left_out then none else some (filter (λ it. not (is_condition it)) written))
++
++-- A module's `#![..]`. One whose `cfg` leaves the module out is undecided.
++abbrev pub check_inner : Ast Sort.attribute → Result Unit
++check_inner attribute = do
++  written ← expanded 8 attribute
++  left_out ← try_map written is_left_out
++  when (any (λ it. it) left_out) (undecided "a cfg leaves out a module")
++  for_each (filter (λ it. not (is_condition it)) written) λ it. attributes_of false it >> done
++
+ -- Whether an impl marks one of its parameters `#[may_dangle]`.
+ abbrev pub may_dangle : Item → Bool
+ may_dangle this = elim this.syntax [
+diff --git a/rattle/reference/src/Names/Declarations.antt b/rattle/reference/src/Names/Declarations.antt
+index 543736f..b5d8240 100644
+--- a/rattle/reference/src/Names/Declarations.antt
++++ b/rattle/reference/src/Names/Declarations.antt
+@@ -13,7 +13,8 @@ from RattleReference.Checks.Placement use check_placement, is_unsafe_in
+ from RattleReference.Macros.Expansion use Call, derive_input, output_of, static_input
+ from RattleReference.Macros.Pieces use inside
+ from RattleReference.Names.Attributes use
+-    attributes_of, defined_in, uses_in, visibility_in, visibility_of
++    attributes_of, check_inner, defined_in, sifted, uses_in, visibility_in, visibility_of,
++    without_tools
+ from RattleReference.Names.Bindings use is_named, name_binding, narrowest
+ from RattleReference.Names.Dialect use is_rust_inside
+ from RattleReference.Names.Items use
+@@ -168,7 +169,8 @@ with_sources =
+       λ inner input. and_then (λ it. some ((it.0, front input), it.1)) (Grammar.item inner input)
+ 
+ abbrev pub parse_items : Text → Result (List Written)
+-parse_items source = expect "a syntax error" (Grammar.parse with_sources (from_source source))
++parse_items source =
++    expect "a syntax error" (Grammar.parse with_sources (from_source (without_tools source)))
+ 
+ -- The items inside an item, and the length of their text if that is another file.
+ abbrev pub Inside : Type 0
+@@ -195,7 +197,9 @@ mod _ (files : Files) where
+     | Ast.impl_item _ _ _ _ _ _ members ↦ without_sources members
+     | Ast.module_item _ (Ast.some members) ↦ without_sources members
+     | Ast.module_item _ _ ↦ do
+-      let path = map (λ id. (item items id).name) (skip 1 here.address)
++      -- `mod r#type;` is in `type.rt`.
++      let bare = λ (name : Text). unwrap_or (after_prefix "r#" name) name
++      let path = map (λ id. bare (item items id).name) (skip 1 here.address)
+       (_, contents) ←
+           expect "a module has no file" (find (λ file. same_list same_text file.0 path) files)
+       contents
+@@ -207,7 +211,7 @@ mod _ (files : Files) where
+   declare_item _ (suc _) _ (Ast.declared _ _ _ (Ast.ghost_item _ _ _), _) = pure []
+   declare_item _ (suc _) _ (Ast.declared _ _ _ (Ast.ghost_use _), _) = pure []
+   declare_item _ (suc _) _ (Ast.declared _ _ _ (Ast.inner_attribute inner), _) =
+-      lift (attributes_of false inner) >> pure []
++      lift (check_inner inner) >> pure []
+   declare_item other (suc _) parent (Ast.declared _ _ _ (Ast.macro_item path input), _) = do
+     let call : Call = record { input = inside (front input); is_derive = false; locals = none }
+     elim (macro_named (← get) false parent path) [
+@@ -216,61 +220,67 @@ mod _ (files : Files) where
+         output ← lift (output_of macro call)
+         try_flat_map (← lift (parse_items output)) (other (length output) parent)
+     ]
+-  declare_item other (suc fuel) parent (Ast.declared attributes seen modifiers syntax, source) = do
+-    let id = (← get).count
+-    let crate_name = (item (← get) parent.crate).name
+-    let is_library =
+-        parent.crate == 0
+-        || spells "alloc" crate_name
+-        || spells "os" crate_name
+-        || spells "std" crate_name
+-    defined ← lift (defined_in (list_of attributes))
+-    let here : Item = record parent {
+-      id = id;
+-      name = if is_some defined then [] else (heading syntax).0;
+-      parent = parent.id;
+-      address = parent.address ++ elim syntax [ Ast.module_item _ _ ↦ [ id ] | _ ↦ [] ];
+-      visibility = (← lift (visibility_in parent seen));
+-      attributes =
+-          filter (λ it. not (spells "derive" it.0) || is_built_in_derive it.1)
+-            (← lift (try_flat_map (list_of attributes) (attributes_of is_library)));
+-      uses = (← lift (try_flat_map (list_of attributes) uses_in));
+-      defines = defined;
+-      is_unsafe = is_unsafe_in parent modifiers syntax;
+-      is_async = modifiers.is_async;
+-      is_const = modifiers.is_const;
+-      is_final = modifiers.is_final;
+-      syntax = syntax;
+-      bindings = [];
+-      generics.parameters = parent.generics.parameters ++ parameters_of syntax;
+-      generics.inherited = length parent.generics.parameters;
+-      generics.levels = parent.generics.levels ++ levels_of syntax;
+-    }
+-    lift (check_placement parent here modifiers)
+-    when (is_redefined (← get) here) (undecided "a module has two macros of one name")
+-    elim syntax [
+-      | Ast.use_item tree ↦ pure (map an_import (imports_of here tree []))
+-      | _ ↦ do
+-        modify λ old. push old here
+-        when (not (is_some defined)) (lift (names_of here) >>= bind_in parent.id)
+-        bind_in id (← lift (names_of_variants here))
+-        when (is_some (attribute here "macro_export"))
+-            (bind_in here.crate [ name_binding here.name [] (to_item id) macros ])
+-        (contents, file) ← lift (written_inside (← get) here)
+-        let around = with_dialect contents here
+-        inner ←
+-            try_flat_map contents
+-              (elim file [ none ↦ declare_item other fuel around | some len ↦ other len around ])
+-        externs ←
+-            try_flat_map (rattle_externs here.syntax)
+-              λ it. declare_item other fuel (record parent { is_extern = true }) (it, [])
+-        items ← get
+-        let call : Call = record { input = derive_input source; is_derive = true; locals = none }
+-        pure (
+-            inner
+-            ++ externs
+-            ++ (← lift (allocator_calls items parent here source))
+-            ++ map (λ it. a_call parent it call) (flat_map derive_macros (list_of attributes)))
++  declare_item other (suc fuel) parent (Ast.declared written seen modifiers syntax, source) = do
++    -- A build without tests leaves out an item with a `#[test]` or with a `cfg` that doesn't hold.
++    kept ← lift (sifted (list_of written))
++    elim kept [
++      | none ↦ pure []
++      | some attributes ↦ do
++        let id = (← get).count
++        let crate_name = (item (← get) parent.crate).name
++        let is_library =
++            parent.crate == 0
++            || spells "alloc" crate_name
++            || spells "os" crate_name
++            || spells "std" crate_name
++        defined ← lift (defined_in attributes)
++        let here : Item = record parent {
++          id = id;
++          name = if is_some defined then [] else (heading syntax).0;
++          parent = parent.id;
++          address = parent.address ++ elim syntax [ Ast.module_item _ _ ↦ [ id ] | _ ↦ [] ];
++          visibility = (← lift (visibility_in parent seen));
++          attributes =
++              filter (λ it. not (spells "derive" it.0) || is_built_in_derive it.1)
++                (← lift (try_flat_map attributes (attributes_of is_library)));
++          uses = (← lift (try_flat_map attributes uses_in));
++          defines = defined;
++          is_unsafe = is_unsafe_in parent modifiers syntax;
++          is_async = modifiers.is_async;
++          is_const = modifiers.is_const;
++          is_final = modifiers.is_final;
++          syntax = syntax;
++          bindings = [];
++          generics.parameters = parent.generics.parameters ++ parameters_of syntax;
++          generics.inherited = length parent.generics.parameters;
++          generics.levels = parent.generics.levels ++ levels_of syntax;
++        }
++        lift (check_placement parent here modifiers)
++        when (is_redefined (← get) here) (undecided "a module has two macros of one name")
++        elim syntax [
++          | Ast.use_item tree ↦ pure (map an_import (imports_of here tree []))
++          | _ ↦ do
++            modify λ old. push old here
++            when (not (is_some defined)) (lift (names_of here) >>= bind_in parent.id)
++            bind_in id (← lift (names_of_variants here))
++            when (is_some (attribute here "macro_export"))
++                (bind_in here.crate [ name_binding here.name [] (to_item id) macros ])
++            (contents, file) ← lift (written_inside (← get) here)
++            let around = with_dialect contents here
++            inner ←
++                try_flat_map contents
++                  (elim file [ none ↦ declare_item other fuel around | some len ↦ other len around ])
++            externs ←
++                try_flat_map (rattle_externs here.syntax)
++                  λ it. declare_item other fuel (record parent { is_extern = true }) (it, [])
++            items ← get
++            let call : Call = record { input = derive_input source; is_derive = true; locals = none }
++            pure (
++                inner
++                ++ externs
++                ++ (← lift (allocator_calls items parent here source))
++                ++ map (λ it. a_call parent it call) (flat_map derive_macros attributes))
++        ]
+     ]
+   declare_item _ _ _ _ = no_fuel
+ 
