@@ -1,0 +1,649 @@
+diff --git a/rattle/compiler/backend/arm64/assembler/specs/Lib.antt b/rattle/compiler/backend/arm64/assembler/specs/Lib.antt
+new file mode 100644
+index 000000000..59d5afad6
+--- /dev/null
++++ b/rattle/compiler/backend/arm64/assembler/specs/Lib.antt
+@@ -0,0 +1,5 @@
++-- Copyright 2026 Anthropic PBC
++-- SPDX-License-Identifier: Apache-2.0
++
++-- The A64 assembler has no spec of its code yet; see specs/Targets.antt.
++pub mod Targets
+diff --git a/rattle/compiler/backend/arm64/assembler/specs/Targets.antt b/rattle/compiler/backend/arm64/assembler/specs/Targets.antt
+new file mode 100644
+index 000000000..c49badad8
+--- /dev/null
++++ b/rattle/compiler/backend/arm64/assembler/specs/Targets.antt
+@@ -0,0 +1,44 @@
++-- Copyright 2026 Anthropic PBC
++-- SPDX-License-Identifier: Apache-2.0
++
++-- What the functions of `impl Instruction` in `src/instruction.rt` give: the forms that differ
++-- between the targets, with the names of x86/assembler's `specs/Targets.antt`, so that a spec above
++-- either crate can name them. These are A64's.
++--
++-- That module also has `Pair`, `pair_then` and `as_pair`, the same text on both targets. They need
++-- this crate's `Draft`, `Appends`, `Is` and `◌▹◌`, that is a `specs/Assembler.antt` whose `Is i`
++-- is the bytes of this crate's `encode`. This crate has none yet (its BUILD says so), so they wait
++-- for it; nothing stands in for them here. See tools/arm64-port/W5.D/REVIEW.md.
++
++from Rattle.assembler.types use
++    Fence, Imm, Lea, LoadAcquire, Mov, PopFrame, PushFrame, Rax, Rbp, Rsp, StoreRelease,
++    instruction-Address as Address, instruction-Instruction as Instruction,
++    instruction-Register as Register, instruction-Width as Width
++from RattleIntegers.Integer use pos
++from std.Bool use Bool, true
++from std.List use List, [], ◌∷◌
++
++-- `Instruction::WRITES_A64`.
++abbrev pub writes_a64 : Bool
++writes_a64 = true
++
++-- `ldar`.
++abbrev pub load_acquire : Register → Width → Address → Instruction
++load_acquire r width from = LoadAcquire r width from
++
++-- `stlr`.
++abbrev pub store_release : Width → Address → Register → Instruction
++store_release width to r = StoreRelease width to r
++
++-- `mov x6, #0; dmb ish`. The first keeps x86's change of `rax`, which no code reads.
++abbrev pub fence : Address → List Instruction
++fence at = [ Mov Rax (Imm (pos 0)), Fence at ]
++
++-- `stp x29, x30, [sp, #-16]!; mov x29, sp`. As on x86, the saved `rbp` is at `rbp`, the return
++-- address at `rbp + 8` and the arguments from `rbp + 16`; `rsp` is left at `rbp`.
++abbrev pub open_frame : List Instruction
++open_frame = [ PushFrame, Lea Rbp (record { base = Rsp; offset = pos 0 }) ]
++
++-- `mov sp, x29; ldp x29, x30, [sp], #16`.
++abbrev pub close_frame : List Instruction
++close_frame = [ Lea Rsp (record { base = Rbp; offset = pos 0 }), PopFrame ]
+diff --git a/rattle/compiler/backend/arm64/assembler/src/instruction.rt b/rattle/compiler/backend/arm64/assembler/src/instruction.rt
+index 605dd1cfe..fffd24539 100644
+--- a/rattle/compiler/backend/arm64/assembler/src/instruction.rt
++++ b/rattle/compiler/backend/arm64/assembler/src/instruction.rt
+@@ -8,6 +8,8 @@
+ //!
+ //! An explicit discriminant is the number that the x86 encoding uses; here it is only kept the same.
+ 
++ghost { use Rattle.assembler.specs.Targets as targets };
++
+ #[derive(Clone, Copy)]
+ pub enum Register {
+     Rax = 0,
+@@ -241,23 +243,31 @@ impl Instruction {
+     /// session's target.
+     pub const WRITES_A64: bool = true;
+ 
+-    pub fn load_acquire(r: Register, width: Width, from: Address) -> Instruction {
++    pub fn load_acquire(r: Register, width: Width, from: Address) -> Instruction
++        ensures { result ≡ targets.load_acquire r width from }
++    {
+         Instruction::LoadAcquire(r, width, from)
+     }
+ 
+-    pub fn store_release(width: Width, to: Address, r: Register) -> Instruction {
++    pub fn store_release(width: Width, to: Address, r: Register) -> Instruction
++        ensures { result ≡ targets.store_release width to r }
++    {
+         Instruction::StoreRelease(width, to, r)
+     }
+ 
+     /// x86's form changes `rax`, so this sets it to 0, which no code reads.
+-    pub fn fence(at: Address) -> [Instruction; 2] {
++    pub fn fence(at: Address) -> [Instruction; 2]
++        ensures { result ≡ targets.fence at }
++    {
+         [Instruction::Mov(Register::Rax, Source::Imm(0)), Instruction::Fence(at)]
+     }
+ 
+     /// stp x29, x30, [sp, #-16]!; mov x29, sp. The frame is laid out as x86's: the saved rbp at
+     /// rbp, the return address at rbp + 8 and the arguments on the stack from rbp + 16. rsp is at
+     /// rbp, where x86 leaves it at rbp + 8.
+-    pub fn open_frame() -> [Instruction; 2] {
++    pub fn open_frame() -> [Instruction; 2]
++        ensures { result ≡ targets.open_frame }
++    {
+         let here = Address {
+             base: Register::Rsp,
+             offset: 0,
+@@ -266,7 +276,9 @@ impl Instruction {
+     }
+ 
+     /// mov sp, x29; ldp x29, x30, [sp], #16.
+-    pub fn close_frame() -> [Instruction; 2] {
++    pub fn close_frame() -> [Instruction; 2]
++        ensures { result ≡ targets.close_frame }
++    {
+         let frame = Address {
+             base: Register::Rbp,
+             offset: 0,
+diff --git a/rattle/compiler/backend/codegen/baseline/specs/Lib.antt b/rattle/compiler/backend/codegen/baseline/specs/Lib.antt
+index 822ecc9ad..9e0e5f8ef 100644
+--- a/rattle/compiler/backend/codegen/baseline/specs/Lib.antt
++++ b/rattle/compiler/backend/codegen/baseline/specs/Lib.antt
+@@ -14,6 +14,7 @@ pub mod Rows
+ pub mod Bounds
+ pub mod Results
+ pub mod Routines
++pub mod Targets
+ pub mod Allows
+ pub mod Formats
+ pub mod Frames
+diff --git a/rattle/compiler/backend/codegen/baseline/specs/Targets.antt b/rattle/compiler/backend/codegen/baseline/specs/Targets.antt
+new file mode 100644
+index 000000000..a2be978df
+--- /dev/null
++++ b/rattle/compiler/backend/codegen/baseline/specs/Targets.antt
+@@ -0,0 +1,217 @@
++-- Copyright 2026 Anthropic PBC
++-- SPDX-License-Identifier: Apache-2.0
++
++-- The code of the places where the targets differ (`src/target.rt` and its callers), for whichever
++-- `assembler` the build links. It is stated through `Rattle.assembler.specs.Targets`, which each
++-- assembler has, so the same fragment is x86-64's or A64's code.
++--
++-- On x86-64 these are the fragments of `x64_refinement` that the generator met before it asked the
++-- assembler for its forms. The lemmas below say so; the x86 proofs need only those.
++--
++-- On A64 they say which instructions the generator appends, and no more. `Is i` there would be the
++-- bytes of the A64 `encode`, and the A64 assembler has no spec of that yet. What the code does is a
++-- question for a model of A64 (M7). See tools/arm64-port/W5.D/REVIEW.md.
++
++from Prim.Native.Nat use ℕ, ◌^◌, ◌≤◌
++from Rattle.assembler.specs.Assembler use
++    Appends, Binds, Draft, Fragment, Given, Is, Nothing, RefersToLabel, RefersToSymbol, When,
++    WithLabel, ◌▹◌
++from Rattle.assembler.specs.Instructions use
++    Add, Address, Alu, Bits16, Bits32, Bits8, Imm, Imul, Jump, JumpIndirect, Lea, Load, LoadAddress,
++    Locked, LockedOp, Mem, Mov, Rax, Rbp, Rcx, Rdi, Reg, Register, Ret, Rsi, Rsp, Store, Width
++from Rattle.assembler.specs.Lemmas.Appends use weaken
++from Rattle.assembler.specs.Targets use
++    Pair, close_frame, fence, load_acquire, open_frame, pair_then, store_release, writes_a64
++from Rattle.object.types use symbol-Symbol as Symbol
++from Rattle.x64_refinement.specs.Internal.Call use Leave
++from Rattle.x64_refinement.specs.Internal.Codegen use CheckStack, LowerStack, StoreWord, small
++from Rattle.x64_refinement.specs.Internal.Frame use above, below, tables_home
++from Rattle.x64_refinement.specs.Internal.Memory.Routines use
++    Align, CompareRoutine, DifferingBytes, IfBlockFits, OnceEqual, OrderWords, PassBlock, PassMany,
++    Way, WhileEqual
++from Rattle.x64_refinement.specs.Internal.Startup use StartAll, StartupCode
++from Rattle.x64_refinement.specs.Internal.Statement.Cases use JumpToEntry
++from RattleIntegers.Integer use pos, ℤ
++from RattleLanguage.Syntax use FunctionId
++from std.Bool use cond, false, not
++from std.List use List
++from std.Path use refl, ◌≡◌
++
++-- ## The fragments, for either target
++
++-- `prologue.rt`'s `open_frame`: `OpenFrameOf`.
++abbrev pub OpenFrameOn : (size : ℕ) → Fragment
++OpenFrameOn size = Pair open_frame ▹ Is (Lea Rax (below Rbp size)) ▹ LowerStack Rax
++
++-- `thunks.rt`'s `open_frame`: `OpensFrame`.
++abbrev pub OpensFrameOn : (size : ℕ) → Fragment
++OpensFrameOn size =
++    Given (size ≤ 2 ^ 31) (Pair open_frame ▹ Is (Lea Rsp (below Rbp size)) ▹ CheckStack)
++
++-- `call/results.rt`'s `leave`, and the end of `thunks.rt`'s: `Leave`.
++abbrev pub LeaveOn : Fragment
++LeaveOn = Pair close_frame ▹ Is Ret
++
++-- `statics/main_thunk.rt` on A64: `start_and_jump_a64`. x30 stays in the frame across the `bl`s
++-- of `StartAll`, and `sp` stays 16-aligned.
++abbrev pub StartupCodeA64 : FunctionId → (items : List ℕ) → Fragment
++StartupCodeA64 main items =
++    Pair open_frame
++    ▹ CheckStack
++    ▹ StartAll items
++    ▹ Pair close_frame
++    ▹ RefersToSymbol Jump (Symbol.Function main)
++
++-- `start_and_jump`, for the linked target.
++abbrev pub StartupCodeOn : FunctionId → (items : List ℕ) → Fragment
++StartupCodeOn main items = cond writes_a64 (StartupCodeA64 main items) (StartupCode main items)
++
++-- `statement/cases.rt`'s `jump_entry_size`: a `jmp rel32` on x86, a `b` on A64.
++abbrev pub jump_entry_size : ℤ
++jump_entry_size = cond writes_a64 (pos 4) (pos 5)
++
++-- `JumpToEntry`, with that size.
++abbrev pub JumpToEntryOn : Fragment
++JumpToEntryOn = WithLabel λ table.
++    RefersToLabel (LoadAddress Rcx) table
++    ▹ Is (Imul Rax (Imm jump_entry_size))
++    ▹ Is (Alu Add Rax (Reg Rcx))
++    ▹ Is (JumpIndirect Rax)
++    ▹ Binds table
++
++-- `memory/routines.rt`'s `align`: no narrow steps on A64.
++abbrev pub AlignOn : Way → Fragment
++AlignOn way = cond writes_a64 Nothing (Align way)
++
++-- `compare_routine`: no `pass_many` on A64, which would emulate `EqualWide` and `SignsWide`.
++abbrev pub CompareRoutineOn : Fragment
++CompareRoutineOn = WithLabel λ blocks. WithLabel λ words. WithLabel λ differ. WithLabel λ many.
++    IfBlockFits many
++    ▹ Binds words
++    ▹ WhileEqual differ
++    ▹ OnceEqual Bits32 differ
++    ▹ OnceEqual Bits16 differ
++    ▹ OnceEqual Bits8 differ
++    ▹ Is (Mov Rax (small 0))
++    ▹ Is Ret
++    ▹ Binds differ
++    ▹ DifferingBytes
++    ▹ OrderWords
++    ▹ Is Ret
++    ▹ Binds many
++    ▹ When (not writes_a64) PassMany
++    ▹ Binds blocks
++    ▹ PassBlock words
++    ▹ IfBlockFits blocks
++    ▹ RefersToLabel Jump words
++
++-- `intrinsic.rt`: an atomic load, a release store and a fence, at the width `w`.
++abbrev pub AtomicLoadOn : Width → Fragment
++AtomicLoadOn w = Is (load_acquire Rax w (above Rdi 0))
++
++abbrev pub ReleaseStoreOn : Width → Fragment
++ReleaseStoreOn w = Is (store_release w (above Rdi 0) Rsi)
++
++abbrev pub FenceOn : Fragment
++FenceOn = Pair (fence tables_home)
++
++-- ## On x86-64 they are the fragments of before
++
++pub writes_x86 : writes_a64 ≡ false
++writes_x86 = refl
++
++pub entry_size_x86 : jump_entry_size ≡ pos 5
++entry_size_x86 = refl
++
++-- One lemma for each helper: it gives the instructions of before.
++pub open_frame_x86 : Pair open_frame ≡ (StoreWord (below Rsp 8) Rbp ▹ Is (Lea Rbp (below Rsp 8)))
++open_frame_x86 = refl
++
++pub close_frame_x86 :
++    Pair close_frame ≡ (Is (Lea Rsp (above Rbp 8)) ▹ Is (Mov Rbp (Mem (above Rbp 0))))
++close_frame_x86 = refl
++
++pub fence_x86 : (at : Address)
++    → Pair (fence at) ≡ (Is (Mov Rax (small 0)) ▹ Is (Locked LockedOp.Add Bits8 at Rax))
++fence_x86 _ = refl
++
++pub load_acquire_x86 :
++    (r : Register) (w : Width) (from : Address) → load_acquire r w from ≡ Load r w from
++load_acquire_x86 _ _ _ = refl
++
++pub store_release_x86 :
++    (w : Width) (to : Address) (r : Register) → store_release w to r ≡ Store w to r
++store_release_x86 _ _ _ = refl
++
++-- The fragments that are equal as they stand.
++pub startup_x86 :
++    (main : FunctionId) (items : List ℕ) → StartupCodeOn main items ≡ StartupCode main items
++startup_x86 _ _ = refl
++
++pub jump_to_entry_x86 : JumpToEntryOn ≡ JumpToEntry
++jump_to_entry_x86 = refl
++
++pub align_x86 : (way : Way) → AlignOn way ≡ Align way
++align_x86 _ = refl
++
++pub compare_routine_x86 : CompareRoutineOn ≡ CompareRoutine
++compare_routine_x86 = refl
++
++pub fence_on_x86 :
++    FenceOn ≡ (Is (Mov Rax (small 0)) ▹ Is (Locked LockedOp.Add Bits8 tables_home Rax))
++fence_on_x86 = refl
++
++-- The others start with a `Pair`, which groups its two instructions apart from the rest, as two
++-- `emit`s don't. So the x86 proofs go from what `emit_pair` appends to the fragment of before.
++pub opens_x86 : {a b c : Draft} {Rest : Fragment}
++    → Appends a b (Pair open_frame)
++    → Appends b c Rest
++    → Appends a c (StoreWord (below Rsp 8) Rbp ▹ Is (Lea Rbp (below Rsp 8)) ▹ Rest)
++opens_x86 pair rest = pair_then pair rest
++
++pub closes_x86 :
++    {a b c : Draft} → Appends a b (Pair close_frame) → Appends b c (Is Ret) → Appends a c Leave
++closes_x86 pair ret = pair_then pair ret
++
++-- And what the code for either target appends is, on x86, what it appended before.
++pub open_frame_on_x86 : {a b : Draft} (size : ℕ)
++    → Appends a b (OpenFrameOn size)
++    → Appends a b (
++        StoreWord (below Rsp 8) Rbp
++        ▹ Is (Lea Rbp (below Rsp 8))
++        ▹ Is (Lea Rax (below Rbp size))
++        ▹ LowerStack Rax)
++open_frame_on_x86 _ appends = weaken appends λ at from to code. record {
++  middle = code.first.middle;
++  first = code.first.first;
++  rest = record { middle = code.middle; first = code.first.rest; rest = code.rest };
++}
++
++pub leave_on_x86 : {a b : Draft} → Appends a b LeaveOn → Appends a b Leave
++leave_on_x86 appends = weaken appends λ at from to code. record {
++  middle = code.first.middle;
++  first = code.first.first;
++  rest = record { middle = code.middle; first = code.first.rest; rest = code.rest };
++}
++
++-- `OpensFrame` of `specs/Thunks.antt`, which this module can't import, written out.
++pub opens_frame_on_x86 : {a b : Draft} (size : ℕ)
++    → Appends a b (OpensFrameOn size)
++    → Appends a b (
++        Given (size ≤ 2 ^ 31) (
++          StoreWord (below Rsp 8) Rbp
++          ▹ Is (Lea Rbp (below Rsp 8))
++          ▹ Is (Lea Rsp (below Rbp size))
++          ▹ CheckStack))
++opens_frame_on_x86 _ appends = weaken appends λ at from to given. record {
++  fact = given.fact;
++  code = record {
++    middle = given.code.first.middle;
++    first = given.code.first.first;
++    rest = record {
++      middle = given.code.middle;
++      first = given.code.first.rest;
++      rest = given.code.rest;
++    };
++  };
++}
+diff --git a/rattle/compiler/backend/codegen/baseline/src/memory/routines.rt b/rattle/compiler/backend/codegen/baseline/src/memory/routines.rt
+index 4e26c30d6..3d29aabf2 100644
+--- a/rattle/compiler/backend/codegen/baseline/src/memory/routines.rt
++++ b/rattle/compiler/backend/codegen/baseline/src/memory/routines.rt
+@@ -14,6 +14,7 @@ ghost { from Rattle.assembler.specs.Assembler use Appends, Meets };
+ ghost { from Rattle.assembler.specs.Labels use IsMade, SettlesWithin };
+ ghost { from Rattle.assembler.specs.Machine use byte_count };
+ ghost { from Rattle.x64_backend.specs.Routines use piece_of, way_of };
++ghost { use Rattle.x64_backend.specs.Targets as targets };
+ ghost { use Rattle.x64_refinement.specs.Internal.Memory.Routines as spec };
+ 
+ use crate::frame::at;
+@@ -81,7 +82,7 @@ pub fn fill_routine() -> Code
+ /// The code of `Runtime::Compare`, which compares with the bytes at `rsi`. What differs is compared
+ /// again in smaller parts.
+ pub fn compare_routine() -> Code
+-    ensures { Meets result spec.CompareRoutine }
++    ensures { Meets result targets.CompareRoutineOn }
+ {
+     let mut asm = Assembler::new();
+     let blocks = asm.new_label();
+@@ -365,7 +366,7 @@ fn wide_pieces(asm: &mut Assembler, way: Way)
+ /// A wide store is slower across cache lines, so a long run first takes narrow steps. Going
+ /// downward, some processors lose more than that if it costs the loads their alignment.
+ fn align(asm: &mut Assembler, way: Way)
+-    ensures appends { Appends asm.old asm.new (spec.Align (way_of way)) }
++    ensures appends { Appends asm.old asm.new (targets.AlignOn (way_of way)) }
+     ensures settles { SettlesWithin asm.old asm.new 475 }
+ {
+     // Not on A64; see the module's doc.
+diff --git a/rattle/compiler/backend/codegen/baseline/src/statement/cases.rt b/rattle/compiler/backend/codegen/baseline/src/statement/cases.rt
+index 6409a08ae..7a89294ee 100644
+--- a/rattle/compiler/backend/codegen/baseline/src/statement/cases.rt
++++ b/rattle/compiler/backend/codegen/baseline/src/statement/cases.rt
+@@ -7,6 +7,7 @@ ghost { from Rattle.assembler.specs.Labels use IsMade };
+ ghost { from Rattle.x64_backend.specs.Statements.Cases use AreMade, HasLabels, Searches, key_at };
+ ghost { from Rattle.x64_backend.specs.Emits use Adds };
+ ghost { from Rattle.x64_backend.specs.Statements.Keys use IsRising };
++ghost { use Rattle.x64_backend.specs.Targets as targets };
+ ghost { use Rattle.x64_refinement.specs.Internal.Statement.Cases as spec };
+ 
+ use crate::codegen::Codegen;
+@@ -177,7 +178,7 @@ fn subtract(pass: &mut Codegen<'_>, first: u64)
+ }
+ 
+ fn jump_to_entry(pass: &mut Codegen<'_>)
+-    ensures { Adds pass.old pass.new spec.JumpToEntry }
++    ensures { Adds pass.old pass.new targets.JumpToEntryOn }
+ {
+     let table = pass.fresh_label();
+ 
+@@ -190,7 +191,9 @@ fn jump_to_entry(pass: &mut Codegen<'_>)
+ 
+ /// The bytes of each entry of a table, which `jump_to` writes: a `jmp rel32` on x86, and a `b` on
+ /// A64. The assembler writes neither in a shorter form.
+-fn jump_entry_size() -> i32 {
++fn jump_entry_size() -> i32
++    ensures { result ≡ targets.jump_entry_size }
++{
+     if is_a64() { 4 } else { 5 }
+ }
+ 
+diff --git a/rattle/compiler/backend/codegen/baseline/src/statics/main_thunk.rt b/rattle/compiler/backend/codegen/baseline/src/statics/main_thunk.rt
+index 34a50dcaf..c6cc20a16 100644
+--- a/rattle/compiler/backend/codegen/baseline/src/statics/main_thunk.rt
++++ b/rattle/compiler/backend/codegen/baseline/src/statics/main_thunk.rt
+@@ -5,6 +5,7 @@
+ 
+ ghost { from Rattle.assembler.specs.Assembler use Appends, Meets };
+ ghost { from Rattle.assembler.specs.Labels use Settles };
++ghost { use Rattle.x64_backend.specs.Targets as targets };
+ ghost { use Rattle.x64_refinement.specs.Internal.Startup as spec };
+ ghost { from RattleLemmas.Results use IfOk };
+ 
+@@ -32,7 +33,7 @@ pub fn startup_thunk(main: ItemId, items: &[ItemId]) -> Result<Code, Refusal>
+ }
+ 
+ fn start_and_jump(asm: &mut Assembler, main: ItemId, items: &[ItemId])
+-    ensures appends { Appends asm.old asm.new (spec.StartupCode main items.now) }
++    ensures appends { Appends asm.old asm.new (targets.StartupCodeOn main items.now) }
+     ensures settles { Settles asm.old asm.new }
+ {
+     if is_a64() {
+@@ -50,7 +51,10 @@ fn start_and_jump(asm: &mut Assembler, main: ItemId, items: &[ItemId])
+ 
+ /// On A64, `sp` stays 16-aligned, and each `bl` overwrites x30, which holds where `main` returns
+ /// to. So this keeps x30 in a frame until it jumps.
+-fn start_and_jump_a64(asm: &mut Assembler, main: ItemId, items: &[ItemId]) {
++fn start_and_jump_a64(asm: &mut Assembler, main: ItemId, items: &[ItemId])
++    ensures appends { Appends asm.old asm.new (targets.StartupCodeA64 main items.now) }
++    ensures settles { Settles asm.old asm.new }
++{
+     emit_pair(asm, Instruction::open_frame());
+     asm.emit(Alu(AluOp::Cmp, Rsp, Reg(R15)));
+     asm.refer(JumpIf(Condition::Less), Symbol::Runtime(Runtime::Overflow));
+diff --git a/rattle/compiler/backend/codegen/baseline/src/target.rt b/rattle/compiler/backend/codegen/baseline/src/target.rt
+index ebcb789e8..25723419b 100644
+--- a/rattle/compiler/backend/codegen/baseline/src/target.rt
++++ b/rattle/compiler/backend/codegen/baseline/src/target.rt
+@@ -7,18 +7,28 @@
+ //! entries of a jump table, a division of 128 bits by 64, and the routines that copy, fill and
+ //! compare memory.
+ 
++ghost { from Rattle.assembler.specs.Assembler use AddsAtMost, Appends };
++ghost { from Rattle.assembler.specs.Labels use Settles };
++ghost { use Rattle.assembler.specs.Targets as targets };
++
+ use assembler::{Assembler, Instruction};
+ 
+ /// Whether the code is for aarch64-macos rather than x86_64-linux. The driver refuses a session
+ /// target that the linked `assembler` can't encode (P3.1), so this is the session's target.
+ #[inline(always)]
+-pub fn is_a64() -> bool {
++pub fn is_a64() -> bool
++    ensures { result ≡ targets.writes_a64 }
++{
+     Instruction::WRITES_A64
+ }
+ 
+ /// Emits two instructions that `Instruction` gives for the target, as `open_frame` and `fence`.
+ #[inline(always)]
+-pub fn emit_pair(asm: &mut Assembler, pair: [Instruction; 2]) {
++pub fn emit_pair(asm: &mut Assembler, pair: [Instruction; 2])
++    ensures appends { Appends asm.old asm.new (targets.Pair pair) }
++    ensures labels { Settles asm.old asm.new }
++    ensures size { AddsAtMost asm.old asm.new 30 }
++{
+     asm.emit(pair[0]);
+     asm.emit(pair[1]);
+ }
+diff --git a/rattle/compiler/backend/x86/assembler/specs/Lib.antt b/rattle/compiler/backend/x86/assembler/specs/Lib.antt
+index 7173c33da..33b690c82 100644
+--- a/rattle/compiler/backend/x86/assembler/specs/Lib.antt
++++ b/rattle/compiler/backend/x86/assembler/specs/Lib.antt
+@@ -7,6 +7,8 @@ pub mod Labels
+ pub mod Loaded
+ pub mod Encoding
+ pub mod Instructions
++-- The forms that differ between the targets.
++pub mod Targets
+ -- What the instructions do.
+ pub mod Machine
+ pub mod Follows
+diff --git a/rattle/compiler/backend/x86/assembler/specs/Targets.antt b/rattle/compiler/backend/x86/assembler/specs/Targets.antt
+new file mode 100644
+index 000000000..38b1fed81
+--- /dev/null
++++ b/rattle/compiler/backend/x86/assembler/specs/Targets.antt
+@@ -0,0 +1,80 @@
++-- Copyright 2026 Anthropic PBC
++-- SPDX-License-Identifier: Apache-2.0
++
++-- What the functions of `impl Instruction` in `src/instruction.rt` give: the forms that differ
++-- between the targets. The A64 `assembler` has a module of the same name, with the same names and
++-- its own forms, so a spec above either crate can name them. These are x86-64's, the instructions
++-- that the baseline generator wrote itself before it asked for them.
++
++from Rattle.assembler.specs.Assembler use Appends, Draft, Fragment, Is, ◌▹◌
++from Rattle.assembler.specs.Instructions use
++    Address, Bits64, Bits8, Imm, Instruction, Lea, Load, Locked, LockedOp, Mem, Mov, Rax, Rbp,
++    Register, Rsp, Store, Ud2, Width
++from Rattle.assembler.specs.Lemmas.Appends use weaken, ◌▸◌
++from RattleIntegers.Integer use negsuc, pos
++from native.List use get_elem?, get_or
++from std.Bool use Bool, false
++from std.List use List, [], ◌∷◌
++from std.Option use none-ne-some, some, some-injective
++from std.Path use ◌≡◌
++
++-- `Instruction::WRITES_A64`.
++abbrev pub writes_a64 : Bool
++writes_a64 = false
++
++-- x86 orders every load as an acquire, and every store as a release.
++abbrev pub load_acquire : Register → Width → Address → Instruction
++load_acquire r width from = Load r width from
++
++abbrev pub store_release : Width → Address → Register → Instruction
++store_release width to r = Store width to r
++
++-- `mov eax, 0; lock xadd [at], al`.
++abbrev pub fence : Address → List Instruction
++fence at = Mov Rax (Imm (pos 0)) ∷ Locked LockedOp.Add Bits8 at Rax ∷ []
++
++-- `mov [rsp - 8], rbp; lea rbp, [rsp - 8]`.
++abbrev pub open_frame : List Instruction
++open_frame = [ Store Bits64 (record { base = Rsp; offset = negsuc 7 }) Rbp,
++    Lea Rbp (record { base = Rsp; offset = negsuc 7 }) ]
++
++-- `lea rsp, [rbp + 8]; mov rbp, [rbp]`.
++abbrev pub close_frame : List Instruction
++close_frame = [ Lea Rsp (record { base = Rbp; offset = pos 8 }),
++    Mov Rbp (Mem (record { base = Rbp; offset = pos 0 })) ]
++
++-- What `emit_pair` in the baseline appends: the two instructions of a pair, in order.
++abbrev pub Pair : List Instruction → Fragment
++Pair pair = Is (get_or pair 0 Ud2) ▹ Is (get_or pair 1 Ud2)
++
++-- ## Lemmas
++
++-- A pair and what follows it, as a spec writes them: `Is first ▹ Is second ▹ rest`.
++pub pair_then : {a b c : Draft} {first second : Instruction} {Rest : Fragment}
++    → Appends a b (Is first ▹ Is second)
++    → Appends b c Rest
++    → Appends a c (Is first ▹ Is second ▹ Rest)
++pair_then pair rest = weaken (pair ▸ rest) λ at from to code. record {
++  middle = code.first.middle;
++  first = code.first.first;
++  rest = record { middle = code.middle; first = code.first.rest; rest = code.rest };
++}
++
++-- Two appends of one instruction each are a pair.
++pub as_pair : {a b c : Draft} {first second : Instruction}
++    → Appends a b (Is first)
++    → Appends b c (Is second)
++    → Appends a c (Pair [ first, second ])
++as_pair first second = first ▸ second
++
++-- What `emit_pair`'s two `emit`s append, from what they know of `pair[0]` and `pair[1]`.
++pub pair_of_elements : {a b c : Draft} (pair : List Instruction) {first second : Instruction}
++    → get_elem? pair 0 ≡ some first
++    → get_elem? pair 1 ≡ some second
++    → Appends a b (Is first)
++    → Appends b c (Is second)
++    → Appends a c (Pair pair)
++pair_of_elements [] at_0 _ _ _ = absurd (none-ne-some _ at_0)
++pair_of_elements [ x ] _ at_1 _ _ = absurd (none-ne-some _ at_1)
++pair_of_elements (x ∷ y ∷ rest) at_0 at_1 first second =
++    rw (some-injective _ _ at_0, some-injective _ _ at_1) (first ▸ second)
+diff --git a/rattle/compiler/backend/x86/assembler/src/instruction.rt b/rattle/compiler/backend/x86/assembler/src/instruction.rt
+index 8bd756be8..921247880 100644
+--- a/rattle/compiler/backend/x86/assembler/src/instruction.rt
++++ b/rattle/compiler/backend/x86/assembler/src/instruction.rt
+@@ -5,6 +5,8 @@
+ //!
+ //! An explicit discriminant is the number that the encoding uses.
+ 
++ghost { use Rattle.assembler.specs.Targets as targets };
++
+ #[derive(Clone, Copy)]
+ pub enum Register {
+     Rax = 0,
+@@ -228,19 +230,25 @@ impl Instruction {
+ 
+     /// A `Load` that is also an acquire: no later load or store comes before it. x86 orders every
+     /// load so.
+-    pub fn load_acquire(r: Register, width: Width, from: Address) -> Instruction {
++    pub fn load_acquire(r: Register, width: Width, from: Address) -> Instruction
++        ensures { result ≡ targets.load_acquire r width from }
++    {
+         Instruction::Load(r, width, from)
+     }
+ 
+     /// A `Store` that is also a release: no earlier load or store comes after it. x86 orders every
+     /// store so.
+-    pub fn store_release(width: Width, to: Address, r: Register) -> Instruction {
++    pub fn store_release(width: Width, to: Address, r: Register) -> Instruction
++        ensures { result ≡ targets.store_release width to r }
++    {
+         Instruction::Store(width, to, r)
+     }
+ 
+     /// Orders every earlier load and store before every later one: `mov eax, 0; lock xadd [at],
+     /// al`, which leaves the byte as it was, and changes `rax` and the flags.
+-    pub fn fence(at: Address) -> [Instruction; 2] {
++    pub fn fence(at: Address) -> [Instruction; 2]
++        ensures { result ≡ targets.fence at }
++    {
+         [
+             Instruction::Mov(Register::Rax, Source::Imm(0)),
+             Instruction::Locked(LockedOp::Add, Width::Bits8, at, Register::Rax),
+@@ -250,7 +258,9 @@ impl Instruction {
+     /// Saves the caller's `rbp` and points `rbp` at it, with the return address at `rbp + 8` and
+     /// the arguments on the stack from `rbp + 16`: `mov [rsp - 8], rbp; lea rbp, [rsp - 8]`. The
+     /// code sets `rsp` before it reads it again, since A64 leaves it elsewhere.
+-    pub fn open_frame() -> [Instruction; 2] {
++    pub fn open_frame() -> [Instruction; 2]
++        ensures { result ≡ targets.open_frame }
++    {
+         let saved = Address {
+             base: Register::Rsp,
+             offset: -8,
+@@ -262,7 +272,9 @@ impl Instruction {
+     }
+ 
+     /// Undoes `open_frame`, so that `Ret` returns: `lea rsp, [rbp + 8]; mov rbp, [rbp]`.
+-    pub fn close_frame() -> [Instruction; 2] {
++    pub fn close_frame() -> [Instruction; 2]
++        ensures { result ≡ targets.close_frame }
++    {
+         let returns = Address {
+             base: Register::Rbp,
+             offset: 8,

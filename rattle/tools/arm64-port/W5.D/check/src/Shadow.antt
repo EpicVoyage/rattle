@@ -1,0 +1,152 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- W5.D: each new or edited clause of P3.6's target hooks, stated over plain values, and shown to
+-- hold of what its body does, from what its callees ensure. This is no proof of the crates: the
+-- Rattle prover writes their goals itself, from the bodies, and only it can say that these
+-- clauses close them. This shows that each clause is well typed, and that it follows from its
+-- body's steps, in the order that the body takes them, on x86-64. On A64 the same text would need
+-- the A64 assembler's `Draft`, `Appends` and `Is`, which don't exist yet (REVIEW.md).
+
+from Prim.Native.Nat use ℕ, ◌^◌, ◌≤◌
+from Rattle.assembler.specs.Assembler use
+    Appends, Draft, Given, Is, Nothing, RefersToSymbol, When, ◌▹◌
+from Rattle.assembler.specs.Instructions use
+    Address, Alu, Cmp, Imm, Imul, Instruction, Jump, JumpIf, Lea, Less, Load, R15, Rax, Rbp, Reg,
+    Register, Ret, Rsp, Store, Width
+from Rattle.assembler.specs.Lemmas.Appends use given, ◌▸◌
+from Rattle.assembler.specs.Targets use
+    Pair, close_frame, load_acquire, open_frame, pair_of_elements, store_release, writes_a64
+from Rattle.object.types use symbol-Runtime as Runtime, symbol-Symbol as Symbol
+from Rattle.x64_backend.specs.Targets use
+    AlignOn, StartupCodeA64, StartupCodeOn, closes_x86, jump_entry_size, opens_x86
+from Rattle.x64_refinement.specs.Internal.Call use Leave
+from Rattle.x64_refinement.specs.Internal.Codegen use CheckStack, LowerStack, StoreWord
+from Rattle.x64_refinement.specs.Internal.Frame use below
+from Rattle.x64_refinement.specs.Internal.Memory.Routines use Align, PassMany, Way
+from Rattle.x64_refinement.specs.Internal.Startup use StartAll, StartupCode
+from RattleIntegers.Integer use pos, ℤ
+from RattleLanguage.Syntax use FunctionId
+from native.List use get_elem?
+from std.Bool use Bool, cond, false, not, true
+from std.List use List
+from std.Option use some
+from std.Path use refl, subst, sym, ◌≡◌
+
+-- ## The assembler's helpers (`x86/assembler/src/instruction.rt`): `result ≡ targets.X`
+
+pub load_acquire-value :
+    (r : Register) (width : Width) (from : Address) → Load r width from ≡ load_acquire r width from
+load_acquire-value _ _ _ = refl
+
+pub store_release-value :
+    (width : Width) (to : Address) (r : Register) → Store width to r ≡ store_release width to r
+store_release-value _ _ _ = refl
+
+-- ## `target.rt`
+
+-- `is_a64`: its body reads `WRITES_A64`, whose value is `false` on x86.
+pub is_a64-value : false ≡ writes_a64
+is_a64-value = refl
+
+-- `emit_pair`: two `emit`s, of `pair[0]` and `pair[1]`.
+pub emit_pair-appends : {a b c : Draft} (pair : List Instruction) {first second : Instruction}
+    → get_elem? pair 0 ≡ some first
+    → get_elem? pair 1 ≡ some second
+    → Appends a b (Is first)
+    → Appends b c (Is second)
+    → Appends a c (Pair pair)
+emit_pair-appends pair at_0 at_1 first second = pair_of_elements pair at_0 at_1 first second
+
+-- ## `statement/cases.rt`
+
+-- `jump_entry_size`: `if is_a64() { 4 } else { 5 }`, where `is_a64` gives `writes_a64`.
+pub jump_entry_size-value :
+    (is_a64 : Bool) → is_a64 ≡ writes_a64 → cond is_a64 (pos 4) (pos 5) ≡ jump_entry_size
+jump_entry_size-value _ gives =
+    subst (λ v. cond v (pos 4) (pos 5) ≡ jump_entry_size) (sym gives) refl
+
+-- `jump_to_entry` emits `Imul Rax (Imm size)` with what `jump_entry_size` gave.
+pub jump_to_entry-imul : {a b : Draft} (size : ℤ)
+    → size ≡ jump_entry_size
+    → Appends a b (Is (Imul Rax (Imm size)))
+    → Appends a b (Is (Imul Rax (Imm jump_entry_size)))
+jump_to_entry-imul {a} {b} _ gives appends =
+    subst (λ s. Appends a b (Is (Imul Rax (Imm s)))) gives appends
+
+-- ## `statics/main_thunk.rt`
+
+-- `start_and_jump_a64`, from its six steps.
+pub start_and_jump_a64-appends : {a b c d e f g : Draft} (main : FunctionId) (items : List ℕ)
+    → Appends a b (Pair open_frame)
+    → Appends b c (Is (Alu Cmp Rsp (Reg R15)))
+    → Appends c d (RefersToSymbol (JumpIf Less) (Symbol.Runtime Runtime.Overflow))
+    → Appends d e (StartAll items)
+    → Appends e f (Pair close_frame)
+    → Appends f g (RefersToSymbol Jump (Symbol.Function main))
+    → Appends a g (StartupCodeA64 main items)
+start_and_jump_a64-appends _ _ opens compares checks starts closes jumps =
+    opens ▸ (compares ▸ checks) ▸ starts ▸ closes ▸ jumps
+
+-- `start_and_jump`: the A64 branch when `is_a64` is true, and x86's code of before when not.
+pub start_and_jump-appends : {a b : Draft} (main : FunctionId) (items : List ℕ) (is_a64 : Bool)
+    → is_a64 ≡ writes_a64
+    → (is_a64 ≡ true → Appends a b (StartupCodeA64 main items))
+    → (is_a64 ≡ false → Appends a b (StartupCode main items))
+    → Appends a b (StartupCodeOn main items)
+start_and_jump-appends _ _ _ gives _ otherwise = otherwise gives
+
+-- ## `memory/routines.rt`
+
+-- `align`: it returns at once when `is_a64` is true.
+pub align-appends : {a b : Draft} (way : Way) (is_a64 : Bool)
+    → is_a64 ≡ writes_a64
+    → (is_a64 ≡ true → Appends a b Nothing)
+    → (is_a64 ≡ false → Appends a b (Align way))
+    → Appends a b (AlignOn way)
+align-appends _ _ gives _ otherwise = otherwise gives
+
+-- `compare_routine`: `if !is_a64() { pass_many(..) }`, as `CompareRoutineOn` has it.
+pub pass_many-appends : {a b : Draft} (is_a64 : Bool)
+    → is_a64 ≡ writes_a64
+    → (is_a64 ≡ true → Appends a b Nothing)
+    → (is_a64 ≡ false → Appends a b PassMany)
+    → Appends a b (When (not writes_a64) PassMany)
+pass_many-appends _ gives _ otherwise = otherwise gives
+
+-- ## The frames (`prologue.rt`, `call/results.rt`, `thunks.rt`): their x86 clauses, unchanged
+
+-- `prologue.rt`'s `open_frame` ensures `OpenFrameOf`, which is this.
+pub open_frame-appends : {a b c d : Draft} (size : ℕ)
+    → Appends a b (Pair open_frame)
+    → Appends b c (Is (Lea Rax (below Rbp size)))
+    → Appends c d (LowerStack Rax)
+    → Appends a d (
+        StoreWord (below Rsp 8) Rbp
+        ▹ Is (Lea Rbp (below Rsp 8))
+        ▹ Is (Lea Rax (below Rbp size))
+        ▹ LowerStack Rax)
+open_frame-appends _ pair lea lower = opens_x86 pair (lea ▸ lower)
+
+-- `call/results.rt`'s `leave` ensures `Leave`.
+pub leave-appends :
+    {a b c : Draft} → Appends a b (Pair close_frame) → Appends b c (Is Ret) → Appends a c Leave
+leave-appends pair ret = closes_x86 pair ret
+
+-- `thunks.rt`'s `open_frame` ensures `OpensFrame size`, which is this, given its `requires`.
+pub thunk_open_frame-appends : {a b c d e : Draft} (size : ℕ) (bottom : Address)
+    → size ≤ 2 ^ 31
+    → bottom ≡ below Rbp size
+    → Appends a b (Pair open_frame)
+    → Appends b c (Is (Lea Rsp bottom))
+    → Appends c d (Is (Alu Cmp Rsp (Reg R15)))
+    → Appends d e (RefersToSymbol (JumpIf Less) (Symbol.Runtime Runtime.Overflow))
+    → Appends a e (
+        Given (size ≤ 2 ^ 31) (
+          StoreWord (below Rsp 8) Rbp
+          ▹ Is (Lea Rbp (below Rsp 8))
+          ▹ Is (Lea Rsp (below Rbp size))
+          ▹ CheckStack))
+thunk_open_frame-appends {b = b} {c = c} _ _ fits is_bottom pair lea compares checks =
+    given fits
+      (opens_x86 pair (subst (λ x. Appends b c (Is (Lea Rsp x))) is_bottom lea ▸ compares ▸ checks))

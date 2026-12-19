@@ -14,6 +14,7 @@ ghost { from Rattle.assembler.specs.Assembler use Appends, Meets };
 ghost { from Rattle.assembler.specs.Labels use IsMade, SettlesWithin };
 ghost { from Rattle.assembler.specs.Machine use byte_count };
 ghost { from Rattle.x64_backend.specs.Routines use piece_of, way_of };
+ghost { use Rattle.x64_backend.specs.Targets as targets };
 ghost { use Rattle.x64_refinement.specs.Internal.Memory.Routines as spec };
 
 use crate::frame::at;
@@ -81,7 +82,7 @@ pub fn fill_routine() -> Code
 /// The code of `Runtime::Compare`, which compares with the bytes at `rsi`. What differs is compared
 /// again in smaller parts.
 pub fn compare_routine() -> Code
-    ensures { Meets result spec.CompareRoutine }
+    ensures { Meets result targets.CompareRoutineOn }
 {
     let mut asm = Assembler::new();
     let blocks = asm.new_label();
@@ -365,7 +366,7 @@ fn wide_pieces(asm: &mut Assembler, way: Way)
 /// A wide store is slower across cache lines, so a long run first takes narrow steps. Going
 /// downward, some processors lose more than that if it costs the loads their alignment.
 fn align(asm: &mut Assembler, way: Way)
-    ensures appends { Appends asm.old asm.new (spec.Align (way_of way)) }
+    ensures appends { Appends asm.old asm.new (targets.AlignOn (way_of way)) }
     ensures settles { SettlesWithin asm.old asm.new 475 }
 {
     // Not on A64; see the module's doc.

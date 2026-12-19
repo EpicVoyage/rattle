@@ -5,6 +5,7 @@
 
 ghost { from Rattle.assembler.specs.Assembler use Appends, Meets };
 ghost { from Rattle.assembler.specs.Labels use Settles };
+ghost { use Rattle.x64_backend.specs.Targets as targets };
 ghost { use Rattle.x64_refinement.specs.Internal.Startup as spec };
 ghost { from RattleLemmas.Results use IfOk };
 
@@ -32,7 +33,7 @@ pub fn startup_thunk(main: ItemId, items: &[ItemId]) -> Result<Code, Refusal>
 }
 
 fn start_and_jump(asm: &mut Assembler, main: ItemId, items: &[ItemId])
-    ensures appends { Appends asm.old asm.new (spec.StartupCode main items.now) }
+    ensures appends { Appends asm.old asm.new (targets.StartupCodeOn main items.now) }
     ensures settles { Settles asm.old asm.new }
 {
     if is_a64() {
@@ -50,7 +51,10 @@ fn start_and_jump(asm: &mut Assembler, main: ItemId, items: &[ItemId])
 
 /// On A64, `sp` stays 16-aligned, and each `bl` overwrites x30, which holds where `main` returns
 /// to. So this keeps x30 in a frame until it jumps.
-fn start_and_jump_a64(asm: &mut Assembler, main: ItemId, items: &[ItemId]) {
+fn start_and_jump_a64(asm: &mut Assembler, main: ItemId, items: &[ItemId])
+    ensures appends { Appends asm.old asm.new (targets.StartupCodeA64 main items.now) }
+    ensures settles { Settles asm.old asm.new }
+{
     emit_pair(asm, Instruction::open_frame());
     asm.emit(Alu(AluOp::Cmp, Rsp, Reg(R15)));
     asm.refer(JumpIf(Condition::Less), Symbol::Runtime(Runtime::Overflow));

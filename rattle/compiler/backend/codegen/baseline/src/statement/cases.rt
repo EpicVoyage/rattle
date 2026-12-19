@@ -7,6 +7,7 @@ ghost { from Rattle.assembler.specs.Labels use IsMade };
 ghost { from Rattle.x64_backend.specs.Statements.Cases use AreMade, HasLabels, Searches, key_at };
 ghost { from Rattle.x64_backend.specs.Emits use Adds };
 ghost { from Rattle.x64_backend.specs.Statements.Keys use IsRising };
+ghost { use Rattle.x64_backend.specs.Targets as targets };
 ghost { use Rattle.x64_refinement.specs.Internal.Statement.Cases as spec };
 
 use crate::codegen::Codegen;
@@ -177,7 +178,7 @@ fn subtract(pass: &mut Codegen<'_>, first: u64)
 }
 
 fn jump_to_entry(pass: &mut Codegen<'_>)
-    ensures { Adds pass.old pass.new spec.JumpToEntry }
+    ensures { Adds pass.old pass.new targets.JumpToEntryOn }
 {
     let table = pass.fresh_label();
 
@@ -190,7 +191,9 @@ fn jump_to_entry(pass: &mut Codegen<'_>)
 
 /// The bytes of each entry of a table, which `jump_to` writes: a `jmp rel32` on x86, and a `b` on
 /// A64. The assembler writes neither in a shorter form.
-fn jump_entry_size() -> i32 {
+fn jump_entry_size() -> i32
+    ensures { result ≡ targets.jump_entry_size }
+{
     if is_a64() { 4 } else { 5 }
 }
 
