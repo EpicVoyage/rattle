@@ -4,7 +4,8 @@
 
 # shard.sh K N RUNGS [CATALOG]: prints a Perl regex for run.sh -m that matches the ids of shard K of
 # N (0 <= K < N) of the programs in RUNGS (as run.sh -r takes them: rung ids, milestones, or all):
-# every Nth program in catalog order, from the Kth. With K = count, prints the number of programs.
+# every Nth program in catalog order, from the Kth; EMPTY if there is none. With K = count, prints
+# the number of programs.
 # For GitHub Actions (arm64-ladder.yml).
 
 set -euo pipefail
@@ -23,6 +24,6 @@ perl -MJSON::PP -e '
   }
   if ($k eq "count") { print scalar(@ids), "\n"; exit 0 }
   my @mine = map { $ids[$_] } grep { $_ % $n == $k } 0 .. $#ids;
-  @mine or die "shard.sh: shard $k of $n is empty\n";
+  if (!@mine) { print "EMPTY\n"; exit 0 }
   print "^(?:", join("|", map { quotemeta } @mine), ")\$\n";
 ' "$1" "$2" "$3" "${4:-$here/../catalog.json}"

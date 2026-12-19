@@ -409,6 +409,7 @@ static void test_directories(void) {
     long small = L(getdents64, fd, A(tiny), sizeof tiny);
     EQ(small, -22);
     EQ(L(getdents64, 9999, A(buffer), sizeof buffer), -9);
+    EQ(L(getdents64, fd, 0, sizeof buffer), -14);  // NULL: EFAULT, as on Linux, not a fault
 
     // In the middle of a directory, a buffer too small for the next entry is EINVAL, as on
     // Linux, and not the end. The entry is still there for a bigger buffer.

@@ -61,7 +61,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: rattle/build/cargo-mac
-          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/Cargo.lock', 'antt/**/Cargo.toml', 'antt/crates/**/*.rs') }}
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/**') }}
           restore-keys: antt-${{ runner.os }}-${{ runner.arch }}-
       - name: Keep the cached antt fresh
         if: steps.antt-cache.outputs.cache-hit == 'true'
@@ -77,13 +77,13 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: rattle/build/cargo-mac
-          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/Cargo.lock', 'antt/**/Cargo.toml', 'antt/crates/**/*.rs') }}
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/**') }}
       - name: Restore the bases
         id: bases-cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/bases
-          key: ladder-bases-${{ needs.plan.outputs.bases }}-${{ hashFiles('rattle/reference/**', 'rattle/bootstrap/**', 'rattle/library/**', 'rattle/tools/arm64-ladder/ci/**', 'antt/Cargo.lock') }}
+          key: ladder-bases-${{ needs.plan.outputs.bases }}-${{ hashFiles('rattle/reference/**', 'rattle/bootstrap/**', 'rattle/library/**', 'rattle/tools/arm64-ladder/ci/**', 'antt/**') }}
       - name: Build the bases
         if: steps.bases-cache.outputs.cache-hit != 'true'
         run: |
@@ -98,7 +98,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/bases
-          key: ladder-bases-${{ needs.plan.outputs.bases }}-${{ hashFiles('rattle/reference/**', 'rattle/bootstrap/**', 'rattle/library/**', 'rattle/tools/arm64-ladder/ci/**', 'antt/Cargo.lock') }}
+          key: ladder-bases-${{ needs.plan.outputs.bases }}-${{ hashFiles('rattle/reference/**', 'rattle/bootstrap/**', 'rattle/library/**', 'rattle/tools/arm64-ladder/ci/**', 'antt/**') }}
 
   shard:
     needs: [plan, bases]
@@ -118,7 +118,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: rattle/build/cargo-mac
-          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/Cargo.lock', 'antt/**/Cargo.toml', 'antt/crates/**/*.rs') }}
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/**') }}
           restore-keys: antt-${{ runner.os }}-${{ runner.arch }}-
       - name: Keep the cached antt fresh
         if: steps.antt-cache.outputs.cache-hit == 'true'
@@ -133,7 +133,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/bases
-          key: ladder-bases-${{ needs.plan.outputs.bases }}-${{ hashFiles('rattle/reference/**', 'rattle/bootstrap/**', 'rattle/library/**', 'rattle/tools/arm64-ladder/ci/**', 'antt/Cargo.lock') }}
+          key: ladder-bases-${{ needs.plan.outputs.bases }}-${{ hashFiles('rattle/reference/**', 'rattle/bootstrap/**', 'rattle/library/**', 'rattle/tools/arm64-ladder/ci/**', 'antt/**') }}
           fail-on-cache-miss: true
       - name: Ladder shard ${{ matrix.shard }} of ${{ inputs.shards }}
         env:
@@ -145,6 +145,11 @@ jobs:
           export ANTT_CACHE_DIR="$RUNNER_TEMP/antt-cache" KEEP_WORK=0
           export BASE_CORE="$RUNNER_TEMP/bases/base-core" BASE_STD="$RUNNER_TEMP/bases/base-std"
           match=$(bash tools/arm64-ladder/ci/shard.sh ${{ matrix.shard }} ${{ inputs.shards }} "$RUNGS")
+          if [ "$match" = EMPTY ]; then
+            echo "shard ${{ matrix.shard }}: no programs (fewer programs than shards)"; mkdir -p "$RUNNER_TEMP/ladder"
+            printf 'order\trung\tverdict\tbuild_s\tstatus\twanted\tstdout\trun_s\tid\tdetail\n' > "$RUNNER_TEMP/ladder/results.tsv"
+            exit 0
+          fi
           bash tools/arm64-ladder/run.sh -r "$RUNGS" -m "$match" -t 60 -b 3600 -w "$RUNNER_TEMP/ladder" \
             -- tools/arm64-ladder/m2/stage0-a64.sh || true
           test -s "$RUNNER_TEMP/ladder/results.tsv"

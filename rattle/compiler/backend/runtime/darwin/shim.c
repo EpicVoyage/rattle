@@ -1078,7 +1078,12 @@ HANDLER(getdents64) {
     size_t size = (size_t)UINT(a2);
     off_t base = 0;
     off_t start = lseek(fd, 0, SEEK_CUR);
-    if (size >= 18) memset(buffer + 16, 0, 2);  // the first record's d_reclen, to see if one came
+    // The first record's d_reclen is cleared below, to see if one came (macOS 15, see after the
+    // call). Before writing to the buffer, answer what Linux answers without touching it: EBADF for a
+    // closed descriptor, EFAULT for NULL. (Another bad pointer faults here, as elsewhere in the shim.)
+    if (fcntl(fd, F_GETFD) < 0) return fail();
+    if (size > 0 && !buffer) return -L_EFAULT;
+    if (size >= 18) memset(buffer + 16, 0, 2);
     ssize_t got = __getdirentries64(fd, buffer, size, &base);
     if (got < 0) return fail();
     uint16_t first = 0;

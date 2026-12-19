@@ -135,3 +135,14 @@ These timings are of the C twin's emulated encodings, not of compiled Rattle out
 - **`is_a64()` is a compile-time constant of the linked crate, not a session value.** That is
   correct as long as P3.1's refusal stays.
 - **The `third_party` file's "Modified by Anthropic" date** was left as it was.
+
+## Review notes (2026-12-19, after commit)
+
+- A code review found x86 output unchanged on every helper path, and the A64 encodings, frames and
+  sp alignment right (words compared with clang).
+- `divide_wide`'s spill at `[rsp-8]`: Apple's arm64 ABI has a 128-byte red zone below sp, so the
+  spill is safe on macOS; the note above assumes none. Still worth a real frame slot (W5.C replaces
+  the routine with a udiv-based one).
+- For P4.1's Apple adapter: the A64 `_enter` contract passes the continuation in r11 = x8, which is
+  also the indirect-result register (large struct results) in Apple's C convention; the adapter must
+  save x8 before it sets it. Not reachable yet (`check_mach_calls_no_c`).

@@ -46,7 +46,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: rattle/build/cargo-mac
-          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/Cargo.lock', 'antt/**/Cargo.toml', 'antt/crates/**/*.rs') }}
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/**') }}
           restore-keys: antt-${{ runner.os }}-${{ runner.arch }}-
       # A fresh checkout gives every source a new mtime, so cargo would rebuild antt's own crates
       # even on an exact cache hit. On an exact hit (same sources by hash) the sources get an old
@@ -72,7 +72,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: rattle/build/cargo-mac
-          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/Cargo.lock', 'antt/**/Cargo.toml', 'antt/crates/**/*.rs') }}
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/**') }}
       - name: Generate build/mounts (the crates' specs as antt mounts)
         run: |
           cd rattle
