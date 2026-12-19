@@ -58,7 +58,13 @@ jobs:
           git ls-files -z antt | xargs -0 touch -t 200001010000
           find antt -type d -not -path '*/target*' -exec touch -t 200001010000 {} +
       - name: Build antt natively
-        run: cd antt && cargo build --release -p antt --target-dir ../rattle/build/cargo-mac
+        run: |
+          cd antt
+          # Why cargo rebuilds anything on a cache hit (fingerprint reasons), to keep the cache useful.
+          CARGO_LOG=cargo::core::compiler::fingerprint=info \
+            cargo build --release -p antt --target-dir ../rattle/build/cargo-mac 2> "$RUNNER_TEMP/cargo.log" \
+            || { tail -50 "$RUNNER_TEMP/cargo.log"; exit 1; }
+          grep -E "stale|dirty|changed|Compiling|Finished" "$RUNNER_TEMP/cargo.log" | grep -v "fresh" | head -60 || true
       # Saved right after the build, so a later failing step does not lose 20 minutes of cargo.
       - name: Save the antt build
         if: steps.antt-cache.outputs.cache-hit != 'true'
