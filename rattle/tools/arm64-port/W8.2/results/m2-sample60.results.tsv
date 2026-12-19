@@ -1,0 +1,61 @@
+order	rung	verdict	build_s	status	wanted	stdout	run_s	id	detail
+157	m2.1	PASS	401.5	0	0	same	0.40	tests/language/lexical/preamble:preamble	-
+158	m2.1	PASS	21.6	0	0	same	0.33	library/std/tests/system/processors:processors	-
+159	m2.1	PASS	25.2	3	3	same	0.48	tests/prover/claims/with_io:with_io	-
+160	m2.1	PASS	24.6	0	0	same	0.76	tests/library/trees:long_array	-
+161	m2.1	PASS	22.9	0	0	same	1.15	tests/library/trees:long_lawful_array	-
+162	m2.1	PASS	23.0	1	1	same	0.37	tests/main:failure	-
+163	m2.1	PASS	22.7	0	0	same	0.36	tests/main:success	-
+164	m2.1	PASS	21.0	0	0	same	0.40	tests/dialect/borrowed_cow:borrowed_cow	-
+165	m2.1	PASS	24.6	0	0	same	0.36	tests/library/errors:backtraces	-
+166	m2.1	BUILD-FAIL	41.8	-	-	-	-	tests/language/linked/mains:mains	exit 2: /Volumes/StorSSD/rattle/rattle/tools/arm64-port/W8.2/native-a64.sh: line 64: `echo "native-a64: phas
+167	m2.1	PASS	28.0	0	0	same	0.56	tests/config:in_main_finishes	-
+168	m2.1	FAIL	24.3	125	0	same	0.21	tests/config:in_main_has_a_huge_limit	status 125, wanted 0; the shell refused: ulimit -s 68719476736; stderr: /Volumes/StorSSD/rattle/scratch/w8-W8.2/m2-sample/0168-tests_config_in_main_has_
+169	m2.1	FAIL	25.7	125	0	same	0.18	tests/config:in_main_has_no_limit	status 125, wanted 0; the shell refused: ulimit -s unlimited; stderr: /Volumes/StorSSD/rattle/scratch/w8-W8.2/m2-sample/0169-tests_config_in_main_has_
+170	m2.1	PASS	24.0	0	0	same	0.63	tests/config:in_main_is_given_part_of_a_page	-
+171	m2.1	FAIL	12.5	125	0	same	0.21	tests/config:in_main_retries_with_less	status 125, wanted 0; the shell refused: ulimit -s unlimited, -v 1000000; stderr: /Volumes/StorSSD/rattle/scratch/w8-W8.2/m2-sample/0171-tests_config_in_main_retr
+172	m2.1	FAIL	17.2	125	0	same	0.20	tests/config:in_main_retries_with_the_default	status 125, wanted 0; the shell refused: ulimit -s 4000000, -v 1000000; stderr: /Volumes/StorSSD/rattle/scratch/w8-W8.2/m2-sample/0172-tests_config_in_main_retr
+173	m2.1	PASS	13.4	23	23	same	0.41	tests/library/sequences:large_fills	-
+174	m2.1	PASS	18.0	0	0	same	0.36	tests/language/formatted_dyn:formatted_dyn	-
+175	m2.1	FAIL	18.5	125	0	same	0.21	tests/library/io:many_readers	status 125, wanted 0; the shell refused: ulimit -s 8192, -v 1000000; stderr: /Volumes/StorSSD/rattle/scratch/w8-W8.2/m2-sample/0175-tests_library_io_many_rea
+176	m2.1	PASS	19.1	0	0	same	0.39	tests/library/threads:timeouts	-
+177	m2.1	PASS	19.4	0	0	same	0.41	tests/library/vec:dangling	-
+178	m2.1	PASS	22.8	42	42	same	0.40	tests/programs/allowing/marked:marked	-
+179	m2.1	PASS	19.9	42	42	same	0.41	library/std/tests/alloc/parked:parked	-
+180	m2.1	FAIL	55.3	134	42	same	0.57	tests/arrays/large:large	status 134, wanted 42; stderr: dyld[47138]: dyld cache '(null)' not loaded: syscall to map cache into shared re
+181	m2.1	PASS	23.9	0	0	same	0.52	tests/dialect/accepted/borrowed_calls:borrowed_calls	-
+182	m2.1	PASS	22.6	42	42	same	0.62	library/bump/tests/threads:threads	-
+183	m2.1	PASS	22.2	0	0	same	0.42	tests/dialect/accepted/tuple_keys:tuple_keys	-
+184	m2.1	PASS	20.2	0	0	same	0.48	tests/library/searching:text_ends	-
+185	m2.1	PASS	27.2	42	42	same	0.41	tests/programs/allowing/frugal:frugal	-
+186	m2.1	PASS	24.4	0	0	same	0.42	tests/programs/allowing/logs:logs	-
+187	m2.1	PASS	21.6	1	1	same	0.39	tests/programs/linux/exists:exists	-
+188	m2.1	PASS	24.6	7	7	same	0.42	tests/language/linked/hidden:hidden	-
+189	m2.1	PASS	25.1	0	0	same	0.58	compiler/proving/proof-terms/tests/examples/pointers/written_discriminants:written_discriminants	-
+190	m2.1	FAIL	25.6	125	0	same	0.22	tests/config:deeper_finishes	status 125, wanted 0; the shell refused: ulimit -s 131072; stderr: /Volumes/StorSSD/rattle/scratch/w8-W8.2/m2-sample/0190-tests_config_deeper_finis
+191	m2.1	FAIL	27.7	125	0	same	0.21	tests/config:deeper_fits_the_default	status 125, wanted 0; the shell refused: ulimit -s unlimited; stderr: /Volumes/StorSSD/rattle/scratch/w8-W8.2/m2-sample/0191-tests_config_deeper_fits_
+192	m2.1	PASS	29.2	0	0	same	0.41	tests/library/wide:hashing	-
+193	m2.1	PASS	29.5	0	0	same	0.40	tests/dialect/accepted/compared_arrays:compared_arrays	-
+194	m2.1	PASS	22.6	0	0	same	0.58	library/std/tests/collections/nested_maps:nested_maps	-
+195	m2.1	PASS	22.4	3	3	same	0.42	library/std/tests/exit_status:exit_status	-
+196	m2.1	PASS	18.5	0	0	same	0.45	tests/dialect/open_number:open_number	-
+197	m2.1	PASS	22.0	0	0	same	0.54	tests/language/constants/kept_pointers_proved:kept_pointers_proved	-
+198	m2.1	PASS	28.8	0	0	same	0.40	tests/library/formatting:frames	-
+199	m2.1	PASS	22.3	42	42	same	0.47	library/arena/tests/leaked:leaked	-
+200	m2.1	PASS	22.9	21	21	same	0.39	library/std/tests/collections/deque:deque	-
+201	m2.1	PASS	18.1	0	0	same	0.39	library/std/tests/dangling:never_dropped	-
+202	m2.1	PASS	20.9	0	0	same	0.42	tests/dialect/promised_items:promised_items	-
+203	m2.1	PASS	20.8	21	21	same	0.37	library/std/tests/collections/key_ranges:key_ranges	-
+204	m2.1	PASS	17.7	0	0	same	0.57	tests/unproved/few_zeros:few_zeros	-
+205	m2.1	PASS	13.3	0	0	same	0.56	tests/dialect/last_semicolon:last_semicolon	-
+206	m2.1	PASS	16.4	0	0	same	0.42	tests/dialect/lent_text:lent_text	-
+207	m2.1	PASS	11.5	3	3	same	0.38	compiler/proving/proof-terms/tests/examples/pointers/discriminants:discriminants	-
+208	m2.1	PASS	10.0	1	1	same	0.29	library/std/tests/collections/generic_keys:generic_keys	-
+209	m2.1	PASS	10.1	0	0	same	0.41	tests/dialect/accepted/slice_callbacks:slice_callbacks	-
+210	m2.1	PASS	9.5	0	0	same	0.53	tests/dialect/key_ranges:key_ranges	-
+211	m2.1	PASS	9.9	3	3	same	0.42	tests/dialect/unwrapping:unwrapping	-
+212	m2.1	PASS	9.5	0	0	same	0.37	library/arena/tests/refusals:refusals	-
+213	m2.1	PASS	10.3	42	42	same	0.37	library/arena/tests/scoped:scoped	-
+214	m2.1	PASS	10.7	0	0	same	0.42	tests/dialect/accepted/static_supertraits:static_supertraits	-
+215	m2.1	PASS	10.5	0	0	same	0.40	tests/language/pins/function_values:function_values	-
+216	m2.1	PASS	17.7	7	7	same	0.48	tests/library/collections:named_ranges	-

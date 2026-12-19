@@ -1,0 +1,63 @@
+diff --git a/rattle/tools/arm64-port/W6.3/selfbuild.py b/rattle/tools/arm64-port/W6.3/selfbuild.py
+--- a/rattle/tools/arm64-port/W6.3/selfbuild.py
++++ b/rattle/tools/arm64-port/W6.3/selfbuild.py
+@@ -680,7 +680,10 @@
+             self.kill_all()
+             self.slot.give()
+         link_status = self.link() if a.link and not self.problems else None
+-        return self.report(link_status)
++        if a.mac_link and link_status:
++            link_status = self.mac_link(link_status)
++        code = self.report(link_status)
++        return code or (1 if a.mac_link and not link_status else 0)  # no executable is a failure
+ 
+     def link(self):
+         """link --unproved every object, in the order of steps.sh's "$2"/*.object glob."""
+@@ -719,6 +722,28 @@
+             return None
+         os.replace(tmp, out)
+         os.chmod(out, 0o755)
++        return out
++
++    def mac_link(self, obj):
++        """The Mac's link step for an aarch64-macos object (W8.5's link-app.sh): P3.9/link.sh of the tree,
++        cc -arch arm64 OBJ shim.o threads.o, which ld signs ad hoc, then codesign -v. Not keyed: it reruns."""
++        out = os.path.abspath(self.args.mac_link)
++        script = os.path.join(self.args.rattle, "tools/arm64-port/P3.9/link.sh")
++        env = dict(os.environ, LINK_DIR=out + ".link", MACOSX_DEPLOYMENT_TARGET=os.environ.get(
++            "MACOSX_DEPLOYMENT_TARGET", "13.0"))  # bootstrap/mac-env.sh's
++        os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
++        shutil.copyfile(obj, out + ".o")
++        start = time.time()
++        p = subprocess.run([script, out + ".o", out], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
++        text = p.stdout.decode("utf-8", "replace")
++        with open(out + ".link.log", "w") as f:
++            f.write(text)
++        self.store.event(event="end", crate=os.path.basename(out), step="mac-link", status=p.returncode,
++                         wall=round(time.time() - start, 2), object=sha256_file(obj))
++        log("mac link %s: exit %d, %.1f s" % (out, p.returncode, time.time() - start))
++        if p.returncode != 0:
++            self.problems.append((os.path.basename(out), "mac-link", text[-2000:]))
++            return None
+         return out
+ 
+     def report(self, linked):
+@@ -1070,6 +1095,9 @@
+     ap.add_argument("--yield-pause", type=int, default=30)
+     ap.add_argument("--max-hours", type=float, default=0, help="start no step after this long")
+     ap.add_argument("--link", action="store_true", help="link the binary crate when every object is built")
++    ap.add_argument("--mac-link", metavar="OUT",
++                    help="with --link and --compile-target aarch64-macos: make the signed arm64 executable OUT of the "
++                    "linked object on this Mac (P3.9/link.sh: cc -arch arm64 with shim.o and threads.o, ad hoc codesign)")
+     ap.add_argument("--ignore-dep", action="append", metavar="CRATE:DEP[:STEP]",
+                     help="leave DEP's interface and codegen-interface hashes (or only STEP's) out of CRATE's key: "
+                     "a deliberately wrong cutoff, for the negative control")
+@@ -1098,6 +1126,8 @@
+     if args.command == "build":
+         if not args.stage1 or not args.store:
+             ap.error("build needs --stage1 and --store")
++        if args.mac_link and not (args.link and args.compile_target == "aarch64-macos"):
++            ap.error("--mac-link needs --link and --compile-target aarch64-macos")
+         try:
+             if os.getpriority(os.PRIO_PROCESS, 0) < 10:
+                 os.setpriority(os.PRIO_PROCESS, 0, 10)

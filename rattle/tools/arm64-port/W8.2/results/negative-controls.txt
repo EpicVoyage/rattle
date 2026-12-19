@@ -1,0 +1,12 @@
+== 1: wrong expectation (addresses wanted 48, gives 47)
+order	rung	verdict	build_s	status	wanted	stdout	run_s	id	detail
+9	m1.1	FAIL	2.3	47	48	same	0.36	compiler/typeck/tests/addresses:addresses	status 47, wanted 48
+== 2: COMPILER = W6.3's x86-emitting stage 1 (sha256 6678f0ef...)
+order	rung	verdict	build_s	status	wanted	stdout	run_s	id	detail
+9	m1.1	BUILD-TIMEOUT	900.5	-	-	-	-	compiler/typeck/tests/addresses:addresses	no build in 900s; /Volumes/StorSSD/rattle/scratch/w8-W8.2/neg/x86/0009-compiler_typeck_tests_addresses_addresses/build.log
+19:49:20 end   core               object            exit 1 wall 1.0 s user 0.0 s RSS 6 MB  <-- FAILED
+20:00:52 end   core               interface         exit 0 wall 693.0 s user 441.6 s RSS 161 MB
+error: this compiler's assembler can't write code for `aarch64-macos`
+== 3: P3.9/link.sh with non-arm64 objects
+error: link.sh: elf.o is not an arm64 Mach-O object (header words: 464c457f 00010102 00000000 00000000) -> exit 1
+error: link.sh: machox86.o is not an arm64 Mach-O object (header words: feedfacf 01000007 00000003 00000001) -> exit 1

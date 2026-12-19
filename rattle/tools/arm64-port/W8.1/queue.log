@@ -1,0 +1,33 @@
+== negative control
+build exit 0
+ok 58 / 58; ran 3 steps; adopted 0 crates from selfbuild-2; linked: /Volumes/StorSSD/rattle/scratch/w8-W8.1/stageneg/bootstrap
+exit 0 wall 75 s
+compare exit 1
+A store3 (compiler ed04ae30034c7e63)
+B storeneg (compiler ed04ae30034c7e63)
+bootstrap              interface:same codegen-interface:same object:DIFF(29283/29321)
+link object A 3c5ab6f745d73fea1bf33c919af05f5b466cabb042b1c0418e8a1ab095a7a0c5 store3/link/ed701718bb53ed1f7ce5/bootstrap
+link object B 5fdb7cfbc4ff3cf4936f3d808e5782c0a35c23d35cb748d4070b86c26d3f1008 storeneg/link/12262cfb3052c081e2ce/bootstrap
+link object DIFF
+link A ed04ae30034c7e63659258f3a38b125de4ca09eb57d2631717e1c19b5360d891 /Volumes/StorSSD/rattle/scratch/w8-W8.1/stage3/bootstrap
+link B 1aa58d3b10397f6d77bb6487ac0ec5bf5e1f082139ed2f52803d89deafa8f7c5 /Volumes/StorSSD/rattle/scratch/w8-W8.1/stageneg/bootstrap
+link DIFF
+outputs: 173 same, 1 differ, 0 missing
+strings 'negative control' in stageneg: 1, in stage3: 0
+1aa58d3b10397f6d77bb6487ac0ec5bf5e1f082139ed2f52803d89deafa8f7c5  stageneg/bootstrap
+5fdb7cfbc4ff3cf4936f3d808e5782c0a35c23d35cb748d4070b86c26d3f1008  stageneg/bootstrap.o
+== core + app
+ok 2 / 2; ran 6 steps; adopted 0 crates from selfbuild-2; linked: /Volumes/StorSSD/rattle/scratch/w8-W8.1/t-core-app/app
+exit 0 wall 178 s
+app: exit 42 (want 42); stdout: 
+run-app exit 0
+== core..std + hello
+ok 8 / 8; ran 24 steps; adopted 0 crates from selfbuild-2; linked: /Volumes/StorSSD/rattle/scratch/w8-W8.1/t-std-hello/hello
+exit 0 wall 694 s
+hello: exit 0 (want 0); stdout: hello std
+run-app exit 0
+== negative: core + app, want 43
+ok 2 / 2; ran 0 steps; adopted 0 crates from selfbuild-2; linked: /Volumes/StorSSD/rattle/scratch/w8-W8.1/t-core-app/app
+exit 0 wall 5 s
+app: exit 42 (want 43); stdout: 
+run-app exit 1
