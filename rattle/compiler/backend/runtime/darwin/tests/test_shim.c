@@ -1046,6 +1046,7 @@ static void test_exit(const char *self) {
 }
 
 int main(int argc, char **argv) {
+    setvbuf(stdout, NULL, _IOLBF, 0);  // a crash still shows the lines before it
     const char *base = argc > 2 ? argv[2] : argc > 1 ? argv[1] : getenv("TMPDIR");
     if (argc > 1 && !strcmp(argv[1], "--exit-child")) {
         L(exit_group, 300);
@@ -1061,21 +1062,37 @@ int main(int argc, char **argv) {
         return 2;
     }
     signal(SIGPIPE, SIG_IGN);
+    printf("# errno_map\n");
     test_errno_map();
+    printf("# files\n");
     test_files();
+    printf("# status\n");
     test_status();
+    printf("# directories\n");
     test_directories();
+    printf("# names\n");
     test_names();
+    printf("# clocks\n");
     test_clocks();
+    printf("# random\n");
     test_random();
+    printf("# memory\n");
     test_memory();
+    printf("# futex\n");
     test_futex();
+    printf("# process\n");
     test_process();
+    printf("# signals\n");
     test_signals();
+    printf("# control\n");
     test_control();
+    printf("# sockets\n");
     test_sockets();
+    printf("# coverage\n");
     test_coverage();
+    printf("# log\n");
     test_log(argv[0]);
+    printf("# exit\n");
     test_exit(argv[0]);
     printf("%d checks, %d failed (scratch %s)\n", checks, failures, scratch);
     return failures ? 1 : 0;

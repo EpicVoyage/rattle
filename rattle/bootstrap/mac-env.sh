@@ -38,6 +38,10 @@ if [ "$(uname -s)" = Darwin ]; then
   [ -z "${ANTT_CACHE_DIR:-}" ] || export ANTT_CACHE_DIR
   # Two antt at once, unless JOBS says otherwise. Each may take up to $JOB_MEMORY GiB, 4 by default.
   export JOBS=${JOBS:-2}
+  # The oldest macOS the programs and C pieces are built for. Without it clang and ld take the SDK's
+  # version, and a program built on macOS 26 is killed at launch on macOS 15. 13.0 is the oldest the
+  # shim compiles for (mkfifoat).
+  export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-13.0}
   export RATTLE_MAC_ENV=1
 
   # `command` passes over an interactive shell's aliases and functions of these names, which scripts don't see.
