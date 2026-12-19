@@ -246,3 +246,50 @@ the measurements. Several of its measured lessons map onto this design one to on
 What does not carry over as it is: the numbers. They come from a 1.7B model on mostly synthetic,
 in-distribution problems in another domain. The experiment in section 6 has to show whether any of
 it holds for Rattle code.
+
+## 10. The Y-combinator loop: writing code as a fixpoint
+
+The Y combinator gives a function's fixpoint, `Y f = f (Y f)`. The loop in this file looks for
+one too. Let
+
+```
+f(code) = repair(code, check(code))
+```
+
+where `check` is the compiler, the tests and later the prover, and `repair` is the model. The loop
+is done when `code = f(code)`: the checker has nothing left to say, so nothing changes. We call
+the method the **Y-combinator loop**, after the combinator, not the accelerator.
+
+**With a concept, it is a worklist algorithm.** The nodes are the functions, and the edges are
+the concept's signatures and contracts. This is how a dataflow analysis reaches its fixpoint:
+
+- *A changed body* that keeps its interface invalidates nothing else. This is early cutoff, and
+  `selfbuild.py` already does it for crates (section 4).
+- *A changed concept* puts back on the worklist only the functions that rely on what changed
+  (`regions.py invalidated`).
+- *Fork* iterates every function on the worklist at once, from one shared prefix (section 7). This
+  is chaotic iteration, which reaches the same fixpoint as the sequential order when each step
+  only adds information.
+
+**Convergence is the hard part.** A dataflow analysis terminates because its functions are
+monotone over a lattice of finite height. A model is neither monotone nor deterministic, and
+experiment 1 showed the failure: arm D's `merge` swung between `unwrap()` and a borrow error, a
+2-cycle that never converged in 3 of 6 runs, and the serial stream repeated the same wrong
+`push_decimal` line 4 rounds in a row. Two rules make the loop terminate:
+
+1. **Detect cycles.** Hash each body, as normalized text, per function. When a state repeats,
+   the chain is cycling: stop iterating it, and fork new branches from the last state that
+   compiled (tree repair, with temperature) instead.
+2. **Require a decreasing measure.** A round is kept only if it lowers a well-founded measure:
+   lexicographically, the number of compile errors, then failing generated tests, then failing
+   lint rules, per function. A round that does not lower it is discarded. Since the measure is a
+   tuple of natural numbers and every kept round lowers it, the loop stops; a budget of rounds
+   bounds the discarded ones.
+
+The second rule is Rattle's own. The Y combinator has no type in a total language: `#[total]`
+recursion needs a measure that decreases, and so does this loop if it is to stop. The bootstrap is
+the same shape one level up. A compiler `k` builds its own source, `F(k) = k(source)`, and the
+self-build is done when `F(k) = k`, byte for byte (stage2 == stage3, wave 8). Diverse
+double-compiling (section 4, W8.4) checks that the fixpoint reached from two different starts is
+the same one, which is Wheeler's answer to a compiler that reproduces a backdoor as its own
+fixpoint.
