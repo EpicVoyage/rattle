@@ -1,14 +1,31 @@
-# Rattle, ported to native arm64 macOS
+# Rattle, self-hosting on Apple Silicon
 
-> [!NOTE]
-> **This is a fork of [anthropics/rattle](https://github.com/anthropics/rattle)** that ports Rattle to
-> build and run natively on Apple Silicon Macs (arm64, Mach-O, macOS), with no Docker, no Rosetta and
-> no VM. The work is on the `arm64-macos` branch (the default here); `main` is upstream unchanged.
-> It is a work in progress: proofs are skipped for now. Rattle programs compiled on the Mac by the
-> bootstrap compiler with the new arm64 backend run natively (milestone M1), and so does the whole
-> bootstrap compiler (M2), which builds all 76 of its own crates natively in about 10 minutes. It
-> still emits x86-64 code; emitting arm64, and so building itself into a program that runs here, is
-> the next step. See **[ARM64-MACOS.md](ARM64-MACOS.md)** for the plan, the status of each part and how to try it.
+> [!IMPORTANT]
+> **Rattle builds itself natively on Apple Silicon, byte for byte.** This is a fork of
+> [anthropics/rattle](https://github.com/anthropics/rattle) that ports Rattle to arm64 macOS
+> (Mach-O), with no Docker, no Rosetta and no VM. The work is on the `arm64-macos` branch (the
+> default here); `main` is upstream unchanged. Status on 2026-12-19:
+>
+> - **Self-hosting, at a fixpoint.** The arm64-emitting bootstrap compiler, compiled by Rattle's
+>   own arm64 backend, rebuilds all 58 of its crates natively on an M3 Pro in 13-16 minutes, and the
+>   result is the same compiler: stage 1b = stage 2 = stage 3, byte for byte, in all 174 crate
+>   outputs, the linked object and the signed executable (sha256 `ed04ae30…d891`).
+> - **Independent of the host.** Stage 1b was cross-built on x86-64 Linux and stage 2 natively on
+>   the Mac. They are identical, so the fixpoint is reached at the first step.
+> - **Two unrelated routes agree.** Diverse double-compiling: the same compiler built by stage0 (the
+>   AnTT reference implementation) and by Rattle itself gave 174 of 174 identical outputs.
+> - **Built with Rattle alone.** The compiler you can download was made by Rattle; stage0 only made
+>   the first native bootstrap compiler. Prebuilt: release
+>   [`stage1b-arm64-macos-2026-12-19`](https://github.com/punnerud/rattle/releases/tag/stage1b-arm64-macos-2026-12-19).
+> - **The whole toolchain compiles here.** The full `rattle` command (209 crates: the prover, the O3
+>   and quick generators) builds on the Mac, and against the arm64 assembler too (210 crates).
+> - **Fast to work with.** Natively, a test program builds in 7-9 s where stage0 took minutes, and
+>   a full type check of a 1,700-line crate takes about 2 s.
+>
+> Not done yet, plainly: the arm64 backend is not formally verified (Rattle's backend proofs are
+> about x86-64; milestone M7), the prover does not run on the Mac yet (M4), and programs link
+> through the system `cc` with a small shim that maps Rattle's Linux system calls to Darwin. See
+> **[ARM64-MACOS.md](ARM64-MACOS.md)** for the plan, the status of each part and how to try it.
 >
 > A design for **live hot swap** between versions of a running Rattle program, with the state
 > migrated gradually in memory through proved [rRETL](https://github.com/punnerud/mpedb) lens pairs
