@@ -1,0 +1,13 @@
+//! cfg: a small configuration language (TASK.md). The concept: every type with its fields, every function's
+//! signature and contract, and stub bodies. Each function's doc comment ends with a `Calls:` line naming the
+//! crate functions its body is expected to use (std functions are not listed); `Calls: -` means none.
+//!
+//! Module map: error (Error, messages) <- lex (tokens, number and key rules) <- value (Value, Table, paths)
+//! <- parse (tokens to Table) <- print (Table to canonical text) and schema (TypeSpec, Schema, validate).
+
+pub mod error;
+pub mod lex;
+pub mod value;
+pub mod parse;
+pub mod print;
+pub mod schema;

@@ -1,0 +1,54 @@
+//! check.sh's API probe: it names every public item of TASK.md's kvmap with its exact type, so a
+//! signature that differs from TASK.md fails here. It runs nothing and tests no behaviour.
+
+use kvmap::KvMap;
+use kvmap::ParseError;
+use kvmap::Tie;
+
+fn pair_of(e: ParseError) -> usize {
+    match e {
+        ParseError::MissingEquals { pair } => pair,
+        ParseError::BadKey { pair } => pair,
+        ParseError::BadValue { pair } => pair,
+        ParseError::DuplicateKey { pair } => pair,
+    }
+}
+
+fn tie_code(t: Tie) -> usize {
+    match t {
+        Tie::KeepSelf => 0,
+        Tie::TakeOther => 1,
+        Tie::Sum => 2,
+    }
+}
+
+pub fn probe(text: &str) -> usize {
+    let mut m: KvMap = KvMap::new();
+    let a: Option<u64> = m.insert(1u64, 2u64);
+    let b: Option<u64> = m.get(1u64);
+    let c: Option<u64> = m.remove(1u64);
+    let n: usize = m.len();
+    let r: usize = m.range_count(0u64, 10u64);
+    let other: KvMap = KvMap::new();
+    let t1: usize = m.merge(&other, Tie::KeepSelf);
+    let t2: usize = m.merge(&other, Tie::TakeOther);
+    let t3: usize = m.merge(&other, Tie::Sum);
+    let s: String = m.format_pairs();
+    let parsed: Result<KvMap, ParseError> = KvMap::parse_pairs(text);
+    let p: usize = match parsed {
+        Ok(map) => map.len(),
+        Err(e) => {
+            let copy: ParseError = e;
+            let same: bool = copy == e;
+            if same { pair_of(e) } else { pair_of(copy) }
+        }
+    };
+    let tie: Tie = Tie::Sum;
+    let tie2: Tie = tie;
+    let q: usize = if tie == tie2 { tie_code(tie) } else { tie_code(tie2) };
+    let opt: usize = match (a, b, c) {
+        (Some(x), Some(y), Some(z)) => (x + y + z) as usize,
+        _ => 0,
+    };
+    n + r + t1 + t2 + t3 + s.len() + p + q + opt
+}

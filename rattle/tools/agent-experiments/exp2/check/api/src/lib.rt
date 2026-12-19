@@ -1,0 +1,248 @@
+//! check.sh's API probe: it names every public item of TASK.md's cfg with its exact type, so a missing
+//! item or a signature that differs from TASK.md fails here. It runs nothing and tests no behaviour.
+
+use cfg::error::Error;
+use cfg::error::ErrorKind;
+use cfg::lex::Token;
+use cfg::lex::TokenKind;
+use cfg::value::Kind;
+use cfg::value::SetError;
+use cfg::value::Table;
+use cfg::value::Value;
+use cfg::schema::Issue;
+use cfg::schema::IssueKind;
+use cfg::schema::Schema;
+use cfg::schema::SchemaError;
+use cfg::schema::TypeSpec;
+
+fn kind_code(k: ErrorKind) -> usize {
+    match k {
+        ErrorKind::UnexpectedChar => 0,
+        ErrorKind::BadNumber => 1,
+        ErrorKind::NumberOverflow => 2,
+        ErrorKind::UnterminatedString => 3,
+        ErrorKind::BadEscape => 4,
+        ErrorKind::ControlChar => 5,
+        ErrorKind::ExpectedKey => 6,
+        ErrorKind::ExpectedEquals => 7,
+        ErrorKind::ExpectedValue => 8,
+        ErrorKind::ExpectedComma => 9,
+        ErrorKind::ExpectedNewline => 10,
+        ErrorKind::ExpectedEnd => 11,
+        ErrorKind::UnclosedBlock => 12,
+        ErrorKind::UnclosedList => 13,
+        ErrorKind::DuplicateKey => 14,
+        ErrorKind::TooDeep => 15,
+    }
+}
+
+fn error_probe(e: Error) -> usize {
+    let copy: Error = e;
+    let same: bool = copy == e && copy.kind == e.kind;
+    let text: String = e.to_text();
+    let line: usize = e.line;
+    let col: usize = e.col;
+    let made = Error { kind: ErrorKind::TooDeep, line: 1, col: 2 };
+    if same { kind_code(e.kind) + text.len() + line + col + made.col } else { 0 }
+}
+
+fn token_code(t: &TokenKind) -> usize {
+    match t {
+        TokenKind::Ident(s) => s.len(),
+        TokenKind::Str(s) => s.len(),
+        TokenKind::Int(n) => if *n > 0 { 1 } else { 2 },
+        TokenKind::Bool(b) => if *b { 3 } else { 4 },
+        TokenKind::Equals => 5,
+        TokenKind::Comma => 6,
+        TokenKind::LBrace => 7,
+        TokenKind::RBrace => 8,
+        TokenKind::LBracket => 9,
+        TokenKind::RBracket => 10,
+        TokenKind::Newline => 11,
+        TokenKind::End => 12,
+    }
+}
+
+fn lex_probe(text: &str) -> usize {
+    let r: Result<Vec<Token>, Error> = cfg::lex::tokenize(text);
+    let bare: bool = cfg::lex::is_bare_key(text);
+    let n: usize = match r {
+        Ok(tokens) => {
+            let mut sum: usize = 0;
+            for t in tokens.iter() {
+                let copy: Token = t.clone();
+                let same: bool = copy == *t;
+                let line: usize = t.line;
+                let col: usize = t.col;
+                if same { sum = sum + token_code(&t.kind) + line + col; }
+            }
+            let made = Token { kind: TokenKind::Str(String::from("x")), line: 1, col: 1 };
+            sum + made.line
+        }
+        Err(e) => error_probe(e),
+    };
+    if bare { n + 1 } else { n }
+}
+
+fn kind_of(k: Kind) -> usize {
+    match k {
+        Kind::Int => 0,
+        Kind::Bool => 1,
+        Kind::Str => 2,
+        Kind::List => 3,
+        Kind::Table => 4,
+    }
+}
+
+fn value_probe(v: &Value) -> usize {
+    let k: Kind = v.kind();
+    let copy: Kind = k;
+    let a: Option<i64> = v.as_int();
+    let b: Option<bool> = v.as_bool();
+    let s: Option<&String> = v.as_str();
+    let l: Option<&Vec<Value>> = v.as_list();
+    let t: Option<&Table> = v.as_table();
+    let mut n: usize = if copy == k { kind_of(k) } else { 0 };
+    match a { Some(_) => n = n + 1, None => {} }
+    match b { Some(_) => n = n + 1, None => {} }
+    match s { Some(x) => n = n + x.len(), None => {} }
+    match l { Some(x) => n = n + x.len(), None => {} }
+    match t { Some(x) => n = n + x.len(), None => {} }
+    let w: Value = v.clone();
+    if w == *v { n } else { 0 }
+}
+
+fn table_probe(path: &str) -> usize {
+    let mut t: Table = Table::new();
+    let n0: usize = t.len();
+    let old: Option<Value> = t.insert("a", Value::Int(1));
+    let g: Option<&Value> = t.get("a");
+    let mut n: usize = n0;
+    match g { Some(v) => n = n + value_probe(v), None => {} }
+    match old { Some(_) => n = n + 1, None => {} }
+    let gone: Option<Value> = t.remove("a");
+    match gone { Some(_) => n = n + 1, None => {} }
+    let ks: Vec<String> = t.keys();
+    let l: Option<&Value> = t.lookup(path);
+    match l { Some(_) => n = n + 1, None => {} }
+    let i: Option<i64> = t.get_int(path);
+    let b: Option<bool> = t.get_bool(path);
+    let s: Option<&String> = t.get_str(path);
+    let tt: Option<&Table> = t.get_table(path);
+    match i { Some(_) => n = n + 1, None => {} }
+    match b { Some(_) => n = n + 1, None => {} }
+    match s { Some(x) => n = n + x.len(), None => {} }
+    match tt { Some(x) => n = n + x.len(), None => {} }
+    let set: Result<Option<Value>, SetError> = t.set(path, Value::List(Vec::new()));
+    match set {
+        Ok(_) => n = n + 1,
+        Err(e) => {
+            let copy: SetError = e;
+            if copy == e {
+                match e {
+                    SetError::BadPath => n = n + 2,
+                    SetError::NotATable { segment } => n = n + segment,
+                }
+            }
+        }
+    }
+    let r: Option<Value> = t.remove_path(path);
+    match r { Some(_) => n = n + 1, None => {} }
+    let other: Table = Table::new();
+    let m: usize = t.merge(&other);
+    let ps: Vec<String> = t.paths();
+    let d: usize = t.depth();
+    let copy: Table = t.clone();
+    let same: bool = copy == t;
+    let p: Option<Vec<String>> = cfg::value::parse_path(path);
+    match p { Some(x) => n = n + x.len(), None => {} }
+    let v: Value = Value::Table(t);
+    let kinds: usize = value_probe(&v) + value_probe(&Value::Bool(true)) + value_probe(&Value::Str(String::from("s")));
+    if same { n + ks.len() + m + ps.len() + d + kinds } else { 0 }
+}
+
+fn parse_print_probe(text: &str) -> usize {
+    let t: Result<Table, Error> = cfg::parse::parse(text);
+    let v: Result<Value, Error> = cfg::parse::parse_value(text);
+    let mut n: usize = 0;
+    match t {
+        Ok(table) => {
+            let s: String = cfg::print::to_text(&table);
+            n = n + s.len();
+        }
+        Err(e) => n = n + error_probe(e),
+    }
+    match v {
+        Ok(value) => {
+            let s: String = cfg::print::value_to_text(&value);
+            n = n + s.len();
+        }
+        Err(e) => n = n + error_probe(e),
+    }
+    let q: String = cfg::print::quote(text);
+    let k: String = cfg::print::key_text(text);
+    n + q.len() + k.len()
+}
+
+fn issue_code(k: IssueKind) -> usize {
+    match k {
+        IssueKind::Missing => 0,
+        IssueKind::Unknown => 1,
+        IssueKind::WrongType => 2,
+        IssueKind::OutOfRange => 3,
+    }
+}
+
+fn schema_probe(text: &str, data: &Table) -> usize {
+    let mut n: usize = 0;
+    let spec: Option<TypeSpec> = TypeSpec::parse(text);
+    match spec {
+        Some(s) => {
+            let copy: TypeSpec = s;
+            let st: String = s.to_text();
+            let opt: bool = s.is_optional();
+            let m: bool = s.matches(&Value::Int(1));
+            if copy == s && opt && m { n = n + st.len(); }
+        }
+        None => {}
+    }
+    let parsed: Result<Schema, SchemaError> = Schema::parse(text);
+    let from: Result<Schema, SchemaError> = Schema::from_table(data);
+    match from {
+        Ok(s) => {
+            let c: Schema = s.clone();
+            if c == s { n = n + 1; }
+        }
+        Err(e) => {
+            let c: SchemaError = e.clone();
+            if c == e {
+                match e {
+                    SchemaError::Syntax(err) => n = n + error_probe(err),
+                    SchemaError::NotAString { path } => n = n + path.len(),
+                    SchemaError::BadSpec { path } => n = n + path.len(),
+                }
+            }
+        }
+    }
+    match parsed {
+        Ok(s) => {
+            let at: Option<TypeSpec> = s.spec_at(text);
+            match at { Some(_) => n = n + 1, None => {} }
+            let issues: Vec<Issue> = s.validate(data);
+            for i in issues.iter() {
+                let c: Issue = i.clone();
+                let kc: IssueKind = c.kind;
+                if c == *i && kc == i.kind { n = n + i.path.len() + issue_code(i.kind); }
+            }
+            let made = Issue { path: String::new(), kind: IssueKind::Missing };
+            n = n + made.path.len();
+        }
+        Err(_) => {}
+    }
+    n
+}
+
+pub fn probe(text: &str) -> usize {
+    let t = Table::new();
+    lex_probe(text) + table_probe(text) + parse_print_probe(text) + schema_probe(text, &t)
+}

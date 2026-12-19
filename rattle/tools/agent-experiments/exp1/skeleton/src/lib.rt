@@ -1,0 +1,1 @@
+//! kvmap: an ordered map from `u64` keys to `u64` values, kept in a sorted `Vec`. See TASK.md.

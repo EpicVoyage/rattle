@@ -1,0 +1,8 @@
+{"crate": "cfg",
+ "concept": "../../../../exp2/concept",
+ "functions": "functions.json",
+ "spec": "../../../../exp2/TASK.md",
+ "crib": "../../crib.md",
+ "check": "../../../../exp2/check.sh",
+ "eval": "../../../../exp2/eval.sh",
+ "skeleton": "../../../../exp2/skeleton"}

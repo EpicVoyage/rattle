@@ -1,0 +1,8 @@
+{"crate": "kvmap",
+ "concept": "../../../../exp1/concept-C/kvmap",
+ "functions": "functions.json",
+ "spec": "../../../../exp1/TASK.md",
+ "crib": "../../crib.md",
+ "check": "../../../../exp1/check.sh",
+ "eval": "../../../../exp1/eval.sh",
+ "skeleton": "../../../../exp1/skeleton"}

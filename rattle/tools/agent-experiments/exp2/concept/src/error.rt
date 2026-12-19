@@ -1,0 +1,51 @@
+//! Errors of the lexer and the parser: a kind and a 1-based line and column (TASK.md, "Module `error`").
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ErrorKind {
+    // Lexical errors (from lex::tokenize)
+    UnexpectedChar,
+    BadNumber,
+    NumberOverflow,
+    UnterminatedString,
+    BadEscape,
+    ControlChar,
+    // Syntax errors (from parse::parse and parse::parse_value)
+    ExpectedKey,
+    ExpectedEquals,
+    ExpectedValue,
+    ExpectedComma,
+    ExpectedNewline,
+    ExpectedEnd,
+    UnclosedBlock,
+    UnclosedList,
+    DuplicateKey,
+    TooDeep,
+}
+
+/// A lexical or syntax error at a position of the text: `line` and `col` count from 1.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Error {
+    pub kind: ErrorKind,
+    pub line: usize,
+    pub col: usize,
+}
+
+impl Error {
+    /// `LINE:COL: MESSAGE`, with LINE and COL in decimal and MESSAGE = `message(self.kind)`.
+    /// Example: DuplicateKey at 3:7 gives "3:7: duplicate key".
+    /// Calls: message
+    pub fn to_text(&self) -> String {
+        todo!()
+    }
+}
+
+/// The fixed message of each kind, exactly as TASK.md's table: UnexpectedChar "unexpected character",
+/// BadNumber "bad number", NumberOverflow "number out of range", UnterminatedString "unterminated string",
+/// BadEscape "bad escape", ControlChar "control character in string", ExpectedKey "expected a key",
+/// ExpectedEquals "expected `=` or `{`", ExpectedValue "expected a value", ExpectedComma "expected `,` or `]`",
+/// ExpectedNewline "expected a newline", ExpectedEnd "expected the end of the text", UnclosedBlock
+/// "unclosed `{`", UnclosedList "unclosed `[`", DuplicateKey "duplicate key", TooDeep "nested too deeply".
+/// Calls: -
+fn message(kind: ErrorKind) -> &'static str {
+    todo!()
+}

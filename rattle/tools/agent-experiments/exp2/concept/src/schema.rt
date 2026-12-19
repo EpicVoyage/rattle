@@ -1,0 +1,174 @@
+//! Type specs, schemas and validation (TASK.md, "Module `schema`").
+
+use crate::error::Error;
+use crate::value::Table;
+use crate::value::Value;
+
+/// The most pairs of brackets a spec may have.
+const MAX_LISTS: usize = 32;
+
+/// A spec's base type.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Base {
+    Int,
+    Bool,
+    Str,
+    Any,
+}
+
+/// Invariant (canonical, so the derived `==` is equality of to_text): `lists <= MAX_LISTS`; `min <= max`;
+/// if `base` is not Int, `min == i64::MIN` and `max == i64::MAX`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct TypeSpec {
+    base: Base,
+    lists: usize,
+    min: i64,
+    max: i64,
+    optional: bool,
+}
+
+/// A schema field: a leaf with a spec, or a nested schema table.
+#[derive(Clone, PartialEq, Drop)]
+enum Field {
+    Leaf(TypeSpec),
+    Nested(Schema),
+}
+
+/// Invariant: `fields` strictly ascending by key in byte order.
+#[derive(Clone, PartialEq, Drop)]
+pub struct Schema {
+    fields: Vec<(String, Field)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum IssueKind {
+    Missing,
+    Unknown,
+    WrongType,
+    OutOfRange,
+}
+
+#[derive(Clone, PartialEq, Drop)]
+pub struct Issue {
+    pub path: String,
+    pub kind: IssueKind,
+}
+
+#[derive(Clone, PartialEq, Drop)]
+pub enum SchemaError {
+    Syntax(Error),
+    NotAString { path: String },
+    BadSpec { path: String },
+}
+
+/// The range inside `int(` and `)`: `[bound] ".." [bound]`, a missing lower bound i64::MIN, a missing upper
+/// i64::MAX; None if there is no `..` or more than one, a bound is invalid, or min > max.
+/// Calls: parse_bound
+fn parse_range(text: &[u8]) -> Option<(i64, i64)> {
+    todo!()
+}
+
+/// One bound: `[-]digits` with the lexer's rules (no leading zero, fits i64); None otherwise (empty, `-`
+/// alone, `+1`, other bytes).
+/// Calls: crate::lex::is_digit, crate::lex::has_leading_zero, crate::lex::int_from_digits
+fn parse_bound(text: &[u8]) -> Option<i64> {
+    todo!()
+}
+
+/// Appends PREFIX + key: `prefix` is "" or ends with "." already.
+/// Calls: -
+fn join(prefix: &str, key: &str) -> String {
+    todo!()
+}
+
+/// Checks `value` against `spec` with `lists` pairs of brackets left (TASK.md validate, "a leaf"), pushing
+/// issues at `path`: lists > 0 needs a List, each element checked at `path.INDEX` with lists - 1; else by base
+/// (Any nothing; Int WrongType or OutOfRange; Bool, Str WrongType).
+/// Calls: check_leaf
+fn check_leaf(spec: &TypeSpec, lists: usize, value: &Value, path: &String, out: &mut Vec<Issue>) {
+    todo!()
+}
+
+/// The schema of a table (TASK.md from_table), keys being joined to `prefix` for error paths: in key order,
+/// Str -> TypeSpec::parse (BadSpec if None), Table -> build recursively, other kinds NotAString. The first
+/// error, depth first, is the result.
+/// Calls: Table::entries, TypeSpec::parse, build, join
+fn build(table: &Table, prefix: &str) -> Result<Schema, SchemaError> {
+    todo!()
+}
+
+impl TypeSpec {
+    /// TASK.md grammar: optional trailing `?`; then up to MAX_LISTS matching `[`..`]` pairs around a base:
+    /// `int`, `int(` range `)`, `bool`, `str`, `any`. None for any other text.
+    /// Calls: parse_range
+    pub fn parse(spec: &str) -> Option<TypeSpec> {
+        todo!()
+    }
+
+    /// The canonical text: brackets, base, `(lo..hi)` only for an int whose range is not full (each bound
+    /// left out where it is i64::MIN / i64::MAX), then `?` if optional.
+    /// Calls: -
+    pub fn to_text(&self) -> String {
+        todo!()
+    }
+
+    /// Whether the spec has a `?`.
+    /// Calls: -
+    pub fn is_optional(&self) -> bool {
+        todo!()
+    }
+
+    /// TASK.md `matches`, ignoring optional: TypeSpec::matches_at with all of its brackets.
+    /// Calls: TypeSpec::matches_at
+    pub fn matches(&self, value: &Value) -> bool {
+        todo!()
+    }
+
+    /// Whether `value` matches this spec with only `lists` pairs of brackets: lists > 0 needs a List whose
+    /// elements all match with lists - 1; 0 compares the base (and the int range).
+    /// Calls: TypeSpec::matches_at
+    fn matches_at(&self, lists: usize, value: &Value) -> bool {
+        todo!()
+    }
+}
+
+impl Schema {
+    /// parse::parse (an error is Syntax(error)), then from_table.
+    /// Calls: crate::parse::parse, Schema::from_table
+    pub fn parse(text: &str) -> Result<Schema, SchemaError> {
+        todo!()
+    }
+
+    /// TASK.md from_table: build with an empty prefix.
+    /// Calls: build
+    pub fn from_table(table: &Table) -> Result<Schema, SchemaError> {
+        todo!()
+    }
+
+    /// The field of exactly `key`, by binary search or a scan.
+    /// Calls: -
+    fn field(&self, key: &str) -> Option<&Field> {
+        todo!()
+    }
+
+    /// TASK.md spec_at: parse_path, then through nested schemas; Some(spec) only if the last segment is a leaf.
+    /// Calls: crate::value::parse_path, Schema::field
+    pub fn spec_at(&self, path: &str) -> Option<TypeSpec> {
+        todo!()
+    }
+
+    /// TASK.md validate: Schema::validate_table from the top with an empty prefix.
+    /// Calls: Schema::validate_table
+    pub fn validate(&self, data: &Table) -> Vec<Issue> {
+        todo!()
+    }
+
+    /// Walks the union of this schema's keys and `data`'s keys in byte order (both are sorted: a merge of two
+    /// sorted lists), pushing issues as TASK.md validate says: schema only -> Missing unless an optional leaf;
+    /// data only -> Unknown; both, nested -> recurse with join(prefix, key) + "." if the data value is a table,
+    /// else WrongType; both, leaf -> check_leaf with all of its brackets.
+    /// Calls: Table::entries, join, check_leaf, Schema::validate_table
+    fn validate_table(&self, data: &Table, prefix: &str, out: &mut Vec<Issue>) {
+        todo!()
+    }
+}

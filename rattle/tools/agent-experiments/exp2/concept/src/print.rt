@@ -1,0 +1,51 @@
+//! The canonical printer (TASK.md, "Module `print`"). Tables are read in key order through
+//! Table::entries.
+
+use crate::value::Table;
+use crate::value::Value;
+
+/// The canonical document: write_table at indent 0. The empty table gives "".
+/// Calls: write_table
+pub fn to_text(table: &Table) -> String {
+    todo!()
+}
+
+/// The inline form of `value`: write_inline into a new String.
+/// Calls: write_inline
+pub fn value_to_text(value: &Value) -> String {
+    todo!()
+}
+
+/// The string literal of `text`: write_quoted into a new String.
+/// Calls: write_quoted
+pub fn quote(text: &str) -> String {
+    todo!()
+}
+
+/// `key` if lex::is_bare_key(key), else quote(key).
+/// Calls: crate::lex::is_bare_key, quote
+pub fn key_text(key: &str) -> String {
+    todo!()
+}
+
+/// Appends the lines of `table` at `indent` levels (2 spaces each), each line ending in `\n`: per entry in
+/// key order, a non-empty table value is `KEY {`, its lines at indent + 1, `}`; an empty table `KEY {}`;
+/// anything else `KEY = ` + inline form. KEY is key_text.
+/// Calls: Table::entries, key_text, write_inline, write_table
+fn write_table(out: &mut String, table: &Table, indent: usize) {
+    todo!()
+}
+
+/// Appends the inline form (TASK.md `value_to_text`): Int decimal (i64::MIN too), Bool, quoted Str, List
+/// `[a, b]`, Table `{}` or `{k = v, k2 = v2}` in key order with key_text keys.
+/// Calls: write_quoted, key_text, Table::entries, write_inline
+fn write_inline(out: &mut String, value: &Value) {
+    todo!()
+}
+
+/// Appends `"`, each character of `text` escaped as TASK.md `quote` says (`\"` `\\` `\n` `\t` `\r`; other
+/// chars below 0x20 and 0x7F as `\u{h}` in lower-case hex without leading zeros), then `"`.
+/// Calls: -
+fn write_quoted(out: &mut String, text: &str) {
+    todo!()
+}

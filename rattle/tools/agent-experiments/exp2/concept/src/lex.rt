@@ -1,0 +1,168 @@
+//! The lexer: text to tokens with 1-based positions (TASK.md, "Module `lex`"). Positions count bytes; a `\n`
+//! moves to the next line, column 1.
+
+use crate::error::Error;
+use crate::error::ErrorKind;
+
+#[derive(Clone, PartialEq, Drop)]
+pub enum TokenKind {
+    Ident(String),
+    Str(String),
+    Int(i64),
+    Bool(bool),
+    Equals,
+    Comma,
+    LBrace,
+    RBrace,
+    LBracket,
+    RBracket,
+    Newline,
+    End,
+}
+
+#[derive(Clone, PartialEq, Drop)]
+pub struct Token {
+    pub kind: TokenKind,
+    pub line: usize,
+    pub col: usize,
+}
+
+/// The lexer's state. Invariant: `at <= bytes.len()`, and (`line`, `col`) is the position of `bytes[at]`
+/// (or of the end of the text when `at == bytes.len()`).
+#[derive(Drop)]
+struct Lexer {
+    bytes: Vec<u8>,
+    at: usize,
+    line: usize,
+    col: usize,
+}
+
+/// All tokens of `text`, ending with exactly one `End` at the position just after the last byte; or the
+/// first lexical error, reading from the start. Loop: at each token start, by the byte at `at`: space/tab
+/// bump; `#` skip_comment; `\n` Newline; `= , { } [ ]` their tokens; `"` lex_string; `-` or digit
+/// lex_number; is_key_start lex_ident; anything else UnexpectedChar at that byte. Each token gets the
+/// position of its first byte, taken before lexing it.
+/// Calls: Lexer::new, Lexer::peek, Lexer::bump, Lexer::error_here, Lexer::skip_comment, Lexer::lex_ident,
+/// Lexer::lex_number, Lexer::lex_string, is_digit, is_key_start
+pub fn tokenize(text: &str) -> Result<Vec<Token>, Error> {
+    todo!()
+}
+
+/// True iff `text` is not empty, its first byte satisfies is_key_start, every other byte is_key_byte, and it
+/// is neither "true" nor "false".
+/// Calls: is_key_start, is_key_byte
+pub fn is_bare_key(text: &str) -> bool {
+    todo!()
+}
+
+/// `0`-`9`.
+/// Calls: -
+pub(crate) fn is_digit(b: u8) -> bool {
+    todo!()
+}
+
+/// `A`-`Z`, `a`-`z` or `_`: a byte that may start an identifier.
+/// Calls: -
+fn is_key_start(b: u8) -> bool {
+    todo!()
+}
+
+/// A letter, a digit, `_` or `-`: a byte that may continue an identifier.
+/// Calls: is_key_start, is_digit
+fn is_key_byte(b: u8) -> bool {
+    todo!()
+}
+
+/// The value of a hex digit (`0`-`9`, `a`-`f`, `A`-`F`), or None.
+/// Calls: -
+fn hex_value(b: u8) -> Option<u32> {
+    todo!()
+}
+
+/// True iff `digits` has two or more bytes and the first is `0` (TASK.md, number rule 3).
+/// requires: digits is a non-empty run of ASCII digits.
+/// Calls: -
+pub(crate) fn has_leading_zero(digits: &[u8]) -> bool {
+    todo!()
+}
+
+/// The i64 whose decimal digits are `digits`, negated if `negative`; None if it does not fit in i64 (so
+/// `negative` with 9223372036854775808 gives i64::MIN, without it None). Never overflows: accumulates
+/// negatively (or with checked_mul/checked_add/checked_sub).
+/// requires: digits is a non-empty run of ASCII digits (any length; leading zeros allowed here).
+/// Calls: -
+pub(crate) fn int_from_digits(negative: bool, digits: &[u8]) -> Option<i64> {
+    todo!()
+}
+
+/// Appends the UTF-8 encoding of `c` to `out`.
+/// Calls: -
+fn push_utf8(out: &mut Vec<u8>, c: char) {
+    todo!()
+}
+
+impl Lexer {
+    /// At the start of `text`: at 0, line 1, col 1, with a copy of its bytes.
+    /// Calls: -
+    fn new(text: &str) -> Lexer {
+        todo!()
+    }
+
+    /// The byte `k` places after `at` (k = 0: the current byte), or None past the end.
+    /// Calls: -
+    fn peek(&self, k: usize) -> Option<u8> {
+        todo!()
+    }
+
+    /// Moves past the current byte: after a `\n`, line + 1 and col = 1; else col + 1. Does nothing at the end.
+    /// Calls: -
+    fn bump(&mut self) {
+        todo!()
+    }
+
+    /// An Error of `kind` at the current position.
+    /// Calls: -
+    fn error_here(&self, kind: ErrorKind) -> Error {
+        todo!()
+    }
+
+    /// At a `#`: bumps up to (not including) the next `\n`, or to the end.
+    /// Calls: Lexer::peek, Lexer::bump
+    fn skip_comment(&mut self) {
+        todo!()
+    }
+
+    /// At an is_key_start byte: consumes it and every following is_key_byte byte; "true" gives Bool(true),
+    /// "false" Bool(false), anything else Ident(text).
+    /// Calls: Lexer::peek, Lexer::bump, is_key_byte
+    fn lex_ident(&mut self) -> TokenKind {
+        todo!()
+    }
+
+    /// At a `-` or a digit, at position `start` (line, col): TASK.md's number rules in order. 1: `-` not
+    /// followed by a digit is UnexpectedChar at the `-`. 2: after the longest digit run, a following
+    /// is_key_byte or `.` byte is BadNumber at start. 3: has_leading_zero is BadNumber at start. 4:
+    /// int_from_digits None is NumberOverflow at start. Else Int(value). Consumes the number.
+    /// Calls: Lexer::peek, Lexer::bump, is_digit, is_key_byte, has_leading_zero, int_from_digits
+    fn lex_number(&mut self) -> Result<TokenKind, Error> {
+        todo!()
+    }
+
+    /// At a `"`, whose position is the error position of UnterminatedString: reads the body until the closing
+    /// `"` (consumed). End of text or a raw `\n`: UnterminatedString at the opening quote. `\`: lex_escape.
+    /// A byte < 0x20 other than tab: ControlChar at that byte. Any other byte is copied (so multi-byte UTF-8
+    /// characters are copied whole). The result is Str(body); the body bytes are valid UTF-8.
+    /// Calls: Lexer::peek, Lexer::bump, Lexer::error_here, Lexer::lex_escape
+    fn lex_string(&mut self) -> Result<TokenKind, Error> {
+        todo!()
+    }
+
+    /// At a `\` inside a string: consumes a valid escape and appends what it stands for to `out` (`\"` `\\`
+    /// `\n` `\t` `\r`, or `\u{H}` with 1-6 hex digits, value <= 0x10FFFF and not 0xD800-0xDFFF, via
+    /// push_utf8). Anything else, including the end of the text or a `\n` after the `\`, a missing `{` or `}`,
+    /// 0 or 7+ hex digits, or a value out of range, is BadEscape at the `\`.
+    /// Calls: Lexer::peek, Lexer::bump, hex_value, push_utf8
+    fn lex_escape(&mut self, out: &mut Vec<u8>) -> Result<(), Error> {
+        todo!()
+    }
+}

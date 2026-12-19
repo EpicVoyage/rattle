@@ -1,0 +1,1160 @@
+{
+ "crate": "cfg",
+ "concept": "concept/src",
+ "functions": [
+  {
+   "id": "error::Error::to_text",
+   "name": "Error::to_text",
+   "module": "error",
+   "file": "src/error.rt",
+   "line": 37,
+   "public": true,
+   "signature": "pub fn to_text(&self) -> String",
+   "doc": "`LINE:COL: MESSAGE`, with LINE and COL in decimal and MESSAGE = `message(self.kind)`. Example: DuplicateKey at 3:7 gives \"3:7: duplicate key\".",
+   "depends_on": [
+    "error::message"
+   ]
+  },
+  {
+   "id": "error::message",
+   "name": "message",
+   "module": "error",
+   "file": "src/error.rt",
+   "line": 49,
+   "public": false,
+   "signature": "fn message(kind: ErrorKind) -> &'static str",
+   "doc": "The fixed message of each kind, exactly as TASK.md's table: UnexpectedChar \"unexpected character\", BadNumber \"bad number\", NumberOverflow \"number out of range\", UnterminatedString \"unterminated string\", BadEscape \"bad escape\", ControlChar \"control character in string\", ExpectedKey \"expected a key\", ExpectedEquals \"expected `=` or `{`\", ExpectedValue \"expected a value\", ExpectedComma \"expected `,` or `]`\", ExpectedNewline \"expected a newline\", ExpectedEnd \"expected the end of the text\", UnclosedBlock \"unclosed `{`\", UnclosedList \"unclosed `[`\", DuplicateKey \"duplicate key\", TooDeep \"nested too deeply\".",
+   "depends_on": []
+  },
+  {
+   "id": "lex::tokenize",
+   "name": "tokenize",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 47,
+   "public": true,
+   "signature": "pub fn tokenize(text: &str) -> Result<Vec<Token>, Error>",
+   "doc": "All tokens of `text`, ending with exactly one `End` at the position just after the last byte; or the first lexical error, reading from the start. Loop: at each token start, by the byte at `at`: space/tab bump; `#` skip_comment; `\\n` Newline; `= , { } [ ]` their tokens; `\"` lex_string; `-` or digit lex_number; is_key_start lex_ident; anything else UnexpectedChar at that byte. Each token gets the position of its first byte, taken before lexing it.",
+   "depends_on": [
+    "lex::Lexer::new",
+    "lex::Lexer::peek",
+    "lex::Lexer::bump",
+    "lex::Lexer::error_here",
+    "lex::Lexer::skip_comment",
+    "lex::Lexer::lex_ident",
+    "lex::Lexer::lex_number",
+    "lex::Lexer::lex_string",
+    "lex::is_digit",
+    "lex::is_key_start"
+   ]
+  },
+  {
+   "id": "lex::is_bare_key",
+   "name": "is_bare_key",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 54,
+   "public": true,
+   "signature": "pub fn is_bare_key(text: &str) -> bool",
+   "doc": "True iff `text` is not empty, its first byte satisfies is_key_start, every other byte is_key_byte, and it is neither \"true\" nor \"false\".",
+   "depends_on": [
+    "lex::is_key_start",
+    "lex::is_key_byte"
+   ]
+  },
+  {
+   "id": "lex::is_digit",
+   "name": "is_digit",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 60,
+   "public": false,
+   "signature": "pub(crate) fn is_digit(b: u8) -> bool",
+   "doc": "`0`-`9`.",
+   "depends_on": []
+  },
+  {
+   "id": "lex::is_key_start",
+   "name": "is_key_start",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 66,
+   "public": false,
+   "signature": "fn is_key_start(b: u8) -> bool",
+   "doc": "`A`-`Z`, `a`-`z` or `_`: a byte that may start an identifier.",
+   "depends_on": []
+  },
+  {
+   "id": "lex::is_key_byte",
+   "name": "is_key_byte",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 72,
+   "public": false,
+   "signature": "fn is_key_byte(b: u8) -> bool",
+   "doc": "A letter, a digit, `_` or `-`: a byte that may continue an identifier.",
+   "depends_on": [
+    "lex::is_key_start",
+    "lex::is_digit"
+   ]
+  },
+  {
+   "id": "lex::hex_value",
+   "name": "hex_value",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 78,
+   "public": false,
+   "signature": "fn hex_value(b: u8) -> Option<u32>",
+   "doc": "The value of a hex digit (`0`-`9`, `a`-`f`, `A`-`F`), or None.",
+   "depends_on": []
+  },
+  {
+   "id": "lex::has_leading_zero",
+   "name": "has_leading_zero",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 85,
+   "public": false,
+   "signature": "pub(crate) fn has_leading_zero(digits: &[u8]) -> bool",
+   "doc": "True iff `digits` has two or more bytes and the first is `0` (TASK.md, number rule 3). requires: digits is a non-empty run of ASCII digits.",
+   "depends_on": []
+  },
+  {
+   "id": "lex::int_from_digits",
+   "name": "int_from_digits",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 94,
+   "public": false,
+   "signature": "pub(crate) fn int_from_digits(negative: bool, digits: &[u8]) -> Option<i64>",
+   "doc": "The i64 whose decimal digits are `digits`, negated if `negative`; None if it does not fit in i64 (so `negative` with 9223372036854775808 gives i64::MIN, without it None). Never overflows: accumulates negatively (or with checked_mul/checked_add/checked_sub). requires: digits is a non-empty run of ASCII digits (any length; leading zeros allowed here).",
+   "depends_on": []
+  },
+  {
+   "id": "lex::push_utf8",
+   "name": "push_utf8",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 100,
+   "public": false,
+   "signature": "fn push_utf8(out: &mut Vec<u8>, c: char)",
+   "doc": "Appends the UTF-8 encoding of `c` to `out`.",
+   "depends_on": []
+  },
+  {
+   "id": "lex::Lexer::new",
+   "name": "Lexer::new",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 107,
+   "public": false,
+   "signature": "fn new(text: &str) -> Lexer",
+   "doc": "At the start of `text`: at 0, line 1, col 1, with a copy of its bytes.",
+   "depends_on": []
+  },
+  {
+   "id": "lex::Lexer::peek",
+   "name": "Lexer::peek",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 113,
+   "public": false,
+   "signature": "fn peek(&self, k: usize) -> Option<u8>",
+   "doc": "The byte `k` places after `at` (k = 0: the current byte), or None past the end.",
+   "depends_on": []
+  },
+  {
+   "id": "lex::Lexer::bump",
+   "name": "Lexer::bump",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 119,
+   "public": false,
+   "signature": "fn bump(&mut self)",
+   "doc": "Moves past the current byte: after a `\\n`, line + 1 and col = 1; else col + 1. Does nothing at the end.",
+   "depends_on": []
+  },
+  {
+   "id": "lex::Lexer::error_here",
+   "name": "Lexer::error_here",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 125,
+   "public": false,
+   "signature": "fn error_here(&self, kind: ErrorKind) -> Error",
+   "doc": "An Error of `kind` at the current position.",
+   "depends_on": []
+  },
+  {
+   "id": "lex::Lexer::skip_comment",
+   "name": "Lexer::skip_comment",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 131,
+   "public": false,
+   "signature": "fn skip_comment(&mut self)",
+   "doc": "At a `#`: bumps up to (not including) the next `\\n`, or to the end.",
+   "depends_on": [
+    "lex::Lexer::peek",
+    "lex::Lexer::bump"
+   ]
+  },
+  {
+   "id": "lex::Lexer::lex_ident",
+   "name": "Lexer::lex_ident",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 138,
+   "public": false,
+   "signature": "fn lex_ident(&mut self) -> TokenKind",
+   "doc": "At an is_key_start byte: consumes it and every following is_key_byte byte; \"true\" gives Bool(true), \"false\" Bool(false), anything else Ident(text).",
+   "depends_on": [
+    "lex::Lexer::peek",
+    "lex::Lexer::bump",
+    "lex::is_key_byte"
+   ]
+  },
+  {
+   "id": "lex::Lexer::lex_number",
+   "name": "Lexer::lex_number",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 147,
+   "public": false,
+   "signature": "fn lex_number(&mut self) -> Result<TokenKind, Error>",
+   "doc": "At a `-` or a digit, at position `start` (line, col): TASK.md's number rules in order. 1: `-` not followed by a digit is UnexpectedChar at the `-`. 2: after the longest digit run, a following is_key_byte or `.` byte is BadNumber at start. 3: has_leading_zero is BadNumber at start. 4: int_from_digits None is NumberOverflow at start. Else Int(value). Consumes the number.",
+   "depends_on": [
+    "lex::Lexer::peek",
+    "lex::Lexer::bump",
+    "lex::is_digit",
+    "lex::is_key_byte",
+    "lex::has_leading_zero",
+    "lex::int_from_digits"
+   ]
+  },
+  {
+   "id": "lex::Lexer::lex_string",
+   "name": "Lexer::lex_string",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 156,
+   "public": false,
+   "signature": "fn lex_string(&mut self) -> Result<TokenKind, Error>",
+   "doc": "At a `\"`, whose position is the error position of UnterminatedString: reads the body until the closing `\"` (consumed). End of text or a raw `\\n`: UnterminatedString at the opening quote. `\\`: lex_escape. A byte < 0x20 other than tab: ControlChar at that byte. Any other byte is copied (so multi-byte UTF-8 characters are copied whole). The result is Str(body); the body bytes are valid UTF-8.",
+   "depends_on": [
+    "lex::Lexer::peek",
+    "lex::Lexer::bump",
+    "lex::Lexer::error_here",
+    "lex::Lexer::lex_escape"
+   ]
+  },
+  {
+   "id": "lex::Lexer::lex_escape",
+   "name": "Lexer::lex_escape",
+   "module": "lex",
+   "file": "src/lex.rt",
+   "line": 165,
+   "public": false,
+   "signature": "fn lex_escape(&mut self, out: &mut Vec<u8>) -> Result<(), Error>",
+   "doc": "At a `\\` inside a string: consumes a valid escape and appends what it stands for to `out` (`\\\"` `\\\\` `\\n` `\\t` `\\r`, or `\\u{H}` with 1-6 hex digits, value <= 0x10FFFF and not 0xD800-0xDFFF, via push_utf8). Anything else, including the end of the text or a `\\n` after the `\\`, a missing `{` or `}`, 0 or 7+ hex digits, or a value out of range, is BadEscape at the `\\`.",
+   "depends_on": [
+    "lex::Lexer::peek",
+    "lex::Lexer::bump",
+    "lex::hex_value",
+    "lex::push_utf8"
+   ]
+  },
+  {
+   "id": "parse::error_at",
+   "name": "error_at",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 24,
+   "public": false,
+   "signature": "fn error_at(token: &Token, kind: ErrorKind) -> Error",
+   "doc": "The Error of `kind` at `token`'s position.",
+   "depends_on": []
+  },
+  {
+   "id": "parse::parse",
+   "name": "parse",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 30,
+   "public": true,
+   "signature": "pub fn parse(text: &str) -> Result<Table, Error>",
+   "doc": "TASK.md `parse`: Parser::new, then Parser::statements with depth 0 and no opening brace (closer End).",
+   "depends_on": [
+    "parse::Parser::new",
+    "parse::Parser::statements"
+   ]
+  },
+  {
+   "id": "parse::parse_value",
+   "name": "parse_value",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 37,
+   "public": true,
+   "signature": "pub fn parse_value(text: &str) -> Result<Value, Error>",
+   "doc": "TASK.md `parse_value`: Parser::new; skip_newlines; Parser::value with depth 0; skip_newlines; then the next token must be End, else ExpectedEnd at it.",
+   "depends_on": [
+    "parse::Parser::new",
+    "parse::Parser::skip_newlines",
+    "parse::Parser::value",
+    "parse::Parser::peek",
+    "parse::error_at"
+   ]
+  },
+  {
+   "id": "parse::Parser::new",
+   "name": "Parser::new",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 44,
+   "public": false,
+   "signature": "fn new(text: &str) -> Result<Parser, Error>",
+   "doc": "tokenize(text) (its error is the result), at 0.",
+   "depends_on": [
+    "lex::tokenize"
+   ]
+  },
+  {
+   "id": "parse::Parser::peek",
+   "name": "Parser::peek",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 50,
+   "public": false,
+   "signature": "fn peek(&self) -> &Token",
+   "doc": "The next token not yet consumed (the End token once everything else is consumed).",
+   "depends_on": []
+  },
+  {
+   "id": "parse::Parser::advance",
+   "name": "Parser::advance",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 56,
+   "public": false,
+   "signature": "fn advance(&mut self)",
+   "doc": "Consumes the next token, unless it is the End token.",
+   "depends_on": []
+  },
+  {
+   "id": "parse::Parser::skip_separators",
+   "name": "Parser::skip_separators",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 62,
+   "public": false,
+   "signature": "fn skip_separators(&mut self)",
+   "doc": "Consumes Newline and Comma tokens.",
+   "depends_on": [
+    "parse::Parser::peek",
+    "parse::Parser::advance"
+   ]
+  },
+  {
+   "id": "parse::Parser::skip_newlines",
+   "name": "Parser::skip_newlines",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 68,
+   "public": false,
+   "signature": "fn skip_newlines(&mut self)",
+   "doc": "Consumes Newline tokens.",
+   "depends_on": [
+    "parse::Parser::peek",
+    "parse::Parser::advance"
+   ]
+  },
+  {
+   "id": "parse::Parser::statements",
+   "name": "Parser::statements",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 77,
+   "public": false,
+   "signature": "fn statements(&mut self, depth: usize, open: Option<(usize, usize)>) -> Result<Table, Error>",
+   "doc": "TASK.md \"Statements\": reads statements into a new table until the closer, and consumes the closer. `open` is None at the top level (closer End), or Some((line, col)) of the `{` (closer RBrace; End is UnclosedBlock at `open`). `depth` is how many lists and tables are open around these statements' values (0 at the top level). Steps 1 and 5 of TASK.md are here; steps 2-4 are Parser::statement.",
+   "depends_on": [
+    "parse::Parser::skip_separators",
+    "parse::Parser::peek",
+    "parse::Parser::advance",
+    "parse::Parser::statement",
+    "parse::error_at"
+   ]
+  },
+  {
+   "id": "parse::Parser::statement",
+   "name": "Parser::statement",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 86,
+   "public": false,
+   "signature": "fn statement(&mut self, table: &mut Table, depth: usize) -> Result<(), Error>",
+   "doc": "Steps 2-4 of TASK.md \"Statements\", the next token being neither a separator nor a closer: the key (Ident or Str, else ExpectedKey at it), then `=` and Parser::value, or `{` and Parser::table (else ExpectedEquals at it), then the duplicate check against `table` (DuplicateKey at the key's token, after the value was read) and the insert.",
+   "depends_on": [
+    "parse::Parser::peek",
+    "parse::Parser::advance",
+    "parse::Parser::value",
+    "parse::Parser::table",
+    "parse::error_at",
+    "value::Table::get",
+    "value::Table::insert"
+   ]
+  },
+  {
+   "id": "parse::Parser::value",
+   "name": "Parser::value",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 93,
+   "public": false,
+   "signature": "fn value(&mut self, depth: usize) -> Result<Value, Error>",
+   "doc": "TASK.md \"A value\": Int, Str or Bool consumed as that Value; `[` Parser::list; `{` Parser::table; else ExpectedValue at the token. `depth` lists/tables are open around it.",
+   "depends_on": [
+    "parse::Parser::peek",
+    "parse::Parser::advance",
+    "parse::Parser::list",
+    "parse::Parser::table",
+    "parse::error_at"
+   ]
+  },
+  {
+   "id": "parse::Parser::list",
+   "name": "Parser::list",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 100,
+   "public": false,
+   "signature": "fn list(&mut self, depth: usize) -> Result<Value, Error>",
+   "doc": "At a `[`: TooDeep at it if depth >= MAX_OPEN; else consumes it and reads TASK.md \"A list\" steps 1-2, with elements read by Parser::value at depth + 1; End is UnclosedList at the `[`.",
+   "depends_on": [
+    "parse::Parser::peek",
+    "parse::Parser::advance",
+    "parse::Parser::skip_newlines",
+    "parse::Parser::value",
+    "parse::error_at"
+   ]
+  },
+  {
+   "id": "parse::Parser::table",
+   "name": "Parser::table",
+   "module": "parse",
+   "file": "src/parse.rt",
+   "line": 107,
+   "public": false,
+   "signature": "fn table(&mut self, depth: usize) -> Result<Value, Error>",
+   "doc": "At a `{`: TooDeep at it if depth >= MAX_OPEN; else consumes it and returns Value::Table of Parser::statements at depth + 1 with `open` = the `{`'s position.",
+   "depends_on": [
+    "parse::Parser::peek",
+    "parse::Parser::advance",
+    "parse::Parser::statements",
+    "parse::error_at"
+   ]
+  },
+  {
+   "id": "print::to_text",
+   "name": "to_text",
+   "module": "print",
+   "file": "src/print.rt",
+   "line": 9,
+   "public": true,
+   "signature": "pub fn to_text(table: &Table) -> String",
+   "doc": "The canonical document: write_table at indent 0. The empty table gives \"\".",
+   "depends_on": [
+    "print::write_table"
+   ]
+  },
+  {
+   "id": "print::value_to_text",
+   "name": "value_to_text",
+   "module": "print",
+   "file": "src/print.rt",
+   "line": 15,
+   "public": true,
+   "signature": "pub fn value_to_text(value: &Value) -> String",
+   "doc": "The inline form of `value`: write_inline into a new String.",
+   "depends_on": [
+    "print::write_inline"
+   ]
+  },
+  {
+   "id": "print::quote",
+   "name": "quote",
+   "module": "print",
+   "file": "src/print.rt",
+   "line": 21,
+   "public": true,
+   "signature": "pub fn quote(text: &str) -> String",
+   "doc": "The string literal of `text`: write_quoted into a new String.",
+   "depends_on": [
+    "print::write_quoted"
+   ]
+  },
+  {
+   "id": "print::key_text",
+   "name": "key_text",
+   "module": "print",
+   "file": "src/print.rt",
+   "line": 27,
+   "public": true,
+   "signature": "pub fn key_text(key: &str) -> String",
+   "doc": "`key` if lex::is_bare_key(key), else quote(key).",
+   "depends_on": [
+    "lex::is_bare_key",
+    "print::quote"
+   ]
+  },
+  {
+   "id": "print::write_table",
+   "name": "write_table",
+   "module": "print",
+   "file": "src/print.rt",
+   "line": 35,
+   "public": false,
+   "signature": "fn write_table(out: &mut String, table: &Table, indent: usize)",
+   "doc": "Appends the lines of `table` at `indent` levels (2 spaces each), each line ending in `\\n`: per entry in key order, a non-empty table value is `KEY {`, its lines at indent + 1, `}`; an empty table `KEY {}`; anything else `KEY = ` + inline form. KEY is key_text.",
+   "depends_on": [
+    "value::Table::entries",
+    "print::key_text",
+    "print::write_inline",
+    "print::write_table"
+   ]
+  },
+  {
+   "id": "print::write_inline",
+   "name": "write_inline",
+   "module": "print",
+   "file": "src/print.rt",
+   "line": 42,
+   "public": false,
+   "signature": "fn write_inline(out: &mut String, value: &Value)",
+   "doc": "Appends the inline form (TASK.md `value_to_text`): Int decimal (i64::MIN too), Bool, quoted Str, List `[a, b]`, Table `{}` or `{k = v, k2 = v2}` in key order with key_text keys.",
+   "depends_on": [
+    "print::write_quoted",
+    "print::key_text",
+    "value::Table::entries",
+    "print::write_inline"
+   ]
+  },
+  {
+   "id": "print::write_quoted",
+   "name": "write_quoted",
+   "module": "print",
+   "file": "src/print.rt",
+   "line": 49,
+   "public": false,
+   "signature": "fn write_quoted(out: &mut String, text: &str)",
+   "doc": "Appends `\"`, each character of `text` escaped as TASK.md `quote` says (`\\\"` `\\\\` `\\n` `\\t` `\\r`; other chars below 0x20 and 0x7F as `\\u{h}` in lower-case hex without leading zeros), then `\"`.",
+   "depends_on": []
+  },
+  {
+   "id": "schema::parse_range",
+   "name": "parse_range",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 67,
+   "public": false,
+   "signature": "fn parse_range(text: &[u8]) -> Option<(i64, i64)>",
+   "doc": "The range inside `int(` and `)`: `[bound] \"..\" [bound]`, a missing lower bound i64::MIN, a missing upper i64::MAX; None if there is no `..` or more than one, a bound is invalid, or min > max.",
+   "depends_on": [
+    "schema::parse_bound"
+   ]
+  },
+  {
+   "id": "schema::parse_bound",
+   "name": "parse_bound",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 74,
+   "public": false,
+   "signature": "fn parse_bound(text: &[u8]) -> Option<i64>",
+   "doc": "One bound: `[-]digits` with the lexer's rules (no leading zero, fits i64); None otherwise (empty, `-` alone, `+1`, other bytes).",
+   "depends_on": [
+    "lex::is_digit",
+    "lex::has_leading_zero",
+    "lex::int_from_digits"
+   ]
+  },
+  {
+   "id": "schema::join",
+   "name": "join",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 80,
+   "public": false,
+   "signature": "fn join(prefix: &str, key: &str) -> String",
+   "doc": "Appends PREFIX + key: `prefix` is \"\" or ends with \".\" already.",
+   "depends_on": []
+  },
+  {
+   "id": "schema::check_leaf",
+   "name": "check_leaf",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 88,
+   "public": false,
+   "signature": "fn check_leaf(spec: &TypeSpec, lists: usize, value: &Value, path: &String, out: &mut Vec<Issue>)",
+   "doc": "Checks `value` against `spec` with `lists` pairs of brackets left (TASK.md validate, \"a leaf\"), pushing issues at `path`: lists > 0 needs a List, each element checked at `path.INDEX` with lists - 1; else by base (Any nothing; Int WrongType or OutOfRange; Bool, Str WrongType).",
+   "depends_on": [
+    "schema::check_leaf"
+   ]
+  },
+  {
+   "id": "schema::build",
+   "name": "build",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 96,
+   "public": false,
+   "signature": "fn build(table: &Table, prefix: &str) -> Result<Schema, SchemaError>",
+   "doc": "The schema of a table (TASK.md from_table), keys being joined to `prefix` for error paths: in key order, Str -> TypeSpec::parse (BadSpec if None), Table -> build recursively, other kinds NotAString. The first error, depth first, is the result.",
+   "depends_on": [
+    "value::Table::entries",
+    "schema::TypeSpec::parse",
+    "schema::build",
+    "schema::join"
+   ]
+  },
+  {
+   "id": "schema::TypeSpec::parse",
+   "name": "TypeSpec::parse",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 104,
+   "public": true,
+   "signature": "pub fn parse(spec: &str) -> Option<TypeSpec>",
+   "doc": "TASK.md grammar: optional trailing `?`; then up to MAX_LISTS matching `[`..`]` pairs around a base: `int`, `int(` range `)`, `bool`, `str`, `any`. None for any other text.",
+   "depends_on": [
+    "schema::parse_range"
+   ]
+  },
+  {
+   "id": "schema::TypeSpec::to_text",
+   "name": "TypeSpec::to_text",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 111,
+   "public": true,
+   "signature": "pub fn to_text(&self) -> String",
+   "doc": "The canonical text: brackets, base, `(lo..hi)` only for an int whose range is not full (each bound left out where it is i64::MIN / i64::MAX), then `?` if optional.",
+   "depends_on": []
+  },
+  {
+   "id": "schema::TypeSpec::is_optional",
+   "name": "TypeSpec::is_optional",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 117,
+   "public": true,
+   "signature": "pub fn is_optional(&self) -> bool",
+   "doc": "Whether the spec has a `?`.",
+   "depends_on": []
+  },
+  {
+   "id": "schema::TypeSpec::matches",
+   "name": "TypeSpec::matches",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 123,
+   "public": true,
+   "signature": "pub fn matches(&self, value: &Value) -> bool",
+   "doc": "TASK.md `matches`, ignoring optional: TypeSpec::matches_at with all of its brackets.",
+   "depends_on": [
+    "schema::TypeSpec::matches_at"
+   ]
+  },
+  {
+   "id": "schema::TypeSpec::matches_at",
+   "name": "TypeSpec::matches_at",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 130,
+   "public": false,
+   "signature": "fn matches_at(&self, lists: usize, value: &Value) -> bool",
+   "doc": "Whether `value` matches this spec with only `lists` pairs of brackets: lists > 0 needs a List whose elements all match with lists - 1; 0 compares the base (and the int range).",
+   "depends_on": [
+    "schema::TypeSpec::matches_at"
+   ]
+  },
+  {
+   "id": "schema::Schema::parse",
+   "name": "Schema::parse",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 138,
+   "public": true,
+   "signature": "pub fn parse(text: &str) -> Result<Schema, SchemaError>",
+   "doc": "parse::parse (an error is Syntax(error)), then from_table.",
+   "depends_on": [
+    "parse::parse",
+    "schema::Schema::from_table"
+   ]
+  },
+  {
+   "id": "schema::Schema::from_table",
+   "name": "Schema::from_table",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 144,
+   "public": true,
+   "signature": "pub fn from_table(table: &Table) -> Result<Schema, SchemaError>",
+   "doc": "TASK.md from_table: build with an empty prefix.",
+   "depends_on": [
+    "schema::build"
+   ]
+  },
+  {
+   "id": "schema::Schema::field",
+   "name": "Schema::field",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 150,
+   "public": false,
+   "signature": "fn field(&self, key: &str) -> Option<&Field>",
+   "doc": "The field of exactly `key`, by binary search or a scan.",
+   "depends_on": []
+  },
+  {
+   "id": "schema::Schema::spec_at",
+   "name": "Schema::spec_at",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 156,
+   "public": true,
+   "signature": "pub fn spec_at(&self, path: &str) -> Option<TypeSpec>",
+   "doc": "TASK.md spec_at: parse_path, then through nested schemas; Some(spec) only if the last segment is a leaf.",
+   "depends_on": [
+    "value::parse_path",
+    "schema::Schema::field"
+   ]
+  },
+  {
+   "id": "schema::Schema::validate",
+   "name": "Schema::validate",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 162,
+   "public": true,
+   "signature": "pub fn validate(&self, data: &Table) -> Vec<Issue>",
+   "doc": "TASK.md validate: Schema::validate_table from the top with an empty prefix.",
+   "depends_on": [
+    "schema::Schema::validate_table"
+   ]
+  },
+  {
+   "id": "schema::Schema::validate_table",
+   "name": "Schema::validate_table",
+   "module": "schema",
+   "file": "src/schema.rt",
+   "line": 171,
+   "public": false,
+   "signature": "fn validate_table(&self, data: &Table, prefix: &str, out: &mut Vec<Issue>)",
+   "doc": "Walks the union of this schema's keys and `data`'s keys in byte order (both are sorted: a merge of two sorted lists), pushing issues as TASK.md validate says: schema only -> Missing unless an optional leaf; data only -> Unknown; both, nested -> recurse with join(prefix, key) + \".\" if the data value is a table, else WrongType; both, leaf -> check_leaf with all of its brackets.",
+   "depends_on": [
+    "value::Table::entries",
+    "schema::join",
+    "schema::check_leaf",
+    "schema::Schema::validate_table"
+   ]
+  },
+  {
+   "id": "value::parse_path",
+   "name": "parse_path",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 37,
+   "public": true,
+   "signature": "pub fn parse_path(path: &str) -> Option<Vec<String>>",
+   "doc": "The segments of `path`, split at every `.`; None if `path` is empty or any segment is empty.",
+   "depends_on": []
+  },
+  {
+   "id": "value::parse_index",
+   "name": "parse_index",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 44,
+   "public": false,
+   "signature": "fn parse_index(segment: &str) -> Option<usize>",
+   "doc": "The index named by a list index segment (`0`, or `1`-`9` then digits, nothing else); None for any other text, and for a number that does not fit in usize (checked arithmetic).",
+   "depends_on": []
+  },
+  {
+   "id": "value::lookup_in",
+   "name": "lookup_in",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 51,
+   "public": false,
+   "signature": "fn lookup_in<'a>(value: &'a Value, segments: &[String]) -> Option<&'a Value>",
+   "doc": "Where `segments` lead from `value` (TASK.md `lookup`): no segments, `value` itself; at a Table, the first segment is a key; at a List, it must be parse_index and in bounds; at a scalar, None.",
+   "depends_on": [
+    "value::Table::get",
+    "value::parse_index",
+    "value::lookup_in"
+   ]
+  },
+  {
+   "id": "value::set_in",
+   "name": "set_in",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 60,
+   "public": false,
+   "signature": "fn set_in(table: &mut Table, segments: &Vec<String>, i: usize, value: Value) -> Result<Option<Value>, SetError>",
+   "doc": "Sets `segments[i..]` under `table` (TASK.md `set`), for i < segments.len(). At the last segment, insert. Before it: an absent key gets an empty table; a table value is entered; any other value is Err(NotATable { segment: i }). The table is unchanged on error (an error can only come before anything was created).",
+   "depends_on": [
+    "value::Table::find",
+    "value::Table::insert",
+    "value::set_in"
+   ]
+  },
+  {
+   "id": "value::remove_in",
+   "name": "remove_in",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 67,
+   "public": false,
+   "signature": "fn remove_in(table: &mut Table, segments: &Vec<String>, i: usize) -> Option<Value>",
+   "doc": "Removes `segments[i..]` under `table` (TASK.md `remove_path`), walking tables only; None if a segment before the last is absent or not a table, or the last key is absent.",
+   "depends_on": [
+    "value::Table::find",
+    "value::Table::remove",
+    "value::remove_in"
+   ]
+  },
+  {
+   "id": "value::collect_paths",
+   "name": "collect_paths",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 74,
+   "public": false,
+   "signature": "fn collect_paths(table: &Table, prefix: &String, out: &mut Vec<String>)",
+   "doc": "Appends the leaf paths of `table` to `out`, each with `prefix` in front (TASK.md `paths`): in key order, a non-empty table value recurses with prefix + key + \".\"; anything else pushes prefix + key.",
+   "depends_on": [
+    "value::collect_paths"
+   ]
+  },
+  {
+   "id": "value::value_depth",
+   "name": "value_depth",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 81,
+   "public": false,
+   "signature": "pub(crate) fn value_depth(value: &Value) -> usize",
+   "doc": "The depth of a value: 0 for Int, Bool and Str; for a List or Table, 1 + the largest depth of its elements or values (1 if none).",
+   "depends_on": [
+    "value::value_depth",
+    "value::Table::depth"
+   ]
+  },
+  {
+   "id": "value::Value::kind",
+   "name": "Value::kind",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 88,
+   "public": true,
+   "signature": "pub fn kind(&self) -> Kind",
+   "doc": "The variant's Kind.",
+   "depends_on": []
+  },
+  {
+   "id": "value::Value::as_int",
+   "name": "Value::as_int",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 94,
+   "public": true,
+   "signature": "pub fn as_int(&self) -> Option<i64>",
+   "doc": "Some(n) for Int(n), else None.",
+   "depends_on": []
+  },
+  {
+   "id": "value::Value::as_bool",
+   "name": "Value::as_bool",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 100,
+   "public": true,
+   "signature": "pub fn as_bool(&self) -> Option<bool>",
+   "doc": "Some(b) for Bool(b), else None.",
+   "depends_on": []
+  },
+  {
+   "id": "value::Value::as_str",
+   "name": "Value::as_str",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 106,
+   "public": true,
+   "signature": "pub fn as_str(&self) -> Option<&String>",
+   "doc": "Some(&s) for Str(s), else None.",
+   "depends_on": []
+  },
+  {
+   "id": "value::Value::as_list",
+   "name": "Value::as_list",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 112,
+   "public": true,
+   "signature": "pub fn as_list(&self) -> Option<&Vec<Value>>",
+   "doc": "Some(&items) for List(items), else None.",
+   "depends_on": []
+  },
+  {
+   "id": "value::Value::as_table",
+   "name": "Value::as_table",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 118,
+   "public": true,
+   "signature": "pub fn as_table(&self) -> Option<&Table>",
+   "doc": "Some(&t) for Table(t), else None.",
+   "depends_on": []
+  },
+  {
+   "id": "value::Table::new",
+   "name": "Table::new",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 126,
+   "public": true,
+   "signature": "pub fn new() -> Table",
+   "doc": "An empty table.",
+   "depends_on": []
+  },
+  {
+   "id": "value::Table::len",
+   "name": "Table::len",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 132,
+   "public": true,
+   "signature": "pub fn len(&self) -> usize",
+   "doc": "The number of keys.",
+   "depends_on": []
+  },
+  {
+   "id": "value::Table::find",
+   "name": "Table::find",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 139,
+   "public": false,
+   "signature": "fn find(&self, key: &str) -> Result<usize, usize>",
+   "doc": "Binary search: Ok(i) if entries[i] has `key`, else Err(i), the index where `key` would be inserted to keep the order.",
+   "depends_on": []
+  },
+  {
+   "id": "value::Table::entries",
+   "name": "Table::entries",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 145,
+   "public": false,
+   "signature": "pub(crate) fn entries(&self) -> &Vec<(String, Value)>",
+   "doc": "The entries in key order, for reading by the other modules (print, schema).",
+   "depends_on": []
+  },
+  {
+   "id": "value::Table::get",
+   "name": "Table::get",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 151,
+   "public": true,
+   "signature": "pub fn get(&self, key: &str) -> Option<&Value>",
+   "doc": "The value of exactly `key` (no paths).",
+   "depends_on": [
+    "value::Table::find"
+   ]
+  },
+  {
+   "id": "value::Table::insert",
+   "name": "Table::insert",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 157,
+   "public": true,
+   "signature": "pub fn insert(&mut self, key: &str, value: Value) -> Option<Value>",
+   "doc": "Sets `key` to `value`, keeping the order; Some(old value) if it was there, else None.",
+   "depends_on": [
+    "value::Table::find"
+   ]
+  },
+  {
+   "id": "value::Table::remove",
+   "name": "Table::remove",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 163,
+   "public": true,
+   "signature": "pub fn remove(&mut self, key: &str) -> Option<Value>",
+   "doc": "Removes `key`; Some(its value), or None if absent.",
+   "depends_on": [
+    "value::Table::find"
+   ]
+  },
+  {
+   "id": "value::Table::keys",
+   "name": "Table::keys",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 169,
+   "public": true,
+   "signature": "pub fn keys(&self) -> Vec<String>",
+   "doc": "All keys, in byte order (copies).",
+   "depends_on": []
+  },
+  {
+   "id": "value::Table::lookup",
+   "name": "Table::lookup",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 176,
+   "public": true,
+   "signature": "pub fn lookup(&self, path: &str) -> Option<&Value>",
+   "doc": "The value at a dotted path (TASK.md `lookup`); None if parse_path is None. The first segment is a key of this table.",
+   "depends_on": [
+    "value::parse_path",
+    "value::Table::get",
+    "value::lookup_in"
+   ]
+  },
+  {
+   "id": "value::Table::get_int",
+   "name": "Table::get_int",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 182,
+   "public": true,
+   "signature": "pub fn get_int(&self, path: &str) -> Option<i64>",
+   "doc": "lookup, then as_int.",
+   "depends_on": [
+    "value::Table::lookup",
+    "value::Value::as_int"
+   ]
+  },
+  {
+   "id": "value::Table::get_bool",
+   "name": "Table::get_bool",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 188,
+   "public": true,
+   "signature": "pub fn get_bool(&self, path: &str) -> Option<bool>",
+   "doc": "lookup, then as_bool.",
+   "depends_on": [
+    "value::Table::lookup",
+    "value::Value::as_bool"
+   ]
+  },
+  {
+   "id": "value::Table::get_str",
+   "name": "Table::get_str",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 194,
+   "public": true,
+   "signature": "pub fn get_str(&self, path: &str) -> Option<&String>",
+   "doc": "lookup, then as_str.",
+   "depends_on": [
+    "value::Table::lookup",
+    "value::Value::as_str"
+   ]
+  },
+  {
+   "id": "value::Table::get_table",
+   "name": "Table::get_table",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 200,
+   "public": true,
+   "signature": "pub fn get_table(&self, path: &str) -> Option<&Table>",
+   "doc": "lookup, then as_table.",
+   "depends_on": [
+    "value::Table::lookup",
+    "value::Value::as_table"
+   ]
+  },
+  {
+   "id": "value::Table::set",
+   "name": "Table::set",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 206,
+   "public": true,
+   "signature": "pub fn set(&mut self, path: &str, value: Value) -> Result<Option<Value>, SetError>",
+   "doc": "TASK.md `set`: Err(BadPath) if parse_path is None, else set_in from segment 0.",
+   "depends_on": [
+    "value::parse_path",
+    "value::set_in"
+   ]
+  },
+  {
+   "id": "value::Table::remove_path",
+   "name": "Table::remove_path",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 212,
+   "public": true,
+   "signature": "pub fn remove_path(&mut self, path: &str) -> Option<Value>",
+   "doc": "TASK.md `remove_path`: None if parse_path is None, else remove_in from segment 0.",
+   "depends_on": [
+    "value::parse_path",
+    "value::remove_in"
+   ]
+  },
+  {
+   "id": "value::Table::merge",
+   "name": "Table::merge",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 219,
+   "public": true,
+   "signature": "pub fn merge(&mut self, other: &Table) -> usize",
+   "doc": "TASK.md `merge`: for each key of `other` in order: both values tables, recurse (adding its count); otherwise insert a clone of other's value, counting 1 if the key was present. Returns the count.",
+   "depends_on": [
+    "value::Table::find",
+    "value::Table::insert",
+    "value::Table::merge"
+   ]
+  },
+  {
+   "id": "value::Table::paths",
+   "name": "Table::paths",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 225,
+   "public": true,
+   "signature": "pub fn paths(&self) -> Vec<String>",
+   "doc": "TASK.md `paths`: collect_paths with an empty prefix.",
+   "depends_on": [
+    "value::collect_paths"
+   ]
+  },
+  {
+   "id": "value::Table::depth",
+   "name": "Table::depth",
+   "module": "value",
+   "file": "src/value.rt",
+   "line": 231,
+   "public": true,
+   "signature": "pub fn depth(&self) -> usize",
+   "doc": "The largest value_depth of the values, 0 if none.",
+   "depends_on": [
+    "value::value_depth"
+   ]
+  }
+ ]
+}

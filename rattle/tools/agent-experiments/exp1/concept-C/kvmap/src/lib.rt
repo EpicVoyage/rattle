@@ -1,0 +1,332 @@
+//! kvmap: an ordered map from `u64` keys to `u64` values, kept in a sorted `Vec`. See TASK.md.
+//!
+//! CONCEPT (arm C). Types, fields, signatures, doc comments and contracts are fixed; every body is a
+//! stub (`todo!()`) to be replaced by a body that does exactly what its doc comment says.
+//!
+//! Rules for every body (from TASK.md):
+//! - Plain Rattle, unproved: operators (`+ - * / %`, `a[i]`, `as`) are NOT checked at run time, so an
+//!   overflow or out-of-bounds index is a silent bug. Use `.get(i)` / `.get_mut(i)`, `checked_add`,
+//!   `checked_mul`, `saturating_add`, `saturating_sub`, and so on, or make sure by construction that
+//!   the operator cannot leave its range (say why in a comment).
+//! - No function may panic on any input: no `todo!`, `panic!`, `unwrap()`, `expect()`, `assert!`,
+//!   no Vec/slice/str method that aborts on a bad index unless the index is known to be in bounds.
+//! - No `unsafe`, no `extern`, no I/O, no new public items, only `std`.
+//!
+//! Contracts below are documentation only (nothing checks them). They use this vocabulary, which a
+//! `specs/` library would define: `specs.entries m` is the map's model, the list of `(key, value)`
+//! pairs of `m` in strictly ascending order of key; `specs.lookup es k` is `some v` if `(k, v)` is in
+//! `es` and `none` otherwise; `specs.put es k v` is `es` with `k`'s value set to `v` (added in key
+//! order if absent); `specs.delete es k` is `es` without key `k`; `specs.count_in es lo hi` is the
+//! number of keys `k` in `es` with `lo ≤ k ≤ hi`.
+
+/// What `merge` does with a key that is in both maps.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tie {
+    KeepSelf,
+    TakeOther,
+    Sum,
+}
+
+/// Why `parse_pairs` refused its text. `pair` is the 0-based index of the pair that is wrong.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ParseError {
+    MissingEquals { pair: usize },
+    BadKey { pair: usize },
+    BadValue { pair: usize },
+    DuplicateKey { pair: usize },
+}
+
+/// An ordered map from `u64` to `u64`.
+///
+/// Representation (private): two parallel vectors.
+/// INVARIANT, which every function must keep and may assume on entry:
+/// - `keys.len() == values.len()`;
+/// - `keys` is strictly ascending (`keys[i] < keys[i + 1]` for every valid `i`), so no key twice;
+/// - the value of `keys[i]` is `values[i]`.
+/// Every `u64` is a valid key and a valid value, including `0` and `u64::MAX`.
+#[derive(Drop)]
+pub struct KvMap {
+    /// The keys, strictly ascending.
+    keys: Vec<u64>,
+    /// `values[i]` is the value of `keys[i]`; same length as `keys`.
+    values: Vec<u64>,
+}
+
+/// The value a key that is in both maps gets in `KvMap::merge`, where `mine` is `self`'s value and
+/// `theirs` is `other`'s value.
+///
+/// Body: `match tie`:
+/// - `Tie::KeepSelf` returns `mine`;
+/// - `Tie::TakeOther` returns `theirs`;
+/// - `Tie::Sum` returns `mine.saturating_add(theirs)`: the true sum if it is at most `u64::MAX`,
+///   else `u64::MAX` (never wraps, never panics; do NOT use `+`).
+/// Calls no other crate function.
+#[total]
+fn resolve_tie(tie: Tie, mine: u64, theirs: u64) -> u64
+    ensures { tie ≡ types.Tie.KeepSelf → result ≡ mine }
+    ensures { tie ≡ types.Tie.TakeOther → result ≡ theirs }
+    ensures { tie ≡ types.Tie.Sum → result ≡ min (mine + theirs) 18446744073709551615 }
+{
+    todo!()
+}
+
+/// Parses one number: `Some(n)` if `text` is one or more ASCII digits `0`-`9` and nothing else, and
+/// its decimal value `n` fits in a `u64`; otherwise `None`.
+///
+/// Body: iterate over `text.as_bytes()` (bytes, not chars). Return `None` if `text` is empty. For
+/// every byte `b`, return `None` unless `b'0' <= b && b <= b'9'`; this rejects signs `+`/`-`, every
+/// whitespace, `_`, `x` (so `0x..`), `=`, `,`, and every non-ASCII character (its UTF-8 bytes are all
+/// >= 0x80, so `²`, `١`, full-width `０` are rejected). Accumulate `acc = acc * 10 + (b - b'0')`
+/// using `checked_mul(10)` and `checked_add(..)`, returning `None` as soon as either overflows.
+/// (`b - b'0'` cannot underflow once the range check passed; `(b - b'0') as u64` is a widening cast.)
+/// Leading zeros need no special case: `007` is 7, `000` is 0, `0018446744073709551615` is
+/// `u64::MAX` (acc stays 0 through the zeros), `18446744073709551615` is `u64::MAX`, and
+/// `18446744073709551616` and any longer value overflow and give `None`.
+/// Calls no other crate function.
+#[total]
+fn parse_number(text: &str) -> Option<u64>
+    ensures { result ≡ specs.decimal_value text }
+{
+    todo!()
+}
+
+/// Parses one pair `KEY=VALUE` (no `,` inside: `parse_pairs` already split at every `,`), where
+/// `index` is the pair's 0-based number, used only for the error. Returns `Ok((key, value))` or the
+/// FIRST failing check, in exactly this order:
+/// 1. `pair` contains no `=` (this includes the empty pair `""`): `Err(ParseError::MissingEquals {
+///    pair: index })`.
+/// 2. Split at the FIRST `=` (e.g. `pair.split_once('=')`, which splits at the first match): the text
+///    before it is not a number by `parse_number` (also when it is empty, as in `=5` or `=`):
+///    `Err(ParseError::BadKey { pair: index })`.
+/// 3. The text after the first `=` is not a number by `parse_number` (also when it is empty, as in
+///    `5=`, or holds another `=`, as in `1=2=3` or `1==3`: `=` is not a digit, so `parse_number`
+///    rejects it): `Err(ParseError::BadValue { pair: index })`.
+/// Examples: `"12"` -> MissingEquals; `" 1=2"`, `"a=b"`, `"=5"`, `"="` -> BadKey; `"1=2 "`, `"5="`,
+/// `"1=2=3"` -> BadValue; `"007=0"` -> `Ok((7, 0))`.
+/// The duplicate-key check (TASK.md's check 4) is NOT done here; `parse_pairs` does it.
+/// Calls: `parse_number`.
+#[total]
+fn parse_pair(pair: &str, index: usize) -> Result<(u64, u64), ParseError>
+    ensures { specs.pair_result pair index result }
+{
+    todo!()
+}
+
+/// Appends the decimal form of `n` to `out`: digits `0`-`9` only, no sign, no leading zeros, and
+/// zero is the single digit `0`. Examples: 0 -> "0", 7 -> "7", 3000 -> "3000",
+/// `u64::MAX` -> "18446744073709551615" (20 digits). Nothing else is appended.
+///
+/// Body: if `n == 0` push `'0'` and return. Otherwise peel digits with `n % 10` and `n / 10` (divisor
+/// is the constant 10, so no obligation fails) into a small local buffer (e.g. a `[u8; 20]` filled
+/// from the end with a counter, using `.get_mut(i)`, or a `Vec<u8>`), then push them to `out` most
+/// significant first (e.g. `out.push(char)` per digit, or `push_str` of a one-digit `&str`). Any
+/// method of `String` that compiles is fine; no panics, no out-of-bounds writes.
+/// Calls no other crate function.
+#[total]
+fn push_decimal(out: &mut String, n: u64)
+    ensures { out.new ≡ out.old ++ specs.decimal_text n }
+{
+    todo!()
+}
+
+impl KvMap {
+    /// An empty map: `keys` and `values` are both `Vec::new()`. Afterwards `len()` is 0, `get` and
+    /// `remove` of any key are `None`, `range_count` of any range is 0, `format_pairs()` is `""`.
+    /// Calls no other crate function.
+    #[total]
+    pub fn new() -> KvMap
+        ensures { specs.entries result ≡ [] }
+    {
+        todo!()
+    }
+
+    /// PRIVATE. The number of keys in `self.keys` that are strictly less than `key`; equivalently the
+    /// first index `i` in `0..=len` with `keys[i] >= key` (or `len` if there is none). Result is
+    /// always in `0..=self.keys.len()`.
+    ///
+    /// Body: binary search over the sorted `self.keys` with `lo = 0`, `hi = self.keys.len()`; while
+    /// `lo < hi`: `mid = lo + (hi - lo) / 2` (never overflows), read `self.keys.get(mid)` (always
+    /// `Some` since `mid < hi <= len`; on `None` just stop and return `lo`, never unwrap); if that key
+    /// `< key` then `lo = mid + 1` else `hi = mid`. Return `lo`. A linear scan is also acceptable
+    /// (O(n)). Works for `key == 0` (result 0) and `key == u64::MAX` (keys `< u64::MAX`).
+    /// Calls no other crate function.
+    #[total]
+    fn lower_bound(&self, key: u64) -> usize
+        ensures { result ≡ length (filter (λ k. k < key) self.now.keys) }
+    {
+        todo!()
+    }
+
+    /// PRIVATE. The number of keys in `self.keys` that are less than or equal to `key`; equivalently
+    /// the first index `i` in `0..=len` with `keys[i] > key` (or `len` if there is none). Result is
+    /// always in `0..=self.keys.len()`. `upper_bound(u64::MAX)` is `len`.
+    ///
+    /// Body: the same binary search as `lower_bound`, but move right while the key at `mid` is
+    /// `<= key` (`lo = mid + 1` if `keys[mid] <= key`, else `hi = mid`). Do NOT compute `key + 1`
+    /// (overflows at `u64::MAX`). Use `.get(mid)`, never unwrap.
+    /// Calls no other crate function.
+    #[total]
+    fn upper_bound(&self, key: u64) -> usize
+        ensures { result ≡ length (filter (λ k. k ≤ key) self.now.keys) }
+    {
+        todo!()
+    }
+
+    /// PRIVATE. Where `key` is: `Ok(i)` if `self.keys[i] == key` (then the value is `self.values[i]`),
+    /// or `Err(i)` if `key` is absent, where `i` is the index at which inserting `key` into `keys`
+    /// (and its value into `values`) keeps `keys` strictly ascending. In both cases
+    /// `i <= self.keys.len()`, and for `Ok`, `i < self.keys.len()`.
+    ///
+    /// Body: `let i = self.lower_bound(key);` then if `self.keys.get(i)` is `Some(k)` with `*k == key`
+    /// return `Ok(i)`, else `Err(i)`.
+    /// Calls: `KvMap::lower_bound`.
+    #[total]
+    fn find(&self, key: u64) -> Result<usize, usize>
+        ensures { specs.found_at self.now.keys key result }
+    {
+        todo!()
+    }
+
+    /// Sets `key`'s value to `value`.
+    /// - `key` absent: adds it, keeping `keys` sorted, and returns `None`; `len()` grows by 1.
+    /// - `key` present: replaces its value with `value` and returns `Some(old value)`; `len()` is
+    ///   unchanged. This holds even if `value` equals the old value (still `Some(old)`).
+    ///
+    /// Body: `match self.find(key)`: `Ok(i)` -> replace `self.values[i]` through
+    /// `self.values.get_mut(i)` (on `None`, impossible by the invariant, return `None` without
+    /// changing anything) and return `Some(old)`; `Err(i)` -> `self.keys.insert(i, key)` and
+    /// `self.values.insert(i, value)` (both at the same `i`, which is `<= len`, so no abort), return
+    /// `None`.
+    /// Calls: `KvMap::find`.
+    #[total]
+    pub fn insert(&mut self, key: u64, value: u64) -> Option<u64>
+        ensures { result ≡ specs.lookup (specs.entries self.old) key }
+        ensures { specs.entries self.new ≡ specs.put (specs.entries self.old) key value }
+    {
+        todo!()
+    }
+
+    /// `Some(value)` if `key` is in the map, else `None`. The map is unchanged.
+    ///
+    /// Body: `match self.find(key)`: `Ok(i)` -> `Some` of the `u64` at `self.values.get(i)` (copy it
+    /// out; `None` if `get` gives `None`), `Err(_)` -> `None`.
+    /// Calls: `KvMap::find`.
+    #[total]
+    pub fn get(&self, key: u64) -> Option<u64>
+        ensures { result ≡ specs.lookup (specs.entries self.now) key }
+    {
+        todo!()
+    }
+
+    /// Removes `key`: if present, removes it from both vectors and returns `Some(its value)`;
+    /// `len()` shrinks by 1. If absent, returns `None` and the map is unchanged. A removed key can be
+    /// inserted again later as a new key (insert returns `None` for it).
+    ///
+    /// Body: `match self.find(key)`: `Ok(i)` -> `self.keys.remove(i);` and return
+    /// `Some(self.values.remove(i))` (`i < len` for `Ok`, so `remove` does not abort);
+    /// `Err(_)` -> `None`.
+    /// Calls: `KvMap::find`.
+    #[total]
+    pub fn remove(&mut self, key: u64) -> Option<u64>
+        ensures { result ≡ specs.lookup (specs.entries self.old) key }
+        ensures { specs.entries self.new ≡ specs.delete (specs.entries self.old) key }
+    {
+        todo!()
+    }
+
+    /// The number of keys in the map: `self.keys.len()`.
+    /// Calls no other crate function.
+    #[total]
+    pub fn len(&self) -> usize
+        ensures { result ≡ length (specs.entries self.now) }
+    {
+        todo!()
+    }
+
+    /// The number of keys `k` in the map with `lo <= k && k <= hi`: BOTH ends inclusive.
+    /// - `lo > hi` returns 0 (no error, no panic).
+    /// - `lo == hi` counts that one key: 0 or 1.
+    /// - `range_count(0, u64::MAX)` is `len()`.
+    ///
+    /// Body: `if lo > hi { return 0; }` then `self.upper_bound(hi).saturating_sub(self.lower_bound(lo))`
+    /// (keys `<= hi` minus keys `< lo`; with `lo <= hi` the first is never smaller, but saturate
+    /// anyway). Never compute `hi + 1` or `lo - 1`.
+    /// Calls: `KvMap::lower_bound`, `KvMap::upper_bound`.
+    #[total]
+    pub fn range_count(&self, lo: u64, hi: u64) -> usize
+        ensures { result ≡ specs.count_in (specs.entries self.now) lo hi }
+    {
+        todo!()
+    }
+
+    /// Adds every entry of `other` to `self`; `other` is not changed (it is only borrowed).
+    /// - A key only in `self` keeps its value. A key only in `other` is added with `other`'s value.
+    /// - A key in both gets `resolve_tie(tie, self's value, other's value)`: `KeepSelf` -> self's
+    ///   value, `TakeOther` -> other's value, `Sum` -> the sum saturating at `u64::MAX`.
+    /// - Returns the number of keys that were in both maps (0 if none).
+    /// Afterwards `self.len()` is the number of distinct keys of the two maps, and `self` is still
+    /// sorted with no key twice. Merging an empty `other` changes nothing and returns 0; merging into
+    /// an empty `self` copies `other` and returns 0.
+    ///
+    /// Body: `let mut both: usize = 0;` and for each index `i` in `0..other.keys.len()` read
+    /// `other.keys.get(i)` and `other.values.get(i)` (copy the `u64`s out; if either is `None`, stop
+    /// the loop, never unwrap). Then `match self.find(k)`:
+    /// - `Ok(j)` -> through `self.values.get_mut(j)`, set the value to
+    ///   `resolve_tie(tie, *slot, v)`, and `both = both.saturating_add(1)`;
+    /// - `Err(j)` -> `self.keys.insert(j, k)` and `self.values.insert(j, v)`.
+    /// Return `both`. (O(m log n + m n) for the inserts; fine for a few thousand entries. A linear
+    /// two-way merge into new vectors is also acceptable if it gives the same result.)
+    /// Calls: `KvMap::find`, `resolve_tie`.
+    #[total]
+    pub fn merge(&mut self, other: &KvMap, tie: Tie) -> usize
+        ensures { specs.entries self.new ≡ specs.merged (specs.entries self.old) (specs.entries other.now) tie }
+        ensures { result ≡ specs.common_keys (specs.entries self.old) (specs.entries other.now) }
+    {
+        todo!()
+    }
+
+    /// Reads text such as `1=2,3=4` into a map, or the first error.
+    /// - The empty string `""` gives `Ok(KvMap::new())` (checked first, before any splitting).
+    /// - Otherwise split at EVERY `,` into pairs numbered from 0: `"1=2,3=4"` has pairs 0 and 1,
+    ///   `","` has two empty pairs (error `MissingEquals { pair: 0 }`), `"1=2,"` has pair 1 empty
+    ///   (error `MissingEquals { pair: 1 }`). A trailing or leading `,` yields an empty pair.
+    /// - Pairs are examined first to last; the first wrong pair decides the error. For pair `index`:
+    ///   `parse_pair(piece, index)` gives MissingEquals / BadKey / BadValue in that order (return its
+    ///   `Err` at once); if it gives `Ok((key, value))` and `key` is already in the map being built
+    ///   (`map.get(key).is_some()`; compared by value, so `7=1,007=2` and `1=2,1=2` are
+    ///   `DuplicateKey { pair: 1 }`), return `Err(ParseError::DuplicateKey { pair: index })`;
+    ///   otherwise `map.insert(key, value)`.
+    /// - Keys may come in any order; the map is sorted regardless (insert keeps it sorted).
+    /// Examples: `"12"` -> MissingEquals 0; `"1=2,,3=4"` -> MissingEquals 1; `" 1=2"`, `"a=b"` ->
+    /// BadKey 0; `"1=2 "` -> BadValue 0; `"1=2,x=3,4"` -> BadKey 1; `"1=2,1=3,="` -> DuplicateKey 1;
+    /// `"3=4,1=2"` -> Ok with entries 1=2, 3=4.
+    ///
+    /// Body: `if text.is_empty()` (or `text.len() == 0`) return `Ok(KvMap::new())`. Then
+    /// `let mut map = KvMap::new(); let mut rest: &str = text; let mut index: usize = 0;` and loop:
+    /// `match rest.split_once(',')` { `Some((piece, tail))` -> handle `piece`, `rest = tail`,
+    /// `index = index.saturating_add(1)`; `None` -> handle `rest` (the last pair, possibly empty) and
+    /// break }. Return `Ok(map)`. (`KvMap` derives `Drop`, so returning `Err` with `map` live is fine.)
+    /// Calls: `parse_pair`, `KvMap::new`, `KvMap::get`, `KvMap::insert`.
+    #[total]
+    pub fn parse_pairs(text: &str) -> Result<KvMap, ParseError>
+        ensures { specs.parse_result text result }
+    {
+        todo!()
+    }
+
+    /// The entries in ascending order of key, each as `KEY=VALUE` in decimal with no leading zeros
+    /// (zero is `0`), joined by `,`, with no spaces and no trailing `,`. The empty map gives `""`.
+    /// Example: after inserting (100, 7), (20, 3000), (3, 10): `"3=10,20=3000,100=7"`. For any map
+    /// `m`, `KvMap::parse_pairs(&m.format_pairs())` succeeds with the same entries.
+    ///
+    /// Body: `let mut out = String::new();` for each index `i` in `0..self.keys.len()`: read
+    /// `self.keys.get(i)` and `self.values.get(i)` (stop on `None`, never unwrap); if `i > 0` push
+    /// `','`; `push_decimal(&mut out, key)`; push `'='`; `push_decimal(&mut out, value)`. Return `out`.
+    /// Calls: `push_decimal`.
+    #[total]
+    pub fn format_pairs(&self) -> String
+        ensures { result ≡ specs.format_text (specs.entries self.now) }
+    {
+        todo!()
+    }
+}

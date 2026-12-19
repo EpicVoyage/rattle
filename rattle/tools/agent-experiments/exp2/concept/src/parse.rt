@@ -1,0 +1,110 @@
+//! The parser: tokens to a Table or a Value (TASK.md, "Module `parse`"). It tokenizes the whole text first,
+//! then reads the tokens by the procedures of TASK.md, stopping at the first error.
+
+use crate::error::Error;
+use crate::error::ErrorKind;
+use crate::lex::Token;
+use crate::lex::TokenKind;
+use crate::value::Table;
+use crate::value::Value;
+
+/// The most lists and tables that may be open around a `[` or `{` (TASK.md, "Nesting limit").
+const MAX_OPEN: usize = 32;
+
+/// Invariant: `tokens` is a tokenize result, so it is non-empty and ends with End; `at < tokens.len()`
+/// (advance never moves past the End token).
+#[derive(Drop)]
+struct Parser {
+    tokens: Vec<Token>,
+    at: usize,
+}
+
+/// The Error of `kind` at `token`'s position.
+/// Calls: -
+fn error_at(token: &Token, kind: ErrorKind) -> Error {
+    todo!()
+}
+
+/// TASK.md `parse`: Parser::new, then Parser::statements with depth 0 and no opening brace (closer End).
+/// Calls: Parser::new, Parser::statements
+pub fn parse(text: &str) -> Result<Table, Error> {
+    todo!()
+}
+
+/// TASK.md `parse_value`: Parser::new; skip_newlines; Parser::value with depth 0; skip_newlines; then the
+/// next token must be End, else ExpectedEnd at it.
+/// Calls: Parser::new, Parser::skip_newlines, Parser::value, Parser::peek, error_at
+pub fn parse_value(text: &str) -> Result<Value, Error> {
+    todo!()
+}
+
+impl Parser {
+    /// tokenize(text) (its error is the result), at 0.
+    /// Calls: crate::lex::tokenize
+    fn new(text: &str) -> Result<Parser, Error> {
+        todo!()
+    }
+
+    /// The next token not yet consumed (the End token once everything else is consumed).
+    /// Calls: -
+    fn peek(&self) -> &Token {
+        todo!()
+    }
+
+    /// Consumes the next token, unless it is the End token.
+    /// Calls: -
+    fn advance(&mut self) {
+        todo!()
+    }
+
+    /// Consumes Newline and Comma tokens.
+    /// Calls: Parser::peek, Parser::advance
+    fn skip_separators(&mut self) {
+        todo!()
+    }
+
+    /// Consumes Newline tokens.
+    /// Calls: Parser::peek, Parser::advance
+    fn skip_newlines(&mut self) {
+        todo!()
+    }
+
+    /// TASK.md "Statements": reads statements into a new table until the closer, and consumes the closer.
+    /// `open` is None at the top level (closer End), or Some((line, col)) of the `{` (closer RBrace; End is
+    /// UnclosedBlock at `open`). `depth` is how many lists and tables are open around these statements' values
+    /// (0 at the top level). Steps 1 and 5 of TASK.md are here; steps 2-4 are Parser::statement.
+    /// Calls: Parser::skip_separators, Parser::peek, Parser::advance, Parser::statement, error_at
+    fn statements(&mut self, depth: usize, open: Option<(usize, usize)>) -> Result<Table, Error> {
+        todo!()
+    }
+
+    /// Steps 2-4 of TASK.md "Statements", the next token being neither a separator nor a closer: the key
+    /// (Ident or Str, else ExpectedKey at it), then `=` and Parser::value, or `{` and Parser::table (else
+    /// ExpectedEquals at it), then the duplicate check against `table` (DuplicateKey at the key's token,
+    /// after the value was read) and the insert.
+    /// Calls: Parser::peek, Parser::advance, Parser::value, Parser::table, error_at, Table::get, Table::insert
+    fn statement(&mut self, table: &mut Table, depth: usize) -> Result<(), Error> {
+        todo!()
+    }
+
+    /// TASK.md "A value": Int, Str or Bool consumed as that Value; `[` Parser::list; `{` Parser::table; else
+    /// ExpectedValue at the token. `depth` lists/tables are open around it.
+    /// Calls: Parser::peek, Parser::advance, Parser::list, Parser::table, error_at
+    fn value(&mut self, depth: usize) -> Result<Value, Error> {
+        todo!()
+    }
+
+    /// At a `[`: TooDeep at it if depth >= MAX_OPEN; else consumes it and reads TASK.md "A list" steps 1-2,
+    /// with elements read by Parser::value at depth + 1; End is UnclosedList at the `[`.
+    /// Calls: Parser::peek, Parser::advance, Parser::skip_newlines, Parser::value, error_at
+    fn list(&mut self, depth: usize) -> Result<Value, Error> {
+        todo!()
+    }
+
+    /// At a `{`: TooDeep at it if depth >= MAX_OPEN; else consumes it and returns Value::Table of
+    /// Parser::statements at depth + 1 with `open` = the `{`'s position.
+    /// Calls: Parser::peek, Parser::advance, Parser::statements, error_at
+    fn table(&mut self, depth: usize) -> Result<Value, Error> {
+        todo!()
+    }
+}

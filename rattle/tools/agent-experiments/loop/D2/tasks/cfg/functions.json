@@ -1,0 +1,863 @@
+[
+ {
+  "name": "Error::to_text",
+  "fn": "to_text",
+  "file": "src/error.rt",
+  "id": "error::Error::to_text",
+  "depends_on": [
+   "error::message"
+  ],
+  "impl": "Error"
+ },
+ {
+  "name": "message",
+  "fn": "message",
+  "file": "src/error.rt",
+  "id": "error::message",
+  "depends_on": []
+ },
+ {
+  "name": "tokenize",
+  "fn": "tokenize",
+  "file": "src/lex.rt",
+  "id": "lex::tokenize",
+  "depends_on": [
+   "lex::Lexer::new",
+   "lex::Lexer::peek",
+   "lex::Lexer::bump",
+   "lex::Lexer::error_here",
+   "lex::Lexer::skip_comment",
+   "lex::Lexer::lex_ident",
+   "lex::Lexer::lex_number",
+   "lex::Lexer::lex_string",
+   "lex::is_digit",
+   "lex::is_key_start"
+  ]
+ },
+ {
+  "name": "is_bare_key",
+  "fn": "is_bare_key",
+  "file": "src/lex.rt",
+  "id": "lex::is_bare_key",
+  "depends_on": [
+   "lex::is_key_start",
+   "lex::is_key_byte"
+  ]
+ },
+ {
+  "name": "is_digit",
+  "fn": "is_digit",
+  "file": "src/lex.rt",
+  "id": "lex::is_digit",
+  "depends_on": []
+ },
+ {
+  "name": "is_key_start",
+  "fn": "is_key_start",
+  "file": "src/lex.rt",
+  "id": "lex::is_key_start",
+  "depends_on": []
+ },
+ {
+  "name": "is_key_byte",
+  "fn": "is_key_byte",
+  "file": "src/lex.rt",
+  "id": "lex::is_key_byte",
+  "depends_on": [
+   "lex::is_key_start",
+   "lex::is_digit"
+  ]
+ },
+ {
+  "name": "hex_value",
+  "fn": "hex_value",
+  "file": "src/lex.rt",
+  "id": "lex::hex_value",
+  "depends_on": []
+ },
+ {
+  "name": "has_leading_zero",
+  "fn": "has_leading_zero",
+  "file": "src/lex.rt",
+  "id": "lex::has_leading_zero",
+  "depends_on": []
+ },
+ {
+  "name": "int_from_digits",
+  "fn": "int_from_digits",
+  "file": "src/lex.rt",
+  "id": "lex::int_from_digits",
+  "depends_on": []
+ },
+ {
+  "name": "push_utf8",
+  "fn": "push_utf8",
+  "file": "src/lex.rt",
+  "id": "lex::push_utf8",
+  "depends_on": []
+ },
+ {
+  "name": "Lexer::new",
+  "fn": "new",
+  "file": "src/lex.rt",
+  "id": "lex::Lexer::new",
+  "depends_on": [],
+  "impl": "Lexer"
+ },
+ {
+  "name": "Lexer::peek",
+  "fn": "peek",
+  "file": "src/lex.rt",
+  "id": "lex::Lexer::peek",
+  "depends_on": [],
+  "impl": "Lexer"
+ },
+ {
+  "name": "Lexer::bump",
+  "fn": "bump",
+  "file": "src/lex.rt",
+  "id": "lex::Lexer::bump",
+  "depends_on": [],
+  "impl": "Lexer"
+ },
+ {
+  "name": "Lexer::error_here",
+  "fn": "error_here",
+  "file": "src/lex.rt",
+  "id": "lex::Lexer::error_here",
+  "depends_on": [],
+  "impl": "Lexer"
+ },
+ {
+  "name": "Lexer::skip_comment",
+  "fn": "skip_comment",
+  "file": "src/lex.rt",
+  "id": "lex::Lexer::skip_comment",
+  "depends_on": [
+   "lex::Lexer::peek",
+   "lex::Lexer::bump"
+  ],
+  "impl": "Lexer"
+ },
+ {
+  "name": "Lexer::lex_ident",
+  "fn": "lex_ident",
+  "file": "src/lex.rt",
+  "id": "lex::Lexer::lex_ident",
+  "depends_on": [
+   "lex::Lexer::peek",
+   "lex::Lexer::bump",
+   "lex::is_key_byte"
+  ],
+  "impl": "Lexer"
+ },
+ {
+  "name": "Lexer::lex_number",
+  "fn": "lex_number",
+  "file": "src/lex.rt",
+  "id": "lex::Lexer::lex_number",
+  "depends_on": [
+   "lex::Lexer::peek",
+   "lex::Lexer::bump",
+   "lex::is_digit",
+   "lex::is_key_byte",
+   "lex::has_leading_zero",
+   "lex::int_from_digits"
+  ],
+  "impl": "Lexer"
+ },
+ {
+  "name": "Lexer::lex_string",
+  "fn": "lex_string",
+  "file": "src/lex.rt",
+  "id": "lex::Lexer::lex_string",
+  "depends_on": [
+   "lex::Lexer::peek",
+   "lex::Lexer::bump",
+   "lex::Lexer::error_here",
+   "lex::Lexer::lex_escape"
+  ],
+  "impl": "Lexer"
+ },
+ {
+  "name": "Lexer::lex_escape",
+  "fn": "lex_escape",
+  "file": "src/lex.rt",
+  "id": "lex::Lexer::lex_escape",
+  "depends_on": [
+   "lex::Lexer::peek",
+   "lex::Lexer::bump",
+   "lex::hex_value",
+   "lex::push_utf8"
+  ],
+  "impl": "Lexer"
+ },
+ {
+  "name": "error_at",
+  "fn": "error_at",
+  "file": "src/parse.rt",
+  "id": "parse::error_at",
+  "depends_on": []
+ },
+ {
+  "name": "parse",
+  "fn": "parse",
+  "file": "src/parse.rt",
+  "id": "parse::parse",
+  "depends_on": [
+   "parse::Parser::new",
+   "parse::Parser::statements"
+  ]
+ },
+ {
+  "name": "parse_value",
+  "fn": "parse_value",
+  "file": "src/parse.rt",
+  "id": "parse::parse_value",
+  "depends_on": [
+   "parse::Parser::new",
+   "parse::Parser::skip_newlines",
+   "parse::Parser::value",
+   "parse::Parser::peek",
+   "parse::error_at"
+  ]
+ },
+ {
+  "name": "Parser::new",
+  "fn": "new",
+  "file": "src/parse.rt",
+  "id": "parse::Parser::new",
+  "depends_on": [
+   "lex::tokenize"
+  ],
+  "impl": "Parser"
+ },
+ {
+  "name": "Parser::peek",
+  "fn": "peek",
+  "file": "src/parse.rt",
+  "id": "parse::Parser::peek",
+  "depends_on": [],
+  "impl": "Parser"
+ },
+ {
+  "name": "Parser::advance",
+  "fn": "advance",
+  "file": "src/parse.rt",
+  "id": "parse::Parser::advance",
+  "depends_on": [],
+  "impl": "Parser"
+ },
+ {
+  "name": "Parser::skip_separators",
+  "fn": "skip_separators",
+  "file": "src/parse.rt",
+  "id": "parse::Parser::skip_separators",
+  "depends_on": [
+   "parse::Parser::peek",
+   "parse::Parser::advance"
+  ],
+  "impl": "Parser"
+ },
+ {
+  "name": "Parser::skip_newlines",
+  "fn": "skip_newlines",
+  "file": "src/parse.rt",
+  "id": "parse::Parser::skip_newlines",
+  "depends_on": [
+   "parse::Parser::peek",
+   "parse::Parser::advance"
+  ],
+  "impl": "Parser"
+ },
+ {
+  "name": "Parser::statements",
+  "fn": "statements",
+  "file": "src/parse.rt",
+  "id": "parse::Parser::statements",
+  "depends_on": [
+   "parse::Parser::skip_separators",
+   "parse::Parser::peek",
+   "parse::Parser::advance",
+   "parse::Parser::statement",
+   "parse::error_at"
+  ],
+  "impl": "Parser"
+ },
+ {
+  "name": "Parser::statement",
+  "fn": "statement",
+  "file": "src/parse.rt",
+  "id": "parse::Parser::statement",
+  "depends_on": [
+   "parse::Parser::peek",
+   "parse::Parser::advance",
+   "parse::Parser::value",
+   "parse::Parser::table",
+   "parse::error_at",
+   "value::Table::get",
+   "value::Table::insert"
+  ],
+  "impl": "Parser"
+ },
+ {
+  "name": "Parser::value",
+  "fn": "value",
+  "file": "src/parse.rt",
+  "id": "parse::Parser::value",
+  "depends_on": [
+   "parse::Parser::peek",
+   "parse::Parser::advance",
+   "parse::Parser::list",
+   "parse::Parser::table",
+   "parse::error_at"
+  ],
+  "impl": "Parser"
+ },
+ {
+  "name": "Parser::list",
+  "fn": "list",
+  "file": "src/parse.rt",
+  "id": "parse::Parser::list",
+  "depends_on": [
+   "parse::Parser::peek",
+   "parse::Parser::advance",
+   "parse::Parser::skip_newlines",
+   "parse::Parser::value",
+   "parse::error_at"
+  ],
+  "impl": "Parser"
+ },
+ {
+  "name": "Parser::table",
+  "fn": "table",
+  "file": "src/parse.rt",
+  "id": "parse::Parser::table",
+  "depends_on": [
+   "parse::Parser::peek",
+   "parse::Parser::advance",
+   "parse::Parser::statements",
+   "parse::error_at"
+  ],
+  "impl": "Parser"
+ },
+ {
+  "name": "to_text",
+  "fn": "to_text",
+  "file": "src/print.rt",
+  "id": "print::to_text",
+  "depends_on": [
+   "print::write_table"
+  ]
+ },
+ {
+  "name": "value_to_text",
+  "fn": "value_to_text",
+  "file": "src/print.rt",
+  "id": "print::value_to_text",
+  "depends_on": [
+   "print::write_inline"
+  ]
+ },
+ {
+  "name": "quote",
+  "fn": "quote",
+  "file": "src/print.rt",
+  "id": "print::quote",
+  "depends_on": [
+   "print::write_quoted"
+  ]
+ },
+ {
+  "name": "key_text",
+  "fn": "key_text",
+  "file": "src/print.rt",
+  "id": "print::key_text",
+  "depends_on": [
+   "lex::is_bare_key",
+   "print::quote"
+  ]
+ },
+ {
+  "name": "write_table",
+  "fn": "write_table",
+  "file": "src/print.rt",
+  "id": "print::write_table",
+  "depends_on": [
+   "value::Table::entries",
+   "print::key_text",
+   "print::write_inline",
+   "print::write_table"
+  ]
+ },
+ {
+  "name": "write_inline",
+  "fn": "write_inline",
+  "file": "src/print.rt",
+  "id": "print::write_inline",
+  "depends_on": [
+   "print::write_quoted",
+   "print::key_text",
+   "value::Table::entries",
+   "print::write_inline"
+  ]
+ },
+ {
+  "name": "write_quoted",
+  "fn": "write_quoted",
+  "file": "src/print.rt",
+  "id": "print::write_quoted",
+  "depends_on": []
+ },
+ {
+  "name": "parse_range",
+  "fn": "parse_range",
+  "file": "src/schema.rt",
+  "id": "schema::parse_range",
+  "depends_on": [
+   "schema::parse_bound"
+  ]
+ },
+ {
+  "name": "parse_bound",
+  "fn": "parse_bound",
+  "file": "src/schema.rt",
+  "id": "schema::parse_bound",
+  "depends_on": [
+   "lex::is_digit",
+   "lex::has_leading_zero",
+   "lex::int_from_digits"
+  ]
+ },
+ {
+  "name": "join",
+  "fn": "join",
+  "file": "src/schema.rt",
+  "id": "schema::join",
+  "depends_on": []
+ },
+ {
+  "name": "check_leaf",
+  "fn": "check_leaf",
+  "file": "src/schema.rt",
+  "id": "schema::check_leaf",
+  "depends_on": [
+   "schema::check_leaf"
+  ]
+ },
+ {
+  "name": "build",
+  "fn": "build",
+  "file": "src/schema.rt",
+  "id": "schema::build",
+  "depends_on": [
+   "value::Table::entries",
+   "schema::TypeSpec::parse",
+   "schema::build",
+   "schema::join"
+  ]
+ },
+ {
+  "name": "TypeSpec::parse",
+  "fn": "parse",
+  "file": "src/schema.rt",
+  "id": "schema::TypeSpec::parse",
+  "depends_on": [
+   "schema::parse_range"
+  ],
+  "impl": "TypeSpec"
+ },
+ {
+  "name": "TypeSpec::to_text",
+  "fn": "to_text",
+  "file": "src/schema.rt",
+  "id": "schema::TypeSpec::to_text",
+  "depends_on": [],
+  "impl": "TypeSpec"
+ },
+ {
+  "name": "TypeSpec::is_optional",
+  "fn": "is_optional",
+  "file": "src/schema.rt",
+  "id": "schema::TypeSpec::is_optional",
+  "depends_on": [],
+  "impl": "TypeSpec"
+ },
+ {
+  "name": "TypeSpec::matches",
+  "fn": "matches",
+  "file": "src/schema.rt",
+  "id": "schema::TypeSpec::matches",
+  "depends_on": [
+   "schema::TypeSpec::matches_at"
+  ],
+  "impl": "TypeSpec"
+ },
+ {
+  "name": "TypeSpec::matches_at",
+  "fn": "matches_at",
+  "file": "src/schema.rt",
+  "id": "schema::TypeSpec::matches_at",
+  "depends_on": [
+   "schema::TypeSpec::matches_at"
+  ],
+  "impl": "TypeSpec"
+ },
+ {
+  "name": "Schema::parse",
+  "fn": "parse",
+  "file": "src/schema.rt",
+  "id": "schema::Schema::parse",
+  "depends_on": [
+   "parse::parse",
+   "schema::Schema::from_table"
+  ],
+  "impl": "Schema"
+ },
+ {
+  "name": "Schema::from_table",
+  "fn": "from_table",
+  "file": "src/schema.rt",
+  "id": "schema::Schema::from_table",
+  "depends_on": [
+   "schema::build"
+  ],
+  "impl": "Schema"
+ },
+ {
+  "name": "Schema::field",
+  "fn": "field",
+  "file": "src/schema.rt",
+  "id": "schema::Schema::field",
+  "depends_on": [],
+  "impl": "Schema"
+ },
+ {
+  "name": "Schema::spec_at",
+  "fn": "spec_at",
+  "file": "src/schema.rt",
+  "id": "schema::Schema::spec_at",
+  "depends_on": [
+   "value::parse_path",
+   "schema::Schema::field"
+  ],
+  "impl": "Schema"
+ },
+ {
+  "name": "Schema::validate",
+  "fn": "validate",
+  "file": "src/schema.rt",
+  "id": "schema::Schema::validate",
+  "depends_on": [
+   "schema::Schema::validate_table"
+  ],
+  "impl": "Schema"
+ },
+ {
+  "name": "Schema::validate_table",
+  "fn": "validate_table",
+  "file": "src/schema.rt",
+  "id": "schema::Schema::validate_table",
+  "depends_on": [
+   "value::Table::entries",
+   "schema::join",
+   "schema::check_leaf",
+   "schema::Schema::validate_table"
+  ],
+  "impl": "Schema"
+ },
+ {
+  "name": "parse_path",
+  "fn": "parse_path",
+  "file": "src/value.rt",
+  "id": "value::parse_path",
+  "depends_on": []
+ },
+ {
+  "name": "parse_index",
+  "fn": "parse_index",
+  "file": "src/value.rt",
+  "id": "value::parse_index",
+  "depends_on": []
+ },
+ {
+  "name": "lookup_in",
+  "fn": "lookup_in",
+  "file": "src/value.rt",
+  "id": "value::lookup_in",
+  "depends_on": [
+   "value::Table::get",
+   "value::parse_index",
+   "value::lookup_in"
+  ]
+ },
+ {
+  "name": "set_in",
+  "fn": "set_in",
+  "file": "src/value.rt",
+  "id": "value::set_in",
+  "depends_on": [
+   "value::Table::find",
+   "value::Table::insert",
+   "value::set_in"
+  ]
+ },
+ {
+  "name": "remove_in",
+  "fn": "remove_in",
+  "file": "src/value.rt",
+  "id": "value::remove_in",
+  "depends_on": [
+   "value::Table::find",
+   "value::Table::remove",
+   "value::remove_in"
+  ]
+ },
+ {
+  "name": "collect_paths",
+  "fn": "collect_paths",
+  "file": "src/value.rt",
+  "id": "value::collect_paths",
+  "depends_on": [
+   "value::collect_paths"
+  ]
+ },
+ {
+  "name": "value_depth",
+  "fn": "value_depth",
+  "file": "src/value.rt",
+  "id": "value::value_depth",
+  "depends_on": [
+   "value::value_depth",
+   "value::Table::depth"
+  ]
+ },
+ {
+  "name": "Value::kind",
+  "fn": "kind",
+  "file": "src/value.rt",
+  "id": "value::Value::kind",
+  "depends_on": [],
+  "impl": "Value"
+ },
+ {
+  "name": "Value::as_int",
+  "fn": "as_int",
+  "file": "src/value.rt",
+  "id": "value::Value::as_int",
+  "depends_on": [],
+  "impl": "Value"
+ },
+ {
+  "name": "Value::as_bool",
+  "fn": "as_bool",
+  "file": "src/value.rt",
+  "id": "value::Value::as_bool",
+  "depends_on": [],
+  "impl": "Value"
+ },
+ {
+  "name": "Value::as_str",
+  "fn": "as_str",
+  "file": "src/value.rt",
+  "id": "value::Value::as_str",
+  "depends_on": [],
+  "impl": "Value"
+ },
+ {
+  "name": "Value::as_list",
+  "fn": "as_list",
+  "file": "src/value.rt",
+  "id": "value::Value::as_list",
+  "depends_on": [],
+  "impl": "Value"
+ },
+ {
+  "name": "Value::as_table",
+  "fn": "as_table",
+  "file": "src/value.rt",
+  "id": "value::Value::as_table",
+  "depends_on": [],
+  "impl": "Value"
+ },
+ {
+  "name": "Table::new",
+  "fn": "new",
+  "file": "src/value.rt",
+  "id": "value::Table::new",
+  "depends_on": [],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::len",
+  "fn": "len",
+  "file": "src/value.rt",
+  "id": "value::Table::len",
+  "depends_on": [],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::find",
+  "fn": "find",
+  "file": "src/value.rt",
+  "id": "value::Table::find",
+  "depends_on": [],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::entries",
+  "fn": "entries",
+  "file": "src/value.rt",
+  "id": "value::Table::entries",
+  "depends_on": [],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::get",
+  "fn": "get",
+  "file": "src/value.rt",
+  "id": "value::Table::get",
+  "depends_on": [
+   "value::Table::find"
+  ],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::insert",
+  "fn": "insert",
+  "file": "src/value.rt",
+  "id": "value::Table::insert",
+  "depends_on": [
+   "value::Table::find"
+  ],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::remove",
+  "fn": "remove",
+  "file": "src/value.rt",
+  "id": "value::Table::remove",
+  "depends_on": [
+   "value::Table::find"
+  ],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::keys",
+  "fn": "keys",
+  "file": "src/value.rt",
+  "id": "value::Table::keys",
+  "depends_on": [],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::lookup",
+  "fn": "lookup",
+  "file": "src/value.rt",
+  "id": "value::Table::lookup",
+  "depends_on": [
+   "value::parse_path",
+   "value::Table::get",
+   "value::lookup_in"
+  ],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::get_int",
+  "fn": "get_int",
+  "file": "src/value.rt",
+  "id": "value::Table::get_int",
+  "depends_on": [
+   "value::Table::lookup",
+   "value::Value::as_int"
+  ],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::get_bool",
+  "fn": "get_bool",
+  "file": "src/value.rt",
+  "id": "value::Table::get_bool",
+  "depends_on": [
+   "value::Table::lookup",
+   "value::Value::as_bool"
+  ],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::get_str",
+  "fn": "get_str",
+  "file": "src/value.rt",
+  "id": "value::Table::get_str",
+  "depends_on": [
+   "value::Table::lookup",
+   "value::Value::as_str"
+  ],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::get_table",
+  "fn": "get_table",
+  "file": "src/value.rt",
+  "id": "value::Table::get_table",
+  "depends_on": [
+   "value::Table::lookup",
+   "value::Value::as_table"
+  ],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::set",
+  "fn": "set",
+  "file": "src/value.rt",
+  "id": "value::Table::set",
+  "depends_on": [
+   "value::parse_path",
+   "value::set_in"
+  ],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::remove_path",
+  "fn": "remove_path",
+  "file": "src/value.rt",
+  "id": "value::Table::remove_path",
+  "depends_on": [
+   "value::parse_path",
+   "value::remove_in"
+  ],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::merge",
+  "fn": "merge",
+  "file": "src/value.rt",
+  "id": "value::Table::merge",
+  "depends_on": [
+   "value::Table::find",
+   "value::Table::insert",
+   "value::Table::merge"
+  ],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::paths",
+  "fn": "paths",
+  "file": "src/value.rt",
+  "id": "value::Table::paths",
+  "depends_on": [
+   "value::collect_paths"
+  ],
+  "impl": "Table"
+ },
+ {
+  "name": "Table::depth",
+  "fn": "depth",
+  "file": "src/value.rt",
+  "id": "value::Table::depth",
+  "depends_on": [
+   "value::value_depth"
+  ],
+  "impl": "Table"
+ }
+]

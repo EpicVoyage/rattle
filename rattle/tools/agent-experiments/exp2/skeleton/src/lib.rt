@@ -1,0 +1,2 @@
+//! cfg: a small configuration language: lexer, parser, value model, schema validator and canonical printer.
+//! See TASK.md. Declare the six public modules here (`pub mod error;` ...), each in its own file.

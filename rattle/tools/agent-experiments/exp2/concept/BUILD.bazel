@@ -1,0 +1,9 @@
+# cfg (exp2). check.sh, selftest.sh and eval.sh call the native compilers directly and do not read this file;
+# it records the crate's name, its one dependency and that it is unproved, as the repository's rules would say it.
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "cfg",
+    proved = False,
+    deps = ["@rattle//library/std"],
+)

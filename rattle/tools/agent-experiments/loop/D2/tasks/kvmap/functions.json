@@ -1,0 +1,66 @@
+[
+ {
+  "name": "resolve_tie",
+  "fn": "resolve_tie"
+ },
+ {
+  "name": "parse_number",
+  "fn": "parse_number"
+ },
+ {
+  "name": "parse_pair",
+  "fn": "parse_pair"
+ },
+ {
+  "name": "push_decimal",
+  "fn": "push_decimal"
+ },
+ {
+  "name": "KvMap::new",
+  "fn": "new"
+ },
+ {
+  "name": "KvMap::lower_bound",
+  "fn": "lower_bound"
+ },
+ {
+  "name": "KvMap::upper_bound",
+  "fn": "upper_bound"
+ },
+ {
+  "name": "KvMap::find",
+  "fn": "find"
+ },
+ {
+  "name": "KvMap::insert",
+  "fn": "insert"
+ },
+ {
+  "name": "KvMap::get",
+  "fn": "get"
+ },
+ {
+  "name": "KvMap::remove",
+  "fn": "remove"
+ },
+ {
+  "name": "KvMap::len",
+  "fn": "len"
+ },
+ {
+  "name": "KvMap::range_count",
+  "fn": "range_count"
+ },
+ {
+  "name": "KvMap::merge",
+  "fn": "merge"
+ },
+ {
+  "name": "KvMap::parse_pairs",
+  "fn": "parse_pairs"
+ },
+ {
+  "name": "KvMap::format_pairs",
+  "fn": "format_pairs"
+ }
+]

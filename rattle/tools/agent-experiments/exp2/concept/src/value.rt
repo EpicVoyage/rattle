@@ -1,0 +1,234 @@
+//! The value model: Value, Table (a map kept sorted by key in byte order) and dotted paths
+//! (TASK.md, "Module `value`").
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Int,
+    Bool,
+    Str,
+    List,
+    Table,
+}
+
+#[derive(Clone, PartialEq, Drop)]
+pub enum Value {
+    Int(i64),
+    Bool(bool),
+    Str(String),
+    List(Vec<Value>),
+    Table(Table),
+}
+
+/// Invariant: `entries` is strictly ascending by key in byte order (`&str` `<`), so no key is there twice,
+/// and the derived `==` compares two tables as maps.
+#[derive(Clone, PartialEq, Drop)]
+pub struct Table {
+    entries: Vec<(String, Value)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum SetError {
+    BadPath,
+    NotATable { segment: usize },
+}
+
+/// The segments of `path`, split at every `.`; None if `path` is empty or any segment is empty.
+/// Calls: -
+pub fn parse_path(path: &str) -> Option<Vec<String>> {
+    todo!()
+}
+
+/// The index named by a list index segment (`0`, or `1`-`9` then digits, nothing else); None for any other
+/// text, and for a number that does not fit in usize (checked arithmetic).
+/// Calls: -
+fn parse_index(segment: &str) -> Option<usize> {
+    todo!()
+}
+
+/// Where `segments` lead from `value` (TASK.md `lookup`): no segments, `value` itself; at a Table, the first
+/// segment is a key; at a List, it must be parse_index and in bounds; at a scalar, None.
+/// Calls: Table::get, parse_index, lookup_in
+fn lookup_in<'a>(value: &'a Value, segments: &[String]) -> Option<&'a Value> {
+    todo!()
+}
+
+/// Sets `segments[i..]` under `table` (TASK.md `set`), for i < segments.len(). At the last segment, insert.
+/// Before it: an absent key gets an empty table; a table value is entered; any other value is
+/// Err(NotATable { segment: i }). The table is unchanged on error (an error can only come before anything
+/// was created).
+/// Calls: Table::find, Table::insert, set_in
+fn set_in(table: &mut Table, segments: &Vec<String>, i: usize, value: Value) -> Result<Option<Value>, SetError> {
+    todo!()
+}
+
+/// Removes `segments[i..]` under `table` (TASK.md `remove_path`), walking tables only; None if a segment
+/// before the last is absent or not a table, or the last key is absent.
+/// Calls: Table::find, Table::remove, remove_in
+fn remove_in(table: &mut Table, segments: &Vec<String>, i: usize) -> Option<Value> {
+    todo!()
+}
+
+/// Appends the leaf paths of `table` to `out`, each with `prefix` in front (TASK.md `paths`): in key order,
+/// a non-empty table value recurses with prefix + key + "."; anything else pushes prefix + key.
+/// Calls: collect_paths
+fn collect_paths(table: &Table, prefix: &String, out: &mut Vec<String>) {
+    todo!()
+}
+
+/// The depth of a value: 0 for Int, Bool and Str; for a List or Table, 1 + the largest depth of its
+/// elements or values (1 if none).
+/// Calls: value_depth, Table::depth
+pub(crate) fn value_depth(value: &Value) -> usize {
+    todo!()
+}
+
+impl Value {
+    /// The variant's Kind.
+    /// Calls: -
+    pub fn kind(&self) -> Kind {
+        todo!()
+    }
+
+    /// Some(n) for Int(n), else None.
+    /// Calls: -
+    pub fn as_int(&self) -> Option<i64> {
+        todo!()
+    }
+
+    /// Some(b) for Bool(b), else None.
+    /// Calls: -
+    pub fn as_bool(&self) -> Option<bool> {
+        todo!()
+    }
+
+    /// Some(&s) for Str(s), else None.
+    /// Calls: -
+    pub fn as_str(&self) -> Option<&String> {
+        todo!()
+    }
+
+    /// Some(&items) for List(items), else None.
+    /// Calls: -
+    pub fn as_list(&self) -> Option<&Vec<Value>> {
+        todo!()
+    }
+
+    /// Some(&t) for Table(t), else None.
+    /// Calls: -
+    pub fn as_table(&self) -> Option<&Table> {
+        todo!()
+    }
+}
+
+impl Table {
+    /// An empty table.
+    /// Calls: -
+    pub fn new() -> Table {
+        todo!()
+    }
+
+    /// The number of keys.
+    /// Calls: -
+    pub fn len(&self) -> usize {
+        todo!()
+    }
+
+    /// Binary search: Ok(i) if entries[i] has `key`, else Err(i), the index where `key` would be inserted to
+    /// keep the order.
+    /// Calls: -
+    fn find(&self, key: &str) -> Result<usize, usize> {
+        todo!()
+    }
+
+    /// The entries in key order, for reading by the other modules (print, schema).
+    /// Calls: -
+    pub(crate) fn entries(&self) -> &Vec<(String, Value)> {
+        todo!()
+    }
+
+    /// The value of exactly `key` (no paths).
+    /// Calls: Table::find
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        todo!()
+    }
+
+    /// Sets `key` to `value`, keeping the order; Some(old value) if it was there, else None.
+    /// Calls: Table::find
+    pub fn insert(&mut self, key: &str, value: Value) -> Option<Value> {
+        todo!()
+    }
+
+    /// Removes `key`; Some(its value), or None if absent.
+    /// Calls: Table::find
+    pub fn remove(&mut self, key: &str) -> Option<Value> {
+        todo!()
+    }
+
+    /// All keys, in byte order (copies).
+    /// Calls: -
+    pub fn keys(&self) -> Vec<String> {
+        todo!()
+    }
+
+    /// The value at a dotted path (TASK.md `lookup`); None if parse_path is None. The first segment is a key
+    /// of this table.
+    /// Calls: parse_path, Table::get, lookup_in
+    pub fn lookup(&self, path: &str) -> Option<&Value> {
+        todo!()
+    }
+
+    /// lookup, then as_int.
+    /// Calls: Table::lookup, Value::as_int
+    pub fn get_int(&self, path: &str) -> Option<i64> {
+        todo!()
+    }
+
+    /// lookup, then as_bool.
+    /// Calls: Table::lookup, Value::as_bool
+    pub fn get_bool(&self, path: &str) -> Option<bool> {
+        todo!()
+    }
+
+    /// lookup, then as_str.
+    /// Calls: Table::lookup, Value::as_str
+    pub fn get_str(&self, path: &str) -> Option<&String> {
+        todo!()
+    }
+
+    /// lookup, then as_table.
+    /// Calls: Table::lookup, Value::as_table
+    pub fn get_table(&self, path: &str) -> Option<&Table> {
+        todo!()
+    }
+
+    /// TASK.md `set`: Err(BadPath) if parse_path is None, else set_in from segment 0.
+    /// Calls: parse_path, set_in
+    pub fn set(&mut self, path: &str, value: Value) -> Result<Option<Value>, SetError> {
+        todo!()
+    }
+
+    /// TASK.md `remove_path`: None if parse_path is None, else remove_in from segment 0.
+    /// Calls: parse_path, remove_in
+    pub fn remove_path(&mut self, path: &str) -> Option<Value> {
+        todo!()
+    }
+
+    /// TASK.md `merge`: for each key of `other` in order: both values tables, recurse (adding its count);
+    /// otherwise insert a clone of other's value, counting 1 if the key was present. Returns the count.
+    /// Calls: Table::find, Table::insert, Table::merge
+    pub fn merge(&mut self, other: &Table) -> usize {
+        todo!()
+    }
+
+    /// TASK.md `paths`: collect_paths with an empty prefix.
+    /// Calls: collect_paths
+    pub fn paths(&self) -> Vec<String> {
+        todo!()
+    }
+
+    /// The largest value_depth of the values, 0 if none.
+    /// Calls: value_depth
+    pub fn depth(&self) -> usize {
+        todo!()
+    }
+}
