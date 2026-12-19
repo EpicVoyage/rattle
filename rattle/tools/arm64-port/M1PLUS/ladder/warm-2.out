@@ -1,0 +1,310 @@
+core                 L0  0cb05a96 cached  ok
+os                   L1  b03026d2 cached  ok
+access               L2  7d9c1ed4 cached  ok
+global               L1  b818b186 cached  ok
+alloc                L2  03145cc4 cached  ok
+heap                 L3  1f9303ea cached  ok
+std                  L4  11f32b5a cached  ok
+shapes               L5  6b7f5b7b built   ok
+declares             L5  ede31981 built   ok
+calls                L6  e301f9f3 built   ok
+tasks                L5  e92edc47 built   ok
+tree                 L6  c9424449 built   ok
+a                    L1  94ad4c26 built   ok
+b                    L2  5575efcb built   ok
+std_lemmas           L5  9669c1a6 cached  ok
+goal_lemmas          L6  f381947d cached  ok
+limits               L7  43a9980f cached  ok
+base                 L8  35885524 cached  ok
+stack                L8  8637a032 cached  ok
+encoding             L9  974a3ee8 cached  ok
+mir                  L10 411b1543 cached  ok
+layout               L11 9ecbac4c cached  ok
+pool                 L8  cb91002f built   ok
+object               L10 24e42adb built   ok
+assembler            L11 66ac4f5b built   FAIL object
+table_linking        L12 c16d4ddf built   FAIL object
+recipes              L13 113b535a built   FAIL interface,codegen-interface,object
+x64_refinement       L12 5a57a0d3 built   FAIL object
+x64_backend          L14 -        -       blocked
+table_listings       L12 7d73acbc built   FAIL interface,codegen-interface,object
+tables               L14 -        -       blocked
+wide_run             L5  388f16fe built   ok
+machine              L6  d4affbd9 built   FAIL object
+x64                  L7  ac636659 built   FAIL object
+x64_support          L8  9da40c12 built   FAIL object
+parts                L9  50c94d49 built   FAIL object
+x64_theory           L8  c040f69e built   FAIL object
+x64_performs         L10 3f774a8f built   FAIL object
+x86_processor        L11 0252ad1f built   FAIL object
+assembler_theory     L12 e0ce2ce2 built   FAIL object
+o3_interface         L15 -        -       blocked
+ids                  L7  ffbbf4e5 built   FAIL object
+wide_limits          L7  cf3c0505 built   FAIL object
+mid                  L8  2a4ae1c5 built   FAIL object
+o3_graph             L16 -        -       blocked
+o3_refinement        L17 -        -       blocked
+o3_tracking          L16 -        -       blocked
+o3_rules             L18 -        -       blocked
+lanes_theory         L9  c2e2a449 built   FAIL object
+o3_lanes             L19 -        -       blocked
+o3_words             L19 -        -       blocked
+image_theory         L6  a75b10b2 built   ok
+x64_asm              L8  cf587327 built   FAIL object
+x64_assemble_theory  L10 ebc9c711 built   FAIL object
+o3_bytes             L16 -        -       blocked
+simplify_theory      L9  ea143ed3 built   FAIL object
+walk_theory          L10 3f34b14c built   FAIL object
+walk_rules           L11 bc7f4ad9 built   FAIL object
+wide_low             L8  48b2747e built   FAIL object
+cells_theory         L6  2411a891 built   ok
+wide_x64_low         L9  e2f0eac2 built   FAIL object
+x64_layout_theory    L10 021c87f5 built   FAIL object
+lower_theory         L9  9e2dfa93 built   FAIL object
+lower_kit            L10 7afd78d2 built   FAIL object
+lower_ops            L11 f089c159 built   FAIL object
+selected             L12 2450bc44 built   FAIL object
+bits_theory          L7  91df4ead built   FAIL object
+x64_select_theory    L13 6c2da71e built   FAIL object
+o3_emission          L17 -        -       blocked
+flat_ir              L16 -        -       blocked
+flat_machine         L17 -        -       blocked
+link                 L11 c39783de built   ok
+linux                L12 c2c3443c built   FAIL object
+runtime              L12 c5dce1cd built   FAIL interface,codegen-interface,object
+runtime_theory       L13 -        -       blocked
+x64_linking          L16 -        -       blocked
+flat_stages          L18 -        -       blocked
+flat_rules           L19 -        -       blocked
+flat_emission        L20 -        -       blocked
+flat_sweeping        L20 -        -       blocked
+fallback             L9  e4035dae built   FAIL object
+specializer_rules    L5  b00e0f24 cached  ok
+specializer_passes   L6  e67c584b built   ok
+memo                 L7  01d1855b built   ok
+walk                 L9  5592a887 built   ok
+parallel             L9  ab468f19 built   ok
+types                L10 12494a73 built   ok
+foreign              L11 bec2dc87 built   ok
+adapters             L12 9fc90626 built   FAIL interface,codegen-interface,object
+hosted               L13 -        -       blocked
+codegen              L17 -        -       blocked
+mir_library          L18 -        -       blocked
+resume               L11 66535542 cached  FAIL object
+beside               L18 -        -       blocked
+inlined              L18 -        -       blocked
+recursion_outcome    L11 a2b9795f cached  FAIL object
+recurred             L19 -        -       blocked
+folded               L20 -        -       blocked
+static_loads         L21 -        -       blocked
+base_slices          L5  d468a913 built   ok
+specializer          L22 -        -       blocked
+x64_encode           L10 7c4dc68f built   FAIL object
+flat                 L23 -        -       blocked
+support              L8  6cde4248 built   FAIL object
+low_func             L9  57d91eaa built   FAIL object
+fresh_pages          L7  a28236d9 built   ok
+block_order          L10 8c8ac334 built   FAIL object
+equation             L9  1281708d built   FAIL object
+alloc_theory         L10 ce93ebce built   FAIL object
+low_pairs            L11 f3e99466 built   FAIL object
+x64_convention       L8  3651fc26 built   FAIL object
+x64_machine          L12 47442729 built   FAIL object
+refusal              L7  b9b3d82b built   FAIL object
+image                L8  e0000b8e built   FAIL object
+abi_theory           L8  75037312 built   FAIL object
+x64_assemble         L11 5bcde6d2 built   FAIL object
+ids_func             L8  9e1e9f29 built   FAIL object
+x64_layout           L13 13747795 built   FAIL object
+hooks                L7  45a837ac built   FAIL object
+o3_emit              L18 -        -       blocked
+equation_func        L10 8f23db61 built   FAIL object
+register_alloc       L10 11458c03 built   FAIL object
+mid_func             L10 f3d007de built   FAIL object
+mid_flow             L11 09843353 built   FAIL object
+mid_pairs            L11 7ffa56ea built   FAIL object
+check_rename         L12 e7bd18fe built   FAIL object
+check_reshape        L12 89f04eff built   FAIL object
+lower_build          L9  f31c20eb built   FAIL object
+expand_theory        L12 10e804ce built   FAIL object
+shallow              L9  97677b85 built   FAIL object
+expand               L13 08182508 built   FAIL object
+idle_theory          L10 21a1100c built   FAIL object
+counted_theory       L11 3a789df1 built   FAIL object
+loops                L12 63d798d5 built   FAIL object
+select_base          L13 b8828b36 built   FAIL object
+lower_wordwise       L12 e79b85ad built   FAIL object
+vector_theory        L13 3fb67df9 built   FAIL object
+vector               L14 4f4d8353 built   FAIL object
+packs_theory         L13 600fddde built   FAIL object
+versions_theory      L11 e5b79d1c built   FAIL object
+pipeline_theory      L14 decb7ae7 built   FAIL object
+simplify             L15 7e8e329b built   FAIL object
+tails                L13 0501c56e built   FAIL object
+assumed              L10 1895f025 built   FAIL object
+columns_theory       L10 966a8a2d built   FAIL object
+columns              L16 5e59a20a built   FAIL object
+check_alloc          L12 bec4a54c built   FAIL object
+share                L14 59e82240 built   FAIL object
+x64_halves           L8  6c4b1c78 built   FAIL object
+x64_double_theory    L11 8fb4d55d built   FAIL object
+x64_double           L13 b6b2c685 built   FAIL object
+x64_select           L14 892bd20e built   FAIL object
+o3_passes            L17 -        -       blocked
+o3_given             L18 -        -       blocked
+o3_pipeline          L19 -        -       blocked
+o3_homes             L12 3787e8a3 cached  FAIL object
+to_mid               L20 -        -       blocked
+o3                   L21 -        -       blocked
+profile              L9  d2ee7bf1 built   FAIL object
+o3_worker            L22 -        -       blocked
+evidence             L7  fd4c37fa built   FAIL object
+lanes                L19 -        -       blocked
+rewrite              L21 -        -       blocked
+apply                L22 -        -       blocked
+pruned               L19 -        -       blocked
+pruning              L20 -        -       blocked
+specialized          L21 -        -       blocked
+specializing         L24 -        -       blocked
+one_thread           L20 -        -       blocked
+rewrite_theory       L22 -        -       blocked
+plain_atomics        L21 -        -       blocked
+mir_optimizer        L22 -        -       blocked
+recursion            L12 b391377c cached  FAIL object
+backend              L25 -        -       blocked
+objects              L26 -        -       blocked
+body                 L11 9e44c935 built   ok
+known                L12 ed1bd1e6 built   ok
+borrowck             L13 0251977e built   ok
+files                L9  d790879c built   ok
+syntax               L9  64685e08 built   ok
+traits               L11 430175e5 built   ok
+held                 L12 5f9cd78b built   ok
+field_order          L12 8770ba89 built   ok
+expansion            L10 33f04a2c built   ok
+resolve              L13 8c05d1df built   ok
+typeck               L14 7bbbd9ed built   ok
+elaborate            L15 0f23cfd6 built   ok
+engine               L9  b82018c3 built   ok
+interpreter          L12 c015d2a9 cached  ok
+lower                L13 9f072bb1 built   ok
+lang_items           L11 00d9986c built   ok
+driver               L19 -        -       blocked
+rewritten            L23 -        -       blocked
+write                L11 fdb96168 built   FAIL interface,codegen-interface,object
+scribe               L12 a3fc2281 built   FAIL object
+expecting            L11 4fb8696a built   FAIL object
+test_programs        L18 -        -       blocked
+whole_programs       L20 -        -       blocked
+program_corpus       L26 -        -       blocked
+specializer_programs L23 -        -       blocked
+link_prune           L11 b7e35bf2 built   ok
+x64_routines         L13 b7960760 built   FAIL object
+assembly_theory      L13 385c87b0 built   FAIL object
+x64_assembly         L18 -        -       blocked
+o3_sources           L27 -        -       blocked
+PROBLEM recipes interface: found 1 error
+PROBLEM recipes codegen-interface: found 1 error
+PROBLEM table_listings interface: found 1 error
+PROBLEM table_listings codegen-interface: found 1 error
+PROBLEM resume object: found 1 error
+PROBLEM recursion_outcome object: found 1 error
+PROBLEM o3_homes object: found 1 error
+PROBLEM recursion object: found 1 error
+PROBLEM runtime interface: found 1 error
+PROBLEM runtime codegen-interface: found 1 error
+PROBLEM adapters codegen-interface: found 1 error
+PROBLEM adapters interface: found 1 error
+PROBLEM table_listings object: found 1 error
+PROBLEM write interface: found 1 error
+PROBLEM write codegen-interface: found 1 error
+PROBLEM x64_double object: found 1 error
+PROBLEM select_base object: found 1 error
+PROBLEM runtime object: found 1 error
+PROBLEM columns object: found 1 error
+PROBLEM expand object: found 1 error
+PROBLEM x64_support object: found 1 error
+PROBLEM x64 object: found 1 error
+PROBLEM register_alloc object: found 1 error
+PROBLEM x64_assemble object: found 1 error
+PROBLEM vector object: found 1 error
+PROBLEM adapters object: found 1 error
+PROBLEM check_rename object: found 1 error
+PROBLEM x64_machine object: found 1 error
+PROBLEM scribe object: found 1 error
+PROBLEM check_reshape object: found 1 error
+PROBLEM x64_select object: found 1 error
+PROBLEM check_alloc object: found 1 error
+PROBLEM share object: found 1 error
+PROBLEM x64_layout object: found 1 error
+PROBLEM fallback object: found 1 error
+PROBLEM profile object: found 1 error
+PROBLEM wide_low object: found 1 error
+PROBLEM write object: found 1 error
+PROBLEM low_pairs object: found 1 error
+PROBLEM tails object: found 1 error
+PROBLEM ids object: found 1 error
+PROBLEM x64_encode object: found 1 error
+PROBLEM x64_halves object: found 1 error
+PROBLEM wide_limits object: found 1 error
+PROBLEM image object: found 1 error
+PROBLEM hooks object: found 1 error
+PROBLEM simplify object: found 1 error
+PROBLEM x64_asm object: found 1 error
+PROBLEM equation_func object: found 1 error
+PROBLEM machine object: found 1 error
+PROBLEM evidence object: found 1 error
+PROBLEM refusal object: found 1 error
+PROBLEM ids_func object: found 1 error
+PROBLEM recipes object: found 1 error
+PROBLEM wide_x64_low object: found 1 error
+PROBLEM x64_convention object: found 1 error
+PROBLEM assembler object: found 1 error
+PROBLEM mid_flow object: found 1 error
+PROBLEM expecting object: found 1 error
+PROBLEM x64_routines object: found 1 error
+PROBLEM shallow object: found 1 error
+PROBLEM assembler_theory object: found 1 error
+PROBLEM x64_refinement object: found 1 error
+PROBLEM assembly_theory object: found 1 error
+PROBLEM support object: found 1 error
+PROBLEM mid_pairs object: found 1 error
+PROBLEM low_func object: found 1 error
+PROBLEM walk_rules object: found 1 error
+PROBLEM mid_func object: found 1 error
+PROBLEM block_order object: found 1 error
+PROBLEM x64_double_theory object: found 1 error
+PROBLEM bits_theory object: found 1 error
+PROBLEM x86_processor object: found 1 error
+PROBLEM simplify_theory object: found 1 error
+PROBLEM walk_theory object: found 1 error
+PROBLEM loops object: found 1 error
+PROBLEM selected object: found 1 error
+PROBLEM abi_theory object: found 1 error
+PROBLEM linux object: found 1 error
+PROBLEM x64_layout_theory object: found 1 error
+PROBLEM alloc_theory object: found 1 error
+PROBLEM lower_wordwise object: found 1 error
+PROBLEM table_linking object: found 1 error
+PROBLEM versions_theory object: found 1 error
+PROBLEM expand_theory object: found 1 error
+PROBLEM x64_select_theory object: found 1 error
+PROBLEM lanes_theory object: found 1 error
+PROBLEM vector_theory object: found 1 error
+PROBLEM lower_ops object: found 1 error
+PROBLEM columns_theory object: found 1 error
+PROBLEM x64_theory object: found 1 error
+PROBLEM idle_theory object: found 1 error
+PROBLEM x64_performs object: found 1 error
+PROBLEM lower_theory object: found 1 error
+PROBLEM packs_theory object: found 1 error
+PROBLEM assumed object: found 1 error
+PROBLEM lower_kit object: found 1 error
+PROBLEM lower_build object: found 1 error
+PROBLEM counted_theory object: found 1 error
+PROBLEM pipeline_theory object: found 1 error
+PROBLEM x64_assemble_theory object: found 1 error
+PROBLEM parts object: found 1 error
+PROBLEM mid object: found 1 error
+PROBLEM equation object: found 1 error
+ok 54 / 205; ran 330 steps; adopted 0 crates from selfbuild-2; linked: None

@@ -1,0 +1,14 @@
+SVE ptrue in code                  at 1009e49c0 in recipes::plan::mark_all (code): VIOLATION, want VIOLATION -> ok
+    VIOLATION 2518e3e0 x1 at 1009e49c0 (recipes::plan::mark_all): ptrue	p0.b; first on apple-m4
+I8MM smmla in code                 at 1009e49c0 in recipes::plan::mark_all (code): VIOLATION, want VIOLATION -> ok
+    VIOLATION 4e82a420 x1 at 1009e49c0 (recipes::plan::mark_all): smmla; first on apple-m2
+BF16 bfdot in code                 at 1009e49c0 in recipes::plan::mark_all (code): VIOLATION, want VIOLATION -> ok
+    VIOLATION 6e42fc20 x1 at 1009e49c0 (recipes::plan::mark_all): bfdot.4s	v0, v1, v2; first on apple-m2
+SME smstart in code                at 1009e49c0 in recipes::plan::mark_all (code): VIOLATION, want VIOLATION -> ok
+    VIOLATION d503477f x1 at 1009e49c0 (recipes::plan::mark_all): SMSTART/SMSTOP (MSR SVCR*, FEAT_SME)
+undecodable 0x3ffa0001 in code     at 1009e49c0 in recipes::plan::mark_all (code): MISCLASSIFIED, want MISCLASSIFIED -> ok
+    MISCLASSIFIED 1009e4900 recipes::plan::mark_all: 1 of 96 words undecodable
+data-like 0x00290000 mid-function  at 1009e49c0 in recipes::plan::mark_all (code): MISCLASSIFIED, want MISCLASSIFIED -> ok
+    MISCLASSIFIED 1009e4900 recipes::plan::mark_all: 1 of 96 words undecodable
+SVE ptrue in a recipe              at 1009b7478 in parallel::shards::impl-Table-for-HashMap-ItemId-E::empty (recipe): OK, want OK -> ok
+plant-test: ok

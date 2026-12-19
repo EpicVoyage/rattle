@@ -1,0 +1,8 @@
+Apple M3 Pro
+sdot   (i8 -> i32, DotProd, M1)                     13.48 Ginstr/s    215.7 G multiply-adds/s
+smmla  (i8 -> i32, I8MM, M2+)                        6.44 Ginstr/s    206.0 G multiply-adds/s
+fmadd  (f32 scalar, as Rattle's Simd lanes today)   10.64 Ginstr/s     10.6 G multiply-adds/s
+fmla   (f32, M1)                                    10.56 Ginstr/s     42.3 G multiply-adds/s
+fmla   (f16, FP16, M1)                              10.48 Ginstr/s     83.8 G multiply-adds/s
+bfdot  (bf16 -> f32, BF16, M2+)                      3.57 Ginstr/s     28.6 G multiply-adds/s
+bfmmla (bf16 -> f32, BF16, M2+)                      1.78 Ginstr/s     28.5 G multiply-adds/s

@@ -1,0 +1,7 @@
+core                 L0  0cb05a96 cached  ok
+os                   L1  b03026d2 cached  ok
+access               L2  7d9c1ed4 cached  ok
+declares             L1  6f47eb9b cached  ok
+calls                L2  94fba439 cached  ok
+helps                L3  7942edb0 cached  ok
+ok 6 / 6; ran 0 steps; adopted 0 crates from selfbuild-2; linked: None

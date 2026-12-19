@@ -1,0 +1,26 @@
+stack hard limit: 65520 KiB
+tests/config:in_main_has_a_huge_limit	-s 68719476736 -> -s hard	PASS	0	0	same	0.25	-
+tests/config:in_main_has_no_limit	-s unlimited -> -s hard	PASS	0	0	same	0.24	-
+tests/config:in_main_retries_with_less	not rerun: it needs RLIMIT_AS (-v), which macOS can't set
+tests/config:in_main_retries_with_the_default	not rerun: it needs RLIMIT_AS (-v), which macOS can't set
+tests/library/io:many_readers	not rerun: it needs RLIMIT_AS (-v), which macOS can't set
+tests/config:deeper_finishes	-s 131072 -> -s hard	FAIL	133	0	same	0.25	status 133, wanted 0
+tests/config:deeper_fits_the_default	-s unlimited -> -s hard	FAIL	133	0	same	0.28	status 133, wanted 0
+tests/config:in_main_overflows_the_default	not rerun: it needs RLIMIT_AS (-v), which macOS can't set
+tests/library/pointers/heap:refused	not rerun: it needs RLIMIT_AS (-v), which macOS can't set
+tests/config:in_thread_fits_the_default	-s unlimited -> -s hard	PASS	0	0	same	0.38	-
+tests/config:in_thread_ignores_a_limit_above_memory	-s 8589934592 -> -s hard	PASS	0	0	same	0.33	-
+tests/library/pointers/heap:reclaimed	not rerun: it needs RLIMIT_AS (-v), which macOS can't set
+library/std/tests/threads/released:released	not rerun: it needs RLIMIT_AS (-v), which macOS can't set
+tests/library/pointers/heap:unclaimed	not rerun: it needs RLIMIT_AS (-v), which macOS can't set
+library/std/tests/threads/left_stacks:left_stacks	not rerun: it needs RLIMIT_AS (-v), which macOS can't set
+tests/config:in_thread_overflows_the_default	-s unlimited -> -s hard	FAIL	0	133	same	0.40	status 0, wanted 133
+tests/config:hosted_in_main_has_a_huge_limit	-s 68719476736 -> -s hard	PASS	0	0	same	0.29	-
+tests/config:hosted_in_main_has_no_limit	-s unlimited -> -s hard	PASS	0	0	same	0.28	-
+tests/config:hosted_in_main_retries_with_less	not rerun: it needs RLIMIT_AS (-v), which macOS can't set
+tests/config:hosted_in_main_retries_with_the_default	not rerun: it needs RLIMIT_AS (-v), which macOS can't set
+tests/config:hosted_in_thread_fits_the_default	-s unlimited -> -s hard	PASS	0	0	same	0.31	-
+tests/config:hosted_deeper_finishes	-s 131072 -> -s hard	FAIL	133	0	same	0.46	status 133, wanted 0
+tests/config:hosted_deeper_fits_the_default	-s unlimited -> -s hard	FAIL	133	0	same	0.36	status 133, wanted 0
+tests/config:hosted_in_main_overflows_the_default	not rerun: it needs RLIMIT_AS (-v), which macOS can't set
+tests/config:hosted_in_thread_overflows_the_default	-s unlimited -> -s hard	FAIL	0	133	same	0.29	status 0, wanted 133

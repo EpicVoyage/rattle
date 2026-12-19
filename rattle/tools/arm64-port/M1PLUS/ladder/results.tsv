@@ -1,0 +1,1248 @@
+order	rung	verdict	build_s	status	wanted	run_s	id	kind	needs	cause	class	rerun
+157	m2.1	PASS	36.9	0	0	0.58	tests/language/lexical/preamble:preamble	program_test	-	-	-	-
+158	m2.1	PASS	35.6	0	0	0.36	library/std/tests/system/processors:processors	program_test	-	-	-	-
+159	m2.1	PASS	36.7	3	3	0.40	tests/prover/claims/with_io:with_io	program_test	-	-	-	-
+160	m2.1	PASS	37.7	0	0	1.02	tests/library/trees:long_array	program_test	-	-	-	-
+161	m2.1	PASS	32.2	0	0	1.00	tests/library/trees:long_lawful_array	program_test	-	-	-	-
+162	m2.1	PASS	31.2	1	1	0.46	tests/main:failure	program_test	-	-	-	-
+163	m2.1	PASS	31.4	0	0	0.42	tests/main:success	program_test	-	-	-	-
+164	m2.1	PASS	31.3	0	0	0.48	tests/dialect/borrowed_cow:borrowed_cow	program_test	-	-	-	-
+165	m2.1	PASS	28.1	0	0	0.51	tests/library/errors:backtraces	program_test	-	-	-	-
+166	m2.1	PASS	26.4	7	7	0.40	tests/language/linked/mains:mains	program_test	-	-	-	-
+167	m2.1	PASS	28.8	0	0	0.62	tests/config:in_main_finishes	program_test	-	-	-	-
+168	m2.1	FAIL	28.8	125	0	0.20	tests/config:in_main_has_a_huge_limit	program_test	-	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+169	m2.1	FAIL	25.2	125	0	0.20	tests/config:in_main_has_no_limit	program_test	-	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+170	m2.1	PASS	26.1	0	0	0.38	tests/config:in_main_is_given_part_of_a_page	program_test	-	-	-	-
+171	m2.1	FAIL	25.1	125	0	0.23	tests/config:in_main_retries_with_less	program_test	-	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+172	m2.1	FAIL	24.2	125	0	0.16	tests/config:in_main_retries_with_the_default	program_test	-	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+173	m2.1	PASS	23.0	23	23	0.77	tests/library/sequences:large_fills	program_test	-	-	-	-
+174	m2.1	PASS	22.8	0	0	0.40	tests/language/formatted_dyn:formatted_dyn	program_test	-	-	-	-
+175	m2.1	FAIL	23.6	125	0	0.21	tests/library/io:many_readers	program_test	-	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+176	m2.1	PASS	22.8	0	0	0.39	tests/library/threads:timeouts	program_test	-	-	-	-
+177	m2.1	PASS	22.6	0	0	0.39	tests/library/vec:dangling	program_test	-	-	-	-
+178	m2.1	PASS	22.8	42	42	0.40	tests/programs/allowing/marked:marked	program_test	-	-	-	-
+179	m2.1	PASS	23.6	42	42	0.63	library/std/tests/alloc/parked:parked	program_test	-	-	-	-
+180	m2.1	FAIL	59.0	134	42	0.58	tests/arrays/large:large	program_test	-	image larger than the room below dyld's shared region	port-link	-
+181	m2.1	PASS	22.3	0	0	0.61	tests/dialect/accepted/borrowed_calls:borrowed_calls	program_test	-	-	-	-
+182	m2.1	PASS	22.5	42	42	0.43	library/bump/tests/threads:threads	program_test	-	-	-	-
+183	m2.1	PASS	23.2	0	0	0.55	tests/dialect/accepted/tuple_keys:tuple_keys	program_test	-	-	-	-
+184	m2.1	PASS	27.7	0	0	0.41	tests/library/searching:text_ends	program_test	-	-	-	-
+185	m2.1	PASS	18.9	42	42	0.72	tests/programs/allowing/frugal:frugal	program_test	-	-	-	-
+186	m2.1	PASS	19.1	0	0	0.41	tests/programs/allowing/logs:logs	program_test	-	-	-	-
+187	m2.1	PASS	21.1	1	1	0.40	tests/programs/linux/exists:exists	program_test	linux	-	-	-
+188	m2.1	PASS	25.2	7	7	0.42	tests/language/linked/hidden:hidden	program_test	-	-	-	-
+189	m2.1	PASS	26.6	0	0	0.41	compiler/proving/proof-terms/tests/examples/pointers/written_discriminants:written_discriminants	program_test	-	-	-	-
+190	m2.1	FAIL	26.9	125	0	0.13	tests/config:deeper_finishes	program_test	-	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+191	m2.1	FAIL	30.1	125	0	0.22	tests/config:deeper_fits_the_default	program_test	-	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+192	m2.1	PASS	17.8	0	0	0.40	tests/library/wide:hashing	program_test	wide_int	-	-	-
+193	m2.1	PASS	27.7	0	0	0.52	tests/dialect/accepted/compared_arrays:compared_arrays	program_test	-	-	-	-
+194	m2.1	PASS	28.2	0	0	0.56	library/std/tests/collections/nested_maps:nested_maps	program_test	-	-	-	-
+195	m2.1	PASS	21.9	3	3	0.40	library/std/tests/exit_status:exit_status	program_test	-	-	-	-
+196	m2.1	PASS	20.2	0	0	0.54	tests/dialect/open_number:open_number	program_test	-	-	-	-
+197	m2.1	PASS	18.8	0	0	0.92	tests/language/constants/kept_pointers_proved:kept_pointers_proved	program_test	-	-	-	-
+198	m2.1	PASS	18.7	0	0	0.49	tests/library/formatting:frames	program_test	-	-	-	-
+199	m2.1	PASS	19.1	42	42	0.81	library/arena/tests/leaked:leaked	program_test	-	-	-	-
+200	m2.1	PASS	24.4	21	21	0.71	library/std/tests/collections/deque:deque	program_test	-	-	-	-
+201	m2.1	PASS	20.2	0	0	0.53	library/std/tests/dangling:never_dropped	program_test	-	-	-	-
+202	m2.1	PASS	20.5	0	0	0.40	tests/dialect/promised_items:promised_items	program_test	-	-	-	-
+203	m2.1	PASS	21.5	21	21	0.42	library/std/tests/collections/key_ranges:key_ranges	program_test	-	-	-	-
+204	m2.1	PASS	38.6	0	0	0.59	tests/unproved/few_zeros:few_zeros	program_test	-	-	-	-
+205	m2.1	PASS	23.7	0	0	0.43	tests/dialect/last_semicolon:last_semicolon	program_test	-	-	-	-
+206	m2.1	PASS	24.4	0	0	0.39	tests/dialect/lent_text:lent_text	program_test	-	-	-	-
+207	m2.1	PASS	30.9	3	3	0.56	compiler/proving/proof-terms/tests/examples/pointers/discriminants:discriminants	program_test	-	-	-	-
+208	m2.1	PASS	33.6	1	1	0.38	library/std/tests/collections/generic_keys:generic_keys	program_test	-	-	-	-
+209	m2.1	PASS	38.8	0	0	0.78	tests/dialect/accepted/slice_callbacks:slice_callbacks	program_test	-	-	-	-
+210	m2.1	PASS	39.5	0	0	0.62	tests/dialect/key_ranges:key_ranges	program_test	-	-	-	-
+211	m2.1	PASS	36.5	3	3	0.44	tests/dialect/unwrapping:unwrapping	program_test	-	-	-	-
+212	m2.1	PASS	30.5	0	0	0.75	library/arena/tests/refusals:refusals	program_test	-	-	-	-
+213	m2.1	PASS	33.2	42	42	0.38	library/arena/tests/scoped:scoped	program_test	-	-	-	-
+214	m2.1	PASS	32.8	0	0	0.38	tests/dialect/accepted/static_supertraits:static_supertraits	program_test	-	-	-	-
+215	m2.1	PASS	31.0	0	0	0.44	tests/language/pins/function_values:function_values	program_test	-	-	-	-
+216	m2.1	PASS	27.7	7	7	0.42	tests/library/collections:named_ranges	program_test	-	-	-	-
+217	m2.1	PASS	30.0	0	0	0.39	tests/dialect/boxed_lookup:boxed_lookup	program_test	-	-	-	-
+218	m2.1	PASS	29.8	42	42	0.60	tests/programs/tied:tied	program_test	-	-	-	-
+219	m2.1	PASS	26.4	0	0	0.42	library/std/tests/counting/owned:owned	program_test	-	-	-	-
+220	m2.1	PASS	27.5	7	7	0.63	library/std/tests/threads/deep_join:deep_join	program_test	-	-	-	-
+221	m2.1	PASS	28.7	0	0	0.73	tests/dialect/accepted/invariant_recursion:invariant_recursion	program_test	-	-	-	-
+222	m2.1	PASS	28.0	42	42	0.75	tests/language/constants/borrowed_values/dropped:dropped	program_test	-	-	-	-
+223	m2.1	PASS	30.3	7	7	0.40	tests/programs/linear/emptied:emptied	program_test	-	-	-	-
+224	m2.1	PASS	31.1	42	42	0.47	library/arena/tests/vector:vector	program_test	wide_int	-	-	-
+225	m2.1	PASS	27.2	7	7	0.64	compiler/proving/proof-terms/tests/examples/dyns/texts:texts	program_test	-	-	-	-
+226	m2.1	PASS	27.3	0	0	0.62	tests/dialect/accepted/idle_parts:idle_parts	program_test	-	-	-	-
+227	m2.1	PASS	30.1	0	0	0.42	tests/dialect/accepted/initializer_projections:initializer_projections	program_test	-	-	-	-
+228	m2.1	PASS	31.5	0	0	0.42	tests/dialect/by_less:by_less	program_test	-	-	-	-
+229	m2.1	PASS	31.3	0	0	0.48	tests/dialect/conditions/modules:modules	program_test	-	-	-	-
+230	m2.1	PASS	30.8	0	0	0.76	tests/language/derives/total_order:total_order	program_test	-	-	-	-
+231	m2.1	PASS	29.7	0	0	0.42	tests/dialect/visible_in:visible_in	program_test	-	-	-	-
+232	m2.1	PASS	32.2	0	0	0.53	tests/language/macros/keyword_variables:keyword_variables	program_test	-	-	-	-
+233	m2.1	PASS	30.4	0	0	7.61	library/std/tests/collections/growing:growing	program_test	-	-	-	-
+234	m2.1	PASS	32.7	42	42	0.41	tests/arrays/patterns:patterns	program_test	-	-	-	-
+235	m2.1	PASS	33.5	0	0	0.43	tests/dialect/boxed_number:boxed_number	program_test	-	-	-	-
+236	m2.1	PASS	30.8	0	0	0.43	tests/language/forms/rare:rare	program_test	-	-	-	-
+237	m2.1	PASS	30.8	7	7	0.38	tests/programs/linear:linear	program_test	-	-	-	-
+238	m2.1	PASS	31.8	10	10	0.36	compiler/proving/proof-terms/tests/examples/constants/dispatch:dispatch	program_test	-	-	-	-
+239	m2.1	PASS	30.8	0	0	0.62	library/heap/tests/trim:trim	program_test	-	-	-	-
+240	m2.1	PASS	29.1	0	0	0.43	tests/language/pins/inferred:inferred	program_test	-	-	-	-
+241	m2.1	PASS	31.6	42	42	0.38	library/arena/tests/quiet:quiet	program_test	-	-	-	-
+242	m2.1	PASS	30.9	0	0	0.41	tests/dialect/renaming:renaming	program_test	-	-	-	-
+243	m2.1	PASS	29.7	0	0	0.62	compiler/proving/proof-terms/tests/examples/constants/verbs/allowed:allowed	program_test	-	-	-	-
+244	m2.1	PASS	30.0	0	0	0.39	tests/dialect/compared_pointers:compared_pointers	program_test	-	-	-	-
+245	m2.1	PASS	32.5	0	0	0.37	tests/dialect/earliest:earliest	program_test	-	-	-	-
+246	m2.1	PASS	29.3	9	9	0.40	library/std/tests/collections/greatest:greatest	program_test	-	-	-	-
+247	m2.1	PASS	30.5	0	0	0.42	tests/dialect/repeated_parts:repeated_parts	program_test	-	-	-	-
+248	m2.1	PASS	33.7	0	0	0.41	tests/language/macros/asked_modules:asked_modules	program_test	-	-	-	-
+249	m2.1	PASS	30.4	0	0	4.30	library/std/tests/remapping:remapping	program_test	-	-	-	-
+250	m2.1	PASS	30.8	7	7	0.41	tests/arrays/owned:owned	program_test	-	-	-	-
+251	m2.1	PASS	32.4	0	0	0.61	tests/dialect/expected_closures:expected_closures	program_test	-	-	-	-
+252	m2.1	PASS	31.0	0	0	0.41	tests/dialect/labeled_tails:labeled_tails	program_test	-	-	-	-
+253	m2.1	BUILD-FAIL	29.8	-	-	-	tests/config:large_data	program_test	-	Mach-O object writer: a section with relocations must stay under 2 GiB (link/src/macho/object.rt:69, format.rt:83); the message (cli/src/messages.rt:106) names MAX_IMAGE_BYTES instead	compiler-a64	-
+254	m2.1	BUILD-FAIL	29.9	-	-	-	tests/config:large_data_optimized	program_test	-	Mach-O object writer: a section with relocations must stay under 2 GiB (link/src/macho/object.rt:69, format.rt:83); the message (cli/src/messages.rt:106) names MAX_IMAGE_BYTES instead	compiler-a64	-
+255	m2.1	PASS	31.5	0	0	0.60	tests/dialect/dyn_aliases:dyn_aliases	program_test	-	-	-	-
+256	m2.1	PASS	32.8	0	0	0.41	tests/language/macros/corners:corners	program_test	-	-	-	-
+257	m2.1	PASS	31.6	3	3	0.40	compiler/proving/proof-terms/tests/examples/dyns/downcasts:downcasts	program_test	-	-	-	-
+258	m2.1	PASS	31.9	0	0	0.42	tests/language/derives/proved:bounded_derive	program_test	-	-	-	-
+259	m2.1	PASS	34.3	0	0	0.34	tests/dialect/inferred_homes:inferred_homes	program_test	-	-	-	-
+260	m2.1	PASS	31.4	42	42	0.64	library/std/tests/alloc/by_layout:by_layout	program_test	-	-	-	-
+261	m2.1	PASS	30.7	0	0	0.36	tests/language/constants/closure_types:closure_types	program_test	-	-	-	-
+262	m2.1	PASS	33.1	0	0	0.38	tests/language/futures/pinned_objects:pinned_objects	program_test	-	-	-	-
+263	m2.1	PASS	31.4	0	0	0.36	tests/language/macros/binder_docs:binder_docs	program_test	-	-	-	-
+264	m2.1	PASS	28.8	42	42	0.43	library/arena/tests/local:local	program_test	-	-	-	-
+265	m2.1	PASS	30.9	0	0	0.57	tests/dialect/dyn_bindings:dyn_bindings	program_test	-	-	-	-
+266	m2.1	PASS	31.8	0	0	0.35	tests/dialect/sorted_by_table:sorted_by_table	program_test	-	-	-	-
+267	m2.1	PASS	30.1	255	255	0.39	tests/language/proved:proved	program_test	-	-	-	-
+268	m2.1	PASS	29.2	0	0	0.39	tests/language/held_impls/handed:handed	program_test	-	-	-	-
+269	m2.1	PASS	29.4	7	7	0.43	tests/programs/steps/natives:natives	program_test	-	-	-	-
+270	m2.1	PASS	28.8	0	0	0.35	tests/prover/derives/marked:marked	program_test	-	-	-	-
+271	m2.1	PASS	29.0	42	42	0.40	library/std/tests/lent_pairs:lent_pairs	program_test	-	-	-	-
+272	m2.1	PASS	29.2	0	0	0.57	tests/dialect/own_queries:own_queries	program_test	-	-	-	-
+273	m2.1	PASS	31.0	42	42	0.37	library/std/tests/collections/ordered_entries:ordered_entries	program_test	-	-	-	-
+274	m2.1	PASS	35.5	0	0	0.41	tests/dialect/accepted/associated_lengths:associated_lengths	program_test	-	-	-	-
+275	m2.1	PASS	31.2	0	0	0.43	tests/language/macros/helpers:helpers	program_test	-	-	-	-
+276	m2.1	PASS	36.6	0	0	0.43	tests/language/macros/helpers:helpers_linked	program_test	-	-	-	-
+277	m2.1	PASS	28.1	0	0	35.30	library/heap/tests/zeros:zeros	program_test	-	-	-	-
+278	m2.1	PASS	26.2	8	8	0.37	tests/programs/triples/reports:reports	program_test	-	-	-	-
+279	m2.1	PASS	32.8	7	7	0.42	tests/programs/boxes:boxes	program_test	-	-	-	-
+280	m2.1	PASS	38.6	0	0	6.03	tests/library/collections:table_promises	program_test	-	-	-	-
+281	m2.1	PASS	38.5	0	0	0.40	tests/programs/allowing/growing:growing	program_test	-	-	-	-
+282	m2.1	PASS	37.3	0	0	0.63	tests/dialect/accepted/shared_recursion:shared_recursion	program_test	-	-	-	-
+283	m2.1	PASS	76.8	14	14	0.42	tests/language/supertrait_routes:supertrait_routes	program_test	-	-	-	-
+284	m2.1	PASS	37.0	0	0	0.38	tests/programs/allowing/jumping:jumping	program_test	-	-	-	-
+285	m2.1	PASS	37.5	23	23	0.40	tests/dialect/mixed:mixed	program_test	-	-	-	-
+286	m2.1	PASS	38.3	42	42	0.53	tests/programs/allowing/fallible:fallible	program_test	-	-	-	-
+287	m2.1	PASS	37.5	0	0	0.42	tests/language/patterns/guarded_mutable:guarded_mutable	program_test	-	-	-	-
+288	m2.1	PASS	37.4	0	0	0.43	tests/language/patterns/complete_constants:complete_constants	program_test	-	-	-	-
+289	m2.1	PASS	37.7	0	0	0.44	library/std/tests/zeroed:zeroed	program_test	-	-	-	-
+290	m2.1	PASS	38.1	0	0	0.44	tests/language/constants/promoted_forms:promoted_forms	program_test	-	-	-	-
+291	m2.1	PASS	35.0	100	100	0.36	compiler/proving/proof-terms/tests/examples/constants/progress:progress	program_test	-	-	-	-
+292	m2.1	PASS	32.8	33	33	0.57	tests/language/long_tuples/proved:proved	program_test	-	-	-	-
+293	m2.1	PASS	34.2	0	0	0.41	tests/dialect/gen_name:gen_name	program_test	-	-	-	-
+294	m2.1	PASS	37.9	0	0	0.47	library/std/tests/counting:counting	program_test	-	-	-	-
+295	m2.1	PASS	32.2	0	0	0.55	library/std/tests/iterators/ending:ending	program_test	-	-	-	-
+296	m2.1	PASS	82.8	0	0	0.53	compiler/backend/abi/tables/tests/nested_openings:nested_openings	program_test	-	-	-	-
+297	m2.1	PASS	30.6	6	6	0.42	compiler/proving/proof-terms/tests/examples/resources/statics:statics	program_test	-	-	-	-
+298	m2.1	PASS	34.6	0	0	20.31	library/std/tests/lent_walks:lent_walks	program_test	-	-	-	-
+299	m2.1	PASS	28.1	42	42	0.40	compiler/proving/proof-terms/tests/examples/pointers/by_name:by_name	program_test	-	-	-	-
+300	m2.1	PASS	32.0	0	0	0.41	tests/dialect/accepted/unused_contents:unused_contents	program_test	-	-	-	-
+301	m2.1	PASS	28.8	0	0	0.41	library/std/tests/collections/binary_heap:binary_heap	program_test	-	-	-	-
+302	m2.1	PASS	28.2	0	0	0.42	tests/dialect/joins:joins	program_test	-	-	-	-
+303	m2.1	PASS	26.1	0	0	0.42	tests/language/pins/pinned_slices:pinned_slices	program_test	-	-	-	-
+304	m2.1	PASS	32.2	0	0	13.08	tests/library/slice_blocks:lawful_order	program_test	atomics	-	-	-
+305	m2.1	PASS	33.2	0	0	0.62	tests/arrays/parameters:parameters	program_test	-	-	-	-
+306	m2.1	PASS	28.2	42	42	0.60	library/std/tests/collections/sorting:sorting	program_test	-	-	-	-
+307	m2.1	PASS	32.9	0	0	0.40	tests/dialect/accepted/older_patterns:older_patterns	program_test	-	-	-	-
+308	m2.1	PASS	39.2	0	0	0.61	tests/dialect/compound_assignments:compound_assignments	program_test	-	-	-	-
+309	m2.1	PASS	31.7	0	0	0.43	tests/dialect/exports:exports	program_test	-	-	-	-
+310	m2.1	PASS	31.3	42	42	0.54	tests/programs/allowing/reading:reading	program_test	-	-	-	-
+311	m2.1	PASS	32.3	3	3	0.41	tests/programs/steps/gauges:gauges	program_test	-	-	-	-
+312	m2.1	PASS	43.3	42	42	0.36	tests/arrays/repeated:repeated	program_test	-	-	-	-
+313	m2.1	PASS	35.1	0	0	0.43	tests/dialect/inner_drops:inner_drops	program_test	-	-	-	-
+314	m2.1	PASS	33.2	0	0	0.40	tests/language/patterns/moved_elements:moved_elements	program_test	atomics	-	-	-
+315	m2.1	PASS	33.6	3	3	0.35	tests/programs/steps/twins:twins	program_test	-	-	-	-
+316	m2.1	PASS	30.6	42	42	0.37	library/std/tests/collections/hashed:hashed	program_test	-	-	-	-
+317	m2.1	PASS	41.4	0	0	0.42	tests/language/derives:derives	program_test	-	-	-	-
+318	m2.1	PASS	36.9	0	0	0.40	library/std/tests/collections/flattened:flattened	program_test	-	-	-	-
+319	m2.1	PASS	40.4	0	0	0.42	tests/dialect/late_casts:late_casts	program_test	-	-	-	-
+320	m2.1	PASS	43.5	0	0	0.42	tests/dialect/objects/calls:calls	program_test	-	-	-	-
+321	m2.1	PASS	41.7	0	0	0.34	tests/language/macros/braced_header:braced_header	program_test	-	-	-	-
+322	m2.1	PASS	39.0	0	0	0.41	tests/language/macros/modules:modules	program_test	-	-	-	-
+323	m2.1	PASS	39.3	0	0	0.54	tests/dialect/inferred_operands:inferred_operands	program_test	-	-	-	-
+324	m2.1	PASS	37.2	0	0	1.43	compiler/backend/abi/tables/tests/races:races	program_test	-	-	-	-
+325	m2.1	PASS	30.2	42	42	0.31	library/std/tests/collections/deque_loops:deque_loops	program_test	-	-	-	-
+326	m2.1	PASS	37.5	42	42	0.40	library/std/tests/collections/ordered_contracts:ordered_contracts	program_test	-	-	-	-
+327	m2.1	PASS	30.0	0	0	0.26	tests/dialect/shared_witness:shared_witness	program_test	-	-	-	-
+328	m2.1	PASS	36.2	3	3	0.43	tests/programs/steps/payloads:payloads	program_test	-	-	-	-
+329	m2.1	PASS	42.8	0	0	0.41	tests/language/macros/statements:statements	program_test	-	-	-	-
+330	m2.1	PASS	29.5	0	0	0.45	compiler/proving/proof-terms/tests/examples/derived/plain_drop:plain_drop	program_test	-	-	-	-
+331	m2.1	PASS	43.2	42	42	0.40	library/heap/tests/proved:proved	program_test	-	-	-	-
+332	m2.1	PASS	34.4	42	42	1.19	library/std/tests/collections/loose_collections:loose_collections	program_test	-	-	-	-
+333	m2.1	PASS	38.3	0	0	0.43	tests/language/macros/docs:docs	program_test	-	-	-	-
+334	m2.1	PASS	42.8	42	42	0.34	tests/programs/allowing/listed:listed	program_test	-	-	-	-
+335	m2.1	PASS	39.9	0	0	0.33	tests/language/macros/derived_docs:derived_docs	program_test	-	-	-	-
+336	m2.1	PASS	48.5	0	0	0.44	tests/language/rival_impls/large:large	program_test	-	-	-	-
+337	m2.1	PASS	36.8	31	31	0.40	tests/language/constants/across_crates:across_crates	program_test	-	-	-	-
+338	m2.1	PASS	41.8	0	0	0.40	library/std/tests/collections/any_collection:any_collection	program_test	-	-	-	-
+339	m2.1	PASS	39.5	0	0	0.80	tests/dialect/implicit_bounds:implicit_bounds	program_test	-	-	-	-
+340	m2.1	BUILD-TIMEOUT	3600.9	-	-	-	tests/config:large_code	program_test	wide_int	manual test (BUILD.bazel: over 2 GiB of code, run only when named): interface 1151 s + codegen-interface 1093 s, object unfinished at the 3600 s build limit (load ~15); its __text would also pass the Mach-O object's 2 GiB section limit, as large_data	too-large	-
+341	m2.1	BUILD-TIMEOUT	3600.6	-	-	-	tests/config:large_code_optimized	program_test	wide_int	manual test (BUILD.bazel: over 2 GiB of code, run only when named): unfinished at the 3600 s build limit (load ~15); its __text would also pass the Mach-O object's 2 GiB section limit, as large_data	too-large	-
+342	m2.1	PASS	32.1	0	0	0.43	tests/dialect/raw_reads:raw_reads	program_test	-	-	-	-
+343	m2.1	PASS	34.4	0	0	0.41	tests/dialect/queries:queries	program_test	-	-	-	-
+344	m2.1	PASS	38.5	3	3	0.58	tests/arrays/lengths:lengths	program_test	-	-	-	-
+345	m2.1	PASS	24.0	0	0	0.39	tests/programs/dekker:dekker	program_test	atomics	-	-	-
+346	m2.1	PASS	30.7	0	0	0.61	tests/language/tags:tags	program_test	-	-	-	-
+347	m2.1	PASS	30.9	0	0	0.48	examples/chunks/tests:tests	program_test	atomics	-	-	-
+348	m2.1	PASS	29.8	1	1	0.48	tests/programs/allocator/dyn_app:dyn_app	program_test	-	-	-	-
+349	m2.1	PASS	20.0	42	42	0.39	library/std/tests/collections/borrowed_keys:borrowed_keys	program_test	-	-	-	-
+350	m2.1	PASS	30.7	1	1	0.38	tests/programs/allocator/app:app	program_test	-	-	-	-
+351	m2.1	TIMEOUT	31.9	killed	0	60.43	tests/library/collections:refused	program_test	atomics	slow under load: no exit in 60 s at load ~15 on the efficiency cores; passed on rerun with -t 600 (7.65 s)	load	PASS build 4.7 s run 7.65 s
+352	m2.1	PASS	31.0	0	0	0.42	library/std/tests/collections/cloned_keys:cloned_keys	program_test	-	-	-	-
+353	m2.1	PASS	40.7	0	0	0.40	tests/dialect/loose_library:loose_library	program_test	-	-	-	-
+354	m2.1	PASS	31.7	0	0	0.43	tests/dialect/views:views	program_test	-	-	-	-
+355	m2.1	PASS	29.0	0	0	0.40	compiler/proving/proof-terms/tests/examples/generic_methods/overridden:overridden	program_test	-	-	-	-
+356	m2.1	PASS	25.9	0	0	0.76	tests/language/patterns:patterns	program_test	-	-	-	-
+357	m2.1	PASS	37.3	30	30	0.43	compiler/proving/proof-terms/tests/examples/constants/shapes:shapes	program_test	-	-	-	-
+358	m2.1	PASS	28.9	7	7	0.41	library/std/tests/collections/dropping:dropping	program_test	-	-	-	-
+359	m2.1	PASS	28.1	1	1	0.37	tests/programs/set/app:app	program_test	-	-	-	-
+360	m2.1	PASS	21.4	143	143	0.42	tests/language/macros/c:c	program_test	-	-	-	-
+361	m2.1	PASS	32.9	0	0	2.69	tests/library/collections:weak_hashers	program_test	-	-	-	-
+362	m2.1	PASS	31.7	42	42	0.58	tests/programs/text:text	program_test	-	-	-	-
+363	m2.1	PASS	27.9	42	42	0.62	library/std/tests/deque_edits:deque_edits	program_test	-	-	-	-
+364	m2.1	PASS	35.1	7	7	0.61	tests/programs/families/app:app	program_test	-	-	-	-
+365	m2.1	PASS	26.6	42	42	0.41	tests/programs/owner/app:app	program_test	atomics	-	-	-
+366	m2.1	PASS	28.4	0	0	0.62	tests/language/patterns/linear_fields:linear_fields	program_test	-	-	-	-
+367	m2.1	PASS	28.2	0	0	0.42	tests/language/pins/shared_pins:shared_pins	program_test	-	-	-	-
+368	m2.1	PASS	33.6	0	0	0.43	tests/dialect/loose:loose	program_test	-	-	-	-
+369	m2.1	PASS	23.7	42	42	0.36	tests/language/tags/many:many	program_test	-	-	-	-
+370	m2.1	PASS	28.7	34	34	0.54	tests/programs/shapes/app:app	program_test	-	-	-	-
+371	m2.1	PASS	28.9	42	42	0.42	library/std/tests/iterators:iterators	program_test	-	-	-	-
+372	m2.1	PASS	49.9	0	0	0.40	tests/dialect/trait_results:trait_results	program_test	-	-	-	-
+373	m2.1	PASS	26.8	0	0	0.43	tests/dialect/returned:returned	program_test	-	-	-	-
+374	m2.1	PASS	26.8	33	33	0.42	tests/programs/vec/app:app	program_test	-	-	-	-
+375	m2.1	PASS	31.1	0	0	0.57	library/std/tests/collections/ordered:ordered	program_test	-	-	-	-
+376	m2.1	PASS	48.0	0	0	0.34	tests/dialect/bounds:bounds	program_test	-	-	-	-
+377	m2.1	PASS	35.9	42	42	0.41	tests/language/tags/gaps:gaps	program_test	-	-	-	-
+378	m2.1	PASS	31.1	0	0	0.37	tests/language/named_impls:named_impls	program_test	-	-	-	-
+379	m2.1	PASS	33.4	0	0	0.54	tests/language/binders:binders	program_test	-	-	-	-
+380	m2.1	PASS	44.4	0	0	0.43	tests/language/families/app:app	program_test	-	-	-	-
+381	m2.1	PASS	95.7	0	0	0.63	tests/language/hidden/app:app	program_test	-	-	-	-
+382	m2.1	PASS	30.3	0	0	0.61	tests/language/rival_impls/unseen/app:app	program_test	-	-	-	-
+383	m2.1	PASS	29.0	0	0	7.48	examples/ray_tracer/tests/flaws:flaws	program_test	-	-	-	-
+384	m2.1	PASS	36.4	133	133	0.42	tests/config:in_main_overflows	program_test	panics	-	-	-
+385	m2.1	FAIL	41.9	125	133	0.22	tests/config:in_main_overflows_the_default	program_test	panics	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+386	m2.1	PASS	28.9	133	133	0.52	tests/config:deeper_overflows	program_test	panics	-	-	-
+387	m2.2	BUILD-FAIL	3.0	-	-	-	reference/tests/programs/program/constant_calls_core.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+388	m2.2	BUILD-FAIL	2.1	-	-	-	reference/tests/programs/macros/internal_rules.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+389	m2.2	BUILD-FAIL	3.9	-	-	-	reference/tests/programs/macros/promoted_block.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+390	m2.2	BUILD-FAIL	3.5	-	-	-	reference/tests/programs/macros/promoted_if.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+391	m2.2	BUILD-FAIL	3.0	-	-	-	reference/tests/programs/macros/static_strings.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+392	m2.2	BUILD-FAIL	3.5	-	-	-	reference/tests/programs/macros/stringified_local.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+393	m2.2	BUILD-FAIL	4.0	-	-	-	reference/tests/programs/macros/stringify.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+394	m2.2	BUILD-FAIL	3.8	-	-	-	reference/tests/programs/operators/slices.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+395	m2.2	BUILD-FAIL	3.2	-	-	-	reference/tests/programs/macros/literal_word.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+396	m2.2	BUILD-FAIL	4.4	-	-	-	reference/tests/programs/operators/constructors.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+397	m2.2	BUILD-FAIL	4.4	-	-	-	reference/tests/programs/operators/guard_alternatives.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+398	m2.2	BUILD-FAIL	3.9	-	-	-	reference/tests/programs/operators/slices_mut.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+399	m2.2	BUILD-FAIL	3.5	-	-	-	reference/tests/programs/operators/update_box.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+400	m2.2	BUILD-FAIL	3.7	-	-	-	reference/tests/programs/program/unused_refusal.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+401	m2.2	PASS	37.0	0	0	0.40	tests/library/errors:sources	program_test	-	-	-	-
+402	m2.2	BUILD-FAIL	3.9	-	-	-	reference/tests/programs/macros/stringified_name.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+403	m2.2	BUILD-FAIL	3.7	-	-	-	reference/tests/programs/operators/casts.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+404	m2.2	BUILD-FAIL	3.9	-	-	-	reference/tests/programs/operators/constant_patterns.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+405	m2.2	PASS	39.1	0	0	0.37	tests/dialect/early_return:early_return	program_test	-	-	-	-
+406	m2.2	PASS	29.5	0	0	0.59	tests/library/iterators:last_char	program_test	-	-	-	-
+407	m2.2	PASS	35.9	0	0	0.42	tests/library/queues:exact_room	program_test	-	-	-	-
+408	m2.2	BUILD-FAIL	3.9	-	-	-	reference/tests/programs/elaboration/copied_field.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+409	m2.2	BUILD-FAIL	4.1	-	-	-	reference/tests/programs/operators/deref_str.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+410	m2.2	BUILD-FAIL	3.4	-	-	-	reference/tests/programs/operators/trait_constants.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+411	m2.2	BUILD-FAIL	3.2	-	-	-	reference/tests/programs/traits/braced_parameter.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+412	m2.2	BUILD-FAIL	4.4	-	-	-	reference/tests/programs/traits/const_generic.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+413	m2.2	BUILD-FAIL	4.5	-	-	-	reference/tests/programs/traits/fn_pointer.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+414	m2.2	BUILD-FAIL	3.8	-	-	-	reference/tests/programs/impls/bound_order.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+415	m2.2	BUILD-FAIL	3.3	-	-	-	reference/tests/programs/operators/derive_data.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+416	m2.2	BUILD-FAIL	4.1	-	-	-	reference/tests/programs/operators/derive_default.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+417	m2.2	PASS	42.2	0	0	0.42	tests/library/formatting/arguments:atomic_pointers	program_test	atomics	-	-	-
+418	m2.2	BUILD-FAIL	3.3	-	-	-	reference/tests/programs/elaboration/capture_size.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+419	m2.2	BUILD-FAIL	3.2	-	-	-	reference/tests/programs/macros/promoted_array.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+420	m2.2	PASS	43.1	0	0	0.41	tests/library/raw_memory:boxed_room	program_test	-	-	-	-
+421	m2.2	PASS	42.2	0	0	0.40	tests/programs/hello:hello	program_test	-	-	-	-
+422	m2.2	BUILD-FAIL	2.9	-	-	-	reference/tests/programs/names/long_globs.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+423	m2.2	BUILD-FAIL	3.6	-	-	-	reference/tests/programs/names/prelude_reexport.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+424	m2.2	BUILD-FAIL	4.5	-	-	-	reference/tests/programs/operators/deref_slice.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+425	m2.2	BUILD-FAIL	3.3	-	-	-	reference/tests/programs/traits/any.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+426	m2.2	BUILD-FAIL	3.4	-	-	-	reference/tests/programs/typing/boxed_self.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+427	m2.2	PASS	34.0	0	0	0.41	library/std/tests/large_swap:large_swap	program_test	-	-	-	-
+428	m2.2	PASS	40.9	0	0	0.40	tests/files/transfers:transfers	program_test	-	-	-	-
+429	m2.2	PASS	37.3	0	0	0.34	tests/library/io:unknown_codes	program_test	-	-	-	-
+430	m2.2	BUILD-FAIL	2.9	-	-	-	reference/tests/programs/program/trait_constant.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+431	m2.2	BUILD-FAIL	3.0	-	-	-	reference/tests/programs/traits/one_arg_impl.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+432	m2.2	PASS	35.7	0	0	0.37	tests/library/sequences:remainders	program_test	-	-	-	-
+433	m2.2	PASS	31.0	0	0	0.37	tests/library/text:positions	program_test	-	-	-	-
+434	m2.2	PASS	34.0	0	0	0.42	tests/programs/levels/printing:printing	program_test	-	-	-	-
+435	m2.2	BUILD-FAIL	3.5	-	-	-	reference/tests/programs/traits/assoc_other.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+436	m2.2	BUILD-FAIL	3.9	-	-	-	reference/tests/programs/traits/one_int_impl.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+437	m2.2	PASS	31.3	0	0	0.40	tests/language/rival_impls/promised_any:promised_any	program_test	-	-	-	-
+438	m2.2	PASS	38.1	0	0	0.40	tests/library/collections:lopsided	program_test	-	-	-	-
+439	m2.2	PASS	34.7	0	0	0.41	tests/library/formatting:opaque	program_test	-	-	-	-
+440	m2.2	PASS	30.7	0	0	0.42	tests/library/formatting:wide_prefix	program_test	-	-	-	-
+441	m2.2	PASS	34.5	0	0	0.36	tests/library/searching:borrowed_keys	program_test	-	-	-	-
+442	m2.2	PASS	33.5	0	0	0.38	tests/library/text:columns	program_test	-	-	-	-
+443	m2.2	PASS	34.8	0	0	0.43	tests/library/threads/dialect:waiting	program_test	-	-	-	-
+444	m2.2	BUILD-FAIL	3.8	-	-	-	reference/tests/programs/impls/header_projection.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+445	m2.2	BUILD-FAIL	3.7	-	-	-	reference/tests/programs/macros/lengths.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+446	m2.2	BUILD-FAIL	3.3	-	-	-	reference/tests/programs/operators/forms.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+447	m2.2	BUILD-FAIL	3.5	-	-	-	reference/tests/programs/program/computed_table.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+448	m2.2	BUILD-FAIL	3.3	-	-	-	reference/tests/programs/traits/winnow.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+449	m2.2	PASS	41.9	0	0	0.44	tests/dialect/cloned_closures:cloned_closures	program_test	-	-	-	-
+450	m2.2	PASS	33.4	0	0	0.42	tests/dialect/empty_slices:empty_slices	program_test	-	-	-	-
+451	m2.2	PASS	34.8	0	0	0.43	tests/dialect/long_arrays:long_arrays	program_test	-	-	-	-
+452	m2.2	PASS	33.1	0	0	0.38	tests/library/wide:arithmetic	program_test	wide_int	-	-	-
+453	m2.2	PASS	35.8	0	0	0.43	tests/programs/ended:ended	program_test	-	-	-	-
+454	m2.2	BUILD-FAIL	2.8	-	-	-	reference/tests/programs/elaboration/derived_clone.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+455	m2.2	BUILD-FAIL	3.0	-	-	-	reference/tests/programs/typing/library_forms.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+456	m2.2	BUILD-FAIL	3.4	-	-	-	reference/tests/programs/typing/nested_self.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+457	m2.2	PASS	42.9	0	0	0.41	tests/library/collections:reserving	program_test	-	-	-	-
+458	m2.2	PASS	36.2	0	0	0.40	tests/library/paths/c_text:c_pointers	program_test	-	-	-	-
+459	m2.2	BUILD-FAIL	3.3	-	-	-	reference/tests/programs/typing/struct_bounds.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+460	m2.2	PASS	38.4	0	0	0.39	tests/dialect/type_names/constants:constants	program_test	-	-	-	-
+461	m2.2	PASS	39.2	0	0	0.43	tests/language/derefs/temporary_arrays:temporary_arrays	program_test	-	-	-	-
+462	m2.2	BUILD-FAIL	30.0	-	-	-	tests/language/macros/variables:variables	program_test	-	the catalog/hook carries no crate_features, crate_env, crate_edition, debug_assertions or cc_deps (Bazel's --cfg feature, --env, --edition, the test's own C objects), so the build differs from Bazel's	harness	-
+463	m2.2	PASS	35.0	0	0	0.43	tests/library/collections:tree_hashes	program_test	-	-	-	-
+464	m2.2	PASS	40.7	0	0	0.44	tests/library/slice_blocks:case_copies	program_test	-	-	-	-
+465	m2.2	BUILD-FAIL	4.0	-	-	-	reference/tests/programs/macros/repetitions.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+466	m2.2	BUILD-FAIL	2.8	-	-	-	reference/tests/programs/macros/strings.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+467	m2.2	BUILD-FAIL	3.2	-	-	-	reference/tests/programs/names/public_glob.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+468	m2.2	BUILD-FAIL	3.8	-	-	-	reference/tests/programs/traits/int_default.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+469	m2.2	PASS	30.6	0	0	0.40	tests/library/integers:euclid	program_test	wide_int	-	-	-
+470	m2.2	PASS	36.0	0	0	0.36	tests/library/integers:unchecked	program_test	wide_int	-	-	-
+471	m2.2	PASS	34.4	0	0	0.42	tests/library/iterators:nth_char_index	program_test	-	-	-	-
+472	m2.2	PASS	41.9	0	0	0.39	tests/library/paths:by_name	program_test	-	-	-	-
+473	m2.2	PASS	31.3	0	0	0.44	tests/library/sequences:large_rotations	program_test	-	-	-	-
+474	m2.2	PASS	34.4	0	0	0.43	tests/library/slots:large_elements	program_test	-	-	-	-
+475	m2.2	BUILD-FAIL	3.2	-	-	-	reference/tests/programs/dialect/trait_parameter.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+476	m2.2	BUILD-FAIL	3.5	-	-	-	reference/tests/programs/macros/constant_in_block.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+477	m2.2	BUILD-FAIL	3.4	-	-	-	reference/tests/programs/macros/promotion.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+478	m2.2	PASS	36.9	0	0	0.43	tests/library/iterators:passing	program_test	-	-	-	-
+479	m2.2	PASS	43.5	0	0	0.59	tests/library/pointers:empty_weak	program_test	-	-	-	-
+480	m2.2	PASS	36.8	0	0	0.42	tests/library/formatting/arguments:forwarding	program_test	-	-	-	-
+481	m2.2	PASS	37.5	0	0	0.41	tests/library/integers:nonzero_casts	program_test	-	-	-	-
+482	m2.2	PASS	36.6	0	0	0.60	tests/library/time:clocks	program_test	-	-	-	-
+483	m2.2	PASS	31.5	0	0	0.61	tests/library/values:black_box	program_test	-	-	-	-
+484	m2.2	BUILD-FAIL	3.3	-	-	-	reference/tests/programs/impls/fewer_bounds.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+485	m2.2	PASS	35.9	0	0	0.34	tests/library/paths/c_text:c_raw	program_test	-	-	-	-
+486	m2.2	PASS	30.6	7	7	0.42	tests/library/process:exit	program_test	-	-	-	-
+487	m2.2	BUILD-FAIL	3.7	-	-	-	reference/tests/programs/macros/body_items.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+488	m2.2	PASS	30.3	0	0	0.43	tests/dialect/rs_files:rs_files	program_test	-	-	-	-
+489	m2.2	PASS	36.2	0	0	0.37	tests/library/paths:hashes	program_test	-	-	-	-
+490	m2.2	PASS	31.8	0	0	0.50	tests/library/pointers:split_borrow	program_test	-	-	-	-
+491	m2.2	BUILD-FAIL	3.9	-	-	-	reference/tests/programs/macros/clauses.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+492	m2.2	PASS	29.4	0	0	0.40	tests/dialect/shown_pins:shown_pins	program_test	-	-	-	-
+493	m2.2	PASS	36.4	0	0	0.43	tests/language/constants/late_scalars:late_scalars	program_test	-	-	-	-
+494	m2.2	PASS	30.4	0	0	0.35	tests/library/collections:uneven_sets	program_test	-	-	-	-
+495	m2.2	PASS	32.8	0	0	0.39	tests/library/iterators:chunk_jumps	program_test	-	-	-	-
+496	m2.2	FAIL	38.0	125	0	0.23	tests/library/pointers/heap:refused	program_test	-	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+497	m2.2	PASS	34.8	0	0	0.37	tests/library/sequences:ended_matches	program_test	-	-	-	-
+498	m2.2	PASS	33.6	0	0	0.43	tests/language/forms/plain:plain	program_test	-	-	-	-
+499	m2.2	PASS	29.6	0	0	0.41	tests/library/forms:conversions	program_test	-	-	-	-
+500	m2.2	PASS	36.8	0	0	0.42	tests/library/raw_memory:more	program_test	-	-	-	-
+501	m2.2	PASS	27.8	0	0	0.41	tests/dialect/upcasts/in_numbers:in_numbers	program_test	-	-	-	-
+502	m2.2	PASS	31.8	0	0	7.04	tests/library/iterators:nth_char	program_test	-	-	-	-
+503	m2.2	PASS	32.1	0	0	0.37	tests/library/paths/c_text:borrowed_or_owned	program_test	-	-	-	-
+504	m2.2	PASS	37.2	0	0	0.42	tests/library/text:encodings	program_test	-	-	-	-
+505	m2.2	PASS	31.3	0	0	0.42	tests/library/vec:joined	program_test	-	-	-	-
+506	m2.2	PASS	33.6	0	0	0.42	tests/dialect/type_names:type_names	program_test	-	-	-	-
+507	m2.2	PASS	32.2	0	0	0.47	tests/library/sequences:swaps	program_test	-	-	-	-
+508	m2.2	PASS	34.2	0	0	0.29	tests/expansion:late_imports	program_test	-	-	-	-
+509	m2.2	BUILD-FAIL	3.7	-	-	-	reference/tests/programs/macros/hygiene.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+510	m2.2	PASS	36.0	0	0	0.41	tests/library/integers:constant_divisors	program_test	-	-	-	-
+511	m2.2	PASS	32.1	0	0	0.40	tests/library/threads:lazy	program_test	-	-	-	-
+512	m2.2	PASS	36.5	0	0	0.38	tests/expansion:macro_writers	program_test	-	-	-	-
+513	m2.2	PASS	30.8	0	0	0.42	tests/language/constants/borrowed_fields:borrowed_fields	program_test	-	-	-	-
+514	m2.2	PASS	37.4	0	0	0.41	tests/library/operators:mixed_order	program_test	-	-	-	-
+515	m2.2	PASS	37.3	0	0	0.48	tests/library/sequences:rotations	program_test	-	-	-	-
+516	m2.2	PASS	33.2	0	0	0.60	tests/library/sequences:repeats	program_test	-	-	-	-
+517	m2.2	PASS	30.8	0	0	0.42	tests/library/slots:moves	program_test	-	-	-	-
+518	m2.2	PASS	37.5	0	0	49.64	tests/library/text:escapes	program_test	-	-	-	-
+519	m2.2	PASS	35.0	0	0	0.41	tests/library/values:edges	program_test	-	-	-	-
+520	m2.2	BUILD-FAIL	2.9	-	-	-	reference/tests/programs/operators/division_and_bits.rt	reference_case	wide_int	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+521	m2.2	PASS	27.0	0	0	0.60	tests/library/paths/c_text:c_literals	program_test	-	-	-	-
+522	m2.2	PASS	36.7	0	0	0.41	tests/library/paths/c_text:terminated_vectors	program_test	-	-	-	-
+523	m2.2	BUILD-FAIL	4.2	-	-	-	reference/tests/programs/elaboration/box_part.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+524	m2.2	PASS	27.8	0	0	0.43	tests/library/formatting/arguments:constants	program_test	-	-	-	-
+525	m2.2	PASS	25.4	0	0	0.53	tests/library/iterators:lent_chunk_jumps	program_test	-	-	-	-
+526	m2.2	PASS	35.5	0	0	0.56	tests/library/searching:borrowed_ends	program_test	-	-	-	-
+527	m2.2	PASS	38.4	0	0	0.62	tests/library/values:filtered_borrows	program_test	-	-	-	-
+528	m2.2	PASS	28.7	0	0	0.37	tests/library/formatting/numbers:integer_exponents	program_test	wide_int	-	-	-
+529	m2.2	PASS	17.7	0	0	0.39	tests/library/integers:wrappers	program_test	-	-	-	-
+530	m2.2	PASS	29.3	0	0	0.38	tests/library/pointers:boxed_slices	program_test	-	-	-	-
+531	m2.2	PASS	36.4	0	0	0.54	tests/library/wide:bits	program_test	wide_int	-	-	-
+532	m2.2	PASS	28.8	0	0	0.48	tests/library/iterators:counting	program_test	-	-	-	-
+533	m2.2	PASS	24.1	0	0	0.40	tests/library/slice_blocks:chunks_back	program_test	-	-	-	-
+534	m2.2	PASS	23.8	0	0	0.49	tests/library/integers:signed_divisors	program_test	-	-	-	-
+535	m2.2	PASS	18.4	0	0	0.49	tests/library/raw_memory:kept	program_test	-	-	-	-
+536	m2.2	PASS	30.8	0	0	0.42	tests/library/slice_blocks:short_text	program_test	-	-	-	-
+537	m2.2	PASS	24.2	0	0	0.40	tests/library/slots:arrays	program_test	-	-	-	-
+538	m2.2	PASS	24.9	0	0	12.00	tests/library/text:unicode	program_test	-	-	-	-
+539	m2.2	PASS	36.4	0	0	0.40	tests/library/vec:shifting	program_test	-	-	-	-
+540	m2.2	BUILD-FAIL	3.4	-	-	-	reference/tests/programs/elaboration/many_alternatives.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+541	m2.2	BUILD-FAIL	2.7	-	-	-	reference/tests/programs/program/map_lookups.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+542	m2.2	PASS	32.7	0	0	0.38	tests/library/formatting:streams	program_test	-	-	-	-
+543	m2.2	PASS	34.8	0	0	0.42	tests/library/queues:first_capacities	program_test	-	-	-	-
+544	m2.2	PASS	24.3	0	0	0.58	library/std/tests/cells:lent_as_cell	program_test	wide_int	-	-	-
+545	m2.2	PASS	23.6	0	0	0.42	tests/arrays/rows:rows	program_test	atomics	-	-	-
+546	m2.2	PASS	36.2	0	0	0.38	tests/dialect/elements:elements	program_test	-	-	-	-
+547	m2.2	PASS	32.3	0	0	0.45	tests/library/raw_memory:boxed_arrays	program_test	-	-	-	-
+548	m2.2	PASS	20.7	0	0	0.58	tests/library/raw_memory:rooms	program_test	-	-	-	-
+549	m2.2	PASS	27.6	0	0	0.42	tests/library/vec:jumps	program_test	-	-	-	-
+550	m2.2	PASS	36.6	0	0	0.35	tests/dialect/statement_calls:statement_calls	program_test	-	-	-	-
+551	m2.2	PASS	24.6	0	0	0.59	tests/language/constants/forwarded_slices:forwarded_slices	program_test	-	-	-	-
+552	m2.2	PASS	16.6	0	0	0.42	tests/language/pins/methods:methods	program_test	-	-	-	-
+553	m2.2	PASS	39.0	0	0	0.45	tests/library/integers:nonzero_methods	program_test	wide_int	-	-	-
+554	m2.2	PASS	33.7	0	0	0.43	tests/library/forms:shared_boxes	program_test	-	-	-	-
+555	m2.2	PASS	26.7	0	0	0.62	tests/library/integers:shared_arms	program_test	-	-	-	-
+556	m2.2	PASS	25.0	0	0	0.40	tests/library/iterators:last_repeat	program_test	-	-	-	-
+557	m2.2	PASS	34.0	0	0	0.64	tests/library/wide:division	program_test	wide_int	-	-	-
+558	m2.2	BUILD-FAIL	3.8	-	-	-	reference/tests/programs/program/tags.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+559	m2.2	BUILD-FAIL	1.7	-	-	-	reference/tests/programs/traits/lifetime_family.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+560	m2.2	PASS	26.2	0	0	0.43	tests/language/constants/array_rests:array_rests	program_test	-	-	-	-
+561	m2.2	PASS	35.7	0	0	0.81	tests/library/collections:heap_batches	program_test	-	-	-	-
+562	m2.2	PASS	34.9	0	0	0.44	tests/library/pointers/copy_on_write:copy_on_write	program_test	-	-	-	-
+563	m2.2	PASS	24.2	0	0	0.39	tests/library/raw_memory:unchecked	program_test	-	-	-	-
+564	m2.2	PASS	22.7	0	0	28.74	tests/library/text:byte_search	program_test	-	-	-	-
+565	m2.2	PASS	38.0	0	0	0.42	tests/library/raw_memory:in_constants	program_test	-	-	-	-
+566	m2.2	PASS	33.3	0	0	0.43	tests/dialect/chained_arguments:chained_arguments	program_test	-	-	-	-
+567	m2.2	PASS	34.3	0	0	0.43	tests/language/macros/spelling:spelling	program_test	-	-	-	-
+568	m2.2	PASS	33.8	0	0	0.41	tests/library/iterators:overriding	program_test	-	-	-	-
+569	m2.2	PASS	32.2	0	0	0.41	tests/dialect/function_addresses:function_addresses	program_test	-	-	-	-
+570	m2.2	PASS	36.1	0	0	0.39	tests/dialect/lent_results:lent_results	program_test	-	-	-	-
+571	m2.2	PASS	35.8	0	0	0.42	tests/language/patterns/numbered_fields:numbered_fields	program_test	-	-	-	-
+572	m2.2	PASS	34.8	0	0	0.41	tests/language/plain_drops:cleared	program_test	-	-	-	-
+573	m2.2	PASS	34.4	0	0	0.42	tests/library/forms:mixed_lists	program_test	-	-	-	-
+574	m2.2	PASS	36.7	0	0	0.44	tests/library/values:sources	program_test	-	-	-	-
+575	m2.2	PASS	36.6	0	0	0.42	tests/library/formatting/arguments:functions	program_test	-	-	-	-
+576	m2.2	PASS	34.0	0	0	0.42	tests/library/pointers:raw_owners	program_test	-	-	-	-
+577	m2.2	PASS	31.3	0	0	0.44	tests/library/vec:no_room	program_test	-	-	-	-
+578	m2.2	PASS	36.5	0	0	0.40	tests/library/collections:table_drops	program_test	-	-	-	-
+579	m2.2	PASS	36.8	0	0	0.42	tests/library/traits:extend_bounds	program_test	-	-	-	-
+580	m2.2	PASS	37.1	0	0	0.42	tests/library/traits:hasher_defaults	program_test	-	-	-	-
+581	m2.2	PASS	29.1	0	0	0.44	tests/library/wide:overflowing	program_test	wide_int	-	-	-
+582	m2.2	PASS	35.0	0	0	0.36	tests/language/constants/pointers:pointers	program_test	-	-	-	-
+583	m2.2	PASS	35.4	0	0	0.56	tests/library/collections:extracting	program_test	-	-	-	-
+584	m2.2	PASS	32.1	0	0	0.37	tests/language/plain_drops:parts	program_test	atomics	-	-	-
+585	m2.2	PASS	34.4	0	0	0.60	tests/language/macros/statement_fragments:statement_fragments	program_test	-	-	-	-
+586	m2.2	PASS	33.9	0	0	0.41	tests/library/hints:sets	program_test	-	-	-	-
+587	m2.2	PASS	37.4	0	0	0.40	tests/library/integers:wrapper_methods	program_test	wide_int	-	-	-
+588	m2.2	PASS	32.0	0	0	0.61	tests/library/paths/c_text:c_strings	program_test	-	-	-	-
+589	m2.2	FAIL	28.5	132	0	0.39	tests/dialect/conditions/assertions:assertions	program_test	-	the catalog drops crate `released`'s debug_assertions = False, so its debug_assert! fires	harness	-
+590	m2.2	PASS	36.9	0	0	0.40	tests/dialect/opened_boxes:opened_boxes	program_test	-	-	-	-
+591	m2.2	PASS	37.3	0	0	0.39	tests/library/formatting/arguments:pointers	program_test	-	-	-	-
+592	m2.2	PASS	33.8	0	0	0.48	tests/library/sequences:disjoint	program_test	-	-	-	-
+593	m2.2	PASS	33.2	0	0	17.07	tests/library/slice_blocks:case_runs	program_test	-	-	-	-
+594	m2.2	PASS	39.4	0	0	0.42	tests/library/traits:lent_objects	program_test	wide_int	-	-	-
+595	m2.2	PASS	34.3	0	0	0.35	tests/arrays/passed_back:passed_back	program_test	-	-	-	-
+596	m2.2	PASS	30.7	0	0	0.42	tests/library/pointers:no_size	program_test	-	-	-	-
+597	m2.2	PASS	34.4	0	0	6.54	tests/library/text:char_search	program_test	-	-	-	-
+598	m2.2	PASS	36.9	0	0	0.75	tests/library/vec:to_array	program_test	atomics,wide_int	-	-	-
+599	m2.2	BUILD-FAIL	3.3	-	-	-	reference/tests/programs/typing/methods.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+600	m2.2	PASS	33.5	0	0	0.41	tests/library/operators:two_types	program_test	-	-	-	-
+601	m2.2	PASS	35.3	0	0	0.37	tests/library/values:swapping	program_test	-	-	-	-
+602	m2.2	PASS	33.4	0	0	0.41	tests/library/formatting:impls	program_test	-	-	-	-
+603	m2.2	PASS	39.2	0	0	0.42	tests/library/integers:niches	program_test	-	-	-	-
+604	m2.2	PASS	30.9	0	0	0.60	tests/library/integers:roots	program_test	wide_int	-	-	-
+605	m2.2	PASS	37.7	0	0	0.42	tests/library/paths:owners	program_test	-	-	-	-
+606	m2.2	BUILD-FAIL	3.0	-	-	-	reference/tests/programs/elaboration/linear_enum.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+607	m2.2	PASS	37.2	0	0	0.40	tests/expansion:crowded_name	program_test	-	-	-	-
+608	m2.2	PASS	33.3	0	0	8.12	tests/library/paths:every_short_path	program_test	-	-	-	-
+609	m2.2	PASS	42.3	0	0	16.33	tests/library/sorting:small_items	program_test	-	-	-	-
+610	m2.2	PASS	35.6	0	0	0.41	tests/library/traits:hashed_once	program_test	-	-	-	-
+611	m2.2	PASS	37.6	0	0	0.42	tests/dialect/downcasts:downcasts	program_test	-	-	-	-
+612	m2.2	PASS	37.8	0	0	0.59	tests/library/formatting/numbers:long_digits	program_test	wide_int	-	-	-
+613	m2.2	PASS	44.1	0	0	0.43	tests/library/threads:widths	program_test	atomics	-	-	-
+614	m2.2	PASS	36.9	0	0	0.48	tests/language/constants/generic_statics:generic_statics	program_test	-	-	-	-
+615	m2.2	PASS	38.6	0	0	0.41	tests/library/collections:tables	program_test	-	-	-	-
+616	m2.2	PASS	33.2	0	0	0.40	tests/library/pointers:rc	program_test	-	-	-	-
+617	m2.2	PASS	43.3	0	0	0.43	tests/dialect/own_bounds:own_bounds	program_test	-	-	-	-
+618	m2.2	PASS	30.1	0	0	0.50	tests/language/inference/long_body:long_body	program_test	-	-	-	-
+619	m2.2	PASS	64.8	0	0	0.67	tests/arrays/filled:filled	program_test	wide_int	-	-	-
+620	m2.2	PASS	34.8	0	0	0.42	tests/dialect/objects/writers:writers	program_test	-	-	-	-
+621	m2.2	PASS	44.8	0	0	0.41	tests/dialect/upcasts/lengths:lengths	program_test	-	-	-	-
+622	m2.2	PASS	30.6	0	0	0.41	tests/language/constants/kept_pointers:kept_pointers	program_test	-	-	-	-
+623	m2.2	PASS	33.9	0	0	0.40	tests/library/text:searches	program_test	-	-	-	-
+624	m2.2	PASS	40.0	0	0	0.42	tests/first_programs/rpn:rpn	program_test	-	-	-	-
+625	m2.2	PASS	45.8	0	0	0.38	tests/library/integers:wrapper_drops	program_test	-	-	-	-
+626	m2.2	PASS	28.4	0	0	0.41	compiler/elaborate/tests/arms:arms	program_test	-	-	-	-
+627	m2.2	PASS	37.1	0	0	0.60	tests/library/collections:builders	program_test	-	-	-	-
+628	m2.2	PASS	44.3	0	0	0.39	tests/dialect/own_supertraits:own_supertraits	program_test	-	-	-	-
+629	m2.2	PASS	46.2	0	0	0.41	tests/library/errors:downcasts	program_test	-	-	-	-
+630	m2.2	PASS	30.3	0	0	0.53	tests/library/iterators:hints	program_test	wide_int	-	-	-
+631	m2.2	PASS	32.0	0	0	7.09	tests/library/slice_blocks:ascii_runs	program_test	-	-	-	-
+632	m2.2	PASS	44.8	0	0	0.52	tests/dialect/module_paths:module_paths	program_test	-	-	-	-
+633	m2.2	PASS	44.1	0	0	0.43	tests/library/parsing:integers	program_test	-	-	-	-
+634	m2.2	PASS	30.3	0	0	0.36	tests/library/values:repeats	program_test	-	-	-	-
+635	m2.2	PASS	139.0	0	0	0.41	tests/language/constants/needed_late:needed_late	program_test	-	-	-	-
+636	m2.2	PASS	44.4	0	0	1.80	tests/library/io:copying	program_test	-	-	-	-
+637	m2.2	PASS	46.7	0	0	1.03	tests/library/traits:boxed	program_test	-	-	-	-
+638	m2.2	PASS	29.3	0	0	0.42	tests/arrays/temporaries:temporaries	program_test	-	-	-	-
+639	m2.2	PASS	30.6	0	0	1.56	tests/library/iterators:jumping	program_test	wide_int	-	-	-
+640	m2.2	PASS	46.1	0	0	0.40	tests/dialect/function_pointers:function_pointers	program_test	-	-	-	-
+641	m2.2	PASS	39.9	0	0	0.42	tests/dialect/upcasts/narrowed:narrowed	program_test	-	-	-	-
+642	m2.2	PASS	29.3	0	0	0.48	tests/library/raw_memory:raw_memory	program_test	-	-	-	-
+643	m2.2	PASS	29.5	0	0	0.56	tests/library/vec:retaining	program_test	-	-	-	-
+644	m2.2	PASS	45.9	0	0	0.51	tests/dialect/nested_readers:nested_readers	program_test	-	-	-	-
+645	m2.2	PASS	36.1	0	0	0.41	tests/language/lexical/raw_names:raw_names	program_test	-	-	-	-
+646	m2.2	PASS	27.1	0	0	0.40	tests/library/operators:overflow_edges	program_test	wide_int	-	-	-
+647	m2.2	PASS	27.2	0	0	0.57	tests/library/text:ascii	program_test	-	-	-	-
+648	m2.2	PASS	45.7	0	0	21.38	tests/library/text:whitespace	program_test	-	-	-	-
+649	m2.2	PASS	31.6	0	0	0.43	tests/language/patterns/guarded_rests:guarded_rests	program_test	-	-	-	-
+650	m2.2	PASS	24.1	0	0	0.41	tests/library/hashers:hashers	program_test	wide_int	-	-	-
+651	m2.2	PASS	22.6	0	0	0.80	tests/library/sorting:moves	program_test	-	-	-	-
+652	m2.2	PASS	45.8	0	0	0.44	tests/library/paths:paths	program_test	-	-	-	-
+653	m2.2	PASS	43.1	0	0	0.42	tests/library/pointers:forms	program_test	-	-	-	-
+654	m2.2	PASS	21.3	0	0	0.36	tests/first_programs/sequences:sequences	program_test	-	-	-	-
+655	m2.2	PASS	22.4	0	0	0.42	tests/library/raw_memory:addresses	program_test	-	-	-	-
+656	m2.2	PASS	40.6	0	0	0.36	tests/dialect/once:once	program_test	-	-	-	-
+657	m2.2	PASS	41.7	0	0	0.42	tests/library/collections:ends	program_test	-	-	-	-
+658	m2.2	PASS	24.4	0	0	1.01	tests/library/sorting:sorts	program_test	-	-	-	-
+659	m2.2	PASS	22.6	0	0	0.46	tests/arrays/cloned:cloned	program_test	-	-	-	-
+660	m2.2	PASS	40.9	0	0	0.40	tests/library/collections:borrowed	program_test	-	-	-	-
+661	m2.2	PASS	45.9	0	0	0.41	tests/library/collections:editing	program_test	-	-	-	-
+662	m2.2	PASS	25.9	0	0	0.77	tests/dialect/moves:moves	program_test	-	-	-	-
+663	m2.2	PASS	26.9	0	0	0.39	tests/dialect/printing_closures:printing_closures	program_test	-	-	-	-
+664	m2.2	PASS	35.1	0	0	0.50	tests/first_programs/game_of_life:game_of_life	program_test	-	-	-	-
+665	m2.2	PASS	31.2	0	0	0.41	tests/first_programs/life:life	program_test	-	-	-	-
+666	m2.2	PASS	24.7	0	0	0.38	tests/first_programs/prime_explorer:prime_explorer	program_test	-	-	-	-
+667	m2.2	PASS	24.5	0	0	0.34	tests/library/pointers:objects	program_test	wide_int	-	-	-
+668	m2.2	PASS	41.1	0	0	0.43	tests/library/sequences:exact_chunks	program_test	-	-	-	-
+669	m2.2	PASS	32.3	0	0	0.37	tests/library/values:waker	program_test	-	-	-	-
+670	m2.2	PASS	24.5	0	0	0.41	tests/language/patterns/wide_tags:wide_tags	program_test	-	-	-	-
+671	m2.2	PASS	23.8	0	0	0.42	tests/dialect/boxes/indexed:indexed	program_test	-	-	-	-
+672	m2.2	PASS	41.9	0	0	0.41	tests/first_programs/settings_parser:settings_parser	program_test	-	-	-	-
+673	m2.2	PASS	30.3	0	0	0.45	tests/language/macros/lines:lines	program_test	-	-	-	-
+674	m2.2	PASS	23.2	0	0	0.61	tests/first_programs/bank:bank	program_test	-	-	-	-
+675	m2.2	PASS	24.2	0	0	0.55	tests/first_programs/generic_search_tree:generic_search_tree	program_test	-	-	-	-
+676	m2.2	PASS	43.5	0	0	0.43	tests/first_programs/library_loans:library_loans	program_test	-	-	-	-
+677	m2.2	BUILD-FAIL	3.6	-	-	-	reference/tests/programs/elaboration/promotion.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+678	m2.2	PASS	30.8	0	0	0.43	tests/first_programs/maze_solver:maze_solver	program_test	-	-	-	-
+679	m2.2	PASS	30.0	0	0	0.36	tests/library/sequences:shrinking	program_test	-	-	-	-
+680	m2.2	PASS	34.1	0	0	0.42	tests/first_programs/tic_tac_toe:tic_tac_toe	program_test	-	-	-	-
+681	m2.2	PASS	32.3	0	0	0.39	compiler/elaborate/tests/unchosen:unchosen	program_test	-	-	-	-
+682	m2.2	PASS	24.6	0	0	0.42	tests/dialect/macro_signs:macro_signs	program_test	-	-	-	-
+683	m2.2	PASS	24.6	0	0	0.41	tests/first_programs/maze:maze	program_test	-	-	-	-
+684	m2.2	PASS	32.8	0	0	7.42	tests/library/parsing:utf8	program_test	-	-	-	-
+685	m2.2	BUILD-FAIL	3.7	-	-	-	reference/tests/programs/traits/witnesses.rt	reference_case	-	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+686	m2.2	PASS	21.9	0	0	0.42	tests/library/sequences:part_counts	program_test	-	-	-	-
+687	m2.2	PASS	20.8	0	0	0.42	tests/dialect/same_room:same_room	program_test	-	-	-	-
+688	m2.2	PASS	33.5	0	0	0.43	tests/dialect/unsized_paths:unsized_paths	program_test	-	-	-	-
+689	m2.2	PASS	34.2	0	0	0.42	tests/library/traits:hashed_type_id	program_test	wide_int	-	-	-
+690	m2.2	PASS	20.7	0	0	0.41	tests/first_programs/search_tree:search_tree	program_test	-	-	-	-
+691	m2.2	PASS	19.5	0	0	0.34	tests/library/traits:comparison_bounds	program_test	-	-	-	-
+692	m2.2	PASS	33.3	0	0	0.35	tests/dialect/boxes:boxes	program_test	-	-	-	-
+693	m2.2	PASS	41.1	0	0	0.39	tests/dialect/erased_attributes:erased_attributes	program_test	-	-	-	-
+694	m2.2	PASS	16.9	0	0	0.39	tests/library/iterators:inclusive	program_test	wide_int	-	-	-
+695	m2.2	PASS	17.4	0	0	0.41	tests/dialect/objects:objects	program_test	-	-	-	-
+696	m2.2	PASS	39.3	0	0	0.37	tests/dialect/upcasts:upcasts	program_test	-	-	-	-
+697	m2.2	PASS	39.0	0	0	9.25	tests/library/vec:same_block	program_test	-	-	-	-
+698	m2.2	PASS	14.3	0	0	0.39	tests/first_programs/todo:todo	program_test	-	-	-	-
+699	m2.2	PASS	15.1	0	0	0.42	tests/programs/showing:showing	program_test	-	-	-	-
+700	m2.2	PASS	41.7	0	0	0.32	tests/library/pointers:borrowed_objects	program_test	-	-	-	-
+701	m2.2	PASS	50.9	0	0	0.42	tests/library/vec:in_place	program_test	-	-	-	-
+702	m2.2	PASS	24.2	0	0	0.40	compiler/elaborate/tests/exits:exits	program_test	-	-	-	-
+703	m2.2	PASS	25.9	0	0	0.43	tests/dialect/dyn_ids:dyn_ids	program_test	-	-	-	-
+704	m2.2	PASS	37.5	0	0	0.39	tests/library/sequences:counts	program_test	-	-	-	-
+705	m2.2	PASS	43.8	0	0	0.42	tests/language/derives/conditions:conditions	program_test	-	-	-	-
+706	m2.2	PASS	22.7	0	0	1.36	tests/library/raw_memory:every_size	program_test	-	-	-	-
+707	m2.2	PASS	23.5	0	0	0.47	tests/library/text:cow	program_test	-	-	-	-
+708	m2.2	PASS	49.9	0	0	0.42	tests/library/raw_memory:large_unaligned	program_test	-	-	-	-
+709	m2.2	PASS	45.2	0	0	0.54	tests/library/sequences:impls	program_test	-	-	-	-
+710	m2.2	PASS	23.0	0	0	0.43	tests/library/values:methods	program_test	-	-	-	-
+711	m2.2	PASS	22.1	0	0	0.34	tests/dialect/field_order:field_order	program_test	-	-	-	-
+712	m2.2	PASS	40.8	0	0	0.50	tests/library/integers:dense_matches	program_test	-	-	-	-
+713	m2.2	PASS	33.3	0	0	3.04	tests/library/text:parts	program_test	-	-	-	-
+714	m2.2	PASS	21.6	0	0	0.41	tests/library/operators:borrowed_bits	program_test	wide_int	-	-	-
+715	m2.2	PASS	20.6	0	0	0.42	tests/library/operators:tags	program_test	-	-	-	-
+716	m2.2	PASS	42.2	0	0	0.33	library/std/tests/collections/vectors:vectors	program_test	-	-	-	-
+717	m2.2	PASS	30.7	0	0	0.36	tests/library/integers:short_loops	program_test	-	-	-	-
+718	m2.2	PASS	23.8	0	0	0.42	tests/library/iterators:shown	program_test	wide_int	-	-	-
+719	m2.2	PASS	21.7	0	0	0.41	tests/language/tags/discriminants:discriminants	program_test	-	-	-	-
+720	m2.2	PASS	35.8	0	0	0.37	tests/library/bits:single_ones	program_test	wide_int	-	-	-
+721	m2.2	PASS	41.1	0	0	0.41	tests/library/iterators:impls	program_test	wide_int	-	-	-
+722	m2.2	PASS	22.1	0	0	0.61	library/std/tests/system/dns:messages	program_test	-	-	-	-
+723	m2.2	PASS	22.2	0	0	0.85	tests/library/collections:trees	program_test	-	-	-	-
+724	m2.2	PASS	33.9	0	0	0.42	tests/dialect/sizes:sizes	program_test	-	-	-	-
+725	m2.2	PASS	39.6	0	0	0.54	tests/library/collections:impls	program_test	-	-	-	-
+726	m2.2	PASS	20.8	7	7	0.42	tests/programs/allowing:allowing	program_test	-	-	-	-
+727	m2.2	PASS	20.6	0	0	0.41	tests/arrays/placed:results	program_test	-	-	-	-
+728	m2.2	PASS	37.0	0	0	0.42	tests/library/sequences:parts	program_test	-	-	-	-
+729	m2.2	PASS	28.6	0	0	0.40	tests/library/traits:written	program_test	-	-	-	-
+730	m2.2	PASS	22.5	0	0	1.01	tests/library/queues:wrapped	program_test	-	-	-	-
+731	m2.2	PASS	22.8	0	0	0.41	tests/arrays/lent:lent	program_test	-	-	-	-
+732	m2.2	PASS	38.4	0	0	0.42	tests/language/tags/many_loose:many_loose	program_test	-	-	-	-
+733	m2.2	PASS	15.3	0	0	0.42	tests/library/traits:extend_impls	program_test	-	-	-	-
+734	m2.2	BUILD-FAIL	19.4	-	-	-	tests/dialect/conditions:conditions	program_test	-	the catalog/hook carries no crate_features, crate_env, crate_edition, debug_assertions or cc_deps (Bazel's --cfg feature, --env, --edition, the test's own C objects), so the build differs from Bazel's	harness	-
+735	m2.2	PASS	21.1	0	0	0.40	compiler/elaborate/tests/order:order	program_test	-	-	-	-
+736	m2.2	PASS	32.5	0	0	0.42	tests/language/patterns/keys:keys	program_test	wide_int	-	-	-
+737	m2.2	PASS	14.9	0	0	0.40	tests/language/forms/detours:detours	program_test	-	-	-	-
+738	m2.2	PASS	17.3	0	0	0.47	tests/language/patterns/tags:gaps	program_test	-	-	-	-
+739	m2.2	PASS	16.7	0	0	0.42	tests/language/tails:tails	program_test	-	-	-	-
+740	m2.2	PASS	19.5	0	0	0.35	tests/library/collections:methods	program_test	-	-	-	-
+741	m2.2	PASS	19.2	0	0	0.58	tests/language/patterns/tags:tags	program_test	-	-	-	-
+742	m2.2	PASS	18.8	0	0	0.40	tests/dialect/corners:corners	program_test	-	-	-	-
+743	m2.2	PASS	18.4	0	0	0.41	library/std/tests/collections/slices:slices	program_test	-	-	-	-
+744	m2.2	PASS	15.6	0	0	0.46	tests/dialect/dyn_impls:dyn_impls	program_test	-	-	-	-
+745	m2.2	PASS	17.9	0	0	9.24	library/std/tests/collections/hash:hash	program_test	-	-	-	-
+746	m2.2	PASS	18.6	0	0	0.60	tests/programs/writers:writers	program_test	-	-	-	-
+747	m2.2	PASS	26.0	0	0	0.41	tests/language/long_tuples:long_tuples	program_test	-	-	-	-
+748	m2.2	PASS	15.3	132	132	0.38	tests/library/formatting:panics	program_test	panics	-	-	-
+749	m2.2	PASS	19.9	132	132	0.36	tests/library/formatting:failed_print	program_test	linux,panics	-	-	-
+750	m2.2	PASS	22.4	132	132	0.47	tests/library/formatting:expect	program_test	panics	-	-	-
+751	m2.2	PASS	22.8	132	132	0.41	tests/library/formatting:failed_impl	program_test	linux,panics	-	-	-
+752	m2.2	PASS	16.3	132	132	0.41	tests/library/formatting:unwrap	program_test	panics	-	-	-
+753	m2.2	PASS	28.2	132	132	0.41	tests/library/integers:methods	program_test	panics,wide_int	-	-	-
+754	m2.2	PASS	23.3	132	132	0.40	tests/library/process:hooks	program_test	panics	-	-	-
+755	m2.2	PASS	21.8	132	132	0.45	tests/library/text:text	program_test	panics	-	-	-
+756	m2.2	PASS	17.7	132	132	0.38	tests/first_programs/dungeon_crawl:dungeon_crawl	program_test	panics	-	-	-
+757	m2.2	PASS	27.2	132	132	0.51	tests/first_programs/bowling_night:bowling_night	program_test	panics	-	-	-
+758	m2.2	PASS	23.5	132	132	1.02	tests/library/parsing:radix	program_test	panics,wide_int	-	-	-
+759	m2.3	PASS	23.5	0	0	0.43	tests/library/formatting/numbers:float_exponents	program_test	floats	-	-	-
+760	m2.3	PASS	20.1	3	3	0.42	tests/language/constants/maybe_nan:maybe_nan	program_test	floats	-	-	-
+761	m2.3	PASS	22.7	0	0	0.42	tests/language/constants/nan:nan	program_test	floats	-	-	-
+762	m2.3	PASS	24.7	0	0	0.40	tests/library/raw_memory:constants	program_test	floats	-	-	-
+763	m2.3	PASS	23.9	0	0	0.55	tests/library/formatting/numbers:places	program_test	floats	-	-	-
+764	m2.3	PASS	26.8	0	0	0.40	tests/library/formatting:exponents	program_test	floats	-	-	-
+765	m2.3	PASS	28.8	0	0	0.42	tests/library/floats:fused	program_test	floats	-	-	-
+766	m2.3	PASS	25.2	0	0	0.40	tests/library/formatting/numbers:digits	program_test	floats,wide_int	-	-	-
+767	m2.3	PASS	25.4	0	0	0.42	tests/library/floats:whole	program_test	floats	-	-	-
+768	m2.3	PASS	27.5	0	0	0.43	library/std/tests/system/no_descriptors:no_descriptors	program_test	floats	-	-	-
+769	m2.3	PASS	20.7	0	0	0.61	tests/library/sequences:searches	program_test	floats	-	-	-
+770	m2.3	PASS	24.3	0	0	0.40	tests/library/text:floats	program_test	floats	-	-	-
+771	m2.3	PASS	25.6	0	0	0.41	tests/language/rival_impls/promised:promised	program_test	floats	-	-	-
+772	m2.3	PASS	24.4	0	0	0.40	tests/library/iterators:comparing	program_test	floats	-	-	-
+773	m2.3	BUILD-FAIL	3.0	-	-	-	reference/tests/programs/typing/inference.rt	reference_case	floats	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+774	m2.3	PASS	24.8	0	0	0.50	tests/library/sequences:against_arrays	program_test	floats	-	-	-
+775	m2.3	BUILD-FAIL	3.6	-	-	-	reference/tests/programs/operators/machine.rt	reference_case	floats	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+776	m2.3	PASS	30.0	0	0	0.47	tests/library/floats:parts	program_test	floats	-	-	-
+777	m2.3	PASS	18.1	0	0	5.09	tests/library/sequences:literals	program_test	floats	-	-	-
+778	m2.3	PASS	21.5	28	28	0.76	compiler/proving/proof-terms/tests/examples/constants/called:called	program_test	floats	-	-	-
+779	m2.3	PASS	23.7	0	0	0.55	tests/library/floats:constants	program_test	floats	-	-	-
+780	m2.3	PASS	21.0	0	0	0.41	tests/language/derives/both_orders:both_orders	program_test	floats	-	-	-
+781	m2.3	PASS	21.9	0	0	0.40	tests/library/formatting:holes	program_test	floats	-	-	-
+782	m2.3	PASS	23.8	0	0	0.42	tests/language/macros/offsets:offsets	program_test	floats	-	-	-
+783	m2.3	PASS	23.1	0	0	0.65	tests/library/values:temporaries	program_test	floats	-	-	-
+784	m2.3	PASS	19.0	0	0	0.42	tests/library/formatting:options	program_test	floats	-	-	-
+785	m2.3	PASS	23.4	0	0	0.62	tests/library/floats:remainders	program_test	floats	-	-	-
+786	m2.3	PASS	23.2	0	0	0.41	tests/library/formatting/numbers:float_pieces	program_test	floats	-	-	-
+787	m2.3	PASS	23.9	0	0	0.39	tests/library/vec:zeros	program_test	atomics,floats	-	-	-
+788	m2.3	PASS	20.3	0	0	0.40	tests/library/values:transmutes	program_test	floats,wide_int	-	-	-
+789	m2.3	PASS	14.0	0	0	2.02	tests/programs/orders/scalars:scalars	program_test	floats	-	-	-
+790	m2.3	PASS	23.2	211	211	0.43	tests/dialect/macros:macros	program_test	floats	-	-	-
+791	m2.3	PASS	22.4	0	0	0.43	tests/library/floats:trig	program_test	floats	-	-	-
+792	m2.3	PASS	24.6	0	0	0.39	tests/language/constants/promoted_numbers:promoted_numbers	program_test	floats	-	-	-
+793	m2.3	PASS	21.9	0	0	0.42	tests/library/floats:casts	program_test	floats,wide_int	-	-	-
+794	m2.3	PASS	32.9	0	0	0.38	tests/arrays/tiled:tiled	program_test	floats	-	-	-
+795	m2.3	PASS	29.7	0	0	0.40	tests/library/floats:exp	program_test	floats	-	-	-
+796	m2.3	PASS	18.7	0	0	0.30	tests/first_programs/word_frequency:word_frequency	program_test	floats	-	-	-
+797	m2.3	PASS	18.9	0	0	0.41	tests/library/floats:orders	program_test	floats	-	-	-
+798	m2.3	PASS	32.5	0	0	38.32	tests/library/slice_blocks:lawful	program_test	atomics,floats	-	-	-
+799	m2.3	PASS	35.0	0	0	0.38	tests/library/collections:comparing	program_test	floats	-	-	-
+800	m2.3	PASS	20.9	0	0	0.40	tests/library/text:in_place	program_test	floats,wide_int	-	-	-
+801	m2.3	PASS	17.6	0	0	0.28	tests/first_programs/fraction_arithmetic:fraction_arithmetic	program_test	floats	-	-	-
+802	m2.3	PASS	25.3	0	0	4.17	tests/library/formatting/numbers:shortest	program_test	floats	-	-	-
+803	m2.3	PASS	34.0	0	0	0.43	tests/library/floats:narrow	program_test	floats	-	-	-
+804	m2.3	PASS	20.2	0	0	0.41	tests/first_programs/grades:grades	program_test	floats	-	-	-
+805	m2.3	PASS	17.7	0	0	0.38	tests/library/operators:methods	program_test	floats,wide_int	-	-	-
+806	m2.3	PASS	27.9	0	0	0.43	tests/library/values:copies	program_test	floats	-	-	-
+807	m2.3	PASS	30.7	0	0	0.41	tests/dialect/inherent_impls:inherent_impls	program_test	floats	-	-	-
+808	m2.3	PASS	17.7	0	0	0.38	tests/first_programs/shapes:shapes	program_test	floats	-	-	-
+809	m2.3	PASS	17.8	0	0	0.39	tests/first_programs/lunar_lander:lunar_lander	program_test	floats	-	-	-
+810	m2.3	PASS	24.3	0	0	0.42	tests/first_programs/shape_report:shape_report	program_test	floats	-	-	-
+811	m2.3	PASS	25.3	0	0	0.42	tests/library/formatting:lazy	program_test	floats	-	-	-
+812	m2.3	PASS	19.3	0	0	0.40	tests/library/iterators:methods	program_test	floats	-	-	-
+813	m2.3	PASS	18.6	0	0	0.38	tests/library/operators:orders	program_test	floats,wide_int	-	-	-
+814	m2.3	PASS	29.4	0	0	0.41	tests/arrays/placed:values	program_test	floats	-	-	-
+815	m2.3	PASS	26.3	0	0	0.36	tests/library/operators:impls	program_test	floats,wide_int	-	-	-
+816	m2.3	PASS	19.2	0	0	0.41	tests/library/traits:usual	program_test	atomics,floats	-	-	-
+817	m2.3	PASS	18.6	0	0	0.42	tests/language/comparisons:comparisons	program_test	floats	-	-	-
+818	m2.3	PASS	40.0	0	0	0.42	tests/library/sequences:methods	program_test	floats	-	-	-
+819	m2.3	PASS	26.5	0	0	0.41	tests/library/time:seconds	program_test	floats	-	-	-
+820	m2.3	PASS	18.3	0	0	0.40	tests/prover/derives/forest:forest	program_test	floats	-	-	-
+821	m2.3	PASS	13.1	0	0	19.91	tests/library/parsing:float_rounding	program_test	floats	-	-	-
+822	m2.3	PASS	41.3	0	0	0.40	tests/dialect/constants:constants	program_test	floats	-	-	-
+823	m2.3	PASS	35.4	0	0	0.42	compiler/backend/abi/tables/tests/generic:generic	program_test	floats	-	-	-
+824	m2.3	PASS	19.1	0	0	0.40	tests/language/rival_impls/app:app	program_test	floats	-	-	-
+825	m2.3	PASS	16.4	0	0	0.43	tests/language/rival_impls/app:app_linked	program_test	floats	-	-	-
+826	m2.3	PASS	39.0	0	0	0.42	tests/dialect/scopes:scopes	program_test	floats	-	-	-
+827	m2.3	PASS	39.3	132	132	0.78	tests/first_programs/matrix_product:matrix_product	program_test	floats,panics	-	-	-
+828	m2.3	PASS	13.0	132	132	0.38	tests/first_programs/meter_ring_buffer:meter_ring_buffer	program_test	floats,panics	-	-	-
+829	m2.3	PASS	22.4	132	132	0.34	tests/first_programs/weekly_timesheet:weekly_timesheet	program_test	floats,panics	-	-	-
+830	m2.3	PASS	36.2	132	132	0.39	tests/first_programs/grocery_receipt:grocery_receipt	program_test	floats,panics	-	-	-
+831	m2.3	PASS	39.1	132	132	0.35	tests/library/values:impls	program_test	floats,panics	-	-	-
+832	m2.4	PASS	16.6	0	0	0.43	tests/unproved/arguments:arguments	program_test	env	-	-	-
+833	m2.4	PASS	21.7	0	0	0.37	tests/library/process:variables	program_test	env	-	-	-
+834	m2.4	PASS	35.3	0	0	0.44	tests/library/threads/dialect:once_local	program_test	env	-	-	-
+835	m2.4	PASS	31.3	102	102	0.39	tests/programs/inputs/variable:variable	program_test	env	-	-	-
+836	m2.4	PASS	14.5	0	0	0.32	library/core/tests/total_loops/panicking:panicking	program_test	env	-	-	-
+837	m2.4	PASS	25.5	0	0	0.38	tests/programs/inputs/echo:echo	program_test	env	-	-	-
+838	m2.4	PASS	29.5	0	0	0.40	tests/programs/cat:cat	program_test	stdin	-	-	-
+839	m2.4	FAIL	36.6	1	0	0.42	tests/buffer_lists:buffer_lists	program_test	stdin	shim: readv/writev (and preadv/pwritev/...2) with 0 buffers; Linux returns 0, macOS gives EINVAL (runtime/darwin/shim.c:564 vector_count passes 0 on)	shim	-
+840	m2.4	FAIL	22.9	9	0	0.43	tests/buffer_lists/offsets:offsets	program_test	stdin	shim: pwritev2 with RWF_APPEND is refused (shim.c:598, flags beyond HIPRI|DSYNC|SYNC give EOPNOTSUPP)	shim	-
+841	m2.4	PASS	18.2	0	0	0.45	tests/library/forms:two_views	program_test	env	-	-	-
+842	m2.4	PASS	25.9	0	0	0.54	tests/programs/cat/vectored:vectored	program_test	stdin	-	-	-
+843	m2.4	PASS	34.9	0	0	0.41	library/std/tests/system/plain_streams:plain_streams	program_test	stdin	-	-	-
+844	m2.4	PASS	23.2	0	0	0.37	tests/library/io:streams	program_test	stdin	-	-	-
+845	m2.4	FAIL	20.2	126	0	0.15	tests/programs/quadratic/solve:solve	program_test	floats,stdin	its input and output come from a genrule, which the catalog doesn't run	harness	-
+846	m2.4	PASS	27.1	0	0	4.92	library/heap/tests/stress:stress	program_test	stdin	-	-	-
+847	m2.4	PASS	33.4	0	0	14.99	library/std/tests/float_error:float_error	program_test	env,floats,wide_int	-	-	-
+848	m2.5	PASS	26.0	0	0	0.71	library/std/tests/system/refused_flags:refused_flags	program_test	fs	-	-	-
+849	m2.5	PASS	21.8	0	0	0.38	tests/library/paths:own_path	program_test	fs	-	-	-
+850	m2.5	PASS	23.4	0	0	0.60	tests/library/io:descriptors	program_test	fs	-	-	-
+851	m2.5	PASS	24.8	0	0	0.38	tests/library/paths:flags	program_test	env,fs	-	-	-
+852	m2.5	PASS	19.3	0	0	0.36	tests/library/io:shared	program_test	env,fs	-	-	-
+853	m2.5	PASS	23.6	0	0	0.36	tests/library/paths:listing	program_test	env,fs	-	-	-
+854	m2.5	PASS	26.8	0	0	0.41	tests/programs/head:head	program_test	fs,stdin	-	-	-
+855	m2.5	PASS	27.1	0	0	0.41	tests/library/paths:empty	program_test	env,fs	-	-	-
+856	m2.5	PASS	20.5	0	0	0.61	tests/library/paths:long	program_test	env,fs	-	-	-
+857	m2.5	FAIL	21.2	1	0	0.35	library/std/tests/system/ls:ls	program_test	fs	reads library/std/tests/system/ls/listed from the workspace root (Bazel's runfiles); the ladder runs it in a scratch folder (ladder.pl:234)	harness	-
+858	m2.5	PASS	24.9	7	7	0.42	tests/files/status:status	program_test	fs	-	-	-
+859	m2.5	PASS	27.9	0	0	0.41	tests/library/paths:to_end	program_test	env,fs	-	-	-
+860	m2.5	PASS	21.7	0	0	0.44	library/std/tests/seeking_runs:seeking_runs	program_test	env,fs	-	-	-
+861	m2.5	PASS	424.8	0	0	4.61	tests/library/paths:copies	program_test	env,fs	-	-	PASS build 3.2 s run 3.18 s
+862	m2.5	PASS	23.8	7	7	0.49	tests/files/offsets:offsets	program_test	fs	-	-	-
+863	m2.5	FAIL	24.3	139	42	0.77	tests/programs/linux/unclaimed:unclaimed	program_test	fs,linux	shim: nanosleep(NULL, NULL) dereferences the null pointer (shim.c:1607 memcpy) where Linux gives EFAULT; SIGSEGV after `hi`	shim	-
+864	m2.5	PASS	24.3	0	0	0.54	tests/library/paths:attributes	program_test	env,fs	-	-	-
+865	m2.5	PASS	23.0	2	2	0.48	tests/programs/cp/named:named	program_test	env,fs	-	-	-
+866	m2.5	PASS	19.0	0	0	4.08	tests/files:files	program_test	env,fs	-	-	-
+867	m2.5	PASS	23.6	1	1	0.41	tests/programs/cp:cp	program_test	fs	-	-	-
+868	m2.5	FAIL	22.0	1	0	0.38	tests/library/paths:tree	program_test	env,fs	APFS refuses a file name that is not UTF-8 (b"\xff", tree.rt:39): EILSEQ (84)	macos	-
+869	m2.5	FAIL	23.0	1	42	0.40	tests/programs/linux/others:others	program_test	fs,linux	shim: tee and splice are not given (shim.c:44 `N splice tee`), status 1 = moves_between_pipes; the test asks for Linux's raw calls, which macOS has no counterpart of	macos	-
+870	m2.5	PASS	38.4	132	132	0.44	tests/library/io:vectored	program_test	fs,panics	-	-	-
+871	m2.6	PASS	17.8	0	0	0.49	tests/library/threads/dialect:pointing	program_test	threads	-	-	-
+872	m2.6	PASS	423.9	42	42	0.33	compiler/proving/proof-terms/tests/examples/resources/local_cell:local_cell	program_test	tls	-	-	PASS build 5.6 s run 0.37 s
+873	m2.6	PASS	22.6	0	0	0.37	tests/config:in_thread_finishes	program_test	threads	-	-	-
+874	m2.6	FAIL	36.2	125	0	0.16	tests/config:in_thread_fits_the_default	program_test	threads	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+875	m2.6	FAIL	37.1	125	0	0.16	tests/config:in_thread_ignores_a_limit_above_memory	program_test	threads	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+876	m2.6	PASS	25.0	0	0	0.47	tests/library/locals:hidden_names	program_test	tls	-	-	-
+877	m2.6	PASS	6.4	0	0	0.36	compiler/proving/proof-terms/tests/examples/resources/keyed_locals:keyed_locals	program_test	tls	-	-	-
+878	m2.6	PASS	31.6	0	0	0.60	tests/library/vec:in_static	program_test	threads	-	-	-
+879	m2.6	BUILD-FAIL	4.5	-	-	-	reference/tests/programs/program/const_fn_statics.rt	reference_case	atomics,threads	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+880	m2.6	PASS	23.8	0	0	0.52	tests/config:own_sizes	program_test	threads	-	-	-
+881	m2.6	PASS	8.5	0	0	0.36	tests/library/threads:turns	program_test	threads	-	-	-
+882	m2.6	PASS	27.9	0	0	0.42	tests/dialect/kept_handles:kept_handles	program_test	threads,tls	-	-	-
+883	m2.6	PASS	38.4	0	0	0.41	tests/library/locals:late_use	program_test	threads,tls	-	-	-
+884	m2.6	PASS	23.4	0	0	0.41	tests/library/locals:first_set	program_test	threads,tls	-	-	-
+885	m2.6	PASS	8.0	0	0	0.41	tests/library/threads/dialect:refused	program_test	threads	-	-	-
+886	m2.6	PASS	24.8	0	0	0.53	tests/library/threads:parking	program_test	atomics,threads	-	-	-
+887	m2.6	FAIL	31.4	125	0	0.19	tests/library/pointers/heap:reclaimed	program_test	threads	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+888	m2.6	PASS	6.6	0	0	0.38	tests/library/threads/lasting_room:lasting_room	program_test	threads,tls	-	-	-
+889	m2.6	PASS	7.3	0	0	0.42	tests/library/locks:shown_locks	program_test	threads	-	-	-
+890	m2.6	PASS	20.7	0	0	0.41	tests/config:whole_stack	program_test	threads,tls	-	-	-
+891	m2.6	PASS	27.8	0	0	0.53	tests/library/locks:shared_guards	program_test	atomics,threads	-	-	-
+892	m2.6	PASS	8.6	42	42	0.39	tests/programs/destructors/counted:counted	program_test	tls	-	-	-
+893	m2.6	PASS	8.4	0	0	0.41	tests/library/paths:shared	program_test	threads	-	-	-
+894	m2.6	PASS	32.8	7	7	0.41	tests/programs/endless:endless	program_test	threads	-	-	-
+895	m2.6	PASS	24.9	0	0	0.39	tests/dialect/lasting_cells:lasting_cells	program_test	threads,tls	-	-	-
+896	m2.6	PASS	8.0	0	0	0.41	tests/dialect/local_structs:local_structs	program_test	tls	-	-	-
+897	m2.6	PASS	7.6	7	7	0.38	tests/library/readers:readers	program_test	threads	-	-	-
+898	m2.6	PASS	32.8	0	0	0.35	tests/library/time:spans	program_test	floats,threads	-	-	-
+899	m2.6	PASS	21.5	0	0	0.40	tests/library/threads:deferred	program_test	threads	-	-	-
+900	m2.6	PASS	7.8	0	0	0.39	tests/library/threads:handles	program_test	threads	-	-	-
+901	m2.6	PASS	7.6	42	42	0.40	tests/dialect/shared_statics:shared_statics	program_test	atomics,threads	-	-	-
+902	m2.6	PASS	41.1	42	42	0.44	tests/dialect/threads:threads	program_test	atomics,threads	-	-	-
+903	m2.6	PASS	33.5	2	2	0.42	tests/config:large_locals	program_test	atomics,tls	-	-	-
+904	m2.6	PASS	7.8	2	2	0.33	tests/config:large_locals_come_on_top	program_test	atomics,tls	-	-	-
+905	m2.6	PASS	7.1	42	42	0.41	tests/dialect/generic_threads:generic_threads	program_test	threads	-	-	-
+906	m2.6	PASS	45.3	0	0	0.79	tests/library/locals:reused	program_test	threads,tls	-	-	-
+907	m2.6	PASS	32.7	0	0	0.42	tests/library/slice_blocks:mixed	program_test	tls	-	-	-
+908	m2.6	PASS	7.4	0	0	0.79	tests/library/threads/dialect:trying	program_test	atomics,threads	-	-	-
+909	m2.6	PASS	10.5	0	0	0.31	tests/library/values:raw_waker	program_test	atomics,threads	-	-	-
+910	m2.6	PASS	43.1	0	0	0.73	tests/library/threads/dialect:downgrading	program_test	threads	-	-	-
+911	m2.6	PASS	41.9	7	7	0.34	tests/library/listening:listening	program_test	threads	-	-	-
+912	m2.6	PASS	7.2	0	0	0.40	tests/library/threads:orphans	program_test	atomics,threads	-	-	-
+913	m2.6	PASS	13.7	9	9	0.37	compiler/proving/proof-terms/tests/examples/constants/kept_cells:kept_cells	program_test	atomics,threads	-	-	-
+914	m2.6	PASS	38.0	0	0	0.43	tests/library/io:failed_writes	program_test	linux,threads	-	-	-
+915	m2.6	PASS	43.1	0	0	0.58	tests/library/threads/dialect:nesting	program_test	atomics,threads	-	-	-
+916	m2.6	PASS	7.3	42	42	1.15	tests/dialect/locals:locals	program_test	threads,tls	-	-	-
+917	m2.6	PASS	14.4	0	0	0.58	tests/library/io:pipes	program_test	threads	-	-	-
+918	m2.6	PASS	40.3	42	42	0.33	tests/programs/local:local	program_test	atomics,tls	-	-	-
+919	m2.6	PASS	42.0	42	42	0.42	tests/programs/chosen:chosen	program_test	tls	-	-	-
+920	m2.6	PASS	11.3	0	0	0.66	tests/library/io:standard	program_test	threads	-	-	-
+921	m2.6	PASS	7.3	0	0	0.38	tests/library/locals:plain	program_test	threads,tls	-	-	-
+922	m2.6	PASS	42.8	0	0	0.42	library/std/tests/threads/atomic_pointer:atomic_pointer	program_test	atomics,threads	-	-	-
+923	m2.6	PASS	38.9	0	0	1.10	tests/library/pointers/heap:adoption	program_test	threads	-	-	-
+924	m2.6	FAIL	14.3	0	0	3.02	tests/library/pointers/heap:rebuild	program_test	threads	is_dense() is false: the heap's 512 KiB parts are not mostly adjacent. Linux's mmap hands out neighbouring regions top-down, macOS's doesn't (not traced further; a shim mmap hint could match it)	shim	-
+925	m2.6	PASS	6.4	0	0	0.38	tests/library/values:const_calls	program_test	threads	-	-	-
+926	m2.6	PASS	42.5	0	0	0.63	tests/programs/mutex:mutex	program_test	threads	-	-	-
+927	m2.6	PASS	40.9	42	42	0.41	tests/programs/allowing/library:library	program_test	fs,threads	-	-	-
+928	m2.6	FAIL	11.2	125	0	0.21	library/std/tests/threads/released:released	program_test	threads	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+929	m2.6	PASS	6.0	0	0	0.40	tests/library/threads:pointers	program_test	atomics,threads	-	-	-
+930	m2.6	PASS	37.3	0	0	10.30	library/std/tests/collections/kept:kept	program_test	threads	-	-	-
+931	m2.6	PASS	41.8	3	3	0.39	compiler/proving/proof-terms/tests/examples/constants/counting:counting	program_test	atomics,threads	-	-	-
+932	m2.6	PASS	7.4	0	0	0.38	compiler/proving/proof-terms/tests/examples/resources/bounded_locals:bounded_locals	program_test	tls	-	-	-
+933	m2.6	PASS	9.4	0	0	0.39	library/std/tests/alloc:reuse	program_test	threads	-	-	-
+934	m2.6	FAIL	31.8	125	0	0.23	tests/library/pointers/heap:unclaimed	program_test	threads	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+935	m2.6	PASS	43.3	0	0	0.99	tests/programs/destructors/initial:initial	program_test	tls	-	-	-
+936	m2.6	PASS	5.5	3	3	0.39	tests/programs/steps:steps	program_test	tls	-	-	-
+937	m2.6	PASS	10.0	0	0	0.38	tests/library/locals:computed	program_test	atomics,floats,tls	-	-	-
+938	m2.6	PASS	34.1	0	0	1.76	tests/library/slice_blocks:sorted	program_test	floats,tls,wide_int	-	-	-
+939	m2.6	PASS	38.6	42	42	0.42	compiler/proving/proof-terms/tests/examples/constants/fresh_cells:fresh_cells	program_test	atomics,threads	-	-	-
+940	m2.6	PASS	6.9	0	0	0.40	tests/library/pointers:weak_forms	program_test	threads	-	-	-
+941	m2.6	PASS	7.6	0	0	0.41	tests/library/threads:locks	program_test	atomics,threads	-	-	-
+942	m2.6	PASS	36.8	0	0	3.94	tests/library/threads:notices	program_test	threads	-	-	-
+943	m2.6	PASS	32.2	0	0	1.02	tests/library/threads:detaching	program_test	atomics,threads,tls	-	-	-
+944	m2.6	PASS	10.3	100	100	0.33	tests/programs/destructors/detached:detached	program_test	atomics,threads	-	-	-
+945	m2.6	PASS	8.9	0	0	0.41	tests/library/threads:atomics	program_test	atomics,threads	-	-	-
+946	m2.6	PASS	41.8	0	0	2.06	tests/library/formatting:printing	program_test	threads	-	-	-
+947	m2.6	PASS	30.5	42	42	0.64	tests/programs/destructors/merging:merging	program_test	threads,tls	-	-	-
+948	m2.6	PASS	7.9	0	0	0.42	tests/library/deferred:deferred	program_test	threads	-	-	-
+949	m2.6	PASS	9.0	7	7	0.41	tests/programs/noting:noting	program_test	atomics,tls	-	-	-
+950	m2.6	PASS	39.9	0	0	0.42	library/std/tests/dangling:dangling	program_test	threads	-	-	-
+951	m2.6	PASS	35.1	0	0	0.42	tests/programs/destructors/branch:branch	program_test	tls	-	-	-
+952	m2.6	PASS	7.0	3	3	0.42	tests/programs/forks:forks	program_test	threads	-	-	-
+953	m2.6	PASS	8.2	8	8	0.30	tests/programs/keyed/bank:bank	program_test	threads	-	-	-
+954	m2.6	PASS	41.2	0	0	0.42	tests/library/forms:targets	program_test	threads	-	-	-
+955	m2.6	PASS	42.0	0	0	22.03	tests/library/pointers/heap:reuse	program_test	threads	-	-	-
+956	m2.6	PASS	8.6	0	0	0.38	tests/dialect/bounds/of_methods:of_methods	program_test	threads	-	-	-
+957	m2.6	PASS	14.0	0	0	0.59	tests/library/locals:locals	program_test	threads,tls	-	-	-
+958	m2.6	PASS	35.2	42	42	0.35	tests/programs/destructors/cache:cache	program_test	tls	-	-	-
+959	m2.6	PASS	39.5	6	6	0.42	tests/prover/linked/heap/app:app	program_test	threads	-	-	-
+960	m2.6	PASS	9.1	42	42	0.37	compiler/proving/proof-terms/tests/examples/constants/lazy:lazy	program_test	atomics,threads	-	-	-
+961	m2.6	PASS	14.2	8	8	0.37	tests/programs/keyed/oneshot:oneshot	program_test	threads	-	-	-
+962	m2.6	PASS	28.8	42	42	0.42	tests/programs/destructors/nested:nested	program_test	threads,tls	-	-	-
+963	m2.6	PASS	40.7	0	0	0.67	tests/library/threads/dialect:locking	program_test	threads	-	-	-
+964	m2.6	PASS	8.8	0	0	0.41	tests/library/threads/dialect:spawning	program_test	atomics,threads	-	-	-
+965	m2.6	PASS	12.2	7	7	0.32	compiler/proving/proof-terms/tests/examples/constants/collections:collections	program_test	threads	-	-	-
+966	m2.6	PASS	37.7	0	0	1.67	tests/library/threads/dialect:ending	program_test	atomics,threads,tls	-	-	-
+967	m2.6	PASS	34.2	0	0	10.80	tests/config:refused_builder	program_test	atomics,threads	-	-	-
+968	m2.6	PASS	13.0	7	7	0.42	tests/library/promised:promised	program_test	threads	-	-	-
+969	m2.6	FAIL	12.7	125	0	0.18	library/std/tests/threads/left_stacks:left_stacks	program_test	atomics,threads	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+970	m2.6	PASS	36.0	0	0	0.42	tests/programs/destructors/layouts:layouts	program_test	atomics,tls	-	-	-
+971	m2.6	PASS	27.8	0	0	0.42	tests/programs/destructors/uses/buffer:buffer	program_test	atomics,tls	-	-	-
+972	m2.6	PASS	15.0	0	0	1.44	tests/library/slice_blocks:order	program_test	floats,tls,wide_int	-	-	-
+973	m2.6	PASS	13.0	10	10	0.39	compiler/proving/proof-terms/tests/examples/constants/serving:serving	program_test	threads,wide_int	-	-	-
+974	m2.6	PASS	38.5	0	0	0.42	tests/library/pointers:locked_objects	program_test	atomics,threads,wide_int	-	-	-
+975	m2.6	PASS	41.3	0	0	48.51	tests/library/slice_blocks:loose	program_test	floats,tls,wide_int	-	-	-
+976	m2.6	PASS	9.7	35	35	0.38	tests/prover/linked/app:app	program_test	tls	-	-	-
+977	m2.6	PASS	11.8	12	12	0.42	tests/programs/keyed/in_order:in_order	program_test	threads	-	-	-
+978	m2.6	PASS	35.4	0	0	0.41	tests/programs/destructors/diamond/top:top	program_test	atomics,tls	-	-	-
+979	m2.6	PASS	40.4	0	0	0.79	tests/library/threads/dialect:channels	program_test	atomics,threads	-	-	-
+980	m2.6	PASS	12.8	12	12	0.34	tests/programs/keyed/counting:counting	program_test	threads	-	-	-
+981	m2.6	PASS	8.5	0	0	0.39	tests/library/sync:sync	program_test	atomics,threads,tls	-	-	-
+982	m2.6	PASS	35.0	0	0	0.39	tests/programs/destructors/chain:chain	program_test	atomics,threads,tls	-	-	-
+983	m2.6	PASS	35.2	200	200	0.38	tests/programs/counter:counter	program_test	atomics,threads	-	-	-
+984	m2.6	FAIL	13.3	0	0	0.36	tests/dialect/late_temporaries:late_temporaries	program_test	threads	the catalog/hook carries no crate_features, crate_env, crate_edition, debug_assertions or cc_deps (Bazel's --cfg feature, --env, --edition, the test's own C objects), so the build differs from Bazel's	harness	-
+985	m2.6	PASS	9.5	15	15	0.38	tests/programs/queue/app:app	program_test	threads	-	-	-
+986	m2.6	PASS	34.1	42	42	0.42	tests/programs/cells:cells	program_test	threads	-	-	-
+987	m2.6	TIMEOUT	48.8	killed	0	60.41	tests/dialect/tree_model:tree_model	program_test	threads	slow under load: no exit in 60 s at load ~15 on the efficiency cores; passed on rerun with -t 600 (7.81 s)	load	PASS build 5.4 s run 7.81 s
+988	m2.6	PASS	11.5	133	133	0.47	tests/config:in_thread_overflows	program_test	panics,threads	-	-	-
+989	m2.6	FAIL	10.7	125	133	0.06	tests/config:in_thread_overflows_the_default	program_test	panics,threads	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+990	m2.6	PASS	27.2	133	133	0.41	tests/config:huge_scoped_thread	program_test	panics,threads	-	-	-
+991	m2.6	PASS	27.7	133	133	0.61	tests/config:huge_thread	program_test	panics,threads	-	-	-
+992	m2.6	PASS	8.0	133	133	0.37	tests/config:small_thread	program_test	panics,threads	-	-	-
+993	m2.6	PASS	10.7	132	132	0.41	tests/programs/destructors/late:late	program_test	panics,tls	-	-	-
+994	m2.7	PASS	20.1	42	42	0.41	tests/programs/blocks:blocks	program_test	async	-	-	-
+995	m2.7	PASS	31.1	0	0	0.42	tests/dialect/pinned_captures:pinned_captures	program_test	async	-	-	-
+996	m2.7	PASS	9.6	0	0	0.40	tests/language/pins/upcasts:upcasts	program_test	async	-	-	-
+997	m2.7	PASS	11.1	0	0	0.38	tests/language/futures/lent:lent	program_test	async	-	-	-
+998	m2.7	PASS	31.8	0	0	0.37	tests/dialect/awaited:awaited	program_test	async	-	-	-
+999	m2.7	PASS	26.0	0	0	0.47	tests/language/pins/set:set	program_test	async	-	-	-
+1000	m2.7	PASS	8.1	0	0	0.39	tests/language/futures/stack:recursion	program_test	async	-	-	-
+1001	m2.7	PASS	13.0	0	0	0.40	tests/language/futures/resumes:resumes	program_test	async	-	-	-
+1002	m2.7	PASS	31.2	0	0	0.43	tests/dialect/constants/text:text	program_test	async,tls	-	-	-
+1003	m2.7	PASS	22.0	0	0	0.42	tests/language/plain_drops:shown	program_test	async,atomics	-	-	-
+1004	m2.7	PASS	10.6	42	42	0.38	library/core/tests/threads/futures:futures	program_test	async	-	-	-
+1005	m2.7	PASS	8.0	42	42	0.34	tests/programs/migrating:migrating	program_test	async,threads	-	-	-
+1006	m2.7	PASS	19.2	0	0	0.38	tests/language/futures/stack:wide_integer	program_test	async,wide_int	-	-	-
+1007	m2.7	PASS	11.9	3	3	0.43	tests/programs/levels/linked:linked	program_test	async	-	-	-
+1008	m2.7	PASS	20.0	0	0	0.32	compiler/backend/abi/tables/tests/wide_fields:wide_fields	program_test	async	-	-	-
+1009	m2.7	PASS	19.3	0	0	0.38	compiler/backend/abi/tables/tests/wide_fields:wide_fields_optimized	program_test	async	-	-	-
+1010	m2.7	PASS	37.4	0	0	0.61	tests/language/futures/many_awaits:many_awaits	program_test	async	-	-	-
+1011	m2.7	PASS	23.9	0	0	0.41	tests/language/futures/matches:matches	program_test	async	-	-	-
+1012	m2.7	PASS	11.5	0	0	0.31	tests/dialect/locations:locations	program_test	async	-	-	-
+1013	m2.7	PASS	7.6	42	42	0.39	tests/programs/later/app:app	program_test	async	-	-	-
+1014	m2.7	PASS	17.6	0	0	0.56	tests/language/futures/unmoved:unmoved	program_test	async	-	-	-
+1015	m2.7	PASS	24.9	0	0	0.58	tests/language/plain_drops:projected	program_test	async	-	-	-
+1016	m2.7	PASS	5.4	0	0	0.38	tests/language/futures/stack:dyn_call	program_test	async	-	-	-
+1017	m2.7	PASS	10.9	0	0	0.35	tests/language/futures/suspends:suspends	program_test	async	-	-	-
+1018	m2.7	PASS	24.0	0	0	0.39	tests/dialect/kept_across_loops:kept_across_loops	program_test	async	-	-	-
+1019	m2.7	PASS	22.2	0	0	0.42	tests/dialect/executor:executor	program_test	async	-	-	-
+1020	m2.7	PASS	9.7	0	0	0.38	tests/dialect/async_blocks:async_blocks	program_test	async	-	-	-
+1021	m2.7	PASS	13.8	0	0	0.40	tests/library/values:wrappers	program_test	async	-	-	-
+1022	m2.7	PASS	17.3	0	0	0.46	tests/programs/cancel:cancel	program_test	async	-	-	-
+1023	m2.7	PASS	28.0	0	0	0.42	tests/expansion:format_order	program_test	async,floats	-	-	-
+1024	m2.7	PASS	9.3	0	0	0.41	tests/programs/destructors/layers/app:app	program_test	async,tls	-	-	-
+1025	m2.7	PASS	11.1	0	0	0.33	tests/language/hidden/stores:stores	program_test	async	-	-	-
+1026	m2.7	PASS	14.6	0	0	0.38	tests/language/futures/stack:large_buffer	program_test	async	-	-	-
+1027	m2.7	PASS	36.6	0	0	0.40	tests/library/traits:counted_objects	program_test	async,wide_int	-	-	-
+1028	m2.7	BUILD-FAIL	1.8	-	-	-	reference/tests/programs/elaboration/box_temporary.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1029	m2.7	PASS	10.5	0	0	0.28	tests/language/futures/borrowed:borrowed	program_test	async	-	-	-
+1030	m2.7	BUILD-FAIL	3.1	-	-	-	reference/tests/programs/elaboration/dyn_once.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1031	m2.7	BUILD-FAIL	4.4	-	-	-	reference/tests/programs/elaboration/slice_capture.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1032	m2.7	PASS	12.5	0	0	0.37	tests/language/futures/closures:closures	program_test	async	-	-	-
+1033	m2.7	PASS	9.6	0	0	0.42	tests/language/futures/pinned_temporaries:pinned_temporaries	program_test	async	-	-	-
+1034	m2.7	PASS	25.3	0	0	0.43	tests/language/plain_drops:bounds	program_test	async	-	-	-
+1035	m2.7	BUILD-FAIL	3.3	-	-	-	reference/tests/programs/elaboration/letelse.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1036	m2.7	BUILD-FAIL	1.2	-	-	-	reference/tests/programs/elaboration/guards.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1037	m2.7	BUILD-FAIL	1.4	-	-	-	reference/tests/programs/elaboration/derefs.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1038	m2.7	BUILD-FAIL	4.0	-	-	-	reference/tests/programs/elaboration/exhaust.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1039	m2.7	BUILD-FAIL	3.4	-	-	-	reference/tests/programs/program/call_once.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1040	m2.7	BUILD-FAIL	1.3	-	-	-	reference/tests/programs/elaboration/assignjump.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1041	m2.7	BUILD-FAIL	1.1	-	-	-	reference/tests/programs/elaboration/awaits.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1042	m2.7	BUILD-FAIL	3.6	-	-	-	reference/tests/programs/elaboration/boxed_index.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1043	m2.7	BUILD-FAIL	3.4	-	-	-	reference/tests/programs/elaboration/destructors.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1044	m2.7	BUILD-FAIL	1.3	-	-	-	reference/tests/programs/elaboration/finally.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1045	m2.7	BUILD-FAIL	1.0	-	-	-	reference/tests/programs/elaboration/moves.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1046	m2.7	BUILD-FAIL	4.4	-	-	-	reference/tests/programs/elaboration/operands.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1047	m2.7	BUILD-FAIL	3.4	-	-	-	reference/tests/programs/elaboration/calls.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1048	m2.7	BUILD-FAIL	1.4	-	-	-	reference/tests/programs/elaboration/long_tuples.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1049	m2.7	BUILD-FAIL	1.3	-	-	-	reference/tests/programs/elaboration/extend.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1050	m2.7	PASS	35.3	0	0	0.40	tests/language/plain_drops:counted	program_test	async	-	-	-
+1051	m2.7	PASS	38.3	0	0	0.58	tests/language/aligned:addresses	program_test	async,threads,tls	-	-	-
+1052	m2.7	PASS	13.5	0	0	0.30	tests/dialect/written_futures:written_futures	program_test	async	-	-	-
+1053	m2.7	BUILD-FAIL	1.7	-	-	-	reference/tests/programs/elaboration/more.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1054	m2.7	PASS	37.2	0	0	0.43	tests/programs/impl_trait/plumber:plumber	program_test	async	-	-	-
+1055	m2.7	BUILD-FAIL	3.7	-	-	-	reference/tests/programs/elaboration/if_let_capture.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1056	m2.7	PASS	9.3	0	0	0.52	tests/language/futures/returned:returned	program_test	async	-	-	-
+1057	m2.7	PASS	8.1	42	42	0.31	tests/programs/separate/c:c	program_test	async	-	-	-
+1058	m2.7	BUILD-FAIL	3.9	-	-	-	reference/tests/programs/elaboration/captures.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1059	m2.7	BUILD-FAIL	3.1	-	-	-	reference/tests/programs/program/futures.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1060	m2.7	BUILD-FAIL	1.5	-	-	-	reference/tests/programs/program/pointers.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1061	m2.7	BUILD-FAIL	1.7	-	-	-	reference/tests/programs/program/witnesses.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1062	m2.7	BUILD-FAIL	2.9	-	-	-	reference/tests/programs/program/assoc.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1063	m2.7	BUILD-FAIL	3.8	-	-	-	reference/tests/programs/program/drops.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1064	m2.7	BUILD-FAIL	1.3	-	-	-	reference/tests/programs/program/externs.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1065	m2.7	BUILD-FAIL	1.8	-	-	-	reference/tests/programs/program/statics.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1066	m2.7	BUILD-FAIL	3.7	-	-	-	reference/tests/programs/program/dyns.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1067	m2.7	BUILD-FAIL	3.6	-	-	-	reference/tests/programs/names/patterns.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1068	m2.7	BUILD-FAIL	1.3	-	-	-	reference/tests/programs/names/defaults.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1069	m2.7	BUILD-FAIL	1.6	-	-	-	reference/tests/programs/program/stages.rt	reference_case	async,tls	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1070	m2.7	BUILD-FAIL	3.2	-	-	-	reference/tests/programs/names/imports.rt	reference_case	async	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1071	m2.7	PASS	42.9	0	0	0.39	tests/dialect/real_types/users:users	program_test	async	-	-	-
+1072	m2.7	PASS	11.3	0	0	0.31	tests/language/futures/sent:sent	program_test	async,threads	-	-	-
+1073	m2.7	PASS	12.3	0	0	0.41	tests/language/futures/sizes:sizes	program_test	async	-	-	-
+1074	m2.7	PASS	38.5	0	0	0.59	tests/language/inference:inference	program_test	async,floats	-	-	-
+1075	m2.7	PASS	31.6	0	0	0.52	tests/language/futures/app:app	program_test	async,wide_int	-	-	-
+1076	m2.7	PASS	8.1	0	0	0.41	tests/dialect/patterns/taken_apart:taken_apart	program_test	async	-	-	-
+1077	m2.7	PASS	17.7	0	0	0.29	tests/dialect/raw_writes:raw_writes	program_test	async	-	-	-
+1078	m2.7	PASS	38.3	0	0	0.58	tests/random/sample:app	program_test	async	-	-	-
+1079	m2.7	PASS	19.2	132	132	0.40	tests/dialect/panics:late_poll	program_test	async,panics	-	-	-
+1080	m2.7	PASS	8.7	133	133	0.42	tests/language/futures/aborts:long_chain	program_test	async,floats,panics	-	-	-
+1081	m2.7	PASS	9.3	133	133	0.37	tests/language/futures/aborts:holds_itself	program_test	async,panics	-	-	-
+1082	m2.7	PASS	31.1	132	132	0.40	tests/dialect/polls:polls	program_test	async,panics	-	-	-
+1083	m2.8	PASS	33.5	0	0	0.59	tests/library/net:unix_names	program_test	net	-	-	-
+1084	m2.8	PASS	13.2	0	0	0.48	tests/library/integers/mixed_signs:fitting	program_test	signals,wide_int	-	-	-
+1085	m2.8	PASS	11.7	0	0	0.34	tests/library/net:patterns	program_test	floats,net	-	-	-
+1086	m2.8	FAIL	30.4	101	15	0.40	tests/programs/linux/signals:signals	program_test	linux,signals,threads	shim: signalfd4 is not given (shim.c:77 `N signalfd4`), so Signals::new fails	shim	-
+1087	m2.8	PASS	32.4	0	0	0.42	tests/library/net:addresses	program_test	floats,net	-	-	-
+1088	m2.8	PASS	13.8	0	0	0.37	tests/library/net:empty	program_test	floats,net	-	-	-
+1089	m2.8	FAIL	7.3	1	0	0.34	library/std/tests/system/signals:signals	program_test	signals	shim: signalfd4 is not given (shim.c:77 `N signalfd4`), so Signals::new fails	shim	-
+1090	m2.8	FAIL	35.0	0	0	0.43	tests/library/io:extensions	program_test	env,fs,linux,net	/dev/null's device number: Linux 1:3 (259), macOS 3:2 (770, which the shim encodes rightly)	macos	-
+1091	m2.8	PASS	30.8	0	0	0.43	tests/library/integers:byte_orders	program_test	signals,wide_int	-	-	-
+1092	m2.8	PASS	16.0	0	0	0.30	tests/library/net:threads	program_test	floats,net,threads	-	-	-
+1093	m2.8	PASS	9.1	42	42	0.36	tests/programs/allowing/system:system	program_test	env,net,stdin	-	-	-
+1094	m2.8	PASS	31.6	0	0	1.02	library/std/tests/system/shared_files:shared_files	program_test	fs,net,threads	-	-	-
+1095	m2.8	FAIL	29.7	0	0	0.43	tests/library/net:options	program_test	floats,net	IPv4 multicast from a socket bound to 127.0.0.1: macOS's sendto to 239.1.2.3 gives EADDRNOTAVAIL (checked in C, before and after the join; Linux sends it over lo), so group_v4() fails	macos	-
+1096	m2.8	FAIL	13.9	0	0	0.39	tests/programs/linux/options:options	program_test	floats,linux,net	socket options: a boolean option set to 1 reads back 512 (macOS's getsockopt gives the flag bit, SO_REUSEPORT 0x200; the shim should give 0/1), and Linux's defaults differ (buffer sizes, 9 vs 8, 64 vs 65535)	shim	-
+1097	m2.8	PASS	7.2	0	0	2.82	tests/library/net:parsing	program_test	floats,net,wide_int	-	-	-
+1098	m2.8	FAIL	31.8	3	0	0.55	tests/buffer_lists/messages:messages	program_test	linux,net	shim: recvmsg/sendmsg with 0 buffers; Linux takes it, macOS gives EMSGSIZE (checked: recvmsg(0 iov, MSG_DONTWAIT) = -1 errno 40), so has_nothing() sees no EAGAIN	shim	-
+1099	m2.8	PASS	28.1	0	0	0.61	tests/library/traits:constants	program_test	floats,signals,wide_int	-	-	-
+1100	m2.8	PASS	7.6	0	0	0.41	tests/library/io:threads	program_test	env,fs,net,threads	-	-	-
+1101	m2.8	PASS	9.5	0	0	0.39	tests/library/net:sockets	program_test	floats,net	-	-	-
+1102	m2.8	PASS	29.5	42	42	0.37	tests/programs/linux/sockets:sockets	program_test	linux,net	-	-	-
+1103	m2.8	FAIL	37.3	0	0	0.41	tests/programs/linux/tcp:tcp	program_test	floats,linux,net	Linux-only TCP options (TCP_QUICKACK 12, TCP_USER_TIMEOUT 18, TCP_RTO_MAX_MS 44, TCP_RTO_MIN_US 45, TCP_INFO 11): the shim answers ENOPROTOOPT (-92)	macos	-
+1104	m2.8	PASS	9.2	0	0	2.72	library/std/tests/system/dns:server	program_test	floats,net,threads	-	-	-
+1105	m2.8	PASS	10.2	21	21	0.38	tests/programs/lending/reader:reader	program_test	net	-	-	-
+1106	m2.8	PASS	20.9	42	42	0.37	tests/language/constants/borrowed_values:borrowed_values	program_test	signals	-	-	-
+1107	m2.8	PASS	34.4	0	0	0.43	tests/dialect/patterns:patterns	program_test	signals	-	-	-
+1108	m2.9	PASS	6.4	0	0	0.35	tests/ffi/arguments:arguments	program_test	env,ffi	-	-	-
+1109	m2.9	BUILD-FAIL	13.1	-	-	-	tests/ffi/main_ends:main_ends	program_test	ffi	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1110	m2.9	BUILD-FAIL	3.8	-	-	-	reference/tests/programs/operators/vectors.rt	reference_case	simd	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1111	m2.9	PASS	32.3	0	0	0.42	tests/config:hosted_in_main_finishes	program_test	ffi	-	-	-
+1112	m2.9	FAIL	7.8	125	0	0.03	tests/config:hosted_in_main_has_a_huge_limit	program_test	ffi	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+1113	m2.9	FAIL	10.3	125	0	0.21	tests/config:hosted_in_main_has_no_limit	program_test	ffi	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+1114	m2.9	PASS	31.1	0	0	0.36	tests/config:hosted_in_main_is_given_part_of_a_page	program_test	ffi	-	-	-
+1115	m2.9	FAIL	34.0	125	0	0.22	tests/config:hosted_in_main_retries_with_less	program_test	ffi	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+1116	m2.9	FAIL	10.8	125	0	0.17	tests/config:hosted_in_main_retries_with_the_default	program_test	ffi	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+1117	m2.9	PASS	10.8	0	0	0.36	tests/config:hosted_in_thread_finishes	program_test	ffi,threads	-	-	-
+1118	m2.9	FAIL	29.6	125	0	0.22	tests/config:hosted_in_thread_fits_the_default	program_test	ffi,threads	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+1119	m2.9	PASS	37.9	0	0	0.41	tests/programs/asm_identity:asm_identity	program_test	asm	-	-	-
+1120	m2.9	PASS	8.0	0	0	0.38	tests/library/simd:views	program_test	simd	-	-	-
+1121	m2.9	PASS	5.8	7	7	0.42	tests/programs/levels/assembly:assembly	program_test	asm	-	-	-
+1122	m2.9	BUILD-FAIL	45.6	-	-	-	tests/ffi/environment:cleared	program_test	env,ffi	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1123	m2.9	BUILD-FAIL	58.5	-	-	-	tests/ffi/environment:replaced	program_test	env,ffi	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1124	m2.9	PASS	6.8	7	7	0.36	tests/programs/assembly/fma:fma	program_test	asm,floats	-	-	-
+1125	m2.9	FAIL	11.7	125	0	0.21	tests/config:hosted_deeper_finishes	program_test	ffi	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+1126	m2.9	FAIL	37.6	125	0	0.18	tests/config:hosted_deeper_fits_the_default	program_test	ffi	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+1127	m2.9	PASS	43.8	0	0	0.42	tests/library/simd:division	program_test	simd	-	-	-
+1128	m2.9	PASS	10.9	0	0	0.39	tests/config:hosted_own_sizes	program_test	ffi,threads	-	-	-
+1129	m2.9	PASS	9.7	42	42	0.39	tests/ffi/forged:forged	program_test	ffi	-	-	-
+1130	m2.9	BUILD-FAIL	36.8	-	-	-	tests/ffi/exit:exit	program_test	ffi	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1131	m2.9	BUILD-FAIL	60.4	-	-	-	tests/ffi/overflow:overflow	program_test	ffi,threads	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1132	m2.9	BUILD-FAIL	1.3	-	-	-	reference/tests/programs/operators/byte_vectors.rt	reference_case	simd	reference/tests are stage 0's (run.sh builds them with stage0.sh); the compiler refuses helper `declared` (`add<level l>`)	stage0-only	-
+1133	m2.9	PASS	7.8	10	10	0.41	tests/prover/vectors:vectors	program_test	simd	-	-	-
+1134	m2.9	BUILD-FAIL	53.6	-	-	-	tests/ffi/large:large	program_test	ffi,threads	Mach-O object writer: a section with relocations must stay under 2 GiB (link/src/macho/object.rt:69, format.rt:83); the message (cli/src/messages.rt:106) names MAX_IMAGE_BYTES instead	compiler-a64	-
+1135	m2.9	PASS	44.5	0	0	0.39	tests/library/simd:across_copies	program_test	floats,simd	-	-	-
+1136	m2.9	BUILD-FAIL	9.3	-	-	-	tests/ffi/rust/handles:handles	program_test	ffi	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1137	m2.9	PASS	14.5	0	0	0.40	tests/config:hosted_whole_stack	program_test	ffi,threads,tls	-	-	-
+1138	m2.9	PASS	41.9	0	0	0.41	tests/programs/allowing/machine_code:machine_code	program_test	asm	-	-	-
+1139	m2.9	PASS	43.8	0	0	0.38	tests/programs/assembly:assembly	program_test	asm	-	-	-
+1140	m2.9	PASS	8.8	0	0	0.40	tests/library/simd:casts	program_test	floats,simd	-	-	-
+1141	m2.9	BUILD-FAIL	26.0	-	-	-	tests/ffi/two_words:two_words	program_test	ffi	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1142	m2.9	PASS	74.7	0	0	0.42	tests/library/simd:shuffled	program_test	floats,simd	-	-	-
+1143	m2.9	PASS	43.5	2	2	0.43	tests/config:hosted_large_locals_come_on_top	program_test	atomics,ffi,tls	-	-	-
+1144	m2.9	BUILD-FAIL	16.1	-	-	-	tests/ffi/transparent:transparent	program_test	ffi,floats	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1145	m2.9	PASS	13.9	7	7	0.38	tests/programs/assembly/avx512_instructions:avx512_instructions	program_test	asm,processor	-	-	-
+1146	m2.9	PASS	61.8	0	0	0.40	tests/ffi/closed_peer:closed_peer	program_test	ffi,floats,net,signals	-	-	-
+1147	m2.9	PASS	24.5	7	7	0.41	tests/programs/assembly/instructions:instructions	program_test	asm	-	-	-
+1148	m2.9	PASS	12.0	0	0	0.35	tests/library/simd:shuffles	program_test	floats,simd	-	-	-
+1149	m2.9	BUILD-FAIL	9.7	-	-	-	tests/ffi/large_values:large_values	program_test	ffi	the A64 FFI adapter caps a frame and each side's stack arguments at 1 GiB (abi/ffi/adapters/src/code.rt:520 MAX_FRAME_BYTES, checked at :607) so offsets fit 32 bits; x86 allows MAX_TYPE_BYTES. The test passes 2.2 GB by value (manual; also needs -s unlimited)	compiler-a64	-
+1150	m2.9	PASS	26.6	7	7	0.36	tests/programs/assembly/floats:floats	program_test	asm,processor	-	-	-
+1151	m2.9	PASS	28.3	7	7	0.43	tests/programs/assembly/floats:floats.v3	program_test	asm	-	-	-
+1152	m2.9	BUILD-FAIL	20.5	-	-	-	tests/ffi/threads:threads	program_test	ffi,threads	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1153	m2.9	BUILD-FAIL	10.3	-	-	-	tests/ffi/signals:signals	program_test	ffi	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1154	m2.9	PASS	44.7	0	0	0.39	tests/library/simd:blocks	program_test	simd	-	-	-
+1155	m2.9	BUILD-FAIL	54.6	-	-	-	tests/ffi/late_return:late_return	program_test	ffi,threads,tls	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1156	m2.9	BUILD-FAIL	16.1	-	-	-	tests/programs/assuming:assuming	program_test	ffi	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1157	m2.9	BUILD-FAIL	7.6	-	-	-	tests/programs/assuming:assuming.o3	program_test	ffi	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1158	m2.9	PASS	47.9	0	0	0.41	tests/library/simd:moves	program_test	floats,simd	-	-	-
+1159	m2.9	PASS	19.9	7	7	0.39	tests/programs/assembly/structs:structs	program_test	asm,floats,simd	-	-	-
+1160	m2.9	PASS	19.6	0	0	0.41	tests/programs/assembly/avx512:avx512	program_test	asm,processor	-	-	-
+1161	m2.9	PASS	8.8	0	0	0.37	tests/programs/assembly/avx512:avx512.v3	program_test	asm	-	-	-
+1162	m2.9	BUILD-FAIL	50.4	-	-	-	tests/ffi/verdict:verdict	program_test	atomics,ffi,floats	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1163	m2.9	PASS	45.7	0	0	0.39	tests/ffi/libc:libc	program_test	ffi,floats	-	-	-
+1164	m2.9	BUILD-FAIL	17.7	-	-	-	tests/ffi/values:values	program_test	ffi,floats,wide_int	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1165	m2.9	BUILD-FAIL	9.4	-	-	-	tests/ffi/called:called	program_test	ffi,floats	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1166	m2.9	BUILD-FAIL	44.6	-	-	-	tests/ffi/rust:rust	program_test	ffi,floats,threads	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1167	m2.9	PASS	41.0	0	0	14.99	tests/config:hosted_refused_builder	program_test	atomics,ffi,threads	-	-	-
+1168	m2.9	PASS	10.2	0	0	0.61	tests/library/simd:faithful	program_test	floats,simd	-	-	-
+1169	m2.9	BUILD-FAIL	12.7	-	-	-	tests/ffi/callbacks:callbacks	program_test	ffi,threads,tls	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1170	m2.9	PASS	41.1	0	0	0.31	tests/programs/assembly/avx512_copies:avx512_copies	program_test	asm,processor	-	-	-
+1171	m2.9	PASS	42.6	0	0	0.42	tests/programs/assembly/avx512_copies:avx512_copies.v3	program_test	asm	-	-	-
+1172	m2.9	PASS	11.0	0	0	0.39	tests/library/simd:single_lanes	program_test	floats,simd	-	-	-
+1173	m2.9	BUILD-FAIL	14.1	-	-	-	tests/ffi/wide_results:wide_results	program_test	ffi,floats	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1174	m2.9	PASS	64.4	0	0	2.35	tests/library/simd:floats	program_test	floats,simd	-	-	-
+1175	m2.9	PASS	75.0	0	0	0.63	tests/library/simd:integers	program_test	simd	-	-	-
+1176	m2.9	PASS	7.5	132	132	0.42	tests/library/simd:past_the_end	program_test	panics,simd	-	-	-
+1177	m2.9	FAIL	8.7	0	132	0.32	tests/ffi/early:early	program_test	ffi,panics	the catalog/hook carries no crate_features, crate_env, crate_edition, debug_assertions or cc_deps (Bazel's --cfg feature, --env, --edition, the test's own C objects), so the build differs from Bazel's	harness	-
+1178	m2.9	PASS	31.8	132	132	0.41	tests/library/simd:difference_overflows	program_test	panics,simd	-	-	-
+1179	m2.9	PASS	28.9	132	132	0.42	tests/library/simd:sum_overflows	program_test	panics,simd	-	-	-
+1180	m2.9	PASS	9.6	132	132	0.45	tests/library/simd:zero_divisor	program_test	panics,simd	-	-	-
+1181	m2.9	PASS	13.2	133	133	0.37	tests/config:hosted_in_main_has_no_room_to_start	program_test	ffi,panics	-	-	-
+1182	m2.9	PASS	30.0	133	133	0.38	tests/config:hosted_in_main_overflows	program_test	ffi,panics	-	-	-
+1183	m2.9	FAIL	30.0	125	133	0.17	tests/config:hosted_in_main_overflows_the_default	program_test	ffi,panics	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+1184	m2.9	PASS	10.7	133	133	0.40	tests/config:hosted_in_thread_overflows	program_test	ffi,panics,threads	-	-	-
+1185	m2.9	FAIL	18.4	125	133	0.21	tests/config:hosted_in_thread_overflows_the_default	program_test	ffi,panics,threads	ulimit beyond macOS's limits (stack hard limit 64 MiB; no RLIMIT_AS)	macos	-
+1186	m2.9	BUILD-FAIL	24.3	-	-	-	tests/ffi/endless:endless	program_test	ffi,panics	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1187	m2.9	PASS	31.1	133	133	0.42	tests/config:hosted_huge_scoped_thread	program_test	ffi,panics,threads	-	-	-
+1188	m2.9	PASS	12.2	133	133	0.42	tests/config:hosted_huge_thread	program_test	ffi,panics,threads	-	-	-
+1189	m2.9	PASS	16.5	133	133	0.37	tests/config:hosted_small_thread	program_test	ffi,panics,threads	-	-	-
+1190	m2.9	PASS	31.5	133	133	0.43	tests/config:hosted_deeper_overflows	program_test	ffi,panics	-	-	-
+1191	m2.9	BUILD-FAIL	29.0	-	-	-	tests/ffi/chosen_reserve:chosen_reserve	program_test	ffi,panics	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1192	m2.9	BUILD-FAIL	11.3	-	-	-	tests/ffi/reserve:reserve	program_test	ffi,panics	FFI: the hook links no foreign code - neither cc_deps nor the `shims` step's generated Rust (bazel/foreign.bzl compile_shims), so ld misses _rattle_shim_*/C symbols	harness	-
+1193	m3.1	BUILD-FAIL	2.5	-	-	-	compiler/backend/codegen/quick/tests/float_moves/operands:flat_operands	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1194	m3.1	BUILD-FAIL	29.3	-	-	-	compiler/backend/codegen/optimizing/x86/layout/tests/counted:x64_layout_counted_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1195	m3.1	BUILD-FAIL	4.5	-	-	-	compiler/backend/codegen/optimizing/tests/remainders:o3_remainders	printing_test	floats	crate supports only x86_64-linux	x86-only	-
+1196	m3.1	BUILD-FAIL	6.1	-	-	-	compiler/backend/build/objects/tests/clash:fuel_clash	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1197	m3.1	BUILD-FAIL	2.7	-	-	-	compiler/backend/codegen/quick/tests/float_moves/slots:flat_slots	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1198	m3.1	BUILD-FAIL	4.3	-	-	-	compiler/backend/passes/optimize/tests/placing:optimizer_placing	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1199	m3.1	BUILD-FAIL	5.5	-	-	-	compiler/backend/codegen/optimizing/tests/prefetches:o3_prefetches	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1200	m3.1	BUILD-FAIL	15.7	-	-	-	compiler/backend/codegen/optimizing/ir/equation_func/tests:equation_func_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1201	m3.1	BUILD-FAIL	4.8	-	-	-	compiler/backend/codegen/optimizing/tests/fused:o3_fused	printing_test	simd	crate supports only x86_64-linux	x86-only	-
+1202	m3.1	BUILD-FAIL	4.7	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/signs:signs_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1203	m3.1	BUILD-FAIL	4.5	-	-	-	compiler/backend/codegen/optimizing/tests/leaving:o3_leaving	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1204	m3.1	BUILD-FAIL	2.3	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/last:last_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1205	m3.1	BUILD-FAIL	17.7	-	-	-	compiler/backend/codegen/optimizing/tests/crowding:o3_crowding	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1206	m3.1	BUILD-FAIL	4.1	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/signs/zipped:zipped_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1207	m3.1	BUILD-FAIL	4.7	-	-	-	compiler/backend/codegen/optimizing/tests/shuffles:o3_shuffles	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1208	m3.1	BUILD-FAIL	15.3	-	-	-	compiler/backend/codegen/optimizing/x86/layout/tests/aside:x64_layout_aside_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1209	m3.1	BUILD-FAIL	2.3	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/turns/spans:spans_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1210	m3.1	BUILD-FAIL	4.7	-	-	-	compiler/backend/codegen/optimizing/tests/short_lanes:o3_short_lanes	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1211	m3.1	BUILD-FAIL	4.2	-	-	-	compiler/backend/codegen/optimizing/tests/shifts:o3_shifts	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1212	m3.1	BUILD-FAIL	2.8	-	-	-	compiler/backend/passes/quick-specialize/tests/long_chains:long_chain_tests	printing_test	wide_int	crate supports only x86_64-linux	x86-only	-
+1213	m3.1	BUILD-FAIL	1.9	-	-	-	compiler/backend/codegen/optimizing/passes/tests/compares:o3_compare_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1214	m3.1	BUILD-FAIL	5.6	-	-	-	compiler/backend/codegen/optimizing/passes/tests/hot_cases:o3_hot_cases_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1215	m3.1	BUILD-FAIL	4.1	-	-	-	compiler/backend/codegen/optimizing/tests/laid:o3_laid	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1216	m3.1	BUILD-FAIL	4.6	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/strides:strides_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1217	m3.1	BUILD-FAIL	3.1	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/last/ahead:ahead_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1218	m3.1	BUILD-FAIL	4.3	-	-	-	compiler/backend/codegen/optimizing/tests/apart:o3_apart	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1219	m3.1	BUILD-FAIL	37.5	-	-	-	compiler/backend/codegen/optimizing/x86/layout/tests/base:x64_layout_base_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1220	m3.1	BUILD-FAIL	4.0	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/halves:halves_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1221	m3.1	BUILD-FAIL	2.5	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/series:series_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1222	m3.1	BUILD-FAIL	4.1	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/parts:parts_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1223	m3.1	BUILD-FAIL	4.8	-	-	-	compiler/backend/codegen/optimizing/passes/tests/ways:o3_way_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1224	m3.1	BUILD-FAIL	3.3	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/joins/picked:picked_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1225	m3.1	BUILD-FAIL	2.2	-	-	-	compiler/backend/codegen/quick/tests/float_moves/doubles:flat_doubles	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1226	m3.1	BUILD-FAIL	4.8	-	-	-	compiler/backend/codegen/optimizing/emit/tests/stack:o3_emit_stack_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1227	m3.1	BUILD-FAIL	3.4	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/masks/flipped:flipped_masks_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1228	m3.1	BUILD-FAIL	2.9	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/powers:powers_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1229	m3.1	BUILD-FAIL	2.0	-	-	-	compiler/backend/codegen/optimizing/passes/tests/blends:o3_blend_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1230	m3.1	BUILD-FAIL	5.9	-	-	-	compiler/backend/tests/frames:frames	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1231	m3.1	BUILD-FAIL	2.3	-	-	-	compiler/backend/codegen/optimizing/passes/tests/spaced:o3_spaced_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1232	m3.1	BUILD-FAIL	1.8	-	-	-	compiler/backend/codegen/optimizing/tests/result_place:o3_result_place	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1233	m3.1	BUILD-FAIL	2.3	-	-	-	compiler/backend/codegen/optimizing/passes/tests/middle:o3_middle_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1234	m3.1	BUILD-FAIL	5.2	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/halves/given:given_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1235	m3.1	BUILD-FAIL	3.3	-	-	-	compiler/backend/build/objects/tests/hooks:object_hooks	printing_test	env,fs	crate supports only x86_64-linux	x86-only	-
+1236	m3.1	BUILD-FAIL	2.6	-	-	-	compiler/backend/codegen/optimizing/passes/tests/counted:o3_counted_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1237	m3.1	BUILD-FAIL	1.9	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/words:words_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1238	m3.1	BUILD-FAIL	5.3	-	-	-	compiler/backend/codegen/optimizing/passes/tests/means:o3_mean_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1239	m3.1	BUILD-FAIL	6.0	-	-	-	compiler/backend/codegen/optimizing/passes/tests/searches:o3_search_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1240	m3.1	BUILD-FAIL	1.9	-	-	-	compiler/backend/codegen/optimizing/tests/loans:o3_loans	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1241	m3.1	BUILD-FAIL	2.2	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/blanks:blanks_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1242	m3.1	BUILD-FAIL	5.5	-	-	-	compiler/backend/codegen/optimizing/passes/tests/handed:o3_handed_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1243	m3.1	BUILD-FAIL	7.2	-	-	-	compiler/backend/build/tests:backend_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1244	m3.1	BUILD-FAIL	2.3	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/ends:ends_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1245	m3.1	BUILD-FAIL	1.5	-	-	-	compiler/backend/codegen/optimizing/passes/tests/overflows:o3_overflow_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1246	m3.1	BUILD-FAIL	6.2	-	-	-	compiler/backend/build/objects/tests/unreached:object_unreached	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1247	m3.1	BUILD-FAIL	6.7	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/turns/sides:sides_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1248	m3.1	BUILD-FAIL	2.0	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/links:links_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1249	m3.1	BUILD-FAIL	2.1	-	-	-	compiler/backend/codegen/optimizing/passes/tests/guarded:o3_guarded_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1250	m3.1	BUILD-FAIL	4.0	-	-	-	compiler/backend/codegen/optimizing/passes/tests/mixes:o3_mix_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1251	m3.1	BUILD-FAIL	6.1	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/ranges:ranges_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1252	m3.1	BUILD-FAIL	2.4	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/searches:searches_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1253	m3.1	BUILD-FAIL	1.9	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/stacks:stacks_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1254	m3.1	BUILD-FAIL	5.4	-	-	-	compiler/backend/codegen/optimizing/passes/tests/flags:o3_flag_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1255	m3.1	BUILD-FAIL	4.7	-	-	-	compiler/backend/codegen/optimizing/tests/homes:o3_shared_homes	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1256	m3.1	BUILD-FAIL	2.6	-	-	-	compiler/backend/codegen/optimizing/emit/tests:o3_emit_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1257	m3.1	BUILD-FAIL	2.3	-	-	-	compiler/backend/codegen/optimizing/passes/tests/gains:o3_gain_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1258	m3.1	BUILD-FAIL	5.2	-	-	-	compiler/backend/codegen/optimizing/passes/tests/parts:o3_part_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1259	m3.1	BUILD-FAIL	6.0	-	-	-	compiler/backend/codegen/optimizing/passes/tests/products:o3_product_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1260	m3.1	BUILD-FAIL	2.1	-	-	-	compiler/backend/codegen/optimizing/passes/tests/sizes:o3_size_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1261	m3.1	BUILD-FAIL	2.2	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/masks/pushed:pushed_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1262	m3.1	BUILD-FAIL	6.1	-	-	-	compiler/backend/build/tests/executables/lower:optimized_lower	printing_test	wide_int	crate supports only x86_64-linux	x86-only	-
+1263	m3.1	BUILD-FAIL	5.3	-	-	-	compiler/backend/codegen/optimizing/passes/tests/long_sizes:o3_long_size_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1264	m3.1	BUILD-FAIL	2.2	-	-	-	compiler/backend/codegen/optimizing/passes/tests/ranges:o3_range_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1265	m3.1	BUILD-FAIL	2.0	-	-	-	compiler/backend/passes/optimize/tests/turns:optimizer_turns	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1266	m3.1	BUILD-FAIL	4.8	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/words/keys:keys_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1267	m3.1	BUILD-FAIL	6.6	-	-	-	compiler/backend/codegen/optimizing/passes/tests/chains:o3_chain_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1268	m3.1	BUILD-FAIL	2.2	-	-	-	compiler/backend/codegen/optimizing/passes/tests/pairs:o3_pair_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1269	m3.1	BUILD-FAIL	1.7	-	-	-	compiler/backend/codegen/optimizing/tests/relays:o3_relays	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1270	m3.1	BUILD-FAIL	5.2	-	-	-	compiler/backend/codegen/quick/tests/kept:flat_kept	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1271	m3.1	BUILD-FAIL	5.6	-	-	-	compiler/backend/codegen/optimizing/tests/accepted:o3_accepted	printing_test	wide_int	crate supports only x86_64-linux	x86-only	-
+1272	m3.1	BUILD-FAIL	1.8	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/floors:floors_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1273	m3.1	BUILD-FAIL	2.1	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/masks:masks_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1274	m3.1	BUILD-FAIL	4.5	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/limits:limits_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1275	m3.1	BUILD-FAIL	5.7	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/sums/uncut:uncut_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1276	m3.1	BUILD-FAIL	2.5	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/sums:sums_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1277	m3.1	BUILD-FAIL	2.0	-	-	-	compiler/backend/codegen/optimizing/passes/tests/paced:o3_paced_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1278	m3.1	BUILD-FAIL	4.3	-	-	-	compiler/backend/passes/optimize/tests/keys:optimizer_keys	printing_test	wide_int	crate supports only x86_64-linux	x86-only	-
+1279	m3.1	BUILD-FAIL	5.1	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/packs:packs_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1280	m3.1	BUILD-FAIL	1.9	-	-	-	compiler/backend/codegen/optimizing/tests/splats:o3_splats	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1281	m3.1	BUILD-FAIL	1.8	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/masks/shuffled:shuffled_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1282	m3.1	BUILD-FAIL	3.6	-	-	-	compiler/backend/codegen/optimizing/passes/tests/straight:o3_straight_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1283	m3.1	BUILD-FAIL	5.2	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/joins:joins_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1284	m3.1	BUILD-FAIL	2.1	-	-	-	compiler/backend/passes/optimize/tests/rebuilding:optimizer_rebuilding	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1285	m3.1	BUILD-FAIL	7.4	-	-	-	compiler/backend/codegen/optimizing/x86/layout/tests:x64_layout_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1286	m3.1	BUILD-FAIL	2.5	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/tables:tables_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1287	m3.1	BUILD-FAIL	4.6	-	-	-	compiler/backend/codegen/optimizing/tests/transmutes:o3_transmutes	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1288	m3.1	BUILD-FAIL	1.8	-	-	-	compiler/backend/passes/optimize/tests/picking:optimizer_picking	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1289	m3.1	BUILD-FAIL	2.1	-	-	-	compiler/backend/codegen/optimizing/passes/tests/tables:o3_table_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1290	m3.1	BUILD-FAIL	1.8	-	-	-	compiler/backend/passes/optimize/tests/lending/reusing:optimizer_reusing	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1291	m3.1	BUILD-FAIL	4.5	-	-	-	compiler/backend/passes/optimize/tests/copies:optimizer_copies	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1292	m3.1	BUILD-FAIL	2.2	-	-	-	compiler/backend/passes/optimize/tests/single:optimizer_single	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1293	m3.1	BUILD-FAIL	3.0	-	-	-	compiler/lower/tests/statics:lower_statics	printing_test	threads	crate supports only x86_64-linux	x86-only	-
+1294	m3.1	BUILD-FAIL	4.2	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/signs/chosen:chosen_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1295	m3.1	BUILD-FAIL	5.4	-	-	-	compiler/backend/codegen/optimizing/passes/tests/long_lives:o3_long_life_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1296	m3.1	BUILD-FAIL	2.1	-	-	-	compiler/backend/passes/optimize/tests/tabling/steered:steered_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1297	m3.1	BUILD-FAIL	2.3	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/rows:rows_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1298	m3.1	BUILD-FAIL	6.3	-	-	-	compiler/backend/codegen/optimizing/passes/tests/words:o3_word_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1299	m3.1	BUILD-FAIL	4.8	-	-	-	compiler/backend/passes/optimize/tests/tabling:optimizer_tabling	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1300	m3.1	BUILD-FAIL	12.8	-	-	-	compiler/backend/passes/quick-specialize/tests/resumed:resumed_tests	printing_test	wide_int	crate supports only x86_64-linux	x86-only	-
+1301	m3.1	BUILD-FAIL	1.9	-	-	-	compiler/backend/passes/optimize/tests/elements:optimizer_elements	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1302	m3.1	BUILD-FAIL	5.9	-	-	-	compiler/backend/passes/optimize/tests/handing:optimizer_handing	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1303	m3.1	BUILD-FAIL	4.9	-	-	-	compiler/backend/passes/optimize/tests/continuing:optimizer_continuing	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1304	m3.1	BUILD-FAIL	1.5	-	-	-	compiler/backend/passes/optimize/tests/unpicking:optimizer_unpicking	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1305	m3.1	BUILD-FAIL	1.6	-	-	-	compiler/backend/codegen/optimizing/passes/tests/order:o3_order_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1306	m3.1	BUILD-FAIL	5.9	-	-	-	compiler/backend/passes/optimize/tests/turning:optimizer_turning	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1307	m3.1	BUILD-FAIL	5.1	-	-	-	compiler/backend/codegen/optimizing/x86/select/tests:select_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1308	m3.1	BUILD-FAIL	0.7	-	-	-	compiler/backend/codegen/optimizing/tests/argument_place:o3_argument_place	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1309	m3.1	BUILD-FAIL	1.5	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/arrays:arrays_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1310	m3.1	BUILD-FAIL	5.3	-	-	-	compiler/backend/passes/optimize/tests/covered:optimizer_covered	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1311	m3.1	BUILD-FAIL	4.6	-	-	-	compiler/backend/passes/optimize/tests/nesting:optimizer_nesting	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1312	m3.1	BUILD-FAIL	1.0	-	-	-	compiler/backend/passes/optimize/tests/fields:optimizer_fields	printing_test	simd	crate supports only x86_64-linux	x86-only	-
+1313	m3.1	BUILD-FAIL	2.6	-	-	-	compiler/backend/passes/optimize/tests/tables:optimizer_tables	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1314	m3.1	BUILD-FAIL	6.2	-	-	-	compiler/backend/build/specializing/tests:specializing_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1315	m3.1	BUILD-FAIL	5.6	-	-	-	compiler/backend/build/objects/tests/retries:object_retries	printing_test	env,fs	crate supports only x86_64-linux	x86-only	-
+1316	m3.1	BUILD-FAIL	1.6	-	-	-	compiler/backend/codegen/optimizing/passes/columns/tests:columns_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1317	m3.1	BUILD-FAIL	2.3	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/classes:classes_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1318	m3.1	BUILD-FAIL	7.6	-	-	-	compiler/backend/build/objects/tests/threads:fuel_threads	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1319	m3.1	BUILD-FAIL	4.6	-	-	-	compiler/backend/codegen/optimizing/tests/blanks:o3_blanks	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1320	m3.1	BUILD-FAIL	1.8	-	-	-	compiler/backend/passes/optimize/tests/lending:optimizer_lending	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1321	m3.1	BUILD-FAIL	1.9	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/shares:shares_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1322	m3.1	BUILD-FAIL	5.6	-	-	-	compiler/backend/passes/prune/pass/selected:pruning_selected	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1323	m3.1	BUILD-FAIL	4.8	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/idle:idle_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1324	m3.1	BUILD-FAIL	2.4	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/waits:waits_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1325	m3.1	BUILD-FAIL	1.9	-	-	-	compiler/backend/passes/optimize/tests/variants:optimizer_variants	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1326	m3.1	BUILD-FAIL	4.9	-	-	-	compiler/backend/passes/optimize/tests/constants:optimizer_constants	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1327	m3.1	BUILD-FAIL	4.4	-	-	-	compiler/backend/passes/optimize/tests/retesting:optimizer_retesting	printing_test	wide_int	crate supports only x86_64-linux	x86-only	-
+1328	m3.1	BUILD-FAIL	2.5	-	-	-	compiler/backend/passes/optimize/tests/passing:optimizer_passing	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1329	m3.1	BUILD-FAIL	1.6	-	-	-	compiler/backend/passes/optimize/tests/shuffling:optimizer_shuffling	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1330	m3.1	BUILD-FAIL	5.2	-	-	-	compiler/backend/passes/optimize/tests/stepping:optimizer_stepping	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1331	m3.1	BUILD-FAIL	5.3	-	-	-	compiler/backend/codegen/optimizing/passes/tests:o3_passes_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1332	m3.1	BUILD-FAIL	2.2	-	-	-	compiler/backend/passes/quick-specialize/tests/unaligned:specialized_unaligned	printing_test	env,fs	crate supports only x86_64-linux	x86-only	-
+1333	m3.1	BUILD-FAIL	1.8	-	-	-	compiler/backend/passes/quick-specialize/tests/vectors:specialized_vectors	printing_test	env,fs,simd	crate supports only x86_64-linux	x86-only	-
+1334	m3.1	BUILD-FAIL	4.8	-	-	-	compiler/backend/passes/optimize/tests/recursing:optimizer_recursing	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1335	m3.1	BUILD-FAIL	5.2	-	-	-	compiler/backend/codegen/optimizing/x86/double/tests:double_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1336	m3.1	BUILD-FAIL	13.0	-	-	-	compiler/backend/passes/recursion/pass/tests:recursion_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1337	m3.1	BUILD-FAIL	2.4	-	-	-	compiler/backend/passes/optimize/tests/views:optimizer_views	printing_test	wide_int	crate supports only x86_64-linux	x86-only	-
+1338	m3.1	BUILD-FAIL	38.5	-	-	-	compiler/backend/codegen/optimizing/passes/alloc/tests:alloc_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1339	m3.1	BUILD-FAIL	4.6	-	-	-	compiler/backend/passes/optimize/tests/instances:optimizer_instances	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1340	m3.1	BUILD-FAIL	1.7	-	-	-	compiler/backend/passes/optimize/tests/large:optimizer_large	printing_test	wide_int	crate supports only x86_64-linux	x86-only	-
+1341	m3.1	BUILD-FAIL	2.4	-	-	-	compiler/backend/passes/optimize/tests/ill_typed:optimizer_ill_typed	printing_test	simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1342	m3.1	BUILD-FAIL	3.7	-	-	-	compiler/backend/codegen/optimizing/passes/loops/tests:loops_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1343	m3.1	BUILD-FAIL	31.6	-	-	-	compiler/backend/codegen/optimizing/passes/share/tests:share_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1344	m3.1	BUILD-FAIL	1.7	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/turns:turns_tests	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1345	m3.1	BUILD-FAIL	2.7	-	-	-	compiler/borrowck/tests/faults:borrow_faults	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1346	m3.1	BUILD-FAIL	4.9	-	-	-	compiler/backend/passes/optimize/tests/inlining:optimizer_inlining	printing_test	-	crate supports only x86_64-linux	x86-only	-
+1347	m3.1	BUILD-FAIL	53.5	-	-	-	compiler/lower/tests/floor:lower_floor	printing_test	async	crate supports only x86_64-linux	x86-only	-
+1348	m3.1	BUILD-FAIL	2.6	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/cases:cases_tests	printing_test	floats	crate supports only x86_64-linux	x86-only	-
+1349	m3.1	BUILD-FAIL	3.2	-	-	-	compiler/backend/codegen/optimizing/tests/corpus:o3_corpus	printing_test	floats,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1350	m3.1	BUILD-FAIL	4.5	-	-	-	compiler/backend/codegen/quick/tests/floats:flat_floats	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1351	m3.1	BUILD-FAIL	5.6	-	-	-	compiler/backend/codegen/optimizing/tests/runs:o3_runs	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1352	m3.1	BUILD-FAIL	2.5	-	-	-	compiler/backend/codegen/quick/tests/long_keys:flat_long_keys	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1353	m3.1	BUILD-FAIL	2.4	-	-	-	compiler/backend/codegen/quick/tests/turns:flat_turns	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1354	m3.1	BUILD-FAIL	4.8	-	-	-	compiler/backend/codegen/quick/tests/transmutes:flat_transmutes	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1355	m3.1	BUILD-FAIL	4.3	-	-	-	compiler/backend/passes/quick-specialize/tests/generated:specialized_programs	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1356	m3.1	BUILD-FAIL	2.4	-	-	-	compiler/backend/codegen/quick/tests/float_moves/quotients:flat_quotients	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1357	m3.1	BUILD-FAIL	1.8	-	-	-	compiler/backend/codegen/quick/tests/products:flat_products	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1358	m3.1	BUILD-FAIL	5.5	-	-	-	compiler/backend/codegen/optimizing/tests/leaving_runs:o3_leaving_runs	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1359	m3.1	BUILD-FAIL	4.7	-	-	-	compiler/backend/codegen/quick/tests/padded:flat_padded	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1360	m3.1	BUILD-FAIL	3.0	-	-	-	compiler/backend/codegen/quick/tests/paged:flat_paged	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1361	m3.1	BUILD-FAIL	1.3	-	-	-	compiler/backend/codegen/baseline/tests/vectors:vector_runs	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1362	m3.1	BUILD-FAIL	5.7	-	-	-	compiler/backend/passes/quick-specialize/tests/broken:specializer_broken	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1363	m3.1	BUILD-FAIL	4.4	-	-	-	compiler/backend/codegen/baseline/tests/byte_lanes:byte_lane_runs	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1364	m3.1	BUILD-FAIL	2.7	-	-	-	compiler/backend/codegen/optimizing/tests/divisors:o3_divisors	printing_test	atomics,env,floats,fs,signals,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1365	m3.1	BUILD-FAIL	2.4	-	-	-	compiler/backend/codegen/quick/tests/selects:flat_selects	printing_test	atomics,env,floats,fs,signals,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1366	m3.1	BUILD-FAIL	5.0	-	-	-	compiler/backend/codegen/quick/tests/corpus:flat_corpus	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1367	m3.1	BUILD-FAIL	4.9	-	-	-	compiler/backend/codegen/quick/tests/picks:flat_picks	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1368	m3.1	BUILD-FAIL	1.8	-	-	-	compiler/backend/codegen/quick/tests/runs:flat_runs	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1369	m3.1	BUILD-FAIL	2.4	-	-	-	compiler/backend/codegen/quick/tests/searches:flat_searches	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1370	m3.1	BUILD-FAIL	4.9	-	-	-	compiler/backend/codegen/quick/tests/long:flat_long	printing_test	atomics,env,floats,fs,signals,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1371	m3.1	BUILD-FAIL	5.1	-	-	-	compiler/backend/codegen/quick/tests/settled:flat_settled	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1372	m3.1	BUILD-FAIL	1.8	-	-	-	compiler/backend/codegen/quick/tests/fetches:flat_fetches	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1373	m3.1	BUILD-FAIL	1.8	-	-	-	compiler/backend/build/tests/executables/fixed:fixed_runs	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1374	m3.1	BUILD-FAIL	6.5	-	-	-	compiler/backend/build/tests/executables/larger:larger_runs	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1375	m3.1	BUILD-FAIL	6.2	-	-	-	compiler/backend/passes/quick-specialize/tests/cold:specialized_cold	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1376	m3.1	BUILD-FAIL	3.5	-	-	-	compiler/backend/build/tests/executables/runs:optimized_runs	printing_test	atomics,env,floats,fs,simd,threads,wide_int	crate supports only x86_64-linux	x86-only	-
+1377	m3.1	BUILD-FAIL	2.3	-	-	-	compiler/backend/passes/quick-specialize/tests/stack:specialized_stack	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1378	m3.1	BUILD-FAIL	6.1	-	-	-	compiler/backend/build/tests/executables/beside:optimized_beside	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1379	m3.1	BUILD-FAIL	6.8	-	-	-	compiler/backend/passes/quick-specialize/tests/locals:specialized_locals	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1380	m3.1	BUILD-FAIL	2.3	-	-	-	compiler/backend/build/tests/executables/copies:optimized_copies	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1381	m3.1	BUILD-FAIL	2.7	-	-	-	compiler/backend/build/tests/executables/retries:backend_retries	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1382	m3.1	BUILD-FAIL	6.0	-	-	-	compiler/backend/codegen/optimizing/tests/gathered:o3_gathered	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1383	m3.1	BUILD-FAIL	4.7	-	-	-	compiler/backend/codegen/quick/tests/written:flat_written	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1384	m3.1	BUILD-FAIL	1.9	-	-	-	compiler/backend/passes/quick-specialize/tests/declared:specialized_declared	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1385	m3.1	BUILD-FAIL	2.5	-	-	-	compiler/backend/codegen/optimizing/tests/skips:o3_skips	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1386	m3.1	BUILD-FAIL	4.9	-	-	-	compiler/backend/codegen/optimizing/tests/growth:o3_growth	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1387	m3.1	BUILD-FAIL	6.2	-	-	-	compiler/backend/codegen/optimizing/tests/notes:o3_notes	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1388	m3.1	BUILD-FAIL	2.9	-	-	-	compiler/backend/build/tests/executables/floor:optimized_floor	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1389	m3.1	BUILD-FAIL	2.5	-	-	-	compiler/backend/build/tests/executables/reached:reached_runs	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1390	m3.1	BUILD-FAIL	6.3	-	-	-	compiler/backend/build/tests/executables/sizes:optimized_sizes	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1391	m3.1	BUILD-FAIL	5.7	-	-	-	compiler/backend/passes/quick-specialize/tests/apart:specialized_apart	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1392	m3.1	BUILD-FAIL	2.4	-	-	-	compiler/backend/passes/quick-specialize/tests/corpus:specialized_floor	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1393	m3.1	BUILD-FAIL	2.7	-	-	-	compiler/backend/codegen/optimizing/tests/rules:o3_rule_samples	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1394	m3.1	BUILD-FAIL	5.0	-	-	-	compiler/backend/codegen/optimizing/tests/vectors:o3_vectors	printing_test	atomics,env,floats,fs,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1395	m3.1	BUILD-FAIL	4.5	-	-	-	compiler/backend/codegen/quick/tests/vectors:flat_vectors	printing_test	atomics,env,floats,fs,signals,simd,wide_int	crate supports only x86_64-linux	x86-only	-
+1396	m3.1	BUILD-FAIL	17.0	-	-	-	compiler/backend/codegen/optimizing/passes/simplify/tests/shapes:shapes	printing_test	floats,signals	crate supports only x86_64-linux	x86-only	-
+1397	m3.2	SKIP	-	-	-	-	tests/ffi/images:fixed	joined_test	ffi,threads	needs a foreign image, which a C or Rust toolchain links	not runnable	-
+1398	m3.2	SKIP	-	-	-	-	tests/ffi/images:static	joined_test	ffi,threads	needs a foreign image, which a C or Rust toolchain links	not runnable	-
+1399	m3.2	SKIP	-	-	-	-	tests/ffi/images:static_movable	joined_test	ffi,threads	needs a foreign image, which a C or Rust toolchain links	not runnable	-
+1400	m3.2	SKIP	-	-	-	-	tests/ffi/library:baseline	joined_test	env,ffi,threads	needs a foreign image, which a C or Rust toolchain links	not runnable	-
+1401	m3.2	SKIP	-	-	-	-	tests/ffi/library:c_main	joined_test	env,ffi,threads	needs a foreign image, which a C or Rust toolchain links	not runnable	-
+1402	m3.2	SKIP	-	-	-	-	tests/ffi/library:o3	joined_test	env,ffi,threads	needs a foreign image, which a C or Rust toolchain links	not runnable	-
+1403	m3.2	SKIP	-	-	-	-	tests/ffi/rust/host:host	joined_test	env,ffi,threads	needs a foreign image, which a C or Rust toolchain links	not runnable	-

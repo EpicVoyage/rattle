@@ -1,0 +1,274 @@
+# The arm64 port on Apple M1: GitHub's standard macos-15 arm64 runner is an "Apple M1 (Virtual)"
+# (3 cores, 7 GB), the oldest chip that the port supports. This runs the released native compiler
+# (stage1b-arm64-macos-2026-12-19, built and tested on an M3 Pro) on M1 and checks that its code and
+# the programs it writes use only M1's instructions (tools/arm64-port/M1PLUS/README.md has the policy).
+#
+#   job m1:        download stage 1b and check its sha256; --help; core + app (exit 42); core..std +
+#                  hello ("hello std"); the ISA checker on the compiler and both programs. ~10-15 min.
+#   job selfbuild: (workflow_dispatch with selfbuild=true only) stage 1b rebuilds itself on M1 from the
+#                  source it was released from; the Rattle-written linked object must have the
+#                  fixpoint's sha256 (3c5ab6f7...), which shows that the fixpoint does not depend on the
+#                  chip. The signed executable is compared with ed04ae30... too; it also holds the
+#                  shim and threads objects that the runner's clang compiles, so it is equal only with
+#                  the same Xcode (EXE_MUST_MATCH=true makes that an error). Estimated 15-45 min
+#                  (the build took 195 s with 3 jobs on the M3 Pro; antt from a cold cache adds ~20).
+#                  With source=head it builds the checked-out tree instead (HEAD 0458e99d7 and later
+#                  hold W8.5's patch, so none is applied): stage 1b -> stage 2 -> stage 3, and stage 2's
+#                  and stage 3's linked objects must be equal (a fixpoint on M1; no pinned sha, as no
+#                  build of that tree has been pinned). Estimated 30-60 min.
+#
+# Copy to .github/workflows/arm64-m1.yml. Started by hand:
+#   gh workflow run arm64-m1.yml --ref arm64-macos                      # job m1 only
+#   gh workflow run arm64-m1.yml --ref arm64-macos -f selfbuild=true    # and the self-build
+#   gh workflow run arm64-m1.yml --ref arm64-macos -f selfbuild=true -f source=head
+name: arm64-m1
+
+on:
+  push:
+    branches: [arm64-macos]
+    paths:
+      - .github/workflows/arm64-m1.yml
+      - rattle/tools/arm64-port/M1PLUS/**
+      - rattle/tools/arm64-port/W6.3/selfbuild.py
+      - rattle/tools/arm64-port/P3.9/link.sh
+      - rattle/compiler/backend/runtime/darwin/**
+      - rattle/library/**
+  workflow_dispatch:
+    inputs:
+      selfbuild:
+        description: "also rebuild the compiler on M1 and check the fixpoint (about 15-45 min)"
+        type: boolean
+        default: false
+      source:
+        description: "release: the release's own source, pinned sha; head: this checkout, stage 2 == stage 3"
+        type: choice
+        options: [release, head]
+        default: release
+      exe_must_match:
+        description: "fail if the self-built executable (not only the linked object) differs from ed04ae30..."
+        type: boolean
+        default: false
+
+concurrency:
+  group: arm64-m1-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_REPO: punnerud/rattle
+  RELEASE_TAG: stage1b-arm64-macos-2026-12-19
+  ASSET: stage1b-bootstrap-arm64-macos
+  STAGE1B_SHA256: ed04ae30034c7e63659258f3a38b125de4ca09eb57d2631717e1c19b5360d891
+  LINKED_OBJECT_SHA256: 3c5ab6f745d73fea1bf33c919af05f5b466cabb042b1c0418e8a1ab095a7a0c5
+  # The commit that stage 1b's source is (release body: HEAD 42b4d461b + stage1b-source.patch).
+  SOURCE_COMMIT: 42b4d461b75f851f5cdc111685519c969ee3e8de
+  MACOSX_DEPLOYMENT_TARGET: "13.0"
+
+jobs:
+  m1:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: The runner's chip
+        run: |
+          sysctl machdep.cpu.brand_string hw.ncpu hw.memsize
+          sysctl hw.optional.arm | sort | tee "$RUNNER_TEMP/features.txt"
+          sw_vers; xcodebuild -version | head -1; clang --version | head -1
+          # The policy is about M1's set: on anything newer, say so loudly (the run still checks code).
+          sysctl -n machdep.cpu.brand_string | grep -q "Apple M1" || echo "::warning::not an M1: $(sysctl -n machdep.cpu.brand_string)"
+          for f in FEAT_BF16 FEAT_I8MM FEAT_SME; do echo "$f=$(sysctl -n hw.optional.arm.$f 2>/dev/null || echo absent)"; done
+      - name: Download stage 1b and check its sha256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release stage1b
+          gh release download "$RELEASE_TAG" --repo "$RELEASE_REPO" --pattern "$ASSET" --pattern SHA256SUMS \
+            --pattern stage1b-bootstrap.crates --pattern stage1b-source.patch --dir release
+          cd release
+          awk -v a="$ASSET" '$2 == a || $2 == "*" a' SHA256SUMS > want.sum
+          [ "$(wc -l < want.sum | tr -d ' ')" = 1 ] || { echo "SHA256SUMS has no single line for $ASSET"; exit 1; }
+          shasum -a 256 -c want.sum
+          got=$(shasum -a 256 "$ASSET" | cut -d' ' -f1)
+          [ "$got" = "$STAGE1B_SHA256" ] || { echo "$ASSET has sha256 $got, not $STAGE1B_SHA256"; exit 1; }
+          cp "$ASSET" ../stage1b/bootstrap && chmod +x ../stage1b/bootstrap
+          xattr -d com.apple.quarantine ../stage1b/bootstrap 2>/dev/null || true
+          file ../stage1b/bootstrap | grep -q 'Mach-O 64-bit executable arm64'
+          codesign -v ../stage1b/bootstrap
+      - name: --help
+        run: |
+          set +e
+          stage1b/bootstrap --help > "$RUNNER_TEMP/help.txt" 2>&1
+          st=$?
+          head -3 "$RUNNER_TEMP/help.txt"
+          # As every Rattle bootstrap compiler, --help prints the usage and exits 1.
+          [ $st = 1 ] && grep -q '^usage: rattle STEP' "$RUNNER_TEMP/help.txt"
+      - name: core + app (exit 42)
+        run: |
+          set -euo pipefail
+          R=$PWD/rattle O=$RUNNER_TEMP/core-app
+          mkdir -p "$O"
+          printf 'core %s\napp %s core\n' "$R/library/core/src/lib.rt" "$R/tools/arm64-ladder/ci/base-core/main.rt" > "$O/app.crates"
+          bash rattle/tools/arm64-port/M1PLUS/build-program.sh stage1b/bootstrap "$O" "$O/app.crates" app 42
+      - name: core..std + hello
+        run: |
+          set -euo pipefail
+          R=$PWD/rattle O=$RUNNER_TEMP/std-hello
+          mkdir -p "$O"
+          {
+            echo "core $R/library/core/src/lib.rt"
+            echo "os $R/library/os/src/lib.rt core"
+            echo "access $R/library/access/src/lib.rt core os"
+            echo "global $R/library/global/src/lib.rt core"
+            echo "alloc $R/library/alloc/src/lib.rt core global"
+            echo "heap $R/library/heap/src/lib.rt core access os"
+            echo "std $R/library/std/src/lib.rt core access alloc global heap os"
+            echo "hello $R/tools/arm64-ladder/ci/base-std/main.rt core std"
+          } > "$O/app.crates"
+          bash rattle/tools/arm64-port/M1PLUS/build-program.sh stage1b/bootstrap "$O" "$O/app.crates" hello 0
+          [ "$(cat "$O/stdout")" = "hello std" ]
+      - name: ISA check (M1's instructions only)
+        run: |
+          python3 rattle/tools/arm64-port/M1PLUS/isa-check.py --selftest --json "$RUNNER_TEMP/isa.json" \
+            stage1b/bootstrap "$RUNNER_TEMP/core-app/app" "$RUNNER_TEMP/std-hello/hello"
+          python3 rattle/tools/arm64-port/M1PLUS/plant-test.py "$RUNNER_TEMP/std-hello/hello"
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm64-m1
+          path: |
+            ${{ runner.temp }}/features.txt
+            ${{ runner.temp }}/isa.json
+            ${{ runner.temp }}/core-app/*.out
+            ${{ runner.temp }}/core-app/*.err
+            ${{ runner.temp }}/std-hello/*.out
+            ${{ runner.temp }}/std-hello/*.err
+          if-no-files-found: ignore
+
+  selfbuild:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.selfbuild }}
+    runs-on: macos-15
+    timeout-minutes: 330
+    env:
+      SOURCE: ${{ inputs.source }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The runner's chip
+        run: sysctl machdep.cpu.brand_string hw.ncpu hw.memsize; xcodebuild -version | head -1
+      - name: GNU tools
+        run: brew install bash coreutils findutils gawk gnu-sed grep
+      - name: Download stage 1b, its crate list and source patch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release stage1b
+          gh release download "$RELEASE_TAG" --repo "$RELEASE_REPO" --pattern "$ASSET" --pattern SHA256SUMS \
+            --pattern stage1b-bootstrap.crates --pattern stage1b-source.patch --dir release
+          (cd release && shasum -a 256 -c SHA256SUMS)
+          [ "$(shasum -a 256 release/$ASSET | cut -d' ' -f1)" = "$STAGE1B_SHA256" ]
+          cp "release/$ASSET" stage1b/bootstrap && chmod +x stage1b/bootstrap
+      # The tree stage 1b was built from, outside the checkout (git apply inside a repository's
+      # working tree can skip paths silently; W8.1's README).
+      # source=head: the checkout itself (git archive HEAD), with no patch.
+      - name: The source tree (release - SOURCE_COMMIT + stage1b-source.patch; head - HEAD)
+        run: |
+          set -euo pipefail
+          T=$RUNNER_TEMP/tree
+          mkdir -p "$T"
+          if [ "$SOURCE" = head ]; then
+            git archive HEAD | tar -x -C "$T"
+          else
+            git archive "$SOURCE_COMMIT" | tar -x -C "$T"
+            (cd "$T" && GIT_CEILING_DIRECTORIES=$RUNNER_TEMP git apply "$GITHUB_WORKSPACE/release/stage1b-source.patch")
+          fi
+          sed "s|^\([^ ]*\) rattle/|\1 $T/rattle/|" release/stage1b-bootstrap.crates > "$RUNNER_TEMP/tree.crates"
+          head -2 "$RUNNER_TEMP/tree.crates"
+      - name: Restore the antt build
+        id: antt-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: rattle/build/cargo-mac
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/**') }}
+          restore-keys: antt-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build antt natively (for table_listings)
+        run: |
+          (cd antt && cargo build --release -p antt --target-dir ../rattle/build/cargo-mac)
+          mkdir -p "$RUNNER_TEMP/tree/rattle/build"
+          ln -s "$GITHUB_WORKSPACE/rattle/build/cargo-mac" "$RUNNER_TEMP/tree/rattle/build/cargo-mac"
+      - name: Save the antt build
+        if: steps.antt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: rattle/build/cargo-mac
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/**') }}
+      - name: Generate table_listings, logic_hashes, compiler_source
+        run: |
+          RATTLE_TARGET=aarch64-macos /opt/homebrew/bin/bash rattle/tools/arm64-port/W8.4/generate.sh "$RUNNER_TEMP/tree/rattle"
+          grep HASH "$RUNNER_TEMP/tree/rattle/build/compiler/cli/source-hash/src/lib.rt"
+      - name: Stage 2 on M1 (58 crates, 3 processes)
+        run: |
+          set -o pipefail
+          start=$(date +%s)
+          /usr/bin/time -l python3 "$RUNNER_TEMP/tree/rattle/tools/arm64-port/W6.3/selfbuild.py" build \
+            --rattle "$RUNNER_TEMP/tree/rattle" --crates "$RUNNER_TEMP/tree.crates" --stage1 stage1b/bootstrap \
+            --store "$RUNNER_TEMP/store2" --compile-target aarch64-macos --jobs 3 --link \
+            > "$RUNNER_TEMP/store2.out" 2> "$RUNNER_TEMP/store2.err"
+          st=$?
+          echo "selfbuild exit $st, wall $(( $(date +%s) - start )) s"
+          tail -n 3 "$RUNNER_TEMP/store2.out"; tail -n 20 "$RUNNER_TEMP/store2.err"
+          exit $st
+      - name: Stage 3 on M1 (source=head only; stage 2 builds the same tree)
+        if: ${{ inputs.source == 'head' }}
+        run: |
+          set -euo pipefail
+          LINK_DIR=$RUNNER_TEMP/link2 "$RUNNER_TEMP/tree/rattle/tools/arm64-port/P3.9/link.sh" \
+            "$(ls "$RUNNER_TEMP"/store2/link/*/bootstrap)" "$RUNNER_TEMP/stage2-head"
+          start=$(date +%s)
+          python3 "$RUNNER_TEMP/tree/rattle/tools/arm64-port/W6.3/selfbuild.py" build \
+            --rattle "$RUNNER_TEMP/tree/rattle" --crates "$RUNNER_TEMP/tree.crates" --stage1 "$RUNNER_TEMP/stage2-head" \
+            --store "$RUNNER_TEMP/store3" --compile-target aarch64-macos --jobs 3 --link \
+            > "$RUNNER_TEMP/store3.out" 2> "$RUNNER_TEMP/store3.err" || { tail -n 20 "$RUNNER_TEMP/store3.err"; exit 1; }
+          echo "stage 3: wall $(( $(date +%s) - start )) s"
+          a=$(shasum -a 256 "$RUNNER_TEMP"/store2/link/*/bootstrap | cut -d' ' -f1)
+          b=$(shasum -a 256 "$RUNNER_TEMP"/store3/link/*/bootstrap | cut -d' ' -f1)
+          echo "linked object: stage 2 $a, stage 3 $b"
+          [ "$a" = "$b" ] || { echo "::error::stage 2 and stage 3 differ: no fixpoint on M1"; exit 1; }
+          python3 rattle/tools/arm64-port/M1PLUS/isa-check.py "$RUNNER_TEMP/stage2-head"
+      - name: The fixpoint
+        if: ${{ inputs.source != 'head' }}
+        env:
+          EXE_MUST_MATCH: ${{ inputs.exe_must_match }}
+        run: |
+          set -euo pipefail
+          obj=$(ls "$RUNNER_TEMP"/store2/link/*/bootstrap)
+          got=$(shasum -a 256 "$obj" | cut -d' ' -f1)
+          echo "linked object: $got (want $LINKED_OBJECT_SHA256)"
+          [ "$got" = "$LINKED_OBJECT_SHA256" ] || { echo "::error::the linked object differs: no fixpoint on M1"; exit 1; }
+          cp "$obj" "$RUNNER_TEMP/stage2.o"
+          LINK_DIR=$RUNNER_TEMP/link "$RUNNER_TEMP/tree/rattle/tools/arm64-port/P3.9/link.sh" "$RUNNER_TEMP/stage2.o" "$RUNNER_TEMP/stage2"
+          exe=$(shasum -a 256 "$RUNNER_TEMP/stage2" | cut -d' ' -f1)
+          echo "executable: $exe (stage 1b: $STAGE1B_SHA256)"
+          if [ "$exe" != "$STAGE1B_SHA256" ]; then
+            echo "::warning::the executable differs (its shim.o/threads.o come from this runner's clang); the Rattle output is the same"
+            [ "$EXE_MUST_MATCH" != true ] || exit 1
+          fi
+          python3 rattle/tools/arm64-port/M1PLUS/isa-check.py "$RUNNER_TEMP/stage2"
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm64-m1-selfbuild
+          path: |
+            ${{ runner.temp }}/store2.out
+            ${{ runner.temp }}/store2.err
+            ${{ runner.temp }}/store2/last-build.json
+            ${{ runner.temp }}/store3.out
+            ${{ runner.temp }}/store3.err
+          if-no-files-found: ignore

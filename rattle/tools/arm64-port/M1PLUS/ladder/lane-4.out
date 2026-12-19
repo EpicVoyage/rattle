@@ -1,0 +1,315 @@
+rungs all: 311 programs; compiler: /Volumes/StorSSD/rattle/scratch/m1plus/w82/native-a64.sh; work: /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-4
+order rung  verdict       build_s  status wanted stdout   run_s  id
+  160 m2.1  PASS             37.7       0      0 same      1.02  tests/library/trees:long_array
+  164 m2.1  PASS             31.3       0      0 same      0.48  tests/dialect/borrowed_cow:borrowed_cow
+  168 m2.1  FAIL             28.8     125      0 same      0.20  tests/config:in_main_has_a_huge_limit  [status 125, wanted 0; the shell refused: ulimit -s 68719476736; stderr: /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-4/0168-tests_config_in_main_has]
+  172 m2.1  FAIL             24.2     125      0 same      0.16  tests/config:in_main_retries_with_the_default  [status 125, wanted 0; the shell refused: ulimit -s 4000000, -v 1000000; stderr: /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-4/0172-tests_config_in_main_ret]
+  176 m2.1  PASS             22.8       0      0 same      0.39  tests/library/threads:timeouts
+  180 m2.1  FAIL             59.0     134     42 same      0.58  tests/arrays/large:large  [status 134, wanted 42; stderr: dyld[63513]: dyld cache '(null)' not loaded: syscall to map cache into shared re]
+  184 m2.1  PASS             27.7       0      0 same      0.41  tests/library/searching:text_ends
+  188 m2.1  PASS             25.2       7      7 same      0.42  tests/language/linked/hidden:hidden
+  192 m2.1  PASS             17.8       0      0 same      0.40  tests/library/wide:hashing
+  196 m2.1  PASS             20.2       0      0 same      0.54  tests/dialect/open_number:open_number
+  200 m2.1  PASS             24.4      21     21 same      0.71  library/std/tests/collections/deque:deque
+  204 m2.1  PASS             38.6       0      0 same      0.59  tests/unproved/few_zeros:few_zeros
+  208 m2.1  PASS             33.6       1      1 same      0.38  library/std/tests/collections/generic_keys:generic_keys
+  212 m2.1  PASS             30.5       0      0 same      0.75  library/arena/tests/refusals:refusals
+  216 m2.1  PASS             27.7       7      7 same      0.42  tests/library/collections:named_ranges
+  220 m2.1  PASS             27.5       7      7 same      0.63  library/std/tests/threads/deep_join:deep_join
+  224 m2.1  PASS             31.1      42     42 same      0.47  library/arena/tests/vector:vector
+  228 m2.1  PASS             31.5       0      0 same      0.42  tests/dialect/by_less:by_less
+  232 m2.1  PASS             32.2       0      0 same      0.53  tests/language/macros/keyword_variables:keyword_variables
+  236 m2.1  PASS             30.8       0      0 same      0.43  tests/language/forms/rare:rare
+  240 m2.1  PASS             29.1       0      0 same      0.43  tests/language/pins/inferred:inferred
+  244 m2.1  PASS             30.0       0      0 same      0.39  tests/dialect/compared_pointers:compared_pointers
+  248 m2.1  PASS             33.7       0      0 same      0.41  tests/language/macros/asked_modules:asked_modules
+  252 m2.1  PASS             31.0       0      0 same      0.41  tests/dialect/labeled_tails:labeled_tails
+  256 m2.1  PASS             32.8       0      0 same      0.41  tests/language/macros/corners:corners
+  260 m2.1  PASS             31.4      42     42 same      0.64  library/std/tests/alloc/by_layout:by_layout
+  264 m2.1  PASS             28.8      42     42 same      0.43  library/arena/tests/local:local
+  268 m2.1  PASS             29.2       0      0 same      0.39  tests/language/held_impls/handed:handed
+  272 m2.1  PASS             29.2       0      0 same      0.57  tests/dialect/own_queries:own_queries
+  276 m2.1  PASS             36.6       0      0 same      0.43  tests/language/macros/helpers:helpers_linked
+  280 m2.1  PASS             38.6       0      0 same      6.03  tests/library/collections:table_promises
+  284 m2.1  PASS             37.0       0      0 same      0.38  tests/programs/allowing/jumping:jumping
+  288 m2.1  PASS             37.4       0      0 same      0.43  tests/language/patterns/complete_constants:complete_constants
+  292 m2.1  PASS             32.8      33     33 same      0.57  tests/language/long_tuples/proved:proved
+  296 m2.1  PASS             82.8       0      0 same      0.53  compiler/backend/abi/tables/tests/nested_openings:nested_openings
+  300 m2.1  PASS             32.0       0      0 same      0.41  tests/dialect/accepted/unused_contents:unused_contents
+  304 m2.1  PASS             32.2       0      0 same     13.08  tests/library/slice_blocks:lawful_order
+  308 m2.1  PASS             39.2       0      0 same      0.61  tests/dialect/compound_assignments:compound_assignments
+  312 m2.1  PASS             43.3      42     42 same      0.36  tests/arrays/repeated:repeated
+  316 m2.1  PASS             30.6      42     42 same      0.37  library/std/tests/collections/hashed:hashed
+  320 m2.1  PASS             43.5       0      0 same      0.42  tests/dialect/objects/calls:calls
+  324 m2.1  PASS             37.2       0      0 same      1.43  compiler/backend/abi/tables/tests/races:races
+  328 m2.1  PASS             36.2       3      3 same      0.43  tests/programs/steps/payloads:payloads
+  332 m2.1  PASS             34.4      42     42 same      1.19  library/std/tests/collections/loose_collections:loose_collections
+  336 m2.1  PASS             48.5       0      0 same      0.44  tests/language/rival_impls/large:large
+  340 m2.1  BUILD-TIMEOUT  3600.9       -      - -            -  tests/config:large_code  [no build in 3600s; /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-4/0340-tests_config_large_code/build.log]
+  344 m2.1  PASS             38.5       3      3 same      0.58  tests/arrays/lengths:lengths
+  348 m2.1  PASS             29.8       1      1 same      0.48  tests/programs/allocator/dyn_app:dyn_app
+  352 m2.1  PASS             31.0       0      0 same      0.42  library/std/tests/collections/cloned_keys:cloned_keys
+  356 m2.1  PASS             25.9       0      0 same      0.76  tests/language/patterns:patterns
+  360 m2.1  PASS             21.4     143    143 same      0.42  tests/language/macros/c:c
+  364 m2.1  PASS             35.1       7      7 same      0.61  tests/programs/families/app:app
+  368 m2.1  PASS             33.6       0      0 same      0.43  tests/dialect/loose:loose
+  372 m2.1  PASS             49.9       0      0 same      0.40  tests/dialect/trait_results:trait_results
+  376 m2.1  PASS             48.0       0      0 same      0.34  tests/dialect/bounds:bounds
+  380 m2.1  PASS             44.4       0      0 same      0.43  tests/language/families/app:app
+  384 m2.1  PASS             36.4     133    133 same      0.42  tests/config:in_main_overflows
+  388 m2.2  BUILD-FAIL        2.1       -      - -            -  reference/tests/programs/macros/internal_rules.rt  [exit 1: found 1 error]
+  392 m2.2  BUILD-FAIL        3.5       -      - -            -  reference/tests/programs/macros/stringified_local.rt  [exit 1: found 1 error]
+  396 m2.2  BUILD-FAIL        4.4       -      - -            -  reference/tests/programs/operators/constructors.rt  [exit 1: found 1 error]
+  400 m2.2  BUILD-FAIL        3.7       -      - -            -  reference/tests/programs/program/unused_refusal.rt  [exit 1: found 1 error]
+  404 m2.2  BUILD-FAIL        3.9       -      - -            -  reference/tests/programs/operators/constant_patterns.rt  [exit 1: found 1 error]
+  408 m2.2  BUILD-FAIL        3.9       -      - -            -  reference/tests/programs/elaboration/copied_field.rt  [exit 1: found 1 error]
+  412 m2.2  BUILD-FAIL        4.4       -      - -            -  reference/tests/programs/traits/const_generic.rt  [exit 1: found 1 error]
+  416 m2.2  BUILD-FAIL        4.1       -      - -            -  reference/tests/programs/operators/derive_default.rt  [exit 1: found 1 error]
+  420 m2.2  PASS             43.1       0      0 same      0.41  tests/library/raw_memory:boxed_room
+  424 m2.2  BUILD-FAIL        4.5       -      - -            -  reference/tests/programs/operators/deref_slice.rt  [exit 1: found 1 error]
+  428 m2.2  PASS             40.9       0      0 same      0.40  tests/files/transfers:transfers
+  432 m2.2  PASS             35.7       0      0 same      0.37  tests/library/sequences:remainders
+  436 m2.2  BUILD-FAIL        3.9       -      - -            -  reference/tests/programs/traits/one_int_impl.rt  [exit 1: found 1 error]
+  440 m2.2  PASS             30.7       0      0 same      0.42  tests/library/formatting:wide_prefix
+  444 m2.2  BUILD-FAIL        3.8       -      - -            -  reference/tests/programs/impls/header_projection.rt  [exit 1: found 1 error]
+  448 m2.2  BUILD-FAIL        3.3       -      - -            -  reference/tests/programs/traits/winnow.rt  [exit 1: found 1 error]
+  452 m2.2  PASS             33.1       0      0 same      0.38  tests/library/wide:arithmetic
+  456 m2.2  BUILD-FAIL        3.4       -      - -            -  reference/tests/programs/typing/nested_self.rt  [exit 1: found 1 error]
+  460 m2.2  PASS             38.4       0      0 same      0.39  tests/dialect/type_names/constants:constants
+  464 m2.2  PASS             40.7       0      0 same      0.44  tests/library/slice_blocks:case_copies
+  468 m2.2  BUILD-FAIL        3.8       -      - -            -  reference/tests/programs/traits/int_default.rt  [exit 1: found 1 error]
+  472 m2.2  PASS             41.9       0      0 same      0.39  tests/library/paths:by_name
+  476 m2.2  BUILD-FAIL        3.5       -      - -            -  reference/tests/programs/macros/constant_in_block.rt  [exit 1: found 1 error]
+  480 m2.2  PASS             36.8       0      0 same      0.42  tests/library/formatting/arguments:forwarding
+  484 m2.2  BUILD-FAIL        3.3       -      - -            -  reference/tests/programs/impls/fewer_bounds.rt  [exit 1: found 1 error]
+  488 m2.2  PASS             30.3       0      0 same      0.43  tests/dialect/rs_files:rs_files
+  492 m2.2  PASS             29.4       0      0 same      0.40  tests/dialect/shown_pins:shown_pins
+  496 m2.2  FAIL             38.0     125      0 differs   0.23  tests/library/pointers/heap:refused  [status 125, wanted 0; the shell refused: ulimit -s 8192, -v 500000; stdout: 0 bytes, wanted 17, first difference at byte 0; stderr: /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-4/0496-tests_library_pointers_h]
+  500 m2.2  PASS             36.8       0      0 same      0.42  tests/library/raw_memory:more
+  504 m2.2  PASS             37.2       0      0 same      0.42  tests/library/text:encodings
+  508 m2.2  PASS             34.2       0      0 same      0.29  tests/expansion:late_imports
+  512 m2.2  PASS             36.5       0      0 same      0.38  tests/expansion:macro_writers
+  516 m2.2  PASS             33.2       0      0 same      0.60  tests/library/sequences:repeats
+  520 m2.2  BUILD-FAIL        2.9       -      - -            -  reference/tests/programs/operators/division_and_bits.rt  [exit 1: found 1 error]
+  524 m2.2  PASS             27.8       0      0 same      0.43  tests/library/formatting/arguments:constants
+  528 m2.2  PASS             28.7       0      0 same      0.37  tests/library/formatting/numbers:integer_exponents
+  532 m2.2  PASS             28.8       0      0 same      0.48  tests/library/iterators:counting
+  536 m2.2  PASS             30.8       0      0 same      0.42  tests/library/slice_blocks:short_text
+  540 m2.2  BUILD-FAIL        3.4       -      - -            -  reference/tests/programs/elaboration/many_alternatives.rt  [exit 1: found 1 error]
+  544 m2.2  PASS             24.3       0      0 same      0.58  library/std/tests/cells:lent_as_cell
+  548 m2.2  PASS             20.7       0      0 same      0.58  tests/library/raw_memory:rooms
+  552 m2.2  PASS             16.6       0      0 same      0.42  tests/language/pins/methods:methods
+  556 m2.2  PASS             25.0       0      0 same      0.40  tests/library/iterators:last_repeat
+  560 m2.2  PASS             26.2       0      0 same      0.43  tests/language/constants/array_rests:array_rests
+  564 m2.2  PASS             22.7       0      0 same     28.74  tests/library/text:byte_search
+  568 m2.2  PASS             33.8       0      0 same      0.41  tests/library/iterators:overriding
+  572 m2.2  PASS             34.8       0      0 same      0.41  tests/language/plain_drops:cleared
+  576 m2.2  PASS             34.0       0      0 same      0.42  tests/library/pointers:raw_owners
+  580 m2.2  PASS             37.1       0      0 same      0.42  tests/library/traits:hasher_defaults
+  584 m2.2  PASS             32.1       0      0 same      0.37  tests/language/plain_drops:parts
+  588 m2.2  PASS             32.0       0      0 same      0.61  tests/library/paths/c_text:c_strings
+  592 m2.2  PASS             33.8       0      0 same      0.48  tests/library/sequences:disjoint
+  596 m2.2  PASS             30.7       0      0 same      0.42  tests/library/pointers:no_size
+  600 m2.2  PASS             33.5       0      0 same      0.41  tests/library/operators:two_types
+  604 m2.2  PASS             30.9       0      0 same      0.60  tests/library/integers:roots
+  608 m2.2  PASS             33.3       0      0 same      8.12  tests/library/paths:every_short_path
+  612 m2.2  PASS             37.8       0      0 same      0.59  tests/library/formatting/numbers:long_digits
+  616 m2.2  PASS             33.2       0      0 same      0.40  tests/library/pointers:rc
+  620 m2.2  PASS             34.8       0      0 same      0.42  tests/dialect/objects/writers:writers
+  624 m2.2  PASS             40.0       0      0 same      0.42  tests/first_programs/rpn:rpn
+  628 m2.2  PASS             44.3       0      0 same      0.39  tests/dialect/own_supertraits:own_supertraits
+  632 m2.2  PASS             44.8       0      0 same      0.52  tests/dialect/module_paths:module_paths
+  636 m2.2  PASS             44.4       0      0 same      1.80  tests/library/io:copying
+  640 m2.2  PASS             46.1       0      0 same      0.40  tests/dialect/function_pointers:function_pointers
+  644 m2.2  PASS             45.9       0      0 same      0.51  tests/dialect/nested_readers:nested_readers
+  648 m2.2  PASS             45.7       0      0 same     21.38  tests/library/text:whitespace
+  652 m2.2  PASS             45.8       0      0 same      0.44  tests/library/paths:paths
+  656 m2.2  PASS             40.6       0      0 same      0.36  tests/dialect/once:once
+  660 m2.2  PASS             40.9       0      0 same      0.40  tests/library/collections:borrowed
+  664 m2.2  PASS             35.1       0      0 same      0.50  tests/first_programs/game_of_life:game_of_life
+  668 m2.2  PASS             41.1       0      0 same      0.43  tests/library/sequences:exact_chunks
+  672 m2.2  PASS             41.9       0      0 same      0.41  tests/first_programs/settings_parser:settings_parser
+  676 m2.2  PASS             43.5       0      0 same      0.43  tests/first_programs/library_loans:library_loans
+  680 m2.2  PASS             34.1       0      0 same      0.42  tests/first_programs/tic_tac_toe:tic_tac_toe
+  684 m2.2  PASS             32.8       0      0 same      7.42  tests/library/parsing:utf8
+  688 m2.2  PASS             33.5       0      0 same      0.43  tests/dialect/unsized_paths:unsized_paths
+  692 m2.2  PASS             33.3       0      0 same      0.35  tests/dialect/boxes:boxes
+  696 m2.2  PASS             39.3       0      0 same      0.37  tests/dialect/upcasts:upcasts
+  700 m2.2  PASS             41.7       0      0 same      0.32  tests/library/pointers:borrowed_objects
+  704 m2.2  PASS             37.5       0      0 same      0.39  tests/library/sequences:counts
+  708 m2.2  PASS             49.9       0      0 same      0.42  tests/library/raw_memory:large_unaligned
+  712 m2.2  PASS             40.8       0      0 same      0.50  tests/library/integers:dense_matches
+  716 m2.2  PASS             42.2       0      0 same      0.33  library/std/tests/collections/vectors:vectors
+  720 m2.2  PASS             35.8       0      0 same      0.37  tests/library/bits:single_ones
+  724 m2.2  PASS             33.9       0      0 same      0.42  tests/dialect/sizes:sizes
+  728 m2.2  PASS             37.0       0      0 same      0.42  tests/library/sequences:parts
+  732 m2.2  PASS             38.4       0      0 same      0.42  tests/language/tags/many_loose:many_loose
+  736 m2.2  PASS             32.5       0      0 same      0.42  tests/language/patterns/keys:keys
+  740 m2.2  PASS             19.5       0      0 same      0.35  tests/library/collections:methods
+  744 m2.2  PASS             15.6       0      0 same      0.46  tests/dialect/dyn_impls:dyn_impls
+  748 m2.2  PASS             15.3     132    132 same      0.38  tests/library/formatting:panics
+  752 m2.2  PASS             16.3     132    132 same      0.41  tests/library/formatting:unwrap
+  756 m2.2  PASS             17.7     132    132 same      0.38  tests/first_programs/dungeon_crawl:dungeon_crawl
+  760 m2.3  PASS             20.1       3      3 same      0.42  tests/language/constants/maybe_nan:maybe_nan
+  764 m2.3  PASS             26.8       0      0 same      0.40  tests/library/formatting:exponents
+  768 m2.3  PASS             27.5       0      0 same      0.43  library/std/tests/system/no_descriptors:no_descriptors
+  772 m2.3  PASS             24.4       0      0 same      0.40  tests/library/iterators:comparing
+  776 m2.3  PASS             30.0       0      0 same      0.47  tests/library/floats:parts
+  780 m2.3  PASS             21.0       0      0 same      0.41  tests/language/derives/both_orders:both_orders
+  784 m2.3  PASS             19.0       0      0 same      0.42  tests/library/formatting:options
+  788 m2.3  PASS             20.3       0      0 same      0.40  tests/library/values:transmutes
+  792 m2.3  PASS             24.6       0      0 same      0.39  tests/language/constants/promoted_numbers:promoted_numbers
+  796 m2.3  PASS             18.7       0      0 same      0.30  tests/first_programs/word_frequency:word_frequency
+  800 m2.3  PASS             20.9       0      0 same      0.40  tests/library/text:in_place
+  804 m2.3  PASS             20.2       0      0 same      0.41  tests/first_programs/grades:grades
+  808 m2.3  PASS             17.7       0      0 same      0.38  tests/first_programs/shapes:shapes
+  812 m2.3  PASS             19.3       0      0 same      0.40  tests/library/iterators:methods
+  816 m2.3  PASS             19.2       0      0 same      0.41  tests/library/traits:usual
+  820 m2.3  PASS             18.3       0      0 same      0.40  tests/prover/derives/forest:forest
+  824 m2.3  PASS             19.1       0      0 same      0.40  tests/language/rival_impls/app:app
+  828 m2.3  PASS             13.0     132    132 same      0.38  tests/first_programs/meter_ring_buffer:meter_ring_buffer
+  832 m2.4  PASS             16.6       0      0 same      0.43  tests/unproved/arguments:arguments
+  836 m2.4  PASS             14.5       0      0 same      0.32  library/core/tests/total_loops/panicking:panicking
+  840 m2.4  FAIL             22.9       9      0 differs   0.43  tests/buffer_lists/offsets:offsets  [status 9, wanted 0; stdout: 5 bytes, wanted 7, first difference at byte 5]
+  844 m2.4  PASS             23.2       0      0 same      0.37  tests/library/io:streams
+  848 m2.5  PASS             26.0       0      0 same      0.71  library/std/tests/system/refused_flags:refused_flags
+  852 m2.5  PASS             19.3       0      0 same      0.36  tests/library/io:shared
+  856 m2.5  PASS             20.5       0      0 same      0.61  tests/library/paths:long
+  860 m2.5  PASS             21.7       0      0 same      0.44  library/std/tests/seeking_runs:seeking_runs
+  864 m2.5  PASS             24.3       0      0 same      0.54  tests/library/paths:attributes
+  868 m2.5  FAIL             22.0       1      0 differs   0.38  tests/library/paths:tree  [status 1, wanted 0; stdout: 0 bytes, wanted 440, first difference at byte 0; stderr: Error: Os { code: 84, kind: Uncategorized, message: "Invalid or incomplete multi]
+  872 m2.6  PASS            423.9      42     42 same      0.33  compiler/proving/proof-terms/tests/examples/resources/local_cell:local_cell
+  876 m2.6  PASS             25.0       0      0 same      0.47  tests/library/locals:hidden_names
+  880 m2.6  PASS             23.8       0      0 same      0.52  tests/config:own_sizes
+  884 m2.6  PASS             23.4       0      0 same      0.41  tests/library/locals:first_set
+  888 m2.6  PASS              6.6       0      0 same      0.38  tests/library/threads/lasting_room:lasting_room
+  892 m2.6  PASS              8.6      42     42 same      0.39  tests/programs/destructors/counted:counted
+  896 m2.6  PASS              8.0       0      0 same      0.41  tests/dialect/local_structs:local_structs
+  900 m2.6  PASS              7.8       0      0 same      0.39  tests/library/threads:handles
+  904 m2.6  PASS              7.8       2      2 same      0.33  tests/config:large_locals_come_on_top
+  908 m2.6  PASS              7.4       0      0 same      0.79  tests/library/threads/dialect:trying
+  912 m2.6  PASS              7.2       0      0 same      0.40  tests/library/threads:orphans
+  916 m2.6  PASS              7.3      42     42 same      1.15  tests/dialect/locals:locals
+  920 m2.6  PASS             11.3       0      0 same      0.66  tests/library/io:standard
+  924 m2.6  FAIL             14.3       0      0 differs   3.02  tests/library/pointers/heap:rebuild  [stdout: 36 bytes, wanted 35, first difference at byte 0]
+  928 m2.6  FAIL             11.2     125      0 same      0.21  library/std/tests/threads/released:released  [status 125, wanted 0; the shell refused: ulimit -s 16384, -v 278528; stderr: /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-4/0928-library_std_tests_thread]
+  932 m2.6  PASS              7.4       0      0 same      0.38  compiler/proving/proof-terms/tests/examples/resources/bounded_locals:bounded_locals
+  936 m2.6  PASS              5.5       3      3 same      0.39  tests/programs/steps:steps
+  940 m2.6  PASS              6.9       0      0 same      0.40  tests/library/pointers:weak_forms
+  944 m2.6  PASS             10.3     100    100 same      0.33  tests/programs/destructors/detached:detached
+  948 m2.6  PASS              7.9       0      0 same      0.42  tests/library/deferred:deferred
+  952 m2.6  PASS              7.0       3      3 same      0.42  tests/programs/forks:forks
+  956 m2.6  PASS              8.6       0      0 same      0.38  tests/dialect/bounds/of_methods:of_methods
+  960 m2.6  PASS              9.1      42     42 same      0.37  compiler/proving/proof-terms/tests/examples/constants/lazy:lazy
+  964 m2.6  PASS              8.8       0      0 same      0.41  tests/library/threads/dialect:spawning
+  968 m2.6  PASS             13.0       7      7 same      0.42  tests/library/promised:promised
+  972 m2.6  PASS             15.0       0      0 same      1.44  tests/library/slice_blocks:order
+  976 m2.6  PASS              9.7      35     35 same      0.38  tests/prover/linked/app:app
+  980 m2.6  PASS             12.8      12     12 same      0.34  tests/programs/keyed/counting:counting
+  984 m2.6  FAIL             13.3       0      0 differs   0.36  tests/dialect/late_temporaries:late_temporaries  [stdout: 658 bytes, wanted 656, first difference at byte 0]
+  988 m2.6  PASS             11.5     133    133 same      0.47  tests/config:in_thread_overflows
+  992 m2.6  PASS              8.0     133    133 same      0.37  tests/config:small_thread
+  996 m2.7  PASS              9.6       0      0 same      0.40  tests/language/pins/upcasts:upcasts
+ 1000 m2.7  PASS              8.1       0      0 same      0.39  tests/language/futures/stack:recursion
+ 1004 m2.7  PASS             10.6      42     42 same      0.38  library/core/tests/threads/futures:futures
+ 1008 m2.7  PASS             20.0       0      0 same      0.32  compiler/backend/abi/tables/tests/wide_fields:wide_fields
+ 1012 m2.7  PASS             11.5       0      0 same      0.31  tests/dialect/locations:locations
+ 1016 m2.7  PASS              5.4       0      0 same      0.38  tests/language/futures/stack:dyn_call
+ 1020 m2.7  PASS              9.7       0      0 same      0.38  tests/dialect/async_blocks:async_blocks
+ 1024 m2.7  PASS              9.3       0      0 same      0.41  tests/programs/destructors/layers/app:app
+ 1028 m2.7  BUILD-FAIL        1.8       -      - -            -  reference/tests/programs/elaboration/box_temporary.rt  [exit 1: found 1 error]
+ 1032 m2.7  PASS             12.5       0      0 same      0.37  tests/language/futures/closures:closures
+ 1036 m2.7  BUILD-FAIL        1.2       -      - -            -  reference/tests/programs/elaboration/guards.rt  [exit 1: found 1 error]
+ 1040 m2.7  BUILD-FAIL        1.3       -      - -            -  reference/tests/programs/elaboration/assignjump.rt  [exit 1: found 1 error]
+ 1044 m2.7  BUILD-FAIL        1.3       -      - -            -  reference/tests/programs/elaboration/finally.rt  [exit 1: found 1 error]
+ 1048 m2.7  BUILD-FAIL        1.4       -      - -            -  reference/tests/programs/elaboration/long_tuples.rt  [exit 1: found 1 error]
+ 1052 m2.7  PASS             13.5       0      0 same      0.30  tests/dialect/written_futures:written_futures
+ 1056 m2.7  PASS              9.3       0      0 same      0.52  tests/language/futures/returned:returned
+ 1060 m2.7  BUILD-FAIL        1.5       -      - -            -  reference/tests/programs/program/pointers.rt  [exit 1: found 1 error]
+ 1064 m2.7  BUILD-FAIL        1.3       -      - -            -  reference/tests/programs/program/externs.rt  [exit 1: found 1 error]
+ 1068 m2.7  BUILD-FAIL        1.3       -      - -            -  reference/tests/programs/names/defaults.rt  [exit 1: found 1 error]
+ 1072 m2.7  PASS             11.3       0      0 same      0.31  tests/language/futures/sent:sent
+ 1076 m2.7  PASS              8.1       0      0 same      0.41  tests/dialect/patterns/taken_apart:taken_apart
+ 1080 m2.7  PASS              8.7     133    133 same      0.42  tests/language/futures/aborts:long_chain
+ 1084 m2.8  PASS             13.2       0      0 same      0.48  tests/library/integers/mixed_signs:fitting
+ 1088 m2.8  PASS             13.8       0      0 same      0.37  tests/library/net:empty
+ 1092 m2.8  PASS             16.0       0      0 same      0.30  tests/library/net:threads
+ 1096 m2.8  FAIL             13.9       0      0 differs   0.39  tests/programs/linux/options:options  [stdout: 253 bytes, wanted 252, first difference at byte 65]
+ 1100 m2.8  PASS              7.6       0      0 same      0.41  tests/library/io:threads
+ 1104 m2.8  PASS              9.2       0      0 same      2.72  library/std/tests/system/dns:server
+ 1108 m2.9  PASS              6.4       0      0 same      0.35  tests/ffi/arguments:arguments
+ 1112 m2.9  FAIL              7.8     125      0 same      0.03  tests/config:hosted_in_main_has_a_huge_limit  [status 125, wanted 0; the shell refused: ulimit -s 68719476736; stderr: /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-4/1112-tests_config_hosted_in_m]
+ 1116 m2.9  FAIL             10.8     125      0 same      0.17  tests/config:hosted_in_main_retries_with_the_default  [status 125, wanted 0; the shell refused: ulimit -s 4000000, -v 1000000; stderr: /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-4/1116-tests_config_hosted_in_m]
+ 1120 m2.9  PASS              8.0       0      0 same      0.38  tests/library/simd:views
+ 1124 m2.9  PASS              6.8       7      7 same      0.36  tests/programs/assembly/fma:fma
+ 1128 m2.9  PASS             10.9       0      0 same      0.39  tests/config:hosted_own_sizes
+ 1132 m2.9  BUILD-FAIL        1.3       -      - -            -  reference/tests/programs/operators/byte_vectors.rt  [exit 1: found 1 error]
+ 1136 m2.9  BUILD-FAIL        9.3       -      - -            -  tests/ffi/rust/handles:handles  [exit 1: native-a64: phase mac-link 0.7 s (exit 1); total 8.6 s]
+ 1140 m2.9  PASS              8.8       0      0 same      0.40  tests/library/simd:casts
+ 1144 m2.9  BUILD-FAIL       16.1       -      - -            -  tests/ffi/transparent:transparent  [exit 1: native-a64: phase mac-link 0.7 s (exit 1); total 15.5 s]
+ 1148 m2.9  PASS             12.0       0      0 same      0.35  tests/library/simd:shuffles
+ 1152 m2.9  BUILD-FAIL       20.5       -      - -            -  tests/ffi/threads:threads  [exit 1: native-a64: phase mac-link 0.8 s (exit 1); total 19.8 s]
+ 1156 m2.9  BUILD-FAIL       16.1       -      - -            -  tests/programs/assuming:assuming  [exit 1: native-a64: phase mac-link 0.8 s (exit 1); total 14.7 s]
+ 1160 m2.9  PASS             19.6       0      0 same      0.41  tests/programs/assembly/avx512:avx512
+ 1164 m2.9  BUILD-FAIL       17.7       -      - -            -  tests/ffi/values:values  [exit 1: native-a64: phase mac-link 0.6 s (exit 1); total 16.8 s]
+ 1168 m2.9  PASS             10.2       0      0 same      0.61  tests/library/simd:faithful
+ 1172 m2.9  PASS             11.0       0      0 same      0.39  tests/library/simd:single_lanes
+ 1176 m2.9  PASS              7.5     132    132 same      0.42  tests/library/simd:past_the_end
+ 1180 m2.9  PASS              9.6     132    132 same      0.45  tests/library/simd:zero_divisor
+ 1184 m2.9  PASS             10.7     133    133 same      0.40  tests/config:hosted_in_thread_overflows
+ 1188 m2.9  PASS             12.2     133    133 same      0.42  tests/config:hosted_huge_thread
+ 1192 m2.9  BUILD-FAIL       11.3       -      - -            -  tests/ffi/reserve:reserve  [exit 1: native-a64: phase mac-link 0.5 s (exit 1); total 10.4 s]
+ 1196 m3.1  BUILD-FAIL        6.1       -      - -            -  compiler/backend/build/objects/tests/clash:fuel_clash  [exit 1: found 1 error]
+ 1200 m3.1  BUILD-FAIL       15.7       -      - -            -  compiler/backend/codegen/optimizing/ir/equation_func/tests:equation_func_tests  [exit 1: found 1 error]
+ 1204 m3.1  BUILD-FAIL        2.3       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/last:last_tests  [exit 1: found 1 error]
+ 1208 m3.1  BUILD-FAIL       15.3       -      - -            -  compiler/backend/codegen/optimizing/x86/layout/tests/aside:x64_layout_aside_tests  [exit 1: found 1 error]
+ 1212 m3.1  BUILD-FAIL        2.8       -      - -            -  compiler/backend/passes/quick-specialize/tests/long_chains:long_chain_tests  [exit 1: found 1 error]
+ 1216 m3.1  BUILD-FAIL        4.6       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/strides:strides_tests  [exit 1: found 1 error]
+ 1220 m3.1  BUILD-FAIL        4.0       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/halves:halves_tests  [exit 1: found 1 error]
+ 1224 m3.1  BUILD-FAIL        3.3       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/joins/picked:picked_tests  [exit 1: found 1 error]
+ 1228 m3.1  BUILD-FAIL        2.9       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/powers:powers_tests  [exit 1: found 1 error]
+ 1232 m3.1  BUILD-FAIL        1.8       -      - -            -  compiler/backend/codegen/optimizing/tests/result_place:o3_result_place  [exit 1: found 1 error]
+ 1236 m3.1  BUILD-FAIL        2.6       -      - -            -  compiler/backend/codegen/optimizing/passes/tests/counted:o3_counted_tests  [exit 1: found 1 error]
+ 1240 m3.1  BUILD-FAIL        1.9       -      - -            -  compiler/backend/codegen/optimizing/tests/loans:o3_loans  [exit 1: found 1 error]
+ 1244 m3.1  BUILD-FAIL        2.3       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/ends:ends_tests  [exit 1: found 1 error]
+ 1248 m3.1  BUILD-FAIL        2.0       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/links:links_tests  [exit 1: found 1 error]
+ 1252 m3.1  BUILD-FAIL        2.4       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/searches:searches_tests  [exit 1: found 1 error]
+ 1256 m3.1  BUILD-FAIL        2.6       -      - -            -  compiler/backend/codegen/optimizing/emit/tests:o3_emit_tests  [exit 1: found 1 error]
+ 1260 m3.1  BUILD-FAIL        2.1       -      - -            -  compiler/backend/codegen/optimizing/passes/tests/sizes:o3_size_tests  [exit 1: found 1 error]
+ 1264 m3.1  BUILD-FAIL        2.2       -      - -            -  compiler/backend/codegen/optimizing/passes/tests/ranges:o3_range_tests  [exit 1: found 1 error]
+ 1268 m3.1  BUILD-FAIL        2.2       -      - -            -  compiler/backend/codegen/optimizing/passes/tests/pairs:o3_pair_tests  [exit 1: found 1 error]
+ 1272 m3.1  BUILD-FAIL        1.8       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/floors:floors_tests  [exit 1: found 1 error]
+ 1276 m3.1  BUILD-FAIL        2.5       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/sums:sums_tests  [exit 1: found 1 error]
+ 1280 m3.1  BUILD-FAIL        1.9       -      - -            -  compiler/backend/codegen/optimizing/tests/splats:o3_splats  [exit 1: found 1 error]
+ 1284 m3.1  BUILD-FAIL        2.1       -      - -            -  compiler/backend/passes/optimize/tests/rebuilding:optimizer_rebuilding  [exit 1: found 1 error]
+ 1288 m3.1  BUILD-FAIL        1.8       -      - -            -  compiler/backend/passes/optimize/tests/picking:optimizer_picking  [exit 1: found 1 error]
+ 1292 m3.1  BUILD-FAIL        2.2       -      - -            -  compiler/backend/passes/optimize/tests/single:optimizer_single  [exit 1: found 1 error]
+ 1296 m3.1  BUILD-FAIL        2.1       -      - -            -  compiler/backend/passes/optimize/tests/tabling/steered:steered_tests  [exit 1: found 1 error]
+ 1300 m3.1  BUILD-FAIL       12.8       -      - -            -  compiler/backend/passes/quick-specialize/tests/resumed:resumed_tests  [exit 1: found 1 error]
+ 1304 m3.1  BUILD-FAIL        1.5       -      - -            -  compiler/backend/passes/optimize/tests/unpicking:optimizer_unpicking  [exit 1: found 1 error]
+ 1308 m3.1  BUILD-FAIL        0.7       -      - -            -  compiler/backend/codegen/optimizing/tests/argument_place:o3_argument_place  [exit 1: found 1 error]
+ 1312 m3.1  BUILD-FAIL        1.0       -      - -            -  compiler/backend/passes/optimize/tests/fields:optimizer_fields  [exit 1: found 1 error]
+ 1316 m3.1  BUILD-FAIL        1.6       -      - -            -  compiler/backend/codegen/optimizing/passes/columns/tests:columns_tests  [exit 1: found 1 error]
+ 1320 m3.1  BUILD-FAIL        1.8       -      - -            -  compiler/backend/passes/optimize/tests/lending:optimizer_lending  [exit 1: found 1 error]
+ 1324 m3.1  BUILD-FAIL        2.4       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/waits:waits_tests  [exit 1: found 1 error]
+ 1328 m3.1  BUILD-FAIL        2.5       -      - -            -  compiler/backend/passes/optimize/tests/passing:optimizer_passing  [exit 1: found 1 error]
+ 1332 m3.1  BUILD-FAIL        2.2       -      - -            -  compiler/backend/passes/quick-specialize/tests/unaligned:specialized_unaligned  [exit 1: found 1 error]
+ 1336 m3.1  BUILD-FAIL       13.0       -      - -            -  compiler/backend/passes/recursion/pass/tests:recursion_tests  [exit 1: found 1 error]
+ 1340 m3.1  BUILD-FAIL        1.7       -      - -            -  compiler/backend/passes/optimize/tests/large:optimizer_large  [exit 1: found 1 error]
+ 1344 m3.1  BUILD-FAIL        1.7       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/turns:turns_tests  [exit 1: found 1 error]
+ 1348 m3.1  BUILD-FAIL        2.6       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/cases:cases_tests  [exit 1: found 1 error]
+ 1352 m3.1  BUILD-FAIL        2.5       -      - -            -  compiler/backend/codegen/quick/tests/long_keys:flat_long_keys  [exit 1: found 1 error]
+ 1356 m3.1  BUILD-FAIL        2.4       -      - -            -  compiler/backend/codegen/quick/tests/float_moves/quotients:flat_quotients  [exit 1: found 1 error]
+ 1360 m3.1  BUILD-FAIL        3.0       -      - -            -  compiler/backend/codegen/quick/tests/paged:flat_paged  [exit 1: found 1 error]
+ 1364 m3.1  BUILD-FAIL        2.7       -      - -            -  compiler/backend/codegen/optimizing/tests/divisors:o3_divisors  [exit 1: found 1 error]
+ 1368 m3.1  BUILD-FAIL        1.8       -      - -            -  compiler/backend/codegen/quick/tests/runs:flat_runs  [exit 1: found 1 error]
+ 1372 m3.1  BUILD-FAIL        1.8       -      - -            -  compiler/backend/codegen/quick/tests/fetches:flat_fetches  [exit 1: found 1 error]
+ 1376 m3.1  BUILD-FAIL        3.5       -      - -            -  compiler/backend/build/tests/executables/runs:optimized_runs  [exit 1: found 1 error]
+ 1380 m3.1  BUILD-FAIL        2.3       -      - -            -  compiler/backend/build/tests/executables/copies:optimized_copies  [exit 1: found 1 error]
+ 1384 m3.1  BUILD-FAIL        1.9       -      - -            -  compiler/backend/passes/quick-specialize/tests/declared:specialized_declared  [exit 1: found 1 error]
+ 1388 m3.1  BUILD-FAIL        2.9       -      - -            -  compiler/backend/build/tests/executables/floor:optimized_floor  [exit 1: found 1 error]
+ 1392 m3.1  BUILD-FAIL        2.4       -      - -            -  compiler/backend/passes/quick-specialize/tests/corpus:specialized_floor  [exit 1: found 1 error]
+ 1396 m3.1  BUILD-FAIL       17.0       -      - -            -  compiler/backend/codegen/optimizing/passes/simplify/tests/shapes:shapes  [exit 1: found 1 error]
+ 1400 m3.2  SKIP                -       -      - -            -  tests/ffi/library:baseline  [needs a foreign image, which a C or Rust toolchain links]
+summary: rungs all: 213 of 310 passed; 12 failed, 0 timed out, 84 build failures, 1 build timeouts, 1 skipped (of 311; results in /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-4/results.tsv)
+lane 4: run.sh exit 1, wall 12043 s

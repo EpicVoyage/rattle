@@ -31,6 +31,46 @@ What this does **not** give yet, so that nothing above is read as more than it i
 - **Linux system calls through a shim.** `std` still makes Linux system calls, which a C shim
   answers over libSystem, and programs link through the system `cc`.
 
+## One build for Apple M1 and newer
+
+One version of the port runs on every Apple Silicon Mac. Its baseline is **Apple M1**: ARMv8.4-A
+plus the ARMv8.5 parts that M1 has (no BTI), FP and AdvSIMD (128-bit NEON), LSE, LSE2, LRCPC,
+LRCPC2, FlagM, FlagM2, DotProd, RDM, FP16, FHM, FCMA, JSCVT, FRINTTS, CRC32 and the AES, PMULL and
+SHA1/2/3/512 crypto extensions. That is LLVM's and Apple clang's `apple-m1`.
+
+The rules:
+- **Nothing outside that set.** No code that Rattle writes, and no C that it links, uses an
+  instruction outside it: no SVE or SVE2, no SME, BF16, I8MM, BTI, MTE, WFxT, CSSC, and nothing that
+  only M2 or later have.
+- **Enforced in two places.**
+  - The A64 encoders can only produce M1 encodings (the audit in tools/arm64-port/M1PLUS/README.md, 1.2). A new
+    encoder function must name its feature in its doc comment, and it must be in the set.
+  - `tools/arm64-port/M1PLUS/isa-check.py` checks the code ranges of the compiler and of every
+    program built in CI. The `arm64-m1` workflow runs the compiler and those programs on GitHub's
+    M1 runners.
+- **The C half** (`runtime/darwin/shim.c`, `threads.c`) is compiled for `apple-m1`. That is clang's
+  default for `-arch arm64`, and it should be pinned with `-mcpu=apple-m1`.
+- **The deployment target** stays macOS 13 (`MACOSX_DEPLOYMENT_TARGET=13.0`).
+
+**Faster paths for newer chips.**
+- **Now: none.** There is one code path. No per-chip build, `--processor` value or fat binary.
+- **Later, only by runtime detection, and only with an overwhelming, measured gain.** That means a
+  whole-kernel gain that M1's NEON cannot reach, measured on real programs (section 4 of
+  tools/arm64-port/M1PLUS/README.md).
+- **How such a path is built.**
+  - The M1 path stays, and it is the reference. The fast path is chosen at run time from
+    `sysctlbyname("hw.optional.arm.FEAT_...")`, read once at start-up into a static.
+  - It is never chosen by build flags, by the chip's name, or by `hw.cpufamily`.
+  - It follows the pattern of x86's `asm fn` with `--processor`: the function's body is the M1
+    path, and the machine code is the fast one. The choice is made at run time, not at build time.
+  - Both paths must give bit-identical results. Tests run both on the same inputs: the M1 path on
+    every runner, the fast path where the feature exists.
+  - Streaming-mode code (SME) must also be a leaf region entered and left by the runtime
+    (`smstart`/`smstop`). It must save and restore what the AAPCS64 SME rules require, and no
+    NEON may run inside it.
+- **A path that cannot be tested on an M1 runner** (all of them, today) needs a runner with that chip
+  before it is merged. This is the cost that the gain has to beat.
+
 ## How
 
 - **Stage 0/1 on the Mac.** AnTT, the proof checker in Rust, builds natively. The bootstrap runs

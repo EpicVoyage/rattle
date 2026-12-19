@@ -1,0 +1,23 @@
+made 5 stage0_cannot programs runnable; unstaged 648 programs
+added generated crates to 187 programs
+gave core to declared and to 105 reference cases
+lane 1: 312 programs
+lane 2: 312 programs
+lane 3: 312 programs
+lane 4: 311 programs
+warm-1.crates: 85 crates
+warm-2.crates: 205 crates
+warm-3.crates: 6 crates
+ladder-all: took /Volumes/StorSSD/rattle/.buildlock-f after 0 s at 2026-12-19 21:02:53
+ladder-all: warm warm-1.crates: selfbuild exit 0, 2 s; ok 80 / 85; ran 3 steps; adopted 0 crates from selfbuild-2; linked: None
+ladder-all: warm warm-2.crates: selfbuild exit 0, 1584 s; ok 54 / 205; ran 330 steps; adopted 0 crates from selfbuild-2; linked: None
+ladder-all: warm warm-3.crates: selfbuild exit 0, 2 s; ok 6 / 6; ran 0 steps; adopted 0 crates from selfbuild-2; linked: None
+ladder-all: all lanes done, wall 12043 s at 2026-12-20 00:23:36
+summary: rungs all: 214 of 310 passed; 13 failed, 0 timed out, 82 build failures, 1 build timeouts, 2 skipped (of 312; results in /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-1/results.tsv)
+summary: rungs all: 218 of 310 passed; 8 failed, 0 timed out, 84 build failures, 0 build timeouts, 2 skipped (of 312; results in /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-2/results.tsv)
+summary: rungs all: 210 of 310 passed; 11 failed, 2 timed out, 87 build failures, 0 build timeouts, 2 skipped (of 312; results in /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-3/results.tsv)
+summary: rungs all: 213 of 310 passed; 12 failed, 0 timed out, 84 build failures, 1 build timeouts, 1 skipped (of 311; results in /Volumes/StorSSD/rattle/scratch/m1plus/run3/lane-4/results.tsv)
+real 11001,55
+user 16049,66
+sys 2122,70
+done 0

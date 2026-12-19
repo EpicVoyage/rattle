@@ -1,0 +1,5 @@
+order	rung	verdict	build_s	status	wanted	stdout	run_s	id	detail
+861	m2.5	PASS	3.2	0	0	same	3.18	tests/library/paths:copies	-
+351	m2.1	PASS	4.7	0	0	same	7.65	tests/library/collections:refused	-
+987	m2.6	PASS	5.4	0	0	same	7.81	tests/dialect/tree_model:tree_model	-
+872	m2.6	PASS	5.6	42	42	same	0.37	compiler/proving/proof-terms/tests/examples/resources/local_cell:local_cell	-

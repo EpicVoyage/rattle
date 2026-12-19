@@ -1,0 +1,93 @@
+core                 L0  0cb05a96 cached  ok
+os                   L1  b03026d2 cached  ok
+access               L2  7d9c1ed4 cached  ok
+global               L1  b818b186 cached  ok
+alloc                L2  03145cc4 cached  ok
+heap                 L3  1f9303ea cached  ok
+std                  L4  11f32b5a cached  ok
+tool                 L5  87d5b7a3 cached  ok
+bump                 L1  54817071 cached  ok
+arena                L1  f21722b2 cached  ok
+verbs                L1  db420ba6 cached  ok
+declares             L5  618d91c2 cached  ok
+implements           L6  24476832 cached  ok
+describe             L5  7cab7fa8 cached  ok
+levels               L5  ba18548e cached  ok
+registry             L5  9f5a4fc4 cached  ok
+done                 L6  7ffc3015 cached  ok
+handlers             L5  df0964cc cached  ok
+parts                L5  1e98fdd0 cached  ok
+builders             L6  507eadcf cached  ok
+chunks               L5  8ef88bda cached  ok
+allocator            L5  3e90d004 cached  ok
+tree                 L5  55bd9bc0 cached  ok
+a                    L5  74f240a5 cached  ok
+b                    L6  0c957c67 cached  ok
+store                L1  43e9fbe2 cached  ok
+pointer              L5  da88c011 cached  ok
+shape                L5  b9cf2e45 cached  ok
+vec                  L5  af17d098 cached  ok
+lending              L1  20e1291d cached  ok
+shapes               L5  95693f59 cached  ok
+first                L5  f88586b0 cached  ok
+second               L6  6342366c cached  ok
+optics               L5  4803ed44 cached  ok
+darboux              L5  38a5cd18 cached  ok
+lemmas               L6  4bd3a3b9 cached  ok
+equation             L7  ec3f2678 cached  ok
+ordinary             L8  82c22cc6 cached  ok
+declared             L5  2e1096d8 built   FAIL interface,codegen-interface,object
+released             L5  a94c26e9 cached  ok
+held                 L1  f8f48ace cached  ok
+gauges               L5  efee471c cached  ok
+sizes                L1  76c42135 cached  ok
+writers              L1  b07e05d4 cached  ok
+rings                L5  0c3cf76f cached  ok
+trees                L5  f3ffe1bb cached  ok
+lookup               L5  214d2bf5 cached  ok
+shelf                L1  72c87af4 cached  ok
+roots                L1  662a8054 cached  ok
+counters             L5  a6501648 cached  ok
+pool                 L5  3e6495fd cached  ok
+ports                L1  197f6a79 cached  ok
+bottom               L5  20162034 cached  ok
+left                 L6  5a47dee9 cached  ok
+right                L6  b7385927 cached  ok
+channel              L5  131b23d7 cached  ok
+hidden               L1  edc27fe1 cached  ok
+below                L5  f09a9dbe cached  ok
+delays               L1  1585d891 cached  ok
+low                  L5  24bd67a1 cached  ok
+mid                  L6  a567f5f8 cached  ok
+timers               L5  a25eedae cached  ok
+pipes                L5  5958104b cached  ok
+tasks                L1  4d441b0b cached  ok
+makers               L5  7abd0205 cached  ok
+jobs                 L5  fda39abc cached  ok
+library              L5  34802c1b cached  ok
+lend                 L1  0d973518 cached  ok
+private              L1  f3ef1389 cached  ok
+probes               L1  e96d9186 cached  ok
+numbers              L1  ecff4f1d cached  ok
+std_lemmas           L5  9669c1a6 cached  ok
+goal_lemmas          L6  f381947d cached  ok
+limits               L7  43a9980f cached  ok
+base                 L8  35885524 cached  ok
+stack                L8  8637a032 cached  ok
+encoding             L9  974a3ee8 cached  ok
+mir                  L10 411b1543 cached  ok
+layout               L11 9ecbac4c cached  ok
+o3_homes             L12 3787e8a3 cached  FAIL object
+specializer_rules    L5  b00e0f24 cached  ok
+resume               L11 66535542 cached  FAIL object
+interpreter          L12 c015d2a9 cached  ok
+recursion_outcome    L11 a2b9795f cached  FAIL object
+recursion            L12 b391377c cached  FAIL object
+PROBLEM o3_homes object: found 1 error
+PROBLEM resume object: found 1 error
+PROBLEM recursion_outcome object: found 1 error
+PROBLEM recursion object: found 1 error
+PROBLEM declared object: found 1 error
+PROBLEM declared codegen-interface: found 1 error
+PROBLEM declared interface: found 1 error
+ok 80 / 85; ran 3 steps; adopted 0 crates from selfbuild-2; linked: None

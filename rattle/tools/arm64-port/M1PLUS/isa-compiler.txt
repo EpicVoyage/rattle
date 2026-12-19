@@ -1,0 +1,151 @@
+  planted 6e42fc20 bfdot (BF16)           caught=True (M1 decoder: None; all features: bfdot.4s	v0, v1, v2)
+  planted 4e82a420 smmla (I8MM)           caught=True (M1 decoder: None; all features: smmla)
+  planted 2518e3e0 ptrue (SVE)            caught=True (M1 decoder: None; all features: ptrue	p0.b)
+  planted d503477f smstart (SME)          caught=True (M1 decoder: smstart; all features: smstart)
+  planted dac01c20 cnt (CSSC)             caught=True (M1 decoder: None; all features: cnt	x0, x1)
+  planted d5031000 wfet (WFxT)            caught=True (M1 decoder: msr	S0_3_C1_C0_0, x0; all features: wfet	x0)
+  planted d503245f bti c (hint)           caught=True (M1 decoder: bti	c; all features: bti	c)
+  planted c0080000 zero {za} (SME)        caught=True (M1 decoder: None; all features: zero	{})
+  allowed 8b020020 add                    passed=True (add	x0, x1, x2)
+  allowed d500401f cfinv                  passed=True (cfinv)
+  allowed d500405f axflag                 passed=True (axflag)
+  allowed c8e0fc41 casal                  passed=True (casal	x0, x1, [x2])
+  allowed f8bfc020 ldapr (LRCPC)          passed=True (ldapr	x0, [x1])
+  allowed 1e68c020 frint32x (FRINTTS)     passed=True (frint32x	d0, d1)
+  allowed d5033bbf dmb ish                passed=True (dmb	ish)
+  allowed d53b4200 mrs nzcv               passed=True (mrs	x0, NZCV)
+  allowed d503201f nop                    passed=True (nop)
+  allowed d5033fdf isb                    passed=True (isb)
+  allowed 0e205800 cnt.8b                 passed=True (cnt.8b	v0, v0)
+selftest: ok
+compiler/bootstrap: OK; __text 19594444 bytes: code 15830412, recipes 1973968, headers 1790064, data tails 0 in 0 ranges; 3957603 code words (197776 distinct); 130 mnemonics
+  mov        868521
+  ldur       591107
+  ldr        429694
+  stur       395649
+  str        348020
+  b          189172
+  bl         155323
+  add        137520
+  cmp        129405
+  sub        101644
+  udf        87495
+  nop        76851
+  b.eq       58356
+  ubfx       55432
+  ldp        41862
+  ret        39842
+  b.ge       33454
+  adrp       31060
+  stp        26601
+  sturb      16131
+  b.ne       15178
+  strb       14773
+  subs       14228
+  ldrb       13045
+  csel       12394
+  adds       11955
+  ldurb      9597
+  cset       6722
+  bfxil      6722
+  tst        5756
+  eor        4947
+  mul        3851
+  lsr        3701
+  ands       3102
+  movk       2063
+  b.hs       1620
+  ldrh       1279
+  strh       1198
+  b.hi       1177
+  b.ls       1118
+  lsl        982
+  br         872
+  adr        862
+  orr        842
+  blr        840
+  ldurh      754
+  sturh      733
+  msub       545
+  udiv       531
+  sbcs       489
+  fmov       435
+  adcs       230
+  dmb        202
+  tbnz       192
+  b.lo       168
+  cbz        161
+  sxtw       150
+  and        117
+  asr        86
+  tbz        84
+  umulh      82
+  cmn        76
+  clz        63
+  b.lt       49
+  cfinv      38
+  cbnz       37
+  casal      30
+  ldar       29
+  bfi        29
+  swpal      22
+  movi.2d    17
+  stlr       16
+  neg        16
+  fcmp       15
+  csetm      15
+  axflag     15
+  rmif       15
+  rbit       15
+  sdiv       14
+  sxtb       14
+  ldaddal    12
+  ldrsw      9
+  csinv      9
+  ccmp       8
+  ushl.4s    8
+  cnt.8b     7
+  addv.8b    7
+  fsub       5
+  fadd       5
+  b.gt       5
+  and.16b    5
+  csinc      5
+  scvtf      4
+  fmul       4
+  madd       4
+  mov.s      4
+  swpalb     3
+  dup.2d     3
+  dup.4s     3
+  orr.16b    3
+  fmadd      2
+  fcvt       2
+  fcvtzs     2
+  fcmeq      2
+  bic        2
+  frintz     2
+  ldarb      2
+  b.le       2
+  mov.d      2
+  umull      2
+  ext.16b    2
+  orr.8b     2
+  cmhi.2d    2
+  fsqrt      1
+  sxth       1
+  b.vs       1
+  frintm     1
+  frintp     1
+  frintn     1
+  stlrb      1
+  fdiv       1
+  isb        1
+  brk        1
+  fcvtzu.2d  1
+  fcvtzu     1
+  cmeq.4s    1
+  mov.16b    1
+  cinc       1
+  fneg.2d    1
+  bif.16b    1
