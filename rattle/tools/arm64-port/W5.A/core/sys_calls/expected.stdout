@@ -1,0 +1,16 @@
+clock_gettime monotonic: 0
+clock_gettime realtime: 0
+realtime after 2024: true
+nanosleep 20 ms: 0
+slept at least 20 ms: true
+clock_nanosleep 5 ms: 0
+nanosleep of 10^9 ns: -22
+getrandom 32: 32
+random bytes not all zero: true
+mkdirat: 0
+mkdirat again: -17
+unlinkat AT_REMOVEDIR: 0
+unlinkat AT_REMOVEDIR again: -2
+mkdir: 0
+rmdir: 0
+rmdir again: -2

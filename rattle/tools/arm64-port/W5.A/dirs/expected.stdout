@@ -1,0 +1,13 @@
+create_dir: ok
+is a folder: true
+create_dir again: AlreadyExists
+create_dir inner: ok
+write a file inside: ok
+remove_dir of a full folder: DirectoryNotEmpty
+remove_dir of a file: NotADirectory
+remove_file: ok
+remove_dir inner: ok
+remove_dir: ok
+exists after remove_dir: false
+remove_dir again: NotFound
+create_dir below a missing folder: NotFound

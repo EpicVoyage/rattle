@@ -1,0 +1,148 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! W5.A: the system calls that stage0's front end didn't map before, made directly, on core alone. core.sh
+//! names the crate alloc, since the front end allows #[system_call] only in core, alloc, os and std. Each
+//! line has a call's answer, as Linux gives it (the shim's); twin.c makes the same calls through libSystem
+//! (oracle.sh, expected.stdout). It exits 42. core.sh also builds it with one mapping broken, which has to fail.
+
+#![dialect(Rust)]
+
+#[system_call = "write"]
+unsafe fn raw_write(file: u32, bytes: *const u8, size: usize) -> isize;
+
+#[system_call = "clock_gettime"]
+unsafe fn clock_gettime(clock: u32, time: *mut u8) -> isize;
+
+#[system_call = "nanosleep"]
+unsafe fn nanosleep(asked: *const u8, left: *mut u8) -> isize;
+
+#[system_call = "clock_nanosleep"]
+unsafe fn clock_nanosleep(clock: u32, flags: u32, asked: *const u8, left: *mut u8) -> isize;
+
+#[system_call = "getrandom"]
+unsafe fn getrandom(buffer: *mut u8, size: usize, flags: u32) -> isize;
+
+#[system_call = "mkdirat"]
+unsafe fn mkdirat(directory: u32, path: *const u8, mode: u32, path_size: usize) -> isize;
+
+#[system_call = "unlinkat"]
+unsafe fn unlinkat(directory: u32, path: *const u8, flags: u32, path_size: usize) -> isize;
+
+#[system_call = "mkdir"]
+unsafe fn mkdir(path: *const u8, mode: u32, path_size: usize) -> isize;
+
+#[system_call = "rmdir"]
+unsafe fn rmdir(path: *const u8, path_size: usize) -> isize;
+
+const AT_FDCWD: u32 = 0xffff_ff9c;
+const AT_REMOVEDIR: u32 = 0x200;
+const CLOCK_REALTIME: u32 = 0;
+const CLOCK_MONOTONIC: u32 = 1;
+
+fn put(text: &[u8]) {
+    unsafe {
+        raw_write(1, text.as_ptr(), text.len());
+    }
+}
+
+fn put_number(n: isize) {
+    let mut digits = [0u8; 24];
+    let mut at = 24;
+    let mut value: u64 = if n < 0 { (0 - (n as i64)) as u64 } else { n as u64 };
+    loop {
+        at = at - 1;
+        digits[at] = b'0' + (value % 10) as u8;
+        value = value / 10;
+        if value == 0 {
+            break;
+        }
+    }
+    if n < 0 {
+        at = at - 1;
+        digits[at] = b'-';
+    }
+    put(&digits[at..]);
+}
+
+fn line(what: &[u8], answer: isize) {
+    put(what);
+    put(b": ");
+    put_number(answer);
+    put(b"\n");
+}
+
+fn fact(what: &[u8], holds: bool) {
+    put(what);
+    if holds {
+        put(b": true\n");
+    } else {
+        put(b": false\n");
+    }
+}
+
+fn word(bytes: &[u8; 16], start: usize) -> u64 {
+    let mut value: u64 = 0;
+    for i in 0..8usize {
+        value = value | ((bytes[start + i] as u64) << (8 * i));
+    }
+    value
+}
+
+/// The answer, and the time in nanoseconds.
+fn now(clock: u32) -> (isize, u64) {
+    let mut time = [0u8; 16];
+    let answer = unsafe { clock_gettime(clock, time.as_mut_ptr()) };
+    (answer, word(&time, 0) * 1_000_000_000 + word(&time, 8))
+}
+
+fn timespec(seconds: u64, nanoseconds: u64) -> [u8; 16] {
+    let mut time = [0u8; 16];
+    for i in 0..8usize {
+        time[i] = (seconds >> (8 * i)) as u8;
+        time[8 + i] = (nanoseconds >> (8 * i)) as u8;
+    }
+    time
+}
+
+fn main() -> u8 {
+    let (answer, start) = now(CLOCK_MONOTONIC);
+    line(b"clock_gettime monotonic", answer);
+    let (answer, wall) = now(CLOCK_REALTIME);
+    line(b"clock_gettime realtime", answer);
+    fact(b"realtime after 2024", wall / 1_000_000_000 > 1_704_067_200);
+
+    let mut left = [0u8; 16];
+    let asked = timespec(0, 20_000_000);
+    line(b"nanosleep 20 ms", unsafe { nanosleep(asked.as_ptr(), left.as_mut_ptr()) });
+    let (_, after) = now(CLOCK_MONOTONIC);
+    fact(b"slept at least 20 ms", after >= start + 20_000_000);
+    let asked = timespec(0, 5_000_000);
+    line(b"clock_nanosleep 5 ms", unsafe { clock_nanosleep(CLOCK_MONOTONIC, 0, asked.as_ptr(), left.as_mut_ptr()) });
+    let wrong = timespec(0, 1_000_000_000);
+    line(b"nanosleep of 10^9 ns", unsafe { nanosleep(wrong.as_ptr(), left.as_mut_ptr()) });
+
+    let mut bytes = [0u8; 32];
+    line(b"getrandom 32", unsafe { getrandom(bytes.as_mut_ptr(), 32, 0) });
+    let mut nonzero = 0;
+    for i in 0..32usize {
+        if bytes[i] != 0 {
+            nonzero = nonzero + 1;
+        }
+    }
+    fact(b"random bytes not all zero", nonzero > 0);
+
+    let folder = b"w5a-sys-dir\0";
+    let size = folder.len() - 1;
+    unsafe {
+        unlinkat(AT_FDCWD, folder.as_ptr(), AT_REMOVEDIR, size);
+    }
+    line(b"mkdirat", unsafe { mkdirat(AT_FDCWD, folder.as_ptr(), 0o755, size) });
+    line(b"mkdirat again", unsafe { mkdirat(AT_FDCWD, folder.as_ptr(), 0o755, size) });
+    line(b"unlinkat AT_REMOVEDIR", unsafe { unlinkat(AT_FDCWD, folder.as_ptr(), AT_REMOVEDIR, size) });
+    line(b"unlinkat AT_REMOVEDIR again", unsafe { unlinkat(AT_FDCWD, folder.as_ptr(), AT_REMOVEDIR, size) });
+    line(b"mkdir", unsafe { mkdir(folder.as_ptr(), 0o755, size) });
+    line(b"rmdir", unsafe { rmdir(folder.as_ptr(), size) });
+    line(b"rmdir again", unsafe { rmdir(folder.as_ptr(), size) });
+    42
+}

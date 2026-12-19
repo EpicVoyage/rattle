@@ -1,0 +1,43 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! W5.A: std::fs::create_dir (mkdirat) and remove_dir (unlinkat with AT_REMOVEDIR), through the shim, in the
+//! scratch folder that the ladder passes as the first argument. Real rustc -O prints the same
+//! (expected.stdout).
+
+#![dialect(Rust)]
+
+use std::fs;
+use std::process::ExitCode;
+
+fn said<T>(what: &str, result: std::io::Result<T>) {
+    match result {
+        Ok(_) => println!("{}: ok", what),
+        Err(error) => println!("{}: {:?}", what, error.kind()),
+    }
+}
+
+fn main() -> ExitCode {
+    let scratch = std::env::args().nth(1).expect("the scratch folder");
+    let top = format!("{}/made", scratch);
+    let inner = format!("{}/inner", top);
+    let file = format!("{}/file.txt", inner);
+    let _ = fs::remove_file(&file);
+    let _ = fs::remove_dir(&inner);
+    let _ = fs::remove_dir(&top);
+
+    said("create_dir", fs::create_dir(&top));
+    println!("is a folder: {}", fs::metadata(&top).map(|it| it.is_dir()).unwrap_or(false));
+    said("create_dir again", fs::create_dir(&top));
+    said("create_dir inner", fs::create_dir(&inner));
+    said("write a file inside", fs::write(&file, "x"));
+    said("remove_dir of a full folder", fs::remove_dir(&inner));
+    said("remove_dir of a file", fs::remove_dir(&file));
+    said("remove_file", fs::remove_file(&file));
+    said("remove_dir inner", fs::remove_dir(&inner));
+    said("remove_dir", fs::remove_dir(&top));
+    println!("exists after remove_dir: {}", fs::metadata(&top).is_ok());
+    said("remove_dir again", fs::remove_dir(&top));
+    said("create_dir below a missing folder", fs::create_dir(format!("{}/no/such", scratch)));
+    ExitCode::SUCCESS
+}

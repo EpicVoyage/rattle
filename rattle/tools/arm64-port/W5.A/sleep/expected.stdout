@@ -1,0 +1,10 @@
+sleep 50 ms: at least asked true
+sleep 50 ms: under 5 s true
+sleep 0: under 1 s true
+sleep 2250 us: at least asked true
+sleep 4250 us: at least asked true
+sleep 6250 us: at least asked true
+sleep 8250 us: at least asked true
+sleep 10250 us: at least asked true
+five sleeps: at least 31.25 ms true
+sleep 1.005 s: at least asked true

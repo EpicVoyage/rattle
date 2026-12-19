@@ -1,0 +1,22 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! W5.A: a raw write, as P1.10's T3, in the Rattle dialect (no shift checks). Its system call was mapped
+//! before too, so core.sh builds it for x86 with the old front end and the new one: the ELF files have to be
+//! the same. core.sh names the crate alloc (#[system_call] is only for core, alloc, os and std).
+
+#[system_call = "write"]
+unsafe fn raw_write(file: u32, bytes: *const u8, size: usize) -> isize;
+
+fn main() -> u8 {
+    let text = "hello\n";
+    let written = unsafe { raw_write(1, text.as_ptr(), text.len()) };
+    if written != 6 {
+        return 1;
+    }
+    let failed = unsafe { raw_write(99, text.as_ptr(), text.len()) };
+    if failed != -9 {
+        return 2;
+    }
+    42
+}

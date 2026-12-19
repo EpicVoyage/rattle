@@ -1,0 +1,265 @@
+diff --git a/rattle/reference/src/Encoding/Lang.antt b/rattle/reference/src/Encoding/Lang.antt
+--- a/rattle/reference/src/Encoding/Lang.antt
++++ b/rattle/reference/src/Encoding/Lang.antt
+@@ -9,13 +9,17 @@
+     drop_in_place, forget, hide, inputs, is_same, load, load_unaligned, mul_add, of_mir, on_lanes,
+     reread, retype, rounding_cast, saturating_cast, select_one, size_from, size_of, store,
+     store_unaligned, table_of, truncating_cast, unary, wide
++from Prim.Native.Char use Char, char
++from Prim.Native.Nat use compare, lt, ℕ
+ from RattleIeee.Arithmetic use Rounding
+ use RattleLanguage.Syntax as Mir
+ from RattleLanguage.Syntax use acquire_release, seq_cst, strict, wrapping
+ from RattleReference.Encoding.Vectors use vector_intrinsics
+ from RattleReference.Names.Items use Item, Items, attribute, item, lang
+ from RattleReference.Prelude use
+-    List, Option, String, [], any, filter_map, get_elem?, map, none, only_if, spells, ◌++◌, ◌∷◌
++    List, Option, String, Text, [], filter_map, get_elem?, map, none, only_if, some, spells, ◌++◌,
++    ◌∷◌
++from std.Path use refl, ◌≡◌
+ 
+ abbrev intrinsics : List (String × Intrinsic)
+ intrinsics =
+@@ -101,14 +105,28 @@
+       ("wake", of_mir Mir.wake),
+     ]
+     ++ map (λ row. (row.0, on_lanes row.1)) vector_intrinsics
+-    ++ map (λ name. (name, of_mir (Mir.system_call name))) [ "read", "write", "open", "openat",
+-        "exit_group", "close", "fstat", "newfstatat", "pwrite64", "renameat2", "unlinkat",
+-        "getdents64", "lseek", "pread64", "statx", "report" ]
+ 
++-- A name's bytes as a `String`. Each is below 0xd800, since a name is ASCII.
++abbrev char_of : ℕ → Char
++char_of n = (elim (compare n 0xd800) as (λ order. compare n 0xd800 ≡ order → Char) [
++  | lt ↦ λ is_small. char n (rw is_small tt)
++  | _ ↦ λ _. "?"
++]) refl
++
++abbrev string_of : Text → String
++string_of [] = ""
++string_of (code ∷ rest) = String.◌∷◌ (char_of code) (string_of rest)
++
++-- As in the compiler (`resolve/src/headers/function.rt`), `#[intrinsic]` comes first, and any name of a
++-- `#[system_call]` is one. Only a backend knows its number, so one that it lacks fails there.
+ abbrev pub intrinsic_of : Item → Option Intrinsic
+-intrinsic_of it =
+-    let names = filter_map (attribute it) [ "intrinsic", "system_call" ] in
+-    get_elem? (filter_map (λ row. only_if (any (spells row.0) names) row.1) intrinsics) 0
++intrinsic_of it = elim (attribute it "intrinsic") [
++  | some name ↦ get_elem? (filter_map (λ row. only_if (spells row.0 name) row.1) intrinsics) 0
++  | none ↦ elim (attribute it "system_call") [
++    | some name ↦ some (of_mir (Mir.system_call (string_of name)))
++    | none ↦ none
++  ]
++]
+ 
+ abbrev pub lang_items : Items → LangItems
+ lang_items items = record {
+diff --git a/rattle/reference/src/Names/Lookups.antt b/rattle/reference/src/Names/Lookups.antt
+--- a/rattle/reference/src/Names/Lookups.antt
++++ b/rattle/reference/src/Names/Lookups.antt
+@@ -9,8 +9,8 @@
+ from RattleReference.Names.Headers use type_in
+ from RattleReference.Names.Items use
+     Generic, Id, Item, Items, NameBinding, Namespace, Resolution, a_constant, a_data_type,
+-    a_function, a_static, an_impl, braced, is_module_or_enum, is_trait, is_visible, item, no_item,
+-    to_item, to_variant, types, values
++    a_function, a_static, an_impl, attribute, braced, is_module_or_enum, is_trait, is_visible, item,
++    no_item, to_item, to_variant, types, values
+ from RattleReference.Names.Outlines use
+     Path, Segment, bare_segment, from_here, from_trait, is_just, no_arguments, path_of, terms_of
+ from RattleReference.Prelude use
+@@ -55,6 +55,17 @@
+ abbrev definition : Ty → Item
+ definition τ = elim (head τ) [ of_named it ↦ item items it | _ ↦ no_item ]
+ 
++-- A name with no size, as `OsStr` with `#[ref_form(RefOsStr)]`, has the members of the form that a `&`
++-- to it means: `OsStr::from_bytes` is `RefOsStr::from_bytes`, as in the compiler's
++-- `resolve/src/body/value.rt` (`owner_named`).
++abbrev owner_of : Ty → Result Ty
++owner_of τ = elim (attribute (definition τ) "ref_form") [
++  | some form ↦ do
++    found ← resolve_path (definition τ) types [ bare_segment form ]
++    type_found true here found.binding.target (bare_segment form)
++  | none ↦ pure τ
++]
++
+ -- `Type::name`. A variant comes before the members of impls.
+ abbrev type_relative : (is_through_type : Bool) → Namespace → Path → Result Meaning
+ type_relative is_through_type namespace (start, path) = do
+@@ -63,7 +74,7 @@
+   elim (map (λ (it : NameBinding). it.target)
+       (filter (is_named namespace last.name) (definition τ).bindings)) [
+         | [ to_variant _ index ] ↦ no_arguments last >> pure (a_constructor τ index is_through_type)
+-        | _ ↦ do pure (a_member τ last.name (← type_arguments last))
++        | _ ↦ do pure (a_member (← owner_of τ) last.name (← type_arguments last))
+       ]
+ 
+ abbrev struct_constructor : Namespace → Ty → Result Meaning
+diff --git a/rattle/reference/src/Elaboration/Operations.antt b/rattle/reference/src/Elaboration/Operations.antt
+--- a/rattle/reference/src/Elaboration/Operations.antt
++++ b/rattle/reference/src/Elaboration/Operations.antt
+@@ -9,9 +9,10 @@
+ from Rattle.body.specs.Types use Access, shared, unique
+ from Rattle.limits.specs.TheConstants use TUPLE_WIDTH
+ use RattleLanguage.Syntax as Mir
++from RattleLanguage.Value use width
+ from RattleReference.Elaboration.Builder use
+-    Build, DropScope, aggregate, all_items, compute, constant, end_of, end_of_body, entry_of,
+-    in_table, new_local, pack, top_of, unreachable
++    Build, DropScope, Steps, aggregate, all_items, as_body, compute, constant, emit, end_of,
++    end_of_body, entry_of, in_table, new_local, pack, top_of, unreachable
+ from RattleReference.Elaboration.Calls use
+     call_item, call_overloaded, call_pointer, call_trait, callee_of, emit_call, only_method,
+     passed_by_address, suspend
+@@ -25,22 +26,23 @@
+     of_operand, ordinary, temporary
+ from RattleReference.Elaboration.Uses use
+     borrow, copy_or_move, overwrite, record_uses, use_by_value, use_place, withhold_uses
+-from RattleReference.Names.Items use item, lang
++from RattleReference.Names.Items use Items, item, lang
+ from RattleReference.Names.Queries use parameter_types, variants_of
+ from RattleReference.Prelude use
+-    List, Option, String, [], any, get, get_or, in_declared_order, internal_error, is_empty,
+-    is_some, last_or, length, lift, map, none, not, numbered, pure, require, skip, some, take, true,
+-    try_map, without, without_last, ℕ, if◌then◌else◌, ◌&&◌, ◌++◌, ◌==◌, ◌>>=◌, ◌>>◌, ◌||◌, ◌∷◌
++    Bool, List, Option, String, [], any, false, get, get_or, in_declared_order, internal_error,
++    is_empty, is_some, last_or, length, lift, map, none, not, numbered, pure, require, skip, some,
++    take, true, try_map, without, without_last, ℕ, if◌then◌else◌, ◌&&◌, ◌++◌, ◌<◌, ◌==◌, ◌>>=◌,
++    ◌>>◌, ◌||◌, ◌∷◌
+ from RattleReference.Traits.Solving use normalize_fully
+ from RattleReference.Types use
+-    Ty, array_ty, has_head, head, inner_tuples, of_array, of_function, of_tuple, part, pointer_ty,
+-    reference_ty, same, substitute, unit
++    Ty, array_ty, bool, has_head, head, inner_tuples, leaf, never, of_array, of_function, of_scalar,
++    of_tuple, part, pointer_ty, reference_ty, same, substitute, u8, unit, usize
+ from RattleReference.Typing.Literals use is_float, is_integer, is_unsized
+ from RattleReference.Typing.Tree use
+     Adjustment, Expr, Operation, adjusted, apply, assign, autoref, await, binary, break, call,
+-    call_value, cast, closure, const_parameter, construct, continue, from_many, local, never_to_any,
+-    reborrow, repeat, return, to_const, to_dyn, to_pointer, to_raw, to_slice, type_of, unary,
+-    unchanged, update, written
++    call_value, cast, closure, const_parameter, construct, continue, fraction, from_many, literal,
++    local, never_to_any, reborrow, repeat, return, to_const, to_dyn, to_pointer, to_raw, to_slice,
++    type_of, unary, unchanged, update, written
+ 
+ -- In the Rust dialect, core does the casts that could be out of range.
+ abbrev scalar_cast : (from to : Ty) → Variable → Build Variable
+@@ -55,6 +57,96 @@
+       else if is_float σ then call_trait τ "float_cast" [ σ, τ ] [ value ]
+       else plain
+ 
++-- In the Rust dialect, a shift panics if its amount, as a `u64`, is at least the width of the left
++-- operand, as the compiler writes it (`elaborate/src/walk/operations.rt`, `emit/arithmetic.rt`). The
++-- amount becomes a `u64` by `truncating_cast`, so a negative one is too large; a 128-bit one becomes a
++-- `u128` and then goes through core's `shift_amount`, so one past `u64` stays too large. A literal
++-- amount below the width needs no check, and a 128-bit left operand calls its `Shl<u64>` or `Shr<u64>`,
++-- which checks. The check calls `failed_operator` with the reason 5 or 6. The reference has no
++-- locations, so it never calls `failed_operator_at`.
++abbrev is_shift : Mir.BinaryOp → Bool
++is_shift (Mir.shl _) = true
++is_shift (Mir.shr _) = true
++is_shift _ = false
++
++abbrev reason_of : Mir.BinaryOp → ℕ
++reason_of (Mir.shl _) = 5
++reason_of _ = 6
++
++abbrev trait_of_shift : Mir.BinaryOp → String
++trait_of_shift (Mir.shl _) = "shl"
++trait_of_shift _ = "shr"
++
++abbrev is_wide_int : Mir.IntTy → Bool
++is_wide_int Mir.u128 = true
++is_wide_int Mir.i128 = true
++is_wide_int _ = false
++
++abbrev is_wide : Ty → Bool
++is_wide τ = elim (head τ) [ of_scalar (Mir.int it) ↦ is_wide_int it | _ ↦ false ]
++
++abbrev u64 : Ty
++u64 = leaf (of_scalar (Mir.int Mir.u64))
++
++abbrev u128 : Ty
++u128 = leaf (of_scalar (Mir.int Mir.u128))
++
++-- A `usize` or an `isize` has at least 32 bits.
++abbrev least_width : Ty → ℕ
++least_width τ = elim (head τ) [ of_scalar (Mir.int it) ↦ width it | _ ↦ 32 ]
++
++abbrev is_small_amount : (left : Ty) → Expr → Bool
++is_small_amount τ (literal _ (fraction is_negative n d)) =
++    not is_negative && d == 1 && n < least_width τ
++is_small_amount _ _ = false
++
++abbrev as_u64 : Items → (amount : Ty) → Variable → Build Variable
++as_u64 items σ amount = do
++  let cast : Ty → Build Variable =
++      λ to. do emit_call to (← callee_of (lang items "truncating_cast") [ σ, to ]) [ amount ]
++  if is_wide σ
++      then do
++        whole ← cast u128
++        emit_call u64 (← callee_of (lang items "shift_amount") []) [ whole ]
++      else cast u64
++
++-- The width of the left operand, as a `u64`: `leading_zeros(0)` for a word.
++abbrev width_of : Items → Ty → Build Variable
++width_of items τ = elim (head τ) [
++  | of_scalar (Mir.int it) ↦ constant u64 (width it)
++  | _ ↦ do
++    zero ← constant usize 0
++    count ← emit_call usize (← callee_of (lang items "leading_zeros") [ usize ]) [ zero ]
++    emit_call u64 (← callee_of (lang items "truncating_cast") [ usize, u64 ]) [ count ]
++]
++
++abbrev fails_with : Items → (reason : ℕ) → Steps
++fails_with items reason = do
++  code ← constant u8 reason
++  emit_call never (← callee_of (lang items "failed_operator") []) [ code ] >> emit Code.unreachable
++
++-- `left op right`, where `right` has the type `σ`.
++abbrev binary_value :
++    Ty → Mir.BinaryOp → (left : Variable) (σ : Ty) (is_small : Bool) (right : Variable)
++    → Build Variable
++binary_value τ op left σ is_small right = do
++  items ← all_items
++  let plain = compute τ (Code.binary op (Code.move left) (Code.move right))
++  if not ((item items (← get).owner).is_rust && is_shift op && is_integer τ && is_integer σ)
++      then plain
++      else do
++        amount ← as_u64 items σ right
++        let shifted = compute τ (Code.binary op (Code.move left) (Code.move amount))
++        if is_wide τ
++            then call_trait τ (trait_of_shift op) [ τ, u64 ] [ left, amount ]
++            else if is_small then shifted
++            else do
++              width ← width_of items τ
++              too_far ← compute bool (Code.binary Mir.ge (Code.move amount) (Code.move width))
++              fails ← as_body (fails_with items (reason_of op))
++              emit (Code.branch (Code.move too_far) fails Code.skip)
++              shifted
++
+ mod _ ⦃inner : Elaborator⦄ where
+   abbrev moved : Position → Expr → Build Code.Operand
+   moved position value = do pure (Code.move (← as_value position value))
+@@ -128,7 +220,8 @@
+     value ← elim op [
+       | some operator ↦ do
+         left ← copy_or_move place
+-        compute (type_of target) (Code.binary operator (Code.move left) (Code.move right))
++        let τ = type_of target
++        binary_value τ operator left (type_of source) (is_small_amount τ source) right
+       | none ↦ pure right
+     ]
+     overwrite place value >> constant unit 0
+@@ -142,8 +235,8 @@
+   operation_value _ τ (unary op) [ value ] _ = do compute τ (Code.unary op (← moved ordinary value))
+   operation_value _ τ (binary op) [ left, right ] scope = do
+     first ← as_operand scope ordinary left
+-    second ← moved ordinary right
+-    compute τ (Code.binary op (Code.move (← copy_or_move first)) second)
++    second ← as_value ordinary right
++    binary_value τ op (← copy_or_move first) (type_of right) (is_small_amount τ right) second
+   operation_value _ τ (const_parameter it) _ _ = do compute τ (Code.const_value (← entry_of it))
+   operation_value position τ cast [ source ] _ = do
+     let σ = type_of source

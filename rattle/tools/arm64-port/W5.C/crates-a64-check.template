@@ -1,0 +1,25 @@
+core /Volumes/StorSSD/rattle/rattle/library/core/src/lib.rt
+os /Volumes/StorSSD/rattle/rattle/library/os/src/lib.rt core
+access /Volumes/StorSSD/rattle/rattle/library/access/src/lib.rt core os
+global /Volumes/StorSSD/rattle/rattle/library/global/src/lib.rt core
+alloc /Volumes/StorSSD/rattle/rattle/library/alloc/src/lib.rt core global
+heap /Volumes/StorSSD/rattle/rattle/library/heap/src/lib.rt core access os
+std /Volumes/StorSSD/rattle/rattle/library/std/src/lib.rt core access alloc global heap os
+std_lemmas /Volumes/StorSSD/rattle/rattle/compiler/lemmas/std/src/lib.rt core std
+goal_lemmas /Volumes/StorSSD/rattle/rattle/compiler/lemmas/goals/src/lib.rt core std_lemmas std
+limits /Volumes/StorSSD/rattle/rattle/compiler/limits/src/lib.rt core goal_lemmas std
+base /Volumes/StorSSD/rattle/rattle/compiler/base/src/lib.rt core goal_lemmas std_lemmas limits std
+stack /Volumes/StorSSD/rattle/rattle/compiler/base/stack/src/lib.rt core goal_lemmas limits std
+encoding /Volumes/StorSSD/rattle/rattle/compiler/encoding/src/lib.rt core base goal_lemmas std_lemmas limits std
+mir /Volumes/StorSSD/rattle/rattle/compiler/mir/src/lib.rt core base stack encoding goal_lemmas std_lemmas limits std
+layout /Volumes/StorSSD/rattle/rattle/compiler/backend/abi/layout/src/lib.rt core base stack goal_lemmas std_lemmas limits mir std
+pool /Volumes/StorSSD/rattle/rattle/compiler/pool/src/lib.rt core goal_lemmas limits std
+object /Volumes/StorSSD/rattle/rattle/compiler/backend/object/src/lib.rt core base encoding goal_lemmas std_lemmas limits pool std
+arm64_encode @TREE@/compiler/backend/arm64/encode/src/lib.rt core std
+assembler @TREE@/compiler/backend/arm64/assembler/src/lib.rt core arm64_encode object limits std
+table_linking @TREE@/compiler/backend/abi/tables/linking/src/lib.rt core object assembler std
+recipes @TREE@/compiler/backend/abi/tables/recipes/src/lib.rt core layout table_linking object assembler base goal_lemmas limits mir std
+x64_refinement @TREE@/compiler/backend/codegen/baseline/refinement/src/lib.rt core layout object assembler mir std
+x64_backend @TREE@/compiler/backend/codegen/baseline/src/lib.rt core layout recipes x64_refinement object assembler base stack encoding goal_lemmas std_lemmas limits mir std
+x64_backend_neg @NEG@/lib.rt core layout recipes x64_refinement object assembler base stack encoding goal_lemmas std_lemmas limits mir std
+app /Volumes/StorSSD/rattle/rattle/tools/arm64-port/P3.6/app/main.rt core std

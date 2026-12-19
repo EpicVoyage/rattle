@@ -1,0 +1,122 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! W5.A: shifts in the Rust dialect whose amounts are in range, so the checks that stage0's front end now
+//! writes never fail: every width of the left operand, amounts of many types (signed, 128-bit), `<<=`,
+//! `>>=` and literal amounts. The exit status is a checksum, which a rustc -O twin gives too
+//! (oracle.sh, expected.status). core.sh also builds it without the dialect line, for the x86 comparison.
+
+#![dialect(Rust)]
+
+fn mix(acc: u64, value: u64) -> u64 {
+    acc.wrapping_mul(1_000_003).wrapping_add(value)
+}
+
+fn shl_u8(a: u8, b: u32) -> u8 {
+    a << b
+}
+
+fn shr_i8(a: i8, b: u8) -> i8 {
+    a >> b
+}
+
+fn shl_u16(a: u16, b: i64) -> u16 {
+    a << b
+}
+
+fn shr_u32(a: u32, b: usize) -> u32 {
+    a >> b
+}
+
+fn shl_u64(a: u64, b: u8) -> u64 {
+    a << b
+}
+
+fn shr_i64(a: i64, b: u32) -> i64 {
+    a >> b
+}
+
+fn shl_usize(a: usize, b: u32) -> usize {
+    a << b
+}
+
+fn shr_isize(a: isize, b: u64) -> isize {
+    a >> b
+}
+
+fn shl_u128(a: u128, b: u32) -> u128 {
+    a << b
+}
+
+fn shr_i128(a: i128, b: u128) -> i128 {
+    a >> b
+}
+
+fn by_u128(a: u32, b: u128) -> u32 {
+    a << b
+}
+
+fn by_i128(a: u64, b: i128) -> u64 {
+    a >> b
+}
+
+fn in_place(a: u32, b: u8) -> u32 {
+    let mut x = a;
+    x <<= b;
+    x >>= 1u8;
+    x
+}
+
+fn in_place_wide(a: i128, b: i16) -> i128 {
+    let mut x = a;
+    x >>= b;
+    x <<= 2;
+    x
+}
+
+fn literals(a: u16) -> u16 {
+    (a << 3) >> 1
+}
+
+fn main() -> u8 {
+    let mut acc: u64 = 7;
+    for b in 0..8u32 {
+        acc = mix(acc, shl_u8(0xa5, b) as u64);
+    }
+    for b in 0..8u8 {
+        acc = mix(acc, shr_i8(-100, b) as u8 as u64);
+    }
+    for b in 0..16u32 {
+        acc = mix(acc, shl_u16(0x1234, b as i64) as u64);
+    }
+    for b in 0..32u32 {
+        acc = mix(acc, shr_u32(0xdead_beef, b as usize) as u64);
+    }
+    for b in 0..64u8 {
+        acc = mix(acc, shl_u64(0x0123_4567_89ab_cdef, b));
+        acc = mix(acc, shr_i64(-0x0123_4567_89ab_cdef, b as u32) as u64);
+        acc = mix(acc, shl_usize(0x9e37_79b9, b as u32) as u64);
+        acc = mix(acc, shr_isize(-77, b as u64) as u64);
+    }
+    for b in 0..128u32 {
+        let wide = shl_u128(0x0123_4567_89ab_cdef_fedc_ba98_7654_3210, b);
+        acc = mix(acc, wide as u64);
+        acc = mix(acc, (wide >> 64) as u64);
+        let back = shr_i128(-0x0123_4567_89ab_cdef_fedc_ba98_7654_3210, b as u128);
+        acc = mix(acc, back as u64);
+    }
+    for b in 0..32u32 {
+        acc = mix(acc, by_u128(0x8765_4321, b as u128) as u64);
+    }
+    for b in 0..64u32 {
+        acc = mix(acc, by_i128(0xfedc_ba98_7654_3210, b as i128));
+    }
+    for b in 0..32u8 {
+        acc = mix(acc, in_place(0x1357_9bdf, b) as u64);
+    }
+    for b in 0..100u32 {
+        acc = mix(acc, in_place_wide(0x7777_8888_9999, b as i16) as u64);
+    }
+    acc = mix(acc, literals(0x0fff) as u64);
+    (acc % 251) as u8
+}

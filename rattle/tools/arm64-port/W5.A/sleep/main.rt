@@ -1,0 +1,36 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! W5.A: std::thread::sleep (nanosleep through the shim) and Instant (clock_gettime). It prints only facts
+//! that hold on any machine; real rustc -O prints the same (expected.stdout).
+
+#![dialect(Rust)]
+
+use std::process::ExitCode;
+use std::thread;
+use std::time::{Duration, Instant};
+
+fn slept(asked: Duration) -> Duration {
+    let start = Instant::now();
+    thread::sleep(asked);
+    start.elapsed()
+}
+
+fn main() -> ExitCode {
+    let first = slept(Duration::from_millis(50));
+    println!("sleep 50 ms: at least asked {}", first >= Duration::from_millis(50));
+    println!("sleep 50 ms: under 5 s {}", first < Duration::from_secs(5));
+    let none = slept(Duration::ZERO);
+    println!("sleep 0: under 1 s {}", none < Duration::from_secs(1));
+    let mut total = Duration::ZERO;
+    for i in 1..=5u64 {
+        let asked = Duration::from_micros(2_000 * i + 250);
+        let d = slept(asked);
+        total = total + d;
+        println!("sleep {} us: at least asked {}", 2_000 * i + 250, d >= asked);
+    }
+    println!("five sleeps: at least 31.25 ms {}", total >= Duration::from_micros(31_250));
+    let long = slept(Duration::new(1, 5_000_000));
+    println!("sleep 1.005 s: at least asked {}", long >= Duration::new(1, 5_000_000));
+    ExitCode::SUCCESS
+}

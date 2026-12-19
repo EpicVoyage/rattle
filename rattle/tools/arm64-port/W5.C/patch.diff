@@ -1,0 +1,1327 @@
+diff --git a/rattle/bootstrap/backend-a64/INTERFACES.md b/rattle/bootstrap/backend-a64/INTERFACES.md
+index 9a268fb..e00d02c 100644
+--- a/rattle/bootstrap/backend-a64/INTERFACES.md
++++ b/rattle/bootstrap/backend-a64/INTERFACES.md
+@@ -95,7 +95,8 @@ distance computed from the sizes of the `Code` between, so callers' arithmetic d
+ emit         : Instruction → Code                 -- piece 4 w, or invalid if it doesn't encode
+ assemble     : List Instruction → Code
+ access_of    : Width → Access                     -- Bits8 ↦ Bytes1 … Bits64 ↦ Bytes8
+-pub record Place : Type 0 where { pub base : Register; pub offset : ℤ }
++pub record Place : Type 0 where { pub base : Register; pub offset : ℤ; pub frame : ℕ }
++in_frame     : (frame depth : ℕ) → Place  -- x29 - depth in a frame of `frame` bytes (W5.C)
+ above below  : Register → (offset : ℕ) → Place    -- base + offset, base - offset
+ further      : Place → ℕ → Place
+ set_number   : Register → ℕ → Code   -- rd = n % 2^64; load_constant, 1-4 words (value-sized)
+@@ -106,6 +107,7 @@ point_to     : Register → Place → Code                -- add_offset rd base
+ load_from    : Width → (rt : Register) → Place → Code  -- zero-extends into x rt
+ store_into   : Width → Place → (rt : Register) → Code  -- rt ∉ {x16, x17}
+   -- form: Unsigned (0 ≤ off, scaled, < 4096·size), else Unscaled (-256..255),
++  --       else, for a place with frame > 0 (sp = x29 - frame), [sp, #frame-depth] scaled (W5.C),
+   --       else add_offset x16 base off, then [x16, #0]
+ jump         : (distance : ℕ) → Code    -- b distance+4 (4 bytes); distance counts from the jump's END
+ jump_if      : Condition → (distance : ℕ) → Code  -- b.cond (4 bytes) if distance+4 < 2^20,
+@@ -134,7 +136,7 @@ temporary  : (depth : ℕ) → Place           -- below SP (8·depth + 8)
+ spill      : (depth : ℕ) → Code            -- stur x6; invalid if 8·depth+8 > temporary_bytes
+ reload     : Register → (depth : ℕ) → Code
+ small_number : Word → Option ℕ ;  displacement : Binary → Word → Option ℕ
+-depth_of : Word → Option ℕ ;  frame_address : Word → Option Place   -- base X29
++depth_of : Word → Option ℕ ;  frame_address : (frame : ℕ) → Word → Option Place   -- base X29
+ is_chain : Word → Bool
+ mod _ (places : Places) where
+   item_address : Register → Item → Code     -- mention; ldur r,[x29,#-8]; set_offset x17 off;
+@@ -144,6 +146,11 @@ mod _ (places : Places) where
+   compared : Word → (depth : ℕ) → Option (Code × Condition)  -- the condition: the word is zero
+   word_code    : Word → (depth : ℕ) → Code  -- into word X6
+   jump_if_zero : Word → (depth distance : ℕ) → Code  -- jumps `distance` past its end if zero
++mod _ (places : Places) (frame : ℕ) where   -- W5.C: frame = Plan.size, so that sp = x29 - frame
++  framed_into framed_based framed_compared framed_word_code framed_jump_if_zero  -- as above
++  framed_jump_unless_zero : Word → (depth distance : ℕ) → Code  -- jumps unless the word is zero
++-- The names without `framed_` are these with frame 0 (every place at x29), for the harness.
++-- A test of a word that is not a comparison is `cbz`/`cbnz x6` (`on_zero`), not `cmp x6, #0; b.eq`.
+ ```
+ Contract of `into w r d`: if `is_chain w`, it writes only r, x16, x17 and NZCV, so Commands can
+ compute a chain after the other registers are already set. Otherwise r = X6 and it may clobber the
+@@ -176,6 +183,16 @@ the remainder minus the chunk, not 0; nothing reads x2 afterwards.
+ `command_code` may clobber x0-x7, x9-x17 and NZCV, and never x8 or x18-x30.
+ `store`/`store_long`/`copy` go through `locate` (x0 for `to`, x1 for `from`), `load_from` and
+ `store_into`. Commands.antt drops its own `further`, `plus`, `widest`-on-Address and uses Code's.
++W5.C: `locate` and the commands take the frame's size (`Plan.size`, `framed_command_code places frame`),
++so that frame places load and store from `sp`; a `store` of a number word that is 0 stores `xzr`; and
++`framed_command_after places frame known` is `framed_command_code` when x6 may already hold the frame's
++64-bit word at depth `known` (`leaves_from` says which word a command leaves there: the last `store
++Bits64 (below d) a`, a nonzero, or `copy 8 (below d) _`). It leaves out the command's first `ldr x6` of
++that word (`skipping_head`: a `store` whose value begins with that load, or a `copy 8` from it, when the
++address register is none or a chain into x0). Control's `run_after` passes `known` on only from an
++assignment to the next statement of the same body (no jump lands there; a body's start and the ends of
++blocks and loops start with nothing known). tools/arm64-port/W5.C/same-but.py checks a program's code
++against the code without this, instruction by instruction.
+ 
+ ## 6. Calls.antt and Frames.antt (P1.7); Floats/Atomics stubs (P1.7)
+ 
+@@ -202,7 +219,7 @@ sp-8·d-8    A64.antt temporaries (temporary_bytes = 256), never live across a c
+   i ≥ 6, `put X9 it ++ store_into Bits64 (above SP (8(i-6))) X9`; then
+   `point_to X8 (below X29 result.depth)`; `blr x6`. `put` writes only its register, x16 and x17.
+   `keep_result` stores x6.
+-- `put r (word_at d)` = `load_from Bits64 r (below X29 d)`; `address_at d` = `point_to`;
++- `put frame r (word_at d)` = `load_from Bits64 r (in_frame frame d)`; `address_at d` = `point_to`;
+   `a_number n` = `set_number`.
+ - `go_to item` = `word_code (address_of item)`; `br x6`. `stub start` = `mention Overflow` and
+   `branch_at start Overflow`: exactly 4 bytes, valid with `anywhere`.
+diff --git a/rattle/bootstrap/backend-a64/src/A64.antt b/rattle/bootstrap/backend-a64/src/A64.antt
+index 5ea0623..4e7e1ae 100644
+--- a/rattle/bootstrap/backend-a64/src/A64.antt
++++ b/rattle/bootstrap/backend-a64/src/A64.antt
+@@ -13,15 +13,15 @@ from Rattle.assembler.specs.Instructions use Bits16, Bits32, Bits64, Bits8
+ from RattleIntegers.Integer use negative, pos, ℤ
+ from RattleLanguage.Options use bind, is_some, only_if
+ from RattleMiniA64.A64.Instructions use
+-    Add, AddSubImm, AddSubShifted, Addv8B, And, Asr, Carry, Clz, Cnt8B, Condition, Divide, Eor, Eq,
+-    FloatToInt, FmovFromGeneral, FmovToGeneral, Fp64, Ge, Hi, Hs, Instruction, IntToFloat, Lo,
+-    Logic, LogicImm, LogicShifted, Lsl, Lsr, Lt, MulAdd, MulHigh, Ne, OneSource, Orr, Rbit,
++    Add, AddSubImm, AddSubShifted, Addv8B, And, Asr, Carry, Cbz, Clz, Cnt8B, Condition, Divide,
++    Eor, Eq, FloatToInt, FmovFromGeneral, FmovToGeneral, Fp64, Ge, Hi, Hs, Instruction, IntToFloat,
++    Lo, Logic, LogicImm, LogicShifted, Lsl, Lsr, Lt, MulAdd, MulHigh, Ne, OneSource, Orr, Rbit,
+     Register, SP, ShiftVar, Size32, Size64, Sub, V16, X0, X1, X16, X17, X2, X28, X29, X3, X4, X5,
+-    X6, X7, asr_imm, cmn_imm, cmp, cmp_imm, cset, lsl_imm, lsr_imm, mov, mul, sign_extend,
++    X6, X7, asr_imm, cmn_imm, cmp, cmp_imm, cset, invert, lsl_imm, lsr_imm, mov, mul, sign_extend,
+     zero_extend as clear_above
+ from RattleMiniA64.Code use
+-    Code, Place, above as over, add_offset, assemble, below as under, emit, given, invalid,
+-    is_valid, jump, jump_back, jump_if, jump_size, load_from, mention, nothing, point_to,
++    Code, Place, above as over, add_offset, assemble, below as under, emit, given, in_frame,
++    invalid, is_valid, jump, jump_back, jump_if, jump_size, load_from, mention, nothing, point_to,
+     set_number, set_offset, size_of, store_into, ◌++◌
+ from RattleMiniA64.Frames use image_depth, temporary_bytes
+ from RattleMiniA64.Item use Item, Places
+@@ -74,22 +74,25 @@ unfoldable pub depth_of : Word → Option ℕ
+ depth_of (below offset) = some offset
+ depth_of _ = none
+ 
+-unfoldable pub frame_address : Word → Option Place
+-frame_address (below offset) = some (under X29 offset)
+-frame_address (above offset) = some (over X29 offset)
+-frame_address (binary op a b) =
++-- `frame` is the frame's size (`Frames.antt` `Plan.size`), which lets loads and stores reach the
++-- place from `sp`; 0 keeps them at x29.
++unfoldable pub frame_address : (frame : ℕ) → Word → Option Place
++frame_address frame (below offset) = some (in_frame frame offset)
++frame_address _ (above offset) = some (over X29 offset)
++frame_address frame (binary op a b) =
+     bind (depth_of a)
+-      λ offset. bind (displacement op b) λ n. only_if (leb n offset) (under X29 (offset - n))
+-frame_address _ = none
++      λ offset. bind (displacement op b) λ n. only_if (leb n offset) (in_frame frame (offset - n))
++frame_address _ _ = none
+ 
+ -- A second operand: a number, or code that puts it in x17 and changes only x16 and x17.
+ pub data Operand : Type 0 where
+   immediate : ℕ → Operand
+   in_scratch : Code → Operand
+ 
+-unfoldable pub source : Word → Option Operand
+-source (load w address) = bind (frame_address address) λ it. some (in_scratch (load_from w X17 it))
+-source word = bind (small_number word) λ n. some (immediate n)
++unfoldable pub source : (frame : ℕ) → Word → Option Operand
++source frame (load w address) =
++    bind (frame_address frame address) λ it. some (in_scratch (load_from w X17 it))
++source _ word = bind (small_number word) λ n. some (immediate n)
+ 
+ -- ---- Operators
+ 
+@@ -177,8 +180,8 @@ with_operand op r (immediate n) = on_number op r n
+ with_operand op r (in_scratch code) = code ++ on_register op r X17
+ 
+ -- Applies the operator to a register, and changes no other but x16, x17 and the flags.
+-unfoldable pub direct : Binary → (b : Word) → Option (Register → Code)
+-direct op b = bind (source b) λ operand. some λ r. with_operand op r operand
++unfoldable pub direct : (frame : ℕ) → Binary → (b : Word) → Option (Register → Code)
++direct frame op b = bind (source frame b) λ operand. some λ r. with_operand op r operand
+ 
+ -- The operands are in x6 and x3.
+ abbrev pub on_registers : Binary → Code
+@@ -274,7 +277,7 @@ comparison =
+ unfoldable pub is_chain : Word → Bool
+ is_chain (load _ address) = is_chain address
+ is_chain (unary _ a) = is_chain a
+-is_chain (binary op a b) = is_some (direct op b) && is_chain a
++is_chain (binary op a b) = is_some (direct 0 op b) && is_chain a
+ is_chain (choose _ _ _) = false
+ is_chain (long_quotient _ _ _ _ _) = false
+ is_chain (long_remainder _ _ _ _ _) = false
+@@ -305,16 +308,29 @@ unfoldable pub compare_operand : Register → Operand → Code
+ compare_operand r (immediate n) = compare_with r n
+ compare_operand r (in_scratch code) = code ++ one (cmp Size64 r X17)
+ 
+-unfoldable pub comparing : (first second : Target) → Word → (depth : ℕ) → Code
+-comparing first second b depth = elim (source b) [
++unfoldable pub comparing : (frame : ℕ) (first second : Target) → Word → (depth : ℕ) → Code
++comparing frame first second b depth = elim (source frame b) [
+   | some operand ↦ first X6 depth ++ compare_operand X6 operand
+   | none ↦ operands first second (is_chain b) depth ++ one (cmp Size64 X6 X3)
+ ]
+ 
++-- Jumps `distance` past its end if the register is zero (or, `if_nonzero`, unless it is): `cbz` or
++-- `cbnz` when it reaches, else `cmp` and `jump_if`.
++unfoldable pub on_zero : (if_nonzero : Bool) → Register → (distance : ℕ) → Code
++on_zero if_nonzero r distance = elim (ltb (distance + 4) (2 ^ 20)) [
++  | true ↦ one (Cbz if_nonzero Size64 r (pos (distance + 4)))
++  | false ↦
++      one (cmp_imm Size64 r 0) ++ jump_if (elim if_nonzero [ true ↦ Ne | false ↦ Eq ]) distance
++]
++
+ unfoldable pub skipping : Option (Code × Condition) → Target → (depth distance : ℕ) → Code
+ skipping (some compared) _ _ distance = compared.0 ++ jump_if compared.1 distance
+-skipping none test depth distance =
+-    test X6 depth ++ one (cmp_imm Size64 X6 0) ++ jump_if Eq distance
++skipping none test depth distance = test X6 depth ++ on_zero false X6 distance
++
++-- As `skipping`, but it jumps unless the word is zero.
++unfoldable pub skipping_unless : Option (Code × Condition) → Target → (depth distance : ℕ) → Code
++skipping_unless (some compared) _ _ distance = compared.0 ++ jump_if (invert compared.1) distance
++skipping_unless none test depth distance = test X6 depth ++ on_zero true X6 distance
+ 
+ mod _ (places : Places) where
+   -- Always 16 bytes, wherever the item is.
+@@ -327,61 +343,89 @@ mod _ (places : Places) where
+     | none ↦ invalid
+   ]
+ 
++-- The code of words in a function whose frame has `frame` bytes (`Plan.size`), so that `sp` is
++-- `x29 - frame`: loads and stores in the frame may go from `sp` (`Code.transfer`).
++mod _ (places : Places) (frame : ℕ) where
+   unfoldable mutual
+     -- The register has to be x6, unless the word is a chain.
+-    pub into : Word → Target
+-    into (number n) r _ = set_number r (n % 2 ^ 64)
+-    into (below offset) r _ = point_to r (under X29 offset)
+-    into (above offset) r _ = point_to r (over X29 offset)
+-    into (address_of item) r _ = item_address r item
+-    into thread_pointer r _ = one (mov Size64 r X28)
+-    into (load w address) r depth = elim (frame_address address) [
++    pub framed_into : Word → Target
++    framed_into (number n) r _ = set_number r (n % 2 ^ 64)
++    framed_into (below offset) r _ = point_to r (under X29 offset)
++    framed_into (above offset) r _ = point_to r (over X29 offset)
++    framed_into (address_of item) r _ = item_address places r item
++    framed_into thread_pointer r _ = one (mov Size64 r X28)
++    framed_into (load w address) r depth = elim (frame_address frame address) [
+       | some it ↦ load_from w r it
+-      | none ↦ elim (based address r depth) [
++      | none ↦ elim (framed_based address r depth) [
+         | some it ↦ it.0 ++ load_from w r (over r it.1)
+-        | none ↦ into address r depth ++ load_from w r (over r 0)
++        | none ↦ framed_into address r depth ++ load_from w r (over r 0)
+       ]
+     ]
+-    into (unary op a) r depth = into a r depth ++ unary_code op r
+-    into (binary op a b) r depth = elim (direct op b) [
+-      | some code ↦ into a r depth ++ code r
+-      | none ↦ operands (into a) (into b) (is_chain b) depth ++ on_registers op
++    framed_into (unary op a) r depth = framed_into a r depth ++ unary_code op r
++    framed_into (binary op a b) r depth = elim (direct frame op b) [
++      | some code ↦ framed_into a r depth ++ code r
++      | none ↦
++          operands (framed_into a) (framed_into b) (is_chain b) depth ++ on_registers op
+     ]
+-    into (choose test a b) _ depth =
+-        let first = into a X6 depth in
+-        let second = into b X6 depth in
+-        skipping (compared test depth) (into test) depth (size_of first + jump_size)
++    framed_into (choose test a b) _ depth =
++        let first = framed_into a X6 depth in
++        let second = framed_into b X6 depth in
++        skipping (framed_compared test depth) (framed_into test) depth (size_of first + jump_size)
+         ++ first
+         ++ jump (size_of second)
+         ++ second
+-    into (long_quotient half a b c d) _ depth =
+-        long_operands (into a) (into b) (into c) (into d) depth
++    framed_into (long_quotient half a b c d) _ depth =
++        long_operands (framed_into a) (framed_into b) (framed_into c) (framed_into d) depth
+         ++ long_division
+         ++ in_half half X6 X2
+-    into (long_remainder half a b c d) _ depth =
+-        long_operands (into a) (into b) (into c) (into d) depth
++    framed_into (long_remainder half a b c d) _ depth =
++        long_operands (framed_into a) (framed_into b) (framed_into c) (framed_into d) depth
+         ++ long_division
+         ++ in_half half X1 X0
+-    into (compare_bytes left right count) _ depth =
+-        (into right X6 depth ++ spill depth)
+-        ++ operands (into left) (into count) (is_chain count) (depth + 1)
++    framed_into (compare_bytes left right count) _ depth =
++        (framed_into right X6 depth ++ spill depth)
++        ++ operands (framed_into left) (framed_into count) (is_chain count) (depth + 1)
+         ++ reload X1 depth
+         ++ comparison
+ 
+     -- Code for all of an address but a displacement.
+-    pub based : Word → Register → (depth : ℕ) → Option (Code × ℕ)
+-    based (binary op a b) r depth = bind (displacement op b) λ n. some (into a r depth, n)
+-    based _ _ _ = none
++    pub framed_based : Word → Register → (depth : ℕ) → Option (Code × ℕ)
++    framed_based (binary op a b) r depth =
++        bind (displacement op b) λ n. some (framed_into a r depth, n)
++    framed_based _ _ _ = none
+ 
+     -- Code that sets the flags, and the condition under which the word is zero.
+-    pub compared : Word → (depth : ℕ) → Option (Code × Condition)
+-    compared (binary op a b) depth =
+-        bind (fails_if op) λ condition. some (comparing (into a) (into b) b depth, condition)
+-    compared _ _ = none
++    pub framed_compared : Word → (depth : ℕ) → Option (Code × Condition)
++    framed_compared (binary op a b) depth =
++        bind (fails_if op) λ condition.
++          some (comparing frame (framed_into a) (framed_into b) b depth, condition)
++    framed_compared _ _ = none
+ 
+-  abbrev pub word_code : Word → (depth : ℕ) → Code
+-  word_code word = into word X6
++  abbrev pub framed_word_code : Word → (depth : ℕ) → Code
++  framed_word_code word = framed_into word X6
+ 
+   -- Jumps this far past its end if the word is zero.
++  abbrev pub framed_jump_if_zero : Word → (depth distance : ℕ) → Code
++  framed_jump_if_zero test depth = skipping (framed_compared test depth) (framed_into test) depth
++
++  -- Jumps this far past its end unless the word is zero.
++  abbrev pub framed_jump_unless_zero : Word → (depth distance : ℕ) → Code
++  framed_jump_unless_zero test depth =
++      skipping_unless (framed_compared test depth) (framed_into test) depth
++
++-- The same with every place at x29, for code that knows no frame (and the harness).
++mod _ (places : Places) where
++  abbrev pub into : Word → Target
++  into = framed_into places 0
++
++  abbrev pub based : Word → Register → (depth : ℕ) → Option (Code × ℕ)
++  based = framed_based places 0
++
++  abbrev pub compared : Word → (depth : ℕ) → Option (Code × Condition)
++  compared = framed_compared places 0
++
++  abbrev pub word_code : Word → (depth : ℕ) → Code
++  word_code = framed_word_code places 0
++
+   abbrev pub jump_if_zero : Word → (depth distance : ℕ) → Code
+-  jump_if_zero test depth = skipping (compared test depth) (into test) depth
++  jump_if_zero = framed_jump_if_zero places 0
+diff --git a/rattle/bootstrap/backend-a64/src/Code.antt b/rattle/bootstrap/backend-a64/src/Code.antt
+index 655c046..e334c2b 100644
+--- a/rattle/bootstrap/backend-a64/src/Code.antt
++++ b/rattle/bootstrap/backend-a64/src/Code.antt
+@@ -5,16 +5,16 @@
+ -- instruction is one 4-byte word. There are no labels: a jump is a byte distance that the caller
+ -- computes from the sizes of the code in between, as in the x86 backend.
+ 
+-from Prim.Native.Nat use Ordering, compare, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌^◌
++from Prim.Native.Nat use Ordering, compare, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+ from Rattle.assembler.specs.Instructions use Bits16, Bits32, Bits64, Bits8, Width
+ from Rattle.object.specs.Code use little_endian
+ from RattleIntegers.Integer use difference, magnitude, negative, negsuc, pos, ℤ, ◌+ℤ◌
+ from RattleMiniA64.A64.Encoding use encode, number_of
+ from RattleMiniA64.A64.Instructions use
+-    Access, Add, AddSub, AddSubExtended, AddSubImm, AddSubShifted, Adrp, Al, B, BCond, Bl, Bytes1,
+-    Bytes2, Bytes4, Bytes8, Condition, Instruction, Ldr, LoadStore, Lsl, MovWide, Movk, Movz,
+-    Offset, Register, Size64, Str, Sub, Transfer, Unscaled, Unsigned, Uxtx, X16, X17, invert, is_sp,
+-    load_constant, mov
++    Access, Add, AddSub, AddSubExtended, AddSubImm, AddSubShifted, Adrp, Al, AtOffset, B, BCond, Bl,
++    Bytes1, Bytes2, Bytes4, Bytes8, Condition, Instruction, Ldr, LoadStore, Lsl, MovWide, Movk,
++    Movz, Offset, Pair, Pair64, Register, SP, Size64, Str, Sub, Transfer, Unscaled, Unsigned, Uxtx,
++    X16, X17, X29, invert, is_sp, load_constant, mov
+ from RattleMiniA64.Item use Item
+ from native.Bool use eqb, ltb
+ from std.Bool use Bool, false, not, true, ◌&&◌, ◌||◌
+@@ -156,12 +156,19 @@ is_always _ = false
+ pub record Place : Type 0 where
+   pub base : Register
+   pub offset : ℤ
++  -- For a place in the function's frame (base x29), the frame's size: `sp = x29 - frame` there, so
++  -- a load or store may reach the place from `sp` instead (`transfer`). 0 for any other place.
++  pub frame : ℕ
+ 
+ abbrev pub above : Register → (offset : ℕ) → Place
+-above base offset = record { base = base; offset = pos offset }
++above base offset = record { base = base; offset = pos offset; frame = 0 }
+ 
+ abbrev pub below : Register → (offset : ℕ) → Place
+-below base offset = record { base = base; offset = negative offset }
++below base offset = record { base = base; offset = negative offset; frame = 0 }
++
++-- `depth` bytes below x29, in a frame of `frame` bytes (`Frames.antt`).
++abbrev pub in_frame : (frame depth : ℕ) → Place
++in_frame frame depth = record { base = X29; offset = negative depth; frame = frame }
+ 
+ abbrev pub further : Place → ℕ → Place
+ further place more = record place { offset = place.offset +ℤ pos more }
+@@ -231,13 +238,51 @@ direct access (pos n) =
+     ]
+ direct _ (negsuc n) = elim (ltb n 256) [ true ↦ some (Unscaled (negsuc n)) | false ↦ none ]
+ 
+--- One load or store, or else x16 gets the address first.
++-- The offset from `sp` of `offset` from x29, in a frame of `frame` bytes, if it lies in the frame.
++unfoldable pub stack_offset : (frame : ℕ) → ℤ → Option ℕ
++stack_offset frame (negsuc n) =
++    elim (ltb n frame) [ true ↦ some (frame - (n + 1)) | false ↦ none ]
++stack_offset _ (pos _) = none
++
++-- A scaled, unsigned offset, if it is one.
++unfoldable pub scaled : Access → ℕ → Option Offset
++scaled access n =
++    let size = bytes_in_access access in
++    elim (eqb (n % size) 0 && ltb n (4096 * size)) [ true ↦ some (Unsigned n) | false ↦ none ]
++
++-- x16 gets the address, then one load or store at it.
++unfoldable pub transfer_by_x16 : Transfer → Access → (rt : Register) → Place → Code
++transfer_by_x16 it access rt place =
++    add_offset X16 place.base place.offset ++ emit (LoadStore it rt X16 (Unsigned 0))
++
++-- One load or store: at the place's base if an offset reaches it; else, for a place in the frame,
++-- at `sp` with a scaled offset (x29's offsets are negative, so they reach only 256 bytes); else
++-- x16 gets the address first.
+ unfoldable pub transfer : Transfer → Access → (rt : Register) → Place → Code
+ transfer it access rt place = elim (direct access place.offset) [
+   | some offset ↦ emit (LoadStore it rt place.base offset)
+-  | none ↦ add_offset X16 place.base place.offset ++ emit (LoadStore it rt X16 (Unsigned 0))
++  | none ↦ elim (stack_offset place.frame place.offset) [
++    | some n ↦ elim (scaled access n) [
++      | some offset ↦ emit (LoadStore it rt SP offset)
++      | none ↦ transfer_by_x16 it access rt place
++    ]
++    | none ↦ transfer_by_x16 it access rt place
++  ]
+ ]
+ 
++-- `ldp` (or `stp`) of `rt` and `rt2` at the place and 8 bytes after it, in one instruction: from
++-- the place's base, else from `sp` for a place in the frame. `invalid` if neither offset fits.
++unfoldable pub pair_at : (loads : Bool) → (rt rt2 : Register) → Place → Code
++pair_at loads rt rt2 place =
++    let at_base = emit (Pair loads Pair64 rt rt2 place.base AtOffset place.offset) in
++    elim (is_valid at_base) [
++      | true ↦ at_base
++      | false ↦ elim (stack_offset place.frame place.offset) [
++        | some n ↦ emit (Pair loads Pair64 rt rt2 SP AtOffset (pos n))
++        | none ↦ invalid
++      ]
++    ]
++
+ -- Zero-extends into the `x` register.
+ abbrev pub load_from : Width → (rt : Register) → Place → Code
+ load_from width rt place = transfer (Ldr (access_of width)) (access_of width) rt place
+diff --git a/rattle/bootstrap/backend-a64/src/Commands.antt b/rattle/bootstrap/backend-a64/src/Commands.antt
+index c878171..c08c9ad 100644
+--- a/rattle/bootstrap/backend-a64/src/Commands.antt
++++ b/rattle/bootstrap/backend-a64/src/Commands.antt
+@@ -3,31 +3,38 @@
+ 
+ -- Code for commands. It may clobber x0-x7, x9-x17 and the flags, but never x8 or x18-x30.
+ 
+-from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌
++from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌
+ from Rattle.assembler.specs.Instructions use Bits16, Bits32, Bits64, Bits8, Width
+ from Rattle.assembler.specs.Machine use byte_count
+ from RattleIntegers.Integer use pos
+-from RattleLanguage.Options use bind
+-from RattleMiniA64.A64 use displacement, frame_address, into, is_chain, jump_if_zero, reload, spill
++from RattleLanguage.Options use bind, only_if
++from RattleMiniA64.A64 use
++    direct, displacement, frame_address, framed_into, framed_jump_if_zero, is_chain, reload, spill,
++    unary_code
+ from RattleMiniA64.A64.Instructions use
+-    Add, AddSubShifted, And, Lo, LogicImm, Lsl, Orr, Register, Size64, Sub, X0, X1, X2, X6, X9, ZR,
+-    cmp, mov, mul
++    Add, AddSubShifted, And, Lo, LogicImm, Lsl, Orr, Register, Size64, Sub, X0, X1, X2, X6, X7, X9,
++    ZR, cmp, mov, mul
+ from RattleMiniA64.Code use
+-    Code, Place, above, add_offset, emit, further, jump, jump_if, jump_size, load_from, nothing,
+-    set_number, size_of, store_into, ◌++◌
++    Code, Place, above, add_offset, emit, further, is_valid, jump, jump_if, jump_size, load_from,
++    nothing, pair_at, set_number, size_of, store_into, ◌++◌
+ from RattleMiniA64.Item use Places
+ from RattleMiniA64.Streams use all_down, all_filled, all_up, bytes_up, words_up
+ from RattleMiniA64.Words use
+-    Command, Word, binary, branch, copy, fill_bytes, move_bytes, number, skip, spread, store,
+-    store_long, ◌⨾◌
++    Command, Word, below, binary, branch, copy, fill_bytes, load, move_bytes, number, skip, spread,
++    store, store_long, unary, ◌⨾◌
+ from native.Bool use eqb, leb, ltb
+-from std.Bool use Bool, false, true
++from std.Bool use Bool, false, true, ◌&&◌
+ from std.List use List, [], ◌++◌ as append, ◌∷◌
+ from std.Option use Option, none, some
+ 
+ abbrev pub Wanted : Type 0
+ Wanted = List (Register × Word)
+ 
++-- A number word that is zero (modulo 2^64), which a store takes from `xzr` (W5.C).
++unfoldable pub is_zero : Word → Bool
++is_zero (number n) = eqb (n % 2 ^ 64) 0
++is_zero _ = false
++
+ unfoldable pub from_x6 : Register → Code
+ from_x6 X6 = nothing
+ from_x6 r = emit (mov Size64 r X6)
+@@ -38,9 +45,9 @@ unfoldable pub displaced : Word → Option (Word × ℕ)
+ displaced (binary op a b) = bind (displacement op b) λ n. some (a, n)
+ displaced _ = none
+ 
+--- A place for this address, and what its register has to hold.
+-unfoldable pub locate : Register → Word → Wanted × Place
+-locate r word = elim (frame_address word) [
++-- A place for this address, and what its register has to hold. `frame` as in `A64.frame_address`.
++unfoldable pub locate : (frame : ℕ) → Register → Word → Wanted × Place
++locate frame r word = elim (frame_address frame word) [
+   | some it ↦ ([], it)
+   | none ↦ elim (displaced word) [
+     | some it ↦ ([ (r, it.0) ], above r it.1)
+@@ -56,15 +63,30 @@ widest left = elim (ltb left 4) [
+   | false ↦ elim (ltb left 8) [ true ↦ Bits32 | false ↦ Bits64 ]
+ ]
+ 
+--- Copies `left` bytes from `done` on, in at most that many moves.
++-- Copies `left` bytes from `done` on, in at most that many moves: 16 bytes at a time with `ldp` and
++-- `stp` of x6 and x7 where one offset reaches both places, else the widest that is left.
+ unfoldable pub moves : (to from : Place) (fuel done left : ℕ) → Code
+ moves _ _ _ _ zero = nothing
+ moves _ _ zero _ _ = nothing
+ moves to from (suc fuel) done (suc less) =
+-    let w = widest (suc less) in
+-    load_from w X6 (further from done)
+-    ++ store_into w (further to done) X6
+-    ++ moves to from fuel (done + byte_count w) (suc less - byte_count w)
++    let pair = pair_at true X6 X7 (further from done) ++ pair_at false X6 X7 (further to done) in
++    elim (leb 16 (suc less) && is_valid pair) [
++      | true ↦ pair ++ moves to from fuel (done + 16) (suc less - 16)
++      | false ↦
++          let w = widest (suc less) in
++          load_from w X6 (further from done)
++          ++ store_into w (further to done) X6
++          ++ moves to from fuel (done + byte_count w) (suc less - byte_count w)
++    ]
++
++-- x6 at the place and x2 after it: one `stp` if an offset reaches, else two stores.
++unfoldable pub store_pair : Place → Code
++store_pair place =
++    let pair = pair_at false X6 X2 place in
++    elim (is_valid pair) [
++      | true ↦ pair
++      | false ↦ store_into Bits64 place X6 ++ store_into Bits64 (further place 8) X2
++    ]
+ 
+ -- Up, unless `x0` is less than `x2` bytes after `x1`.
+ unfoldable pub either_way : Code
+@@ -103,47 +125,124 @@ unfoldable pub jump_over : (distance : ℕ) → Code
+ jump_over zero = nothing
+ jump_over (suc less) = jump (suc less)
+ 
+-mod _ (places : Places) where
++-- In a function whose frame has `frame` bytes (`Plan.size`), as in `A64.framed_into`.
++mod _ (places : Places) (frame : ℕ) where
+   -- A chain needs only its own register, so it waits for the others.
+-  unfoldable pub in_order :
++  unfoldable pub framed_in_order :
+       (is_simple : Bool) → Register → Word → (rest : Option (ℕ → Code)) (depth : ℕ) → Code
+-  in_order true r word none depth = into places word r depth
+-  in_order true r word (some rest) depth = rest depth ++ into places word r depth
+-  in_order false r word none depth = into places word X6 depth ++ from_x6 r
+-  in_order false r word (some rest) depth =
+-      into places word X6 depth ++ spill depth ++ rest (depth + 1) ++ reload r depth
+-
+-  unfoldable pub in_registers : Wanted → (depth : ℕ) → Code
+-  in_registers [] _ = nothing
+-  in_registers [ it ] depth = in_order (is_chain it.1) it.0 it.1 none depth
+-  in_registers (it ∷ next ∷ rest) depth =
+-      in_order (is_chain it.1) it.0 it.1 (some (in_registers (next ∷ rest))) depth
+-
+-  unfoldable pub copying : (is_short : Bool) (size : ℕ) (to from : Word) → Code
+-  copying true size to from =
+-      let target = locate X0 to in
+-      let origin = locate X1 from in
+-      in_registers (append target.0 origin.0) 0 ++ moves target.1 origin.1 size 0 size
+-  copying false size to from = in_registers [ (X2, number size), (X0, to), (X1, from) ] 0 ++ all_up
+-
+-  unfoldable pub command_code : Command → Code
+-  command_code skip = nothing
+-  command_code (first ⨾ rest) = command_code first ++ command_code rest
+-  command_code (branch test a b) =
+-      let second = command_code b in
+-      let first = command_code a ++ jump_over (size_of second) in
+-      jump_if_zero places test 0 (size_of first) ++ first ++ second
+-  command_code (store w to a) =
+-      let target = locate X0 to in
+-      in_registers (append target.0 [ (X6, a) ]) 0 ++ store_into w target.1 X6
+-  command_code (store_long to a b) =
+-      let target = locate X0 to in
+-      in_registers (append target.0 [ (X2, b), (X6, a) ]) 0
+-      ++ store_into Bits64 target.1 X6
+-      ++ store_into Bits64 (further target.1 8) X2
+-  command_code (copy size to from) = copying (leb size 64) size to from
+-  command_code (move_bytes to from count) =
+-      in_registers [ (X0, to), (X1, from), (X2, count) ] 0 ++ either_way
+-  command_code (fill_bytes to byte count) =
+-      in_registers [ (X0, to), (X6, byte), (X2, count) ] 0 ++ filling
+-  command_code (spread to size count) = in_registers [ (X1, to) ] 0 ++ spreading size count
++  framed_in_order true r word none depth = framed_into places frame word r depth
++  framed_in_order true r word (some rest) depth =
++      rest depth ++ framed_into places frame word r depth
++  framed_in_order false r word none depth = framed_into places frame word X6 depth ++ from_x6 r
++  framed_in_order false r word (some rest) depth =
++      framed_into places frame word X6 depth ++ spill depth ++ rest (depth + 1) ++ reload r depth
++
++  unfoldable pub framed_in_registers : Wanted → (depth : ℕ) → Code
++  framed_in_registers [] _ = nothing
++  framed_in_registers [ it ] depth = framed_in_order (is_chain it.1) it.0 it.1 none depth
++  framed_in_registers (it ∷ next ∷ rest) depth =
++      framed_in_order (is_chain it.1) it.0 it.1 (some (framed_in_registers (next ∷ rest))) depth
++
++  unfoldable pub framed_copying : (is_short : Bool) (size : ℕ) (to from : Word) → Code
++  framed_copying true size to from =
++      let target = locate frame X0 to in
++      let origin = locate frame X1 from in
++      framed_in_registers (append target.0 origin.0) 0 ++ moves target.1 origin.1 size 0 size
++  framed_copying false size to from =
++      framed_in_registers [ (X2, number size), (X0, to), (X1, from) ] 0 ++ all_up
++
++  unfoldable pub framed_command_code : Command → Code
++  framed_command_code skip = nothing
++  framed_command_code (first ⨾ rest) = framed_command_code first ++ framed_command_code rest
++  framed_command_code (branch test a b) =
++      let second = framed_command_code b in
++      let first = framed_command_code a ++ jump_over (size_of second) in
++      framed_jump_if_zero places frame test 0 (size_of first) ++ first ++ second
++  framed_command_code (store w to a) =
++      let target = locate frame X0 to in
++      elim (is_zero a) [
++        | true ↦ framed_in_registers target.0 0 ++ store_into w target.1 ZR
++        | false ↦ framed_in_registers (append target.0 [ (X6, a) ]) 0 ++ store_into w target.1 X6
++      ]
++  framed_command_code (store_long to a b) =
++      let target = locate frame X0 to in
++      framed_in_registers (append target.0 [ (X2, b), (X6, a) ]) 0 ++ store_pair target.1
++  framed_command_code (copy size to from) = framed_copying (leb size 64) size to from
++  framed_command_code (move_bytes to from count) =
++      framed_in_registers [ (X0, to), (X1, from), (X2, count) ] 0 ++ either_way
++  framed_command_code (fill_bytes to byte count) =
++      framed_in_registers [ (X0, to), (X6, byte), (X2, count) ] 0 ++ filling
++  framed_command_code (spread to size count) =
++      framed_in_registers [ (X1, to) ] 0 ++ spreading size count
++
++  -- ---- What x6 holds between commands (W5.C)
++  -- A command that ends with `str x6` of a 64-bit word to the frame's place at depth `d` (`below d`)
++  -- leaves that word in x6, and a next command that begins with `ldr x6` of that place can do
++  -- without the load. Only straight-line code may pass this on: no jump lands between the two.
++
++  -- The depth of the frame's 64-bit word that x6 holds after the command's code, given `known`
++  -- before it.
++  unfoldable pub leaves_from : (known : Option ℕ) → Command → Option ℕ
++  leaves_from known skip = known
++  leaves_from known (first ⨾ rest) = leaves_from (leaves_from known first) rest
++  leaves_from _ (store Bits64 (below d) a) = elim (is_zero a) [ true ↦ none | false ↦ some d ]
++  leaves_from _ (copy size (below d) _) = only_if (eqb size 8) d
++  leaves_from _ _ = none
++
++  -- `framed_into a X6 0` without its first load, when that loads the frame's 64-bit word at depth
++  -- `d`, which x6 holds already; none if the word does not begin so.
++  unfoldable pub after_head : (d : ℕ) → Word → Option Code
++  after_head d (load Bits64 (below e)) = only_if (eqb d e) nothing
++  after_head d (unary op a) = bind (after_head d a) λ c. some (c ++ unary_code op X6)
++  after_head d (binary op a b) =
++      bind (direct frame op b) λ code. bind (after_head d a) λ c. some (c ++ code X6)
++  after_head _ _ = none
++
++  -- `framed_in_registers wanted` for the address register of `locate`, if it leaves x6 as it is:
++  -- nothing, or a chain into x0 (which writes only x0, x16, x17 and the flags).
++  unfoldable pub keeping_x6 : Wanted → Option Code
++  keeping_x6 [] = some nothing
++  keeping_x6 [ it ] = only_if (is_chain it.1) (framed_into places frame it.1 X0 0)
++  keeping_x6 _ = none
++
++  -- The code of a store or a copy of 8 bytes whose first load is of the frame's word at depth `d`,
++  -- without that load; none for any other command.
++  unfoldable pub skipping_head : (d : ℕ) → Command → Option Code
++  skipping_head d (store w to a) =
++      let target = locate frame X0 to in
++      elim (is_zero a) [
++        | true ↦ none
++        | false ↦
++            bind (after_head d a) λ c.
++              bind (keeping_x6 target.0) λ address. some (c ++ address ++ store_into w target.1 X6)
++      ]
++  skipping_head d (copy size to (below e)) =
++      let target = locate frame X0 to in
++      bind (only_if (eqb size 8 && eqb d e) target) λ it.
++        bind (keeping_x6 it.0) λ address. some (address ++ store_into Bits64 it.1 X6)
++  skipping_head _ _ = none
++
++  -- `framed_command_code`, when x6 may hold the frame's 64-bit word at depth `known`.
++  unfoldable pub framed_command_after : (known : Option ℕ) → Command → Code
++  framed_command_after known (first ⨾ rest) =
++      framed_command_after known first ++ framed_command_after (leaves_from known first) rest
++  framed_command_after (some d) command = elim (skipping_head d command) [
++    | some code ↦ code
++    | none ↦ framed_command_code command
++  ]
++  framed_command_after none command = framed_command_code command
++
++-- The same with every place at x29, for code that knows no frame (and the harness).
++mod _ (places : Places) where
++  abbrev pub in_order :
++      (is_simple : Bool) → Register → Word → (rest : Option (ℕ → Code)) (depth : ℕ) → Code
++  in_order = framed_in_order places 0
++
++  abbrev pub in_registers : Wanted → (depth : ℕ) → Code
++  in_registers = framed_in_registers places 0
++
++  abbrev pub copying : (is_short : Bool) (size : ℕ) (to from : Word) → Code
++  copying = framed_copying places 0
++
++  abbrev pub command_code : Command → Code
++  command_code = framed_command_code places 0
+diff --git a/rattle/bootstrap/backend-a64/src/Control.antt b/rattle/bootstrap/backend-a64/src/Control.antt
+index b1e040e..8249042 100644
+--- a/rattle/bootstrap/backend-a64/src/Control.antt
++++ b/rattle/bootstrap/backend-a64/src/Control.antt
+@@ -22,11 +22,11 @@ from RattleLanguage.Syntax use
+ from RattleLanguage.Types use Concrete, Declarations, scalar
+ from RattleLanguage.Value use Callee, is_signed, unsigned_of, width
+ from RattleLemmas.Text use codes
+-from RattleMiniA64.A64 use jump_if_zero
++from RattleMiniA64.A64 use framed_jump_if_zero, framed_jump_unless_zero
+ from RattleMiniA64.Arithmetic use extended
+ from RattleMiniA64.Code use
+-    Code, given, invalid, is_valid, jump, jump_back, jump_size, nothing, size_of, ◌++◌
+-from RattleMiniA64.Commands use command_code, jump_over
++    Code, given, invalid, is_valid, jump_back, jump_size, nothing, size_of, ◌++◌
++from RattleMiniA64.Commands use framed_command_after, framed_command_code, jump_over, leaves_from
+ from RattleMiniA64.Frames use Home, Plan, first_home
+ from RattleMiniA64.Item use Item, Places, routine_item
+ from RattleMiniA64.Numbers use Number, literal
+@@ -165,10 +165,14 @@ mod _ (places : Places) (context : Context) (plan : Plan) (result : Concrete) wh
+   bits_of a = bind (Operands.type_of context plan places a >>= integer_type) λ ty.
+       bind (Operands.read context plan places a) λ it. some (ltb 64 (width ty), without_sign ty it)
+ 
++  -- With no code for the nonzero case (its size is 0), one jump over the other case.
+   unfoldable pub branch : (test : Word) (if_nonzero if_zero : Code) → Code
+-  branch test first second =
+-      let skips = first ++ jump_over (size_of second) in
+-      jump_if_zero places test 0 (size_of skips) ++ skips ++ second
++  branch test first second = elim (eqb (size_of first) 0) [
++    | true ↦ first ++ framed_jump_unless_zero places plan.size test 0 (size_of second) ++ second
++    | false ↦
++        let skips = first ++ jump_over (size_of second) in
++        framed_jump_if_zero places plan.size test 0 (size_of skips) ++ skips ++ second
++  ]
+ 
+   -- Where the first branch ends, if the second ends at this position.
+   abbrev pub before : (second : Code) (position : ℕ) → ℕ
+@@ -199,7 +203,7 @@ mod _ (places : Places) (context : Context) (plan : Plan) (result : Concrete) wh
+   intrinsic_code (compare_exchange _ ty) [ a, b, c ] home _ =
+       exchange_code context plan ty home a b c
+   intrinsic_code (fetch op _ ty) [ a, b ] home _ = fetch_code context plan ty home op a b
+-  intrinsic_code fence [] home _ = some (fence_code ++ keep_result home)
++  intrinsic_code fence [] home _ = some (fence_code ++ keep_result plan.size home)
+   intrinsic_code _ _ _ _ = none
+ 
+   abbrev pub special : Rvalue → Home → (top : ℕ) → Option Code
+@@ -208,10 +212,34 @@ mod _ (places : Places) (context : Context) (plan : Plan) (result : Concrete) wh
+ 
+   unfoldable pub simply : Statement → (otherwise_try : Unit {0} → Option Code) → Code
+   simply statement other = elim (Simple.simple context plan places statement) [
+-    | some command ↦ command_code places command
++    | some command ↦ framed_command_code places plan.size command
++    | none ↦ or_invalid (other tt)
++  ]
++
++  -- `simply`, when x6 may hold the frame's 64-bit word at depth `known` (W5.C).
++  unfoldable pub simply_after :
++      (known : Option ℕ) → Statement → (otherwise_try : Unit {0} → Option Code) → Code
++  simply_after known statement other = elim (Simple.simple context plan places statement) [
++    | some command ↦ framed_command_after places plan.size known command
+     | none ↦ or_invalid (other tt)
+   ]
+ 
++  -- The depth of the frame's 64-bit word that x6 holds after the statement's code, if the
++  -- statement is an assignment that is a command (`Commands.leaves_from`).
++  unfoldable pub leaves_of : Statement → Option ℕ
++  leaves_of (assign to rvalue) =
++      bind (Simple.simple context plan places (assign to rvalue)) λ command.
++        leaves_from places plan.size none command
++  leaves_of _ = none
++
++  -- An assignment's code when x6 holds the frame's word at depth `d`; none for any other statement
++  -- or with nothing known, which `run_statement` does.
++  unfoldable pub assigned_after : (known : Option ℕ) → Statement → (top : ℕ) → Option Code
++  assigned_after (some d) (assign to rvalue) top =
++      some (simply_after (some d) (assign to rvalue) λ _.
++        bind (plan.home to) λ home. special rvalue home top)
++  assigned_after _ _ _ = none
++
+   unfoldable pub call_statement : (to : ℕ) → FunctionRef → List Operand → (top : ℕ) → Option Code
+   call_statement to name arguments top = do
+     home ← plan.home to
+@@ -227,7 +255,14 @@ mod _ (places : Places) (context : Context) (plan : Plan) (result : Concrete) wh
+     align ← alignment context.declarations own
+     let at = storage_at context top bytes align
+     only_if (leb at.0 plan.limit && ltb 0 align)
+-        (command_code places (store Bits64 (below home.depth) at.1), at.0)
++        (framed_command_code places plan.size (store Bits64 (below home.depth) at.1), at.0)
++
++  -- Where a body jumps, if all it is is one `exit` (a position, as `run_statement` takes it), so
++  -- that a branch to it can be one conditional jump (W5.C).
++  unfoldable pub only_exit : Body → (exits : List ℕ) (position : ℕ) → Option ℕ
++  only_exit (exit depth ⨾ skip) exits position =
++      bind (get_elem? exits depth) λ target. only_if (leb target position) target
++  only_exit _ _ _ = none
+ 
+   -- Code is made from the end backward, and every `exit` jumps forward. So a position is the size
+   -- of the code after it. `top` is the depth where the frame's free space starts.
+@@ -243,11 +278,25 @@ mod _ (places : Places) (context : Context) (plan : Plan) (result : Concrete) wh
+           | none ↦ invalid
+         ]
+     run_statement (with_witness _ _ _ _ _) _ _ _ = go_to places (routine_item Runtime.Overflow)
++    -- A case that only exits is a jump to the exit, not over it (W5.C).
+     run_statement (Statement.cond condition on_true on_false) top exits position =
+         elim (Operands.read context plan places condition) [
+-          | some test ↦
+-              let later = run_body on_false top exits position in
+-              branch test.low (run_body on_true top exits (before later position)) later
++          | some test ↦ elim (only_exit on_false exits position) [
++            | some target ↦
++                let first = run_body on_true top exits position in
++                framed_jump_if_zero places plan.size test.low 0 (position + size_of first - target)
++                ++ first
++            | none ↦ elim (only_exit on_true exits position) [
++              | some target ↦
++                  let second = run_body on_false top exits position in
++                  framed_jump_unless_zero places plan.size test.low 0
++                    (position + size_of second - target)
++                  ++ second
++              | none ↦
++                  let later = run_body on_false top exits position in
++                  branch test.low (run_body on_true top exits (before later position)) later
++            ]
++          ]
+           | none ↦ invalid
+         ]
+     run_statement (switch a arms) top exits position = elim (bits_of a) [
+@@ -259,7 +308,7 @@ mod _ (places : Places) (context : Context) (plan : Plan) (result : Concrete) wh
+         let inner = run_body body top ((position + jump_size) ∷ exits) (position + jump_size) in
+         inner ++ jump_back (size_of inner + jump_size)
+     run_statement (exit depth) _ exits position = elim (get_elem? exits depth) [
+-      | some target ↦ given (leb target position) (jump (position - target))
++      | some target ↦ given (leb target position) (jump_over (position - target))
+       | none ↦ invalid
+     ]
+     run_statement (return a) _ _ _ = or_invalid (return_code context plan places result a)
+@@ -268,15 +317,32 @@ mod _ (places : Places) (context : Context) (plan : Plan) (result : Concrete) wh
+     run_statement unreachable _ _ _ = nothing
+     run_statement statement _ _ _ = simply statement λ _. none
+ 
++    -- A body begins where a jump may land, so nothing is known of x6 there.
+     pub run_body : Body → (top : ℕ) (exits : List ℕ) (position : ℕ) → Code
+     run_body skip _ _ _ = nothing
+     run_body (first ⨾ rest) top exits position = elim (late_method first) [
+       | some _ ↦ go_to places (routine_item Runtime.Overflow)
+       | none ↦
+-          let later = run_body rest top exits position in
++          let later = run_after (leaves_of first) rest top exits position in
+           run_statement first top exits (position + size_of later) ++ later
+     ]
+ 
++    -- The rest of a body after a statement, which no jump lands right after when it is an
++    -- assignment (only a body's start, and the end of a block or loop, are places that jumps go
++    -- to): x6 may hold the frame's word at depth `known` (`leaves_of`).
++    pub run_after : (known : Option ℕ) → Body → (top : ℕ) (exits : List ℕ) (position : ℕ) → Code
++    run_after _ skip _ _ _ = nothing
++    run_after known (first ⨾ rest) top exits position = elim (late_method first) [
++      | some _ ↦ go_to places (routine_item Runtime.Overflow)
++      | none ↦
++          let later = run_after (leaves_of first) rest top exits position in
++          let code : Code = elim (assigned_after known first top) [
++            | some it ↦ it
++            | none ↦ run_statement first top exits (position + size_of later)
++          ] in
++          code ++ later
++    ]
++
+     pub run_arms :
+         Arms → (is_long : Bool) → Number → (top : ℕ) (exits : List ℕ) (position : ℕ) → Code
+     run_arms (otherwise body) _ _ top exits position = run_body body top exits position
+diff --git a/rattle/bootstrap/backend-a64/src/Statements/Atomics.antt b/rattle/bootstrap/backend-a64/src/Statements/Atomics.antt
+index a4365ad..fc4f473 100644
+--- a/rattle/bootstrap/backend-a64/src/Statements/Atomics.antt
++++ b/rattle/bootstrap/backend-a64/src/Statements/Atomics.antt
+@@ -47,18 +47,18 @@ mod _ (context : Context) (plan : Plan) (ty : Ty) (result : Home) where
+   at_pointer pointer next = do
+     address ← as_word context plan pointer
+     code ← atomic_width >>= next
+-    some (put X3 address ++ code)
++    some (put plan.size X3 address ++ code)
+ 
+   unfoldable pub load_code : (pointer : Operand) → Option Code
+   load_code pointer = at_pointer pointer λ w.
+-      some (emit (LoadAcquire (access_of w) X6 X3) ++ keep_result result)
++      some (emit (LoadAcquire (access_of w) X6 X3) ++ keep_result plan.size result)
+ 
+   -- `prepare` changes the operand in `x2` before the atomic instruction.
+   unfoldable pub with_operand :
+       (prepare : Code) → AtomicOp → (pointer operand : Operand) → Option Code
+   with_operand prepare op pointer operand = at_pointer pointer λ w.
+       bind (as_word context plan operand) λ it.
+-        some (put X2 it ++ prepare ++ emit (atomic op w) ++ keep_result result)
++        some (put plan.size X2 it ++ prepare ++ emit (atomic op w) ++ keep_result plan.size result)
+ 
+   -- A store is a swap whose result has no bytes.
+   unfoldable pub update_code : LockedOp → (pointer new : Operand) → Option Code
+@@ -70,10 +70,10 @@ mod _ (context : Context) (plan : Plan) (ty : Ty) (result : Home) where
+     old ← as_word context plan expected
+     it ← as_word context plan new
+     some (
+-        put X6 old
+-        ++ put X2 it
++        put plan.size X6 old
++        ++ put plan.size X2 it
+         ++ emit (CompareSwap (access_of w) true true X6 X2 X3)
+-        ++ keep_result result)
++        ++ keep_result plan.size result)
+ 
+   -- Subtraction adds the negated operand; `and` clears the bits of the inverted one.
+   abbrev pub fetch_code : BinaryOp → (pointer operand : Operand) → Option Code
+diff --git a/rattle/bootstrap/backend-a64/src/Statements/Calls.antt b/rattle/bootstrap/backend-a64/src/Statements/Calls.antt
+index a118c96..75b8079 100644
+--- a/rattle/bootstrap/backend-a64/src/Statements/Calls.antt
++++ b/rattle/bootstrap/backend-a64/src/Statements/Calls.antt
+@@ -16,15 +16,15 @@ from RattleIntegers.Integer use negative, negsuc, pos
+ from RattleLanguage.Options use bind, only_if, ◌>>=◌
+ from RattleLanguage.Syntax use Operand, Ty, constant, copy, i128, u128
+ from RattleLanguage.Types use Concrete, scalar
+-from RattleMiniA64.A64 use word_code
++from RattleMiniA64.A64 use framed_word_code, word_code
+ from RattleMiniA64.A64.Instructions use
+     Blr, Br, Bytes8, LoadStore, Lt, Pair, Pair64, PostIndexed, PreIndexed, Register, SP, Size64,
+     Str, Unscaled, X0, X1, X16, X2, X27, X29, X3, X30, X4, X5, X6, X8, X9, cmp, mov, ret
+ from RattleMiniA64.Code use
+     Code, above as over, add_offset, assemble, below as under, branch_at, branch_if_at, emit, given,
+-    image_base, invalid, load_from, mention, nothing, point_to, set_number, size_of, store_into,
+-    ◌++◌
+-from RattleMiniA64.Commands use command_code
++    image_base, in_frame, invalid, load_from, mention, nothing, point_to, set_number, size_of,
++    store_into, ◌++◌
++from RattleMiniA64.Commands use framed_command_code
+ from RattleMiniA64.Frames use Home, Plan, image_depth, result_depth, spare_depth
+ from RattleMiniA64.Item use Item, Places, routine_item
+ from RattleMiniA64.Objects use object, size
+@@ -61,31 +61,32 @@ pub data Passed : Type 0 where
+   word_at address_at : (depth : ℕ) → Passed
+   a_number : ℕ → Passed
+ 
+--- It writes only `r`, `x16` and `x17`, and leaves the flags.
+-unfoldable pub put : Register → Passed → Code
+-put r (word_at depth) = load_from Bits64 r (under X29 depth)
+-put r (address_at depth) = point_to r (under X29 depth)
+-put r (a_number n) = set_number r n
++-- It writes only `r`, `x16` and `x17`, and leaves the flags. `frame` is the frame's size
++-- (`Plan.size`).
++unfoldable pub put : (frame : ℕ) → Register → Passed → Code
++put frame r (word_at depth) = load_from Bits64 r (in_frame frame depth)
++put _ r (address_at depth) = point_to r (under X29 depth)
++put _ r (a_number n) = set_number r n
+ 
+ -- A home is padded, so it has a whole word unless it is empty.
+ unfoldable pub word_in : Home → Passed
+ word_in home = elim home.size [ zero ↦ a_number 0 | suc _ ↦ word_at home.depth ]
+ 
+-unfoldable pub keep_result : Home → Code
+-keep_result home = elim home.size [
++unfoldable pub keep_result : (frame : ℕ) → Home → Code
++keep_result frame home = elim home.size [
+   | zero ↦ nothing
+-  | suc _ ↦ store_into Bits64 (under X29 home.depth) X6
++  | suc _ ↦ store_into Bits64 (in_frame frame home.depth) X6
+ ]
+ 
+-unfoldable pub pass : (index : ℕ) → Passed → Code
+-pass index it = elim (ltb index 6) [
+-  | true ↦ put (word_register index) it
+-  | false ↦ put X9 it ++ store_into Bits64 (over SP (8 * (index - 6))) X9
++unfoldable pub pass : (frame index : ℕ) → Passed → Code
++pass frame index it = elim (ltb index 6) [
++  | true ↦ put frame (word_register index) it
++  | false ↦ put frame X9 it ++ store_into Bits64 (over SP (8 * (index - 6))) X9
+ ]
+ 
+-unfoldable pub pass_all : (index : ℕ) → List Passed → Code
+-pass_all _ [] = nothing
+-pass_all index (first ∷ rest) = pass index first ++ pass_all (suc index) rest
++unfoldable pub pass_all : (frame index : ℕ) → List Passed → Code
++pass_all _ _ [] = nothing
++pass_all frame index (first ∷ rest) = pass frame index first ++ pass_all frame (suc index) rest
+ 
+ unfoldable pub leave : Code
+ leave = assemble [ mov Size64 SP X29, Pair true Pair64 X29 X30 SP PostIndexed (pos 16), ret ]
+@@ -106,8 +107,9 @@ mod _ (places : Places) where
+ 
+   unfoldable pub call_code : Plan → (target : Word) → List Passed → (result : Home) → Code
+   call_code plan target passed result =
+-      given (leb (plan.limit + 8 * (length passed - 6)) plan.size) (word_code places target 0)
+-      ++ pass_all 0 passed
++      given (leb (plan.limit + 8 * (length passed - 6)) plan.size)
++        (framed_word_code places plan.size target 0)
++      ++ pass_all plan.size 0 passed
+       ++ point_to X8 (under X29 result.depth)
+       ++ emit (Blr X6)
+ 
+@@ -154,7 +156,8 @@ prologue places plan parameters start =
+     ++ store_at_depth X16 image_depth
+     ++ store_at_depth X8 result_depth
+     ++ spill_registers parameters
+-    ++ or_invalid (bind (receive_all plan parameters) λ it. some (command_code places it))
++    ++ or_invalid
++      (bind (receive_all plan parameters) λ it. some (framed_command_code places plan.size it))
+ 
+ pub record Laid : Type 0 where
+   pub command : Command
+@@ -191,20 +194,21 @@ mod _ (context : Context) (plan : Plan) (places : Places) where
+   unfoldable pub function_call :
+       (target : Word) → List Operand → (result : Home) (top : ℕ) → Option Code
+   function_call target arguments result top = bind (lay arguments top) λ laid. some (
+-      command_code places laid.command
++      framed_command_code places plan.size laid.command
+       ++ call_code places plan target laid.passed result
+-      ++ elim (is_word result.type) [ true ↦ keep_result result | false ↦ nothing ])
++      ++ elim (is_word result.type) [ true ↦ keep_result plan.size result | false ↦ nothing ])
+ 
+   unfoldable pub routine_call : Runtime → List Passed → (result : Home) → Code
+   routine_call routine passed result =
+-      call_code places plan (address_of (routine_item routine)) passed result ++ keep_result result
++      call_code places plan (address_of (routine_item routine)) passed result
++      ++ keep_result plan.size result
+ 
+   -- `result` is the function's result type.
+   unfoldable pub return_code : (result : Concrete) → Operand → Option Code
+   return_code result a = elim (is_word result) [
+-    | true ↦ bind (as_word context plan a) λ it. some (put X6 it ++ leave)
++    | true ↦ bind (as_word context plan a) λ it. some (put plan.size X6 it ++ leave)
+     | false ↦
+         bind
+           (Operands.write context plan places a (object (load Bits64 (below result_depth)) result))
+-          λ writes. some (command_code places writes ++ leave)
++          λ writes. some (framed_command_code places plan.size writes ++ leave)
+   ]
+diff --git a/rattle/bootstrap/backend-a64/src/Statements/Floats.antt b/rattle/bootstrap/backend-a64/src/Statements/Floats.antt
+index 2d8de54..a6f9ef1 100644
+--- a/rattle/bootstrap/backend-a64/src/Statements/Floats.antt
++++ b/rattle/bootstrap/backend-a64/src/Statements/Floats.antt
+@@ -182,7 +182,8 @@ first_of none other = other
+ 
+ mod _ (context : Context) (plan : Plan) where
+   unfoldable pub in_register : FRegister → FpSize → Operand → Option Code
+-  in_register v p a = bind (as_word context plan a) λ it. some (put X6 it ++ emit (from_x6 p v))
++  in_register v p a =
++      bind (as_word context plan a) λ it. some (put plan.size X6 it ++ emit (from_x6 p v))
+ 
+   unfoldable pub float_to_float : (from to : Concrete) → Operand → Option Code
+   float_to_float from to a = do
+@@ -196,7 +197,7 @@ mod _ (context : Context) (plan : Plan) where
+     ty ← integer_of from
+     q ← precision_of to
+     it ← as_word context plan a
+-    some (put X6 it ++ assemble (from_integer ty q))
++    some (put plan.size X6 it ++ assemble (from_integer ty q))
+ 
+   unfoldable pub float_to_int : (saturates : Bool) (from to : Concrete) → Operand → Option Code
+   float_to_int saturates from to a = do
+@@ -232,10 +233,11 @@ mod _ (context : Context) (plan : Plan) where
+     code ← float_binary op p
+     first ← in_register V0 p a
+     second ← in_register V1 p b
+-    some (first ++ second ++ assemble code ++ keep_result result)
++    some (first ++ second ++ assemble code ++ keep_result plan.size result)
+   float_code (unary op ty a) result = do
+     p ← concrete context ty >>= precision_of
+     code ← float_unary op p
+     first ← in_register V0 p a
+-    some (first ++ assemble code ++ keep_result result)
+-  float_code rvalue result = bind (converted rvalue) λ code. some (code ++ keep_result result)
++    some (first ++ assemble code ++ keep_result plan.size result)
++  float_code rvalue result =
++      bind (converted rvalue) λ code. some (code ++ keep_result plan.size result)
+diff --git a/rattle/third_party/compiler-builtins/compiler/backend/codegen/baseline/src/long/division.rt b/rattle/third_party/compiler-builtins/compiler/backend/codegen/baseline/src/long/division.rt
+index 02aab06..ebd8f6f 100644
+--- a/rattle/third_party/compiler-builtins/compiler/backend/codegen/baseline/src/long/division.rt
++++ b/rattle/third_party/compiler-builtins/compiler/backend/codegen/baseline/src/long/division.rt
+@@ -1,4 +1,4 @@
+-// Modified by Anthropic, 2026-12-14
++// Modified by Anthropic, 2026-12-19
+ 
+ //! Division of 128-bit integers.
+ 
+@@ -16,14 +16,26 @@ use assembler::Source::{Imm, Mem, Reg};
+ use assembler::{Address, AluOp, BitsOp, Register, RelativeOp, ShiftOp, Width};
+ use mir::Mode;
+ 
+-/// Where `divide_wide` keeps `rcx` on A64: just below `rsp`, where nothing is live. Like stage 1's
++/// Where `divide_wide_by_bits` keeps `rcx`: just below `rsp`, where nothing is live. Like stage 1's
+ /// temporaries (bootstrap/backend-a64/INTERFACES.md, 0.2), it counts on no signal handler running
+-/// on this stack in between.
++/// on this stack in between. Only a frame too large for a temporary takes that path.
+ const KEPT_COUNT: Address = Address {
+     base: Rsp,
+     offset: -8,
+ };
+ 
++/// The bytes of `divide_wide`'s temporary on A64: rcx, rsi, rdi, r10 and r11 as they were, the
++/// normalizing shift and the quotient's high half.
++const WIDE_SLOT: u32 = 56;
++
++/// The word `index` of a temporary.
++fn word_of(slot: Address, index: i32) -> Address {
++    Address {
++        base: slot.base,
++        offset: slot.offset + 8 * index,
++    }
++}
++
+ impl<'a> Codegen<'a> {
+     pub fn long_quotient(&mut self, mode: Mode, long: Long)
+         ensures { Adds self.old self.new (spec.LongQuotient (mode_of mode) long.signed) }
+@@ -161,16 +173,25 @@ impl<'a> Codegen<'a> {
+     }
+ 
+     /// Divides `rdx:rax` by the divisor, which is more than `rdx`, so that the quotient fits in
+-    /// `rax`; the remainder goes in `rdx`. That is x86's `div`. A64's divides only 64 bits by 64,
+-    /// so there this takes the quotient a bit at a time. Each turn shifts `rdx:rax` left by one,
+-    /// and where the divisor fits in `rdx` and the bit that came out of it, it takes the divisor
+-    /// from `rdx` and sets the bit that came into `rax`. `rdx` stays below the divisor, so after 64
+-    /// turns `rax` is the quotient. It changes no other register, but the flags.
++    /// `rax`; the remainder goes in `rdx`. That is x86's `div`. It changes no other register, but
++    /// the flags. A64 divides only 64 bits by 64 (`Div` there ignores `rdx`), so there it is
++    /// `divide_wide_a64`, in a temporary of the frame.
+     fn divide_wide(&mut self, divisor: Register) {
+         if !is_a64() {
+             self.emit(Div(divisor));
+             return;
+         }
++        match self.temporary(WIDE_SLOT, 8) {
++            Ok(slot) => divide_wide_a64(self, divisor, slot),
++            Err(_) => self.divide_wide_by_bits(divisor),
++        }
++    }
++
++    /// `divide_wide` a bit at a time, for A64 when the frame has no room for a temporary. Each turn
++    /// shifts `rdx:rax` left by one, and where the divisor fits in `rdx` and the bit that came out
++    /// of it, it takes the divisor from `rdx` and sets the bit that came into `rax`. `rdx` stays
++    /// below the divisor, so after 64 turns `rax` is the quotient.
++    fn divide_wide_by_bits(&mut self, divisor: Register) {
+         let take = self.asm.new_label();
+         let to_take = take.label();
+         let next = self.asm.new_label();
+@@ -194,6 +215,165 @@ impl<'a> Codegen<'a> {
+     }
+ }
+ 
++/// `divide_wide` on A64, with A64's 64-by-64 `udiv` (the A64 `Div`: `rax / r` into `rax`, and the
++/// remainder into `rdx`, whatever `rdx` was). With a high word of zero that is one `Div`. With a
++/// divisor under 2^32 it is two, a 32-bit digit each. Otherwise it is Knuth's algorithm D for two
++/// digits of 32 bits (Hacker's Delight, `divlu`): the divisor is shifted until its top bit is set,
++/// and each digit of the quotient is estimated from the divisor's top digit and corrected at most
++/// twice. `slot` is a temporary of `WIDE_SLOT` bytes, where rcx, rsi, rdi, r10 and r11 are kept, so
++/// that only `rax`, `rdx` and the flags change. The divisor is r8 or r9.
++fn divide_wide_a64(pass: &mut Codegen<'_>, divisor: Register, slot: Address) {
++    let general = pass.asm.new_label();
++    let to_general = general.label();
++    let large = pass.asm.new_label();
++    let to_large = large.label();
++    let done = pass.asm.new_label();
++    let to_done = done.label();
++
++    pass.jump_if(Rdx, NotEqual, Imm(0), to_general);
++    pass.emit(Div(divisor));
++    pass.asm.jump(RelativeOp::Jump, to_done);
++
++    pass.asm.bind(general);
++    pass.emit(Store(Width::Bits64, word_of(slot, 0), Rcx));
++    pass.emit(Store(Width::Bits64, word_of(slot, 1), Rsi));
++    pass.emit(Store(Width::Bits64, word_of(slot, 2), Rdi));
++    pass.emit(Store(Width::Bits64, word_of(slot, 3), R10));
++    pass.emit(Store(Width::Bits64, word_of(slot, 4), R11));
++    pass.emit(Mov(Rcx, Reg(divisor)));
++    pass.emit(ShiftImm(ShiftOp::Shr, Rcx, 32));
++    pass.jump_if(Rcx, NotEqual, Imm(0), to_large);
++    by_digits(pass, divisor);
++    restore(pass, slot);
++    pass.asm.jump(RelativeOp::Jump, to_done);
++
++    pass.asm.bind(large);
++    normalized(pass, divisor, slot);
++    restore(pass, slot);
++    pass.asm.bind(done);
++}
++
++/// Puts back what `divide_wide_a64` kept.
++fn restore(pass: &mut Codegen<'_>, slot: Address) {
++    pass.emit(Mov(Rcx, Mem(word_of(slot, 0))));
++    pass.emit(Mov(Rsi, Mem(word_of(slot, 1))));
++    pass.emit(Mov(Rdi, Mem(word_of(slot, 2))));
++    pass.emit(Mov(R10, Mem(word_of(slot, 3))));
++    pass.emit(Mov(R11, Mem(word_of(slot, 4))));
++}
++
++/// The divisor is under 2^32, and above `rdx`: each 32-bit digit of the quotient is one `Div` of
++/// the remainder so far and the next digit of `rax`. Uses rcx and rsi.
++fn by_digits(pass: &mut Codegen<'_>, divisor: Register) {
++    pass.emit(Mov(Rcx, Reg(Rax)));
++    pass.emit(ShiftImm(ShiftOp::Shl, Rdx, 32));
++    pass.emit(ShiftImm(ShiftOp::Shr, Rax, 32));
++    pass.emit(Alu(AluOp::Or, Rax, Reg(Rdx)));
++    pass.emit(Div(divisor));
++    pass.emit(Mov(Rsi, Reg(Rax)));
++    pass.emit(ShiftImm(ShiftOp::Shl, Rdx, 32));
++    pass.emit(Mov(Rax, Reg(Rcx)));
++    pass.emit(ZeroExtend(Rax, Width::Bits32));
++    pass.emit(Alu(AluOp::Or, Rax, Reg(Rdx)));
++    pass.emit(Div(divisor));
++    pass.emit(ShiftImm(ShiftOp::Shl, Rsi, 32));
++    pass.emit(Alu(AluOp::Or, Rax, Reg(Rsi)));
++}
++
++/// Knuth's algorithm D for a divisor of 2^32 or more. The registers: rsi the divisor shifted left
++/// by `s` (its top bit set), rdi the low word shifted by `s`, r10 the divisor's top digit, and
++/// rcx and r11 for each step. `s` and the quotient's high digit wait in the slot.
++fn normalized(pass: &mut Codegen<'_>, divisor: Register, slot: Address) {
++    // s, and the dividend and divisor shifted left by it.
++    pass.emit(Bits(BitsOp::Lzcnt, Rcx, divisor));
++    pass.emit(Store(Width::Bits64, word_of(slot, 5), Rcx));
++    pass.emit(Mov(Rsi, Reg(divisor)));
++    pass.emit(Shift(ShiftOp::Shl, Rsi));
++    pass.emit(Shift(ShiftOp::Shl, Rdx));
++    pass.emit(Mov(Rdi, Reg(Rax)));
++    pass.emit(Shift(ShiftOp::Shl, Rdi));
++    // The bits of rax that move into rdx: rax >> (64 - s), as (rax >> 1) >> (63 - s), which is 0
++    // when s = 0.
++    pass.emit(Mov(R11, Reg(Rcx)));
++    pass.emit(Mov(Rcx, Imm(63)));
++    pass.emit(Alu(AluOp::Sub, Rcx, Reg(R11)));
++    pass.emit(ShiftImm(ShiftOp::Shr, Rax, 1));
++    pass.emit(Shift(ShiftOp::Shr, Rax));
++    pass.emit(Alu(AluOp::Or, Rdx, Reg(Rax)));
++    pass.emit(Mov(R10, Reg(Rsi)));
++    pass.emit(ShiftImm(ShiftOp::Shr, R10, 32));
++
++    // The high digit, from rdx (three digits with the high half of rdi).
++    pass.emit(Mov(Rax, Reg(Rdx)));
++    pass.emit(Div(R10));
++    correct_digit(pass, true);
++    // rdx becomes the remainder so far: rhat * 2^32 + the next digit - q * the divisor's low digit.
++    with_next_digit(pass, R11, true);
++    low_product(pass);
++    pass.emit(Alu(AluOp::Sub, R11, Reg(Rcx)));
++    pass.emit(Store(Width::Bits64, word_of(slot, 6), Rax));
++
++    // The low digit.
++    pass.emit(Mov(Rax, Reg(R11)));
++    pass.emit(Div(R10));
++    correct_digit(pass, false);
++    with_next_digit(pass, R11, false);
++    low_product(pass);
++    pass.emit(Alu(AluOp::Sub, R11, Reg(Rcx)));
++    pass.emit(Mov(Rcx, Mem(word_of(slot, 5))));
++    pass.emit(Shift(ShiftOp::Shr, R11));
++    pass.emit(Mov(Rdx, Reg(R11)));
++    pass.emit(Mov(Rcx, Mem(word_of(slot, 6))));
++    pass.emit(ShiftImm(ShiftOp::Shl, Rcx, 32));
++    pass.emit(Alu(AluOp::Or, Rax, Reg(Rcx)));
++}
++
++/// `to` = rhat * 2^32 + the next digit of the dividend: the high half of rdi for the high digit,
++/// its low half for the low digit. rhat is in rdx. Uses rcx.
++fn with_next_digit(pass: &mut Codegen<'_>, to: Register, high: bool) {
++    pass.emit(Mov(to, Reg(Rdx)));
++    pass.emit(ShiftImm(ShiftOp::Shl, to, 32));
++    pass.emit(Mov(Rcx, Reg(Rdi)));
++    if high {
++        pass.emit(ShiftImm(ShiftOp::Shr, Rcx, 32));
++    } else {
++        pass.emit(ZeroExtend(Rcx, Width::Bits32));
++    }
++    pass.emit(Alu(AluOp::Or, to, Reg(Rcx)));
++}
++
++/// rcx = the digit in rax times the divisor's low digit.
++fn low_product(pass: &mut Codegen<'_>) {
++    pass.emit(Mov(Rcx, Reg(Rsi)));
++    pass.emit(ZeroExtend(Rcx, Width::Bits32));
++    pass.emit(Imul(Rcx, Reg(Rax)));
++}
++
++/// The estimate q in rax and rhat in rdx come from a `Div` by the top digit r10. While q is 2^32 or
++/// more, or q times the low digit is more than rhat * 2^32 + the next digit, q is one too large:
++/// take one from q and add r10 to rhat, and stop once rhat is 2^32 or more. Uses rcx and r11.
++fn correct_digit(pass: &mut Codegen<'_>, high: bool) {
++    let smaller = pass.asm.new_label();
++    let to_smaller = smaller.label();
++    let right = pass.asm.new_label();
++    let to_right = right.label();
++
++    let test = pass.asm.label_here();
++    pass.emit(Mov(Rcx, Reg(Rax)));
++    pass.emit(ShiftImm(ShiftOp::Shr, Rcx, 32));
++    pass.jump_if(Rcx, NotEqual, Imm(0), to_smaller);
++    with_next_digit(pass, R11, high);
++    low_product(pass);
++    pass.jump_if(Rcx, BelowOrEqual, Reg(R11), to_right);
++    pass.asm.bind(smaller);
++    pass.emit(Alu(AluOp::Sub, Rax, Imm(1)));
++    pass.emit(Alu(AluOp::Add, Rdx, Reg(R10)));
++    pass.emit(Mov(Rcx, Reg(Rdx)));
++    pass.emit(ShiftImm(ShiftOp::Shr, Rcx, 32));
++    pass.jump_if(Rcx, Equal, Imm(0), test);
++    pass.asm.bind(right);
++}
++
+ fn divide_naturals(pass: &mut Codegen<'_>)
+     ensures { Adds pass.old pass.new spec.DivideNaturals }
+ {
+diff --git a/rattle/tools/a64-harness/calls/CallsTest.antt b/rattle/tools/a64-harness/calls/CallsTest.antt
+index abed41d..39b7939 100644
+--- a/rattle/tools/a64-harness/calls/CallsTest.antt
++++ b/rattle/tools/a64-harness/calls/CallsTest.antt
+@@ -20,7 +20,7 @@ from RattleLanguage.Syntax use Ty, u128, u64
+ from RattleLanguage.Types use Concrete, scalar
+ from RattleMiniA64.A64.Instructions use MovWide, Movz, Size64, X0, X6, ret
+ from RattleMiniA64.Code use Code, assemble, bytes_of, given, is_valid, piece, size_of, ◌++◌
+-from RattleMiniA64.Commands use command_code
++from RattleMiniA64.Commands use framed_command_code
+ from RattleMiniA64.Frames use Home, Plan
+ from RattleMiniA64.Item use Places, routine_item
+ from RattleMiniA64.Statements.Calls use
+@@ -96,8 +96,8 @@ callee_body =
+ abbrev pub callee : Code
+ callee =
+     prologue places callee_plan 9 callee_at
+-    ++ command_code places callee_body
+-    ++ put X6 (word_at 136)
++    ++ framed_command_code places callee_plan.size callee_body
++    ++ put callee_plan.size X6 (word_at 136)
+     ++ leave
+ 
+ -- ---- The caller
+@@ -115,13 +115,14 @@ result_home = record { depth = 128; size = 24; type = scalar (Ty.int u128) }
+ abbrev pub caller : (size start : ℕ) → Code
+ caller size start =
+     prologue places (caller_plan size) 0 start
+-    ++ command_code places
++    ++ framed_command_code places (caller_plan size).size
+         (store Bits64 (below 72) (number 1000) ⨾ store Bits64 (below 80) (number 7) ⨾ skip)
+     ++ call_code places (caller_plan size) (address_of (routine_item Runtime.Panic)) passed
+         result_home
+-    ++ keep_result (word_home 88)
+-    ++ command_code places (copy 24 (load Bits64 (below 16)) (below 128) ⨾ skip)
+-    ++ put X6 (word_at 88)
++    ++ keep_result (caller_plan size).size (word_home 88)
++    ++ framed_command_code places (caller_plan size).size
++        (copy 24 (load Bits64 (below 16)) (below 128) ⨾ skip)
++    ++ put (caller_plan size).size X6 (word_at 88)
+     ++ leave
+ 
+ -- ---- The image

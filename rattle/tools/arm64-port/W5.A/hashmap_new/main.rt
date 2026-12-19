@@ -1,0 +1,81 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! W5.A: HashMap::new and HashSet::new, whose RandomState asks getrandom (through the shim) for its keys. It
+//! prints nothing that depends on the keys; real rustc -O prints the same (expected.stdout).
+
+#![dialect(Rust)]
+
+use std::collections::hash_map::RandomState;
+use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasher, Hasher};
+use std::process::ExitCode;
+
+fn words() {
+    let mut counts: HashMap<String, u32> = HashMap::new();
+    let text = "the quick brown fox jumps over the lazy dog the end";
+    for word in text.split(' ') {
+        *counts.entry(word.to_string()).or_insert(0) += 1;
+    }
+    let mut pairs: Vec<(String, u32)> = counts.into_iter().collect();
+    pairs.sort();
+    println!("{} distinct words", pairs.len());
+    for (word, count) in &pairs {
+        println!("{} {}", word, count);
+    }
+}
+
+fn numbers() {
+    let mut map = HashMap::new();
+    for i in 0..1000u64 {
+        map.insert(i * 7919 % 10007, i);
+    }
+    let mut hits = 0;
+    for i in 0..1000u64 {
+        if map.get(&(i * 7919 % 10007)) == Some(&i) {
+            hits += 1;
+        }
+    }
+    for i in 0..500u64 {
+        map.remove(&(i * 7919 % 10007));
+    }
+    let sum: u64 = map.values().sum();
+    println!("numbers: {} hits, {} left, sum {}", hits, map.len(), sum);
+}
+
+fn sets() {
+    let mut set = HashSet::new();
+    for i in 0..300u32 {
+        set.insert(i % 97);
+    }
+    let mut other: HashSet<u32> = HashSet::new();
+    for i in 50..150u32 {
+        other.insert(i);
+    }
+    let mut common: Vec<u32> = set.iter().filter(|x| other.contains(*x)).copied().collect();
+    common.sort();
+    println!("set: {} members, {} in common, first {}, last {}", set.len(), common.len(), common[0], common[common.len() - 1]);
+}
+
+fn keys() {
+    let (a, b) = (RandomState::new(), RandomState::new());
+    let mut equal = 0;
+    for i in 0..16u64 {
+        let mut x = a.build_hasher();
+        x.write_u64(i);
+        let mut y = b.build_hasher();
+        y.write_u64(i);
+        if x.finish() == y.finish() {
+            equal += 1;
+        }
+    }
+    println!("two RandomStates agree on {} of 16 hashes", equal);
+}
+
+fn main() -> ExitCode {
+    words();
+    numbers();
+    sets();
+    keys();
+    ExitCode::SUCCESS
+}
