@@ -1,0 +1,71 @@
+# Runs stage 2's `rattle` (the full CLI with the prover, built on the Mac by the native stage 1 in W9.1 and
+# linked with the musl image) on a real x86-64 Linux runner: the port's own machine runs no x86 code.
+# M4.1's tests.sh: (a) the usage, (b) `build --unproved` of core plus an app that exits 42, and (c) the proof
+# steps (logic, contracts, theorem, typing, verdict) on small crates, with upstream's tests/prover/recorded.sh
+# and linking.sh. The binary is a release asset, and its sha256 is checked before it runs.
+# Copy to .github/workflows/stage2-x86.yml.
+name: stage2-x86
+
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: 'tests.sh tests to run, in order'
+        default: 'a b c'
+
+env:
+  RELEASE: stage2-x86_64-linux-2026-12-19
+  ASSET: rattle-stage2-x86_64-linux
+  SHA256: 94eab04dea98b954ae70ff6ef045d3c500146c768eff7264323b5bdd5325187b
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the binary and check its sha256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir "$RUNNER_TEMP/bin"
+          echo "$SHA256  $RUNNER_TEMP/bin/$ASSET" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/bin/$ASSET"
+          echo "RATTLE=$RUNNER_TEMP/bin/$ASSET" >> "$GITHUB_ENV"
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q time file binutils
+          uname -a; nproc; free -g
+          file "$RATTLE"
+      - name: Tests
+        env:
+          SRC: ${{ github.workspace }}/rattle
+          TESTS: ${{ inputs.tests }}
+        run: |
+          status=0
+          for test in $TESTS; do
+            echo "::group::test $test"
+            bash rattle/tools/arm64-port/M4.1/tests.sh "$test" "$RUNNER_TEMP/out/$test" || status=1
+            echo "::endgroup::"
+            column -t -s $'\t' "$RUNNER_TEMP/out/$test/steps.tsv"
+          done
+          exit $status
+      - name: Keep the outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage2-x86-outputs
+          path: |
+            ${{ runner.temp }}/out/*/*.out
+            ${{ runner.temp }}/out/*/*.err
+            ${{ runner.temp }}/out/*/*.tsv
+            ${{ runner.temp }}/out/*/*.txt
+            ${{ runner.temp }}/out/*/work.*
+            ${{ runner.temp }}/out/*/work/*.theorem
+            ${{ runner.temp }}/out/*/work/*.typing
+            ${{ runner.temp }}/out/*/work/*.contracts
+          if-no-files-found: warn
