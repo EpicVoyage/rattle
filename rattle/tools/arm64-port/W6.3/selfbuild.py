@@ -7,11 +7,16 @@ compiler, step by step, the way bootstrap/steps.sh's source_step calls it for st
 Each crate has three steps: interface, codegen-interface and object. A crate's steps start as soon as
 the interface and codegen-interface of every crate it depends on exist. At most --jobs compiler
 processes run at once. Each crate's outputs are stored under a key: a hash of the compiler binary, the
-crate's name, every file of its source folder, the step options and the keys of its dependencies. A
-crate whose key is in the store is not rebuilt.
+crate's name, every file of its source folder, the step options, and the sha256 of each dependency's
+interface and codegen-interface outputs, which every step reads (early cutoff: a dependency rebuilt
+with the same interface bytes leaves its dependents' keys as they were). So a crate's key is known only
+once its dependencies' interface steps are done. A crate whose key is in the store is not rebuilt.
 
 A cached crate is used only if the interfaces it was built against are byte for byte the ones its
 dependencies have now (the "built-against" check). A key that misses a dependency is caught there.
+A store written by selfbuild-2 (keys over the dependencies' keys) is taken over entry by entry: an entry
+under the old key of the same sources whose steps were built against today's dependency files is linked
+under the new key (--no-adopt turns that off).
 
 Commands:
   build   build crates (the closure of --target, by default every crate of --top) and optionally link
@@ -35,7 +40,8 @@ import subprocess
 import sys
 import time
 
-VERSION = "selfbuild-2"  # 2: symbolic links in the key
+VERSION = "selfbuild-3"  # 2: symbolic links in the key; 3: dependencies' output hashes in the key (early cutoff)
+LEGACY_VERSION = "selfbuild-2"  # its keys can still be computed, to take over a store it wrote
 LIBRARY_CRATES = "core,os,access,heap,global,alloc,std"
 STEPS = ("interface", "codegen-interface", "object")
 GATE = ("interface", "codegen-interface")  # what a dependent waits for
@@ -236,12 +242,21 @@ class Store:
                             yield json.loads(line)
 
 
-def compute_keys(crates, names, tool_hash, args):
-    ignored = {}
-    for spec in args.ignore_dep or []:
-        a, b = spec.split(":")
-        ignored.setdefault(a, set()).add(b)
-    keys, srcs = {}, {}
+def parse_ignored(specs):
+    """--ignore-dep CRATE:DEP[:STEP] as {crate: {dep: {steps}}} (a deliberately wrong key)."""
+    out = {}
+    for spec in specs or []:
+        parts = spec.split(":")
+        if len(parts) not in (2, 3) or (len(parts) == 3 and parts[2] not in GATE):
+            sys.exit("error: --ignore-dep CRATE:DEP or CRATE:DEP:%s" % "|".join(GATE))
+        out.setdefault(parts[0], {}).setdefault(parts[1], set()).update(parts[2:] or GATE)
+    return out
+
+
+def own_keys(crates, names, tool_hash, args):
+    """Per crate, the hash of what is its own: the binary, its name and root file name, its source
+    folder, the library list and the step options. Also {crate: (folder hash, files)}."""
+    own, srcs = {}, {}
     for c in sorted((crates[n] for n in names), key=lambda c: c.index):
         src, files = folder_hash(os.path.dirname(c.root))
         srcs[c.name] = (src, files)
@@ -249,12 +264,76 @@ def compute_keys(crates, names, tool_hash, args):
         for part in (VERSION, tool_hash, c.name, os.path.basename(c.root), src, LIBRARY_CRATES,
                      " ".join(args.step_option or [])):
             h.update(part.encode() + b"\n")
+        own[c.name] = h.hexdigest()
+    return own, srcs
+
+
+def legacy_keys(crates, names, tool_hash, args, srcs):
+    """selfbuild-2's keys (its own parts, then the keys of the dependencies), to take over its store."""
+    keys = {}
+    for c in sorted((crates[n] for n in names), key=lambda c: c.index):
+        h = hashlib.sha256()
+        for part in (LEGACY_VERSION, tool_hash, c.name, os.path.basename(c.root), srcs[c.name][0], LIBRARY_CRATES,
+                     " ".join(args.step_option or [])):
+            h.update(part.encode() + b"\n")
         for d in sorted(c.deps):
-            if d in ignored.get(c.name, ()):
-                continue  # a deliberately wrong key, for the negative control
             h.update(("dep %s %s\n" % (d, keys[d])).encode())
         keys[c.name] = h.hexdigest()[:20]
-    return keys, srcs
+    return keys
+
+
+def key_inputs(c, out_hash, ignored):
+    """What a crate's key hashes of its dependencies: {dep: {step: sha256}}. Every step (interface,
+    codegen-interface, object) is given and reads each direct dependency's interface and codegen
+    interface (steps.sh's source_step; compiler/cli/src/steps.rt's load reads both for every step), so
+    one key covers the three. --ignore-dep leaves some out."""
+    skip = ignored.get(c.name, {})
+    return {d: {s: out_hash[(d, s)] for s in GATE if s not in skip.get(d, ())} for d in sorted(c.deps)}
+
+
+def crate_key(own, inputs):
+    h = hashlib.sha256((own + "\n").encode())
+    for d in sorted(inputs):
+        for s in sorted(inputs[d]):
+            h.update(("dep %s %s %s\n" % (d, s, inputs[d][s])).encode())
+    return h.hexdigest()[:20]
+
+
+def adoptable(meta, inputs, steps):
+    """The steps of a selfbuild-2 entry that can be taken over: ok, and built against these dependency
+    files (the built-against check; its key already covered the same sources)."""
+    if not meta:
+        return []
+    out = []
+    for s in steps:
+        rec = meta.get("steps", {}).get(s)
+        if rec and rec.get("status") == 0 and rec.get("sha256") and rec.get("inputs") == inputs:
+            out.append(s)
+    return out
+
+
+def store_keys(crates, names, own, legacy, store, ignored):
+    """The keys a build would use, from what the store holds, without running a step: {crate: (key, meta)}.
+    key is None where a dependency's interfaces are not in the store (that crate's outputs are not known
+    before it is built); meta is the entry the build would take (its own, or selfbuild-2's that it would
+    adopt), or None."""
+    out, hashes = {}, {}
+    for c in sorted((crates[n] for n in names), key=lambda c: c.index):
+        if not all((d, s) in hashes for d in c.deps for s in GATE):
+            out[c.name] = (None, None)
+            continue
+        key = crate_key(own[c.name], key_inputs(c, hashes, ignored))
+        meta = store.meta(c.name, key) if store else None
+        if not (meta and all(meta["steps"].get(s, {}).get("status") == 0 for s in GATE)) and store and legacy:
+            now = {d: {s: hashes[(d, s)] for s in GATE} for d in sorted(c.deps)}
+            lm = store.meta(c.name, legacy[c.name])
+            if set(GATE) <= set(adoptable(lm, now, GATE)):
+                meta = lm
+        out[c.name] = (key, meta)
+        if meta and all(meta["steps"].get(s, {}).get("status") == 0 for s in GATE):
+            for s in GATE:
+                hashes[(c.name, s)] = meta["steps"][s]["sha256"]
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -306,7 +385,12 @@ class Build:
         self.store = Store(args.store)
         self.stage1 = os.path.abspath(args.stage1)
         self.tool_hash = sha256_file(self.stage1)
-        self.keys, self.srcs = compute_keys(self.crates, self.names, self.tool_hash, args)
+        self.own, self.srcs = own_keys(self.crates, self.names, self.tool_hash, args)
+        self.legacy = legacy_keys(self.crates, self.names, self.tool_hash, args, self.srcs) if args.adopt else {}
+        self.ignored = parse_ignored(args.ignore_dep)
+        self.keys = {}       # crate -> key, set when its dependencies' interfaces are known (its gate opens)
+        self.key_inputs = {}  # crate -> {dep: {step: sha}} that its key hashes
+        self.adopted = []    # (crate, legacy key, steps) taken over from a selfbuild-2 entry
         self.slot = Slot(args.slot, args.slot_poll)
         self.state = {}      # (crate, step) -> "wait" | "run" | "ok" | "fail" | "blocked"
         self.running = {}    # pid -> (crate, step, start, tmpdir, popen)
@@ -370,10 +454,41 @@ class Build:
     def gate_failed(self, c):
         return any(self.state.get((d, s)) in ("fail", "blocked") for d in c.deps for s in GATE)
 
+    def adopt(self, c, key, meta):
+        """Take over the steps of selfbuild-2's entry for the same sources that were built against
+        today's dependency files and that this entry lacks: link their outputs under key."""
+        lk = self.legacy.get(c.name)
+        lm = self.store.meta(c.name, lk) if lk else None
+        have = {s for s, rec in meta["steps"].items() if rec.get("status") == 0}
+        take = [s for s in adoptable(lm, self.dep_inputs(c), self.steps_of(c.name)) if s not in have]
+        # (whether the files still have their recorded sha256 is checked next, as for any cached step)
+        take = [s for s in take if os.path.exists(self.store.output(c.name, lk, s))]
+        if not take:
+            return meta
+        os.makedirs(self.store.dir(c.name, key), exist_ok=True)
+        for s in take:
+            src, dst = self.store.output(c.name, lk, s), self.store.output(c.name, key, s)
+            tmp = dst + ".adopt"
+            try:
+                os.link(src, tmp)
+            except OSError:
+                shutil.copyfile(src, tmp)
+            os.replace(tmp, dst)
+            meta["steps"][s] = dict(lm["steps"][s], adopted_from=lk)
+        meta.update(own=self.own[c.name], key_inputs=self.key_inputs[c.name])
+        self.store.write_meta(c.name, key, meta)
+        self.adopted.append((c.name, lk, take))
+        log("adopt %-18s selfbuild-2 key %s -> %s (%s)" % (c.name, lk, key, ",".join(take)))
+        return meta
+
     def resolve_cached(self, c):
-        """When a crate's gate opens: use what the store has, or leave its steps to run."""
-        key = self.keys[c.name]
+        """When a crate's gate opens: its key from its dependencies' outputs; then use what the store
+        has, or leave its steps to run."""
+        self.key_inputs[c.name] = key_inputs(c, self.out_hash, self.ignored)
+        key = self.keys[c.name] = crate_key(self.own[c.name], self.key_inputs[c.name])
         meta = self.store.meta(c.name, key) or {"crate": c.name, "key": key, "steps": {}}
+        if self.args.adopt:
+            meta = self.adopt(c, key, meta)
         why = None
         if any(meta["steps"].get(s, {}).get("status") is not None for s in self.steps_of(c.name)):
             why = self.check_cached(c, meta)
@@ -451,6 +566,7 @@ class Build:
             code = rec["status"] = 1
             stderr += "\n[selfbuild] exit 0 but no output file"
         meta = self.store.meta(name, key) or {"crate": name, "key": key, "steps": {}}
+        meta.update(own=self.own[name], key_inputs=self.key_inputs[name])
         if code == 0:
             os.makedirs(self.store.dir(name, key), exist_ok=True)
             final = self.store.output(name, key, step)
@@ -497,8 +613,12 @@ class Build:
         log("%d crates, %d steps each, jobs %d, stage 1 %s (sha256 %s)" % (
             len(names), len(self.steps), a.jobs, self.stage1, self.tool_hash[:16]))
         if a.dry_run:
+            sk = store_keys(self.crates, self.names, self.own, self.legacy, self.store, self.ignored)
             for n in names:
-                print("%-20s level %2d key %s" % (n, self.crates[n].level, self.keys[n]))
+                key, meta = sk[n]
+                how = "build (a dependency is not in the store)" if key is None else \
+                    "build" if not meta else ("adopt " + meta["key"]) if meta.get("key") != key else "cached"
+                print("%-20s level %2d key %-20s %s" % (n, self.crates[n].level, key or "-", how))
             return 0
         bl = self.priorities()
         resolved = set()
@@ -617,19 +737,22 @@ class Build:
             else:
                 verdict = "not run (" + ",".join(states) + ")"
             how = "built" if any((n, s) in ran for s in own) else "cached"
-            rows.append({"crate": n, "level": self.crates[n].level, "key": self.keys[n], "verdict": verdict,
+            rows.append({"crate": n, "level": self.crates[n].level, "key": self.keys.get(n), "verdict": verdict,
                          "how": how if verdict != "blocked" else "-", "ran": [s for s in own if (n, s) in ran]})
         summary = {"stage1": self.stage1, "stage1_sha256": self.tool_hash, "crates": rows,
                    "problems": [{"crate": c, "step": s, "text": t} for c, s, t in self.problems],
-                   "linked": linked, "keys": {n: self.keys[n] for n in names}}
+                   "linked": linked, "keys": {n: self.keys.get(n) for n in names},
+                   "adopted": [{"crate": n, "from": k, "steps": st} for n, k, st in self.adopted]}
         with open(os.path.join(self.store.path, "last-build.json"), "w") as f:
             json.dump(summary, f, indent=1)
         for r in rows:
-            print("%-20s L%-2d %-8s %-7s %s" % (r["crate"], r["level"], r["key"][:8], r["how"], r["verdict"]))
+            how = "adopted" if r["how"] == "cached" and any(x[0] == r["crate"] for x in self.adopted) else r["how"]
+            print("%-20s L%-2d %-8s %-7s %s" % (r["crate"], r["level"], (r["key"] or "-")[:8], how, r["verdict"]))
         for c, s, t in self.problems:
             print("PROBLEM %s %s: %s" % (c, s, t.strip().splitlines()[-1] if t.strip() else ""))
         ok = sum(r["verdict"] == "ok" for r in rows)
-        print("ok %d / %d; ran %d steps; linked: %s" % (ok, len(rows), len(self.ran), linked))
+        print("ok %d / %d; ran %d steps; adopted %d crates from selfbuild-2; linked: %s" % (
+            ok, len(rows), len(self.ran), len(self.adopted), linked))
         return 0 if ok == len(rows) else 1
 
 
@@ -792,16 +915,27 @@ def cmd_predict(args):
     plain = argparse.Namespace(**dict(vars(args), override=None))
     base, touched = load_graph(plain), load_graph(args)
     tool_hash = sha256_file(args.stage1) if args.stage1 else "-"
-    kb, _ = compute_keys(base, names, tool_hash, args)
-    kt, _ = compute_keys(touched, names, tool_hash, args)
     store = Store(args.store) if args.store and args.stage1 else None
+    ignored = parse_ignored(args.ignore_dep)
+    ob, srcs_b = own_keys(base, names, tool_hash, args)
+    ot, srcs_t = own_keys(touched, names, tool_hash, args)
+    if store:  # the keys as the build computes them, from the outputs in the store
+        sb = store_keys(base, names, ob, legacy_keys(base, names, tool_hash, args, srcs_b) if args.adopt else {},
+                        store, ignored)
+        st = store_keys(touched, names, ot, legacy_keys(touched, names, tool_hash, args, srcs_t) if args.adopt else {},
+                        store, ignored)
     own = {o.split("=", 1)[0] for o in args.override}
-    need, need_out, rows = set(), {}, []
+    need, need_out, rows, rekeyed = set(), {}, [], set()
     for c in sorted((touched[n] for n in names), key=lambda c: c.index):
-        keyed = kb[c.name] != kt[c.name]
+        if store:  # a key that cannot be computed (a dependency not in the store) counts as new
+            keyed = st[c.name][0] is None or st[c.name][0] != sb[c.name][0]
+        else:  # no outputs to look at: a dependency whose source changed may change anything above it
+            keyed = ob[c.name] != ot[c.name] or any(d in rekeyed for d in c.deps)
+        if keyed:
+            rekeyed.add(c.name)
         out_changed = None  # GATE outputs with other bytes under the new key (None: not both in the store)
         if store and keyed:
-            mb, mt = store.meta(c.name, kb[c.name]), store.meta(c.name, kt[c.name])
+            mb, mt = sb[c.name][1], st[c.name][1]
             if mb and mt and all(mb["steps"].get(g, {}).get("status") == 0 and
                                  mt["steps"].get(g, {}).get("status") == 0 for g in GATE):
                 out_changed = [g for g in GATE if mb["steps"][g]["sha256"] != mt["steps"][g]["sha256"]]
@@ -874,7 +1008,18 @@ def cmd_verify(args):
     crates = load_graph(args)
     for r in last["crates"]:
         n = r["crate"]
+        if not keys.get(n):
+            continue  # blocked: never keyed
         meta = store.meta(n, keys[n]) or {"steps": {}}
+        if "own" in meta:  # selfbuild-3: the key must hash what the steps read
+            ki = meta.get("key_inputs", {})
+            if crate_key(meta["own"], ki) != keys[n]:
+                print("BAD %s: key %s is not the hash of its recorded inputs" % (n, keys[n])); bad += 1
+            for step, rec in meta["steps"].items():
+                for d, files in (rec.get("inputs") or {}).items() if rec.get("status") == 0 else ():
+                    for g, h in files.items():
+                        if ki.get(d, {}).get(g) != h:
+                            print("BAD %s: its key leaves out %s.%s, which %s.%s read" % (n, d, g, n, step)); bad += 1
         for step, rec in meta["steps"].items():
             if rec.get("status") != 0:
                 continue
@@ -925,8 +1070,11 @@ def main():
     ap.add_argument("--yield-pause", type=int, default=30)
     ap.add_argument("--max-hours", type=float, default=0, help="start no step after this long")
     ap.add_argument("--link", action="store_true", help="link the binary crate when every object is built")
-    ap.add_argument("--ignore-dep", action="append", metavar="CRATE:DEP",
-                    help="leave DEP out of CRATE's key: a deliberately wrong key, for the negative control")
+    ap.add_argument("--ignore-dep", action="append", metavar="CRATE:DEP[:STEP]",
+                    help="leave DEP's interface and codegen-interface hashes (or only STEP's) out of CRATE's key: "
+                    "a deliberately wrong cutoff, for the negative control")
+    ap.add_argument("--no-adopt", dest="adopt", action="store_false",
+                    help="do not take over a selfbuild-2 store's entries (same sources, built against the same files)")
     ap.add_argument("--rebuild-stale", action="store_true", help="rebuild a crate the built-against check rejects")
     ap.add_argument("--retry-failed", action="store_true", help="rerun steps whose failure is cached")
     ap.add_argument("--objects-only-for-targets", action="store_true",

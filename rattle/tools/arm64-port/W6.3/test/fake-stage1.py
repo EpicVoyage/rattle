@@ -5,9 +5,15 @@
 
 It takes the same options as a real step (STEP --library-crates L --crate-name N --output F
 [--interface I --codegen-interface C]... [--baseline] ROOT) and writes F: a hash of the step, the
-crate's root file and every dependency file it was given. So an interface changes exactly when the
-crate's root or an interface below it changes, as a real one may. A root that contains FAKE_FAIL
-fails. It records each run (start, end, pid) in $FAKE_LOG to check how many ran at once.
+crate's root file and every dependency file it was given, so an interface changes when the crate's root
+or an interface below it changes, as a real one may. Lines with FAKE_BODY are body only: they are left
+out of the interface and the codegen interface, as a function body is. Lines with FAKE_CODEGEN are left
+out of the interface only (like a const fn's body, whose MIR is in the codegen interface); blank lines
+are left out of both. With
+FAKE_CUTOFF=1 the two interfaces hash only the crate's own text, not the dependency files: an interface
+below then never reaches the ones above (a crate that copies nothing of its dependencies). A root that
+contains FAKE_FAIL fails. It records each run (start, end, pid) in $FAKE_LOG to check how many ran at
+once.
 """
 import hashlib
 import os
@@ -43,9 +49,13 @@ src = open(root, "rb").read()
 if b"FAKE_FAIL" in src:
     sys.stderr.write("error: fake failure in %s\n" % root)
     sys.exit(1)
+if step in ("interface", "codegen-interface"):
+    drop = (b"FAKE_BODY",) if step == "codegen-interface" else (b"FAKE_BODY", b"FAKE_CODEGEN")
+    src = b"\n".join(l for l in src.split(b"\n") if l.strip() and not any(m in l for m in drop))
 h = hashlib.sha256(step.encode() + b"\0" + src)
 for d in deps:
-    h.update(open(d, "rb").read())
+    if step == "object" or os.environ.get("FAKE_CUTOFF") != "1":
+        h.update(open(d, "rb").read())
 with open(out, "w") as f:
     f.write(h.hexdigest() + "\n")
 if log:

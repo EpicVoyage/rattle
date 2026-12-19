@@ -20,17 +20,33 @@ with STEP `interface`, `codegen-interface` and `object` (`--baseline` for `objec
   dependencies exist; at most `--jobs` (default 2) processes run. Among ready steps the one with the
   longest remaining chain goes first (bottom level, from the store's measured times when it has them);
   objects are sinks, so they fill the gaps.
-- **Keys.** A crate's outputs live in `STORE/crates/NAME/KEY/`. KEY hashes the stage-1 binary (sha256),
-  the crate's name and root file name, every file of its source folder (path and contents; a symbolic
-  link as the file it points to plus its target path, since hundreds of the sources are links into
-  `third_party/`), the step options (`--compile-target` among them), and the keys of its dependencies.
-  A crate whose key is in the store, with outputs whose
-  sha256 matches their record, is not run again.
+- **Keys, with early cutoff.** A crate's outputs live in `STORE/crates/NAME/KEY/`. KEY (`selfbuild-3`)
+  hashes the stage-1 binary (sha256), the crate's name and root file name, every file of its source
+  folder (path and contents; a symbolic link as the file it points to plus its target path, since
+  hundreds of the sources are links into `third_party/`), the step options (`--compile-target` among
+  them), and the sha256 of each dependency's `interface` and `codegen-interface` outputs. Those two are
+  what the steps read of a dependency: `source_step` gives every step (interface, codegen-interface and
+  object) both files of each direct dependency, and `compiler/cli/src/steps.rt`'s `load` reads both for
+  every step, so one key covers the three steps. The compiler's own output decides: a dependency that
+  is rebuilt but whose interfaces come out byte-identical leaves the keys above it as they were, and
+  those crates stay cached (a body-only edit of heap rebuilds heap, not std). A key is therefore known
+  only when the crate's gate opens, after its dependencies' interface steps have run or been found in
+  the store. A crate whose key is in the store, with outputs whose sha256 matches their record, is not
+  run again. `selfbuild-2`'s keys hashed the dependencies' keys instead, so any change below rebuilt
+  everything above it.
+- **Old stores.** The version is in the key, so a `selfbuild-2` store is never read under the new keys
+  as it is. It is taken over entry by entry (`--no-adopt` turns this off): when a crate's new key is not
+  in the store, the driver computes its `selfbuild-2` key (the same sources, binary and options), and
+  links that entry's outputs under the new key for the steps whose recorded dependency files are this
+  build's (the built-against check below). `last-build.json` lists them under `adopted`.
 - **The built-against check.** `meta.json` records, for every step, the sha256 of each dependency file
-  it was given. A crate is taken from the store only if those are the dependency files of this build;
-  otherwise it is reported as `STALE` and fails (or is rebuilt with `--rebuild-stale`). This catches a
-  key that leaves out a dependency (`--ignore-dep CRATE:DEP` makes one on purpose) and a store whose
-  files were changed. `selfbuild.py verify` runs the same check over a whole store.
+  it was given, and (`own`, `key_inputs`) what the key hashed. A crate is taken from the store only if
+  the recorded files are the dependency files of this build; otherwise it is reported as `STALE` and
+  fails (or is rebuilt with `--rebuild-stale`). With the new keys this holds by construction, so the
+  check guards the key itself: a cutoff that ignores a change a step reads (`--ignore-dep CRATE:DEP`, or
+  `CRATE:DEP:codegen-interface` for one file, makes one on purpose) and a store whose files were changed.
+  `selfbuild.py verify` runs the same check over a whole store, and also reports a key that is not the
+  hash of its recorded inputs or that leaves out a file its steps read.
 - **Slot.** `--slot DIR` is taken with `mkdir` before the first process starts and removed as soon as none
   runs, and on every exit path (normal end, failure, SIGTERM, SIGINT). `--yield-every S` drains and gives
   the slot up for `--yield-pause` seconds after holding it S seconds, so a peer that waits gets a turn.
@@ -75,8 +91,10 @@ turns the diff into claims with `graph/regions.py`'s `derive_file`, and asks `re
 level, with early cutoff where a crate's interfaces stay the same) which crates rerun. It prints that next
 to what the keys rebuild and, with `--store` and `--stage1`, what the outputs show: a crate is *needed*
 if its own source changed or a dependency that reran got an interface or codegen-interface with other
-bytes (exact early cutoff; it needs both keys' outputs in the store, so build the touch first). It exits 1
-when a needed crate was not predicted. `graph.json` is not in git; `--graph-dir` names a folder that has
+bytes (exact early cutoff; it needs both keys' outputs in the store, so build the touch first). With a
+store, "the keys rebuild" is computed as the build does, from the outputs there, so it equals *needed*;
+without one it assumes that every change reaches everything above it. It exits 1 when a needed crate
+was not predicted. `graph.json` is not in git; `--graph-dir` names a folder that has
 it. The region model reads the files a change does not touch from its own work tree, and `predict` lists
 the built crates whose source differs there.
 
@@ -171,26 +189,73 @@ heaviest steps: `core` and `std`'s three steps take 70-109 s each, the largest o
   `compiler/cli/src/steps.rt`). Not written yet; `--link` stops at the object.
 - The CI's last check (`file`) prints whatever comes out; nothing in it assumes ELF.
 
+## Which additions change an interface
+
+Measured for `graph/regions.py`'s rule on added items (2026-12-19, native stage 1, `--target
+x86_64-linux`): each edit is a copy of the crate's sources with one change, its `interface` and
+`codegen-interface` steps run against store4's dependency files, and the bytes compared with store4's
+(scratch/cutoff/probe/probe.py; not in the repo). "changed" means both files changed; no edit changed
+only one.
+
+| Edit | Bytes | The model |
+|---|---|---|
+| none; a comment (controls) | same | same |
+| `pub const` at heap's root (lib.rt) | changed | changed |
+| `impl Heap { fn private_method(&self) .. }` (`Heap` is `pub`) | changed | changed |
+| the same with a `pub fn` | changed | changed |
+| private `const`, `static`, `struct`, `fn`, `const fn`, generic `fn`, `#[inline] fn`, `macro_rules!` | same | same |
+| a private `fn` at the top of a file, before the existing items | same | same |
+| `pub(crate) const` | same | same |
+| a private method added to private `Heaps`; a private struct with `#[derive(Clone, Copy)]` and an inherent impl | same | same |
+| `pub const`, `pub fn` in the private module `hints` | same | changed (whether a `pub use` reaches them is not read) |
+| body edits: a trait method of `Heap`, a private method of `Heaps`, a generic `#[inline]` method of alloc's `Vec`, alloc's private generic fn added | same | same |
+| a body edit of heap's `#[inline(always)] pub unsafe fn deallocate<level l>` | same | changed (the function parser ends it at `total_if { .. }`, so the line is in a gap) |
+
+So an item reaches the interface when another crate can name it, and a type's inherent impl is part
+of the type: even a private method changes it. Generic and `#[inline]` bodies do not reach the stage-1
+interfaces. 22 of the 25 verdicts are exact; the other 3 err toward a rebuild.
+
 ## Tests that ran
 
-- `test/driver_test.py WORK` (stand-in compiler, real 76-crate graph): 20 checks, 0 failed, including
-  the new ones for `SELFBUILD_LOG=logs/NAME.jsonl` (a log folder that is not there yet, as in CI) and
-  for symbolic links in the key (`selfbuild-1` skipped them: changing a linked file left the hash as
-  it was).
-- `touch-test.sh` with the real stage 1, `COMPILE_TARGET=x86_64-linux`, `JOBS=4`, on a copy of the clean
-  2-process store: PASS. a. a rerun runs nothing; b. global touched rebuilds exactly global, alloc and
-  std; c1/c2. with alloc's key leaving out global, the touch reuses alloc's old outputs under the same
-  key, and the built-against check stops it (`STALE alloc ... global.interface was b3850bcc3fd4, is
-  1d0b7e76edd2`), exit 1.
-- `predict-test.sh` (the region model against the keys and the outputs), same store:
+selfbuild-3 (keys over the dependencies' interface outputs) and the region model's rule for additions,
+2026-12-19, in a scratch copy of HEAD (`scratch/cutoff`, with `generate.sh`'s sources), native stage 1,
+`COMPILE_TARGET=x86_64-linux JOBS=4`, slot `.buildlock-e`, each case on its own `cp -c` copy of the
+selfbuild-2 store `w6-W6.3/store4`, which every case first took over (adopted) without running a step:
 
-| touch | `regions.invalidated` predicts | the keys rebuild | outputs with other bytes | needed (exact cutoff) |
-|---|---|---|---|---|
-| b. `pub const` added to global | global (interfaces unchanged) | global, alloc, std | global's interface and codegen-interface; std's codegen-interface | global, alloc, std |
-| d. a `let` in heap's `count_filled` | heap | heap, std | none | heap |
+- `test/driver_test.py WORK` (stand-in compiler, real 76-crate graph): 32 checks, 0 failed. New: 9. a
+  body-only edit of global (a leaf) rebuilds global only, its interface the same bytes, the 70 crates
+  above keep their keys; one of heap rebuilds heap only and std keeps its key; a change of global's
+  codegen interface alone rebuilds the 70 above. 10. with interfaces that copy nothing of their
+  dependencies, an interface change of global rebuilds global, alloc, std and cli (its direct
+  dependents) and not the 67 above them. 11. a wrong cutoff (alloc's key without global's codegen
+  interface) is reported by `verify` and, once that file changes, stopped as `STALE`. 12. a selfbuild-2
+  store: all 76 adopted; an entry whose recorded object input is not today's has only its interfaces
+  adopted, and its object is built.
+- `predict-test.sh`: PASS.
 
-  In b the model misses alloc and std: `derive_file` calls a new item in a gap `add`, and
-  `invalidated` propagates only `signature` and `contract` gap changes, though the crate's interface
-  bytes do change (the README's "a gap item ... or a new one" holds for functions only). In d it is
-  right where the keys are not: std's three steps (240 s of CPU, 93 s of wall side by side) rerun for nothing. Exact cutoff
-  in the driver itself would key a crate on its dependencies' interface hashes, not on their keys.
+| touch | `regions.invalidated` predicts | the keys rebuild | outputs with other bytes | needed (exact cutoff) | CPU |
+|---|---|---|---|---|---|
+| b. `pub const` added to global | global (interfaces yes), alloc, std (codegen interface yes) | global, alloc, std | global's interface and codegen-interface; std's codegen-interface | global, alloc, std | 348 s |
+| d. a `let` in heap's `count_filled` | heap | heap | none | heap | 8.7 s |
+
+  With selfbuild-2 and the old model, on the same store (HEAD's tools): b predicted only global (it
+  missed alloc and std: an added item never counted), and the keys rebuilt the same three (311 s of
+  CPU); d rebuilt heap and std, 270 s of CPU, std's 259 s for nothing.
+- `touch-test.sh`: PASS. a. a rerun runs nothing; b. global touched rebuilds global, alloc and std;
+  c1/c2. alloc keyed without global (its key's entry adopted from store4), then global touched: alloc
+  keeps its key, and the built-against check stops it (`STALE alloc ... global.interface was
+  b3850bcc3fd4, is 1d0b7e76edd2`), exit 1. `verify` on that store reports `alloc: its key leaves out
+  global.interface, which alloc.interface read` and the built-against mismatches.
+- All 76 crates (with `source-fixes.diff`'s 11 crates as overrides, as store4 was built): the base build
+  adopted 73 crates and ran compiler_source (its hash of the compiler's sources differs at this commit),
+  cli and bootstrap, 47 s of CPU. Then heap's `count_filled` touched: only heap ran, 8.3 s of CPU; the
+  69 crates above it stayed cached. selfbuild-2 would have rebuilt all 69, 1269 s of CPU by store4's
+  measured times (computed, not run). `verify` on the store: 3588 inputs, 0 bad.
+- `graph/claims.py selftest`: 0 failed, with the new `invalidated` cases (the `pub const` in global
+  reruns global, alloc and std; private and `pub(crate)` additions rerun their crate only; a private
+  method of `pub` `Heap` changes heap's interface, one of private `Heaps` does not; a field inserted
+  into an existing struct is a signature change). With HEAD's regions.py the first case gives global
+  only.
+
+Before (selfbuild-2, store4's clean 2-process copy): `touch-test.sh` PASS, and `predict-test.sh` showed
+the two findings above (b: alloc and std not predicted; d: std rebuilt for nothing, 240 s of CPU then).

@@ -17,6 +17,15 @@ crates), with fake-stage1.py in place of the compiler, so it takes seconds and n
      store without objects, and fails if a dependency is missing
   8. the key covers a source file that is a symbolic link (hundreds are, into third_party/): changing
      the file it points to changes the folder's hash, and so does pointing it elsewhere
+  9. early cutoff (keys over the dependencies' interface outputs): a body-only edit of a leaf (global)
+     rebuilds only it; one of heap rebuilds only heap, std stays cached (W6.3's 240 s); a change of
+     global's codegen interface alone rebuilds what is above it
+ 10. with a compiler whose interfaces copy nothing of their dependencies (FAKE_CUTOFF=1): an interface
+     change of global rebuilds global and its direct dependents only
+ 11. negative control of the cutoff: a key that leaves out global's codegen interface (--ignore-dep
+     alloc:global:codegen-interface) is caught by the built-against check (STALE) and by verify
+ 12. a selfbuild-2 store is taken over: every entry adopted, no step runs; an entry whose recorded
+     inputs are not today's is not, and that crate is built
 """
 import json
 import os
@@ -45,8 +54,8 @@ def check(cond, what):
     fails += 0 if cond else 1
 
 
-def build(*extra, log=None, expect=None):
-    env = dict(os.environ, FAKE_LOG=log or os.path.join(work, "fake.log"), FAKE_SLEEP="0.02")
+def build(*extra, log=None, expect=None, env_extra=None):
+    env = dict(os.environ, FAKE_LOG=log or os.path.join(work, "fake.log"), FAKE_SLEEP="0.02", **(env_extra or {}))
     p = subprocess.run([sys.executable, DRIVER, "build", "--rattle", RATTLE, "--stage1", fake, "--store", store,
                         "--jobs", "2"] + list(extra), env=env, capture_output=True, text=True)
     with open(os.path.join(store, "last-build.json")) as f:
@@ -78,6 +87,10 @@ while changed:  # the transitive dependents
             if not new <= above[d]:
                 above[d] |= new
                 changed = True
+
+
+def ran_set(last):
+    return {r["crate"] for r in last["crates"] if r["ran"]}
 
 
 def touched_copy(name, text, tag):
@@ -221,6 +234,96 @@ os.remove(os.path.join(src, "linked.rt"))
 os.symlink("../../third_party/b.rt", os.path.join(src, "linked.rt"))
 h2 = selfbuild.folder_hash(src)[0]
 check(len({h0, h1, h2}) == 3, "8. a linked source's contents and its target are in the key")
+
+# 9: early cutoff. The store holds the tree's build (5's rerun and 7's base: heap is back to the tree's).
+p, last = build(expect=0)
+check(p.returncode == 0, "9. the tree's build is in the store")
+key_of = dict(last["keys"])
+g0 = open(os.path.join(store, "crates", "global", key_of["global"], "global.interface")).read()
+root = touched_copy("global", "\n// a body-only edit FAKE_BODY\n", "body")
+p, last = build("--override", "global=" + root, expect=0)
+g1 = open(os.path.join(store, "crates", "global", last["keys"]["global"], "global.interface")).read()
+check(p.returncode == 0 and ran_set(last) == {"global"} and g0 == g1 and
+      all(last["keys"][n] == key_of[n] for n in above["global"]),
+      "9. body-only edit of global (a leaf): only global rebuilt (%s), its interface the same, the %d crates "
+      "above it keep their keys" % (" ".join(sorted(ran_set(last))), len(above["global"])))
+root = touched_copy("heap", "\n// a body-only edit FAKE_BODY\n", "body")
+p, last = build("--override", "heap=" + root, expect=0)
+check(p.returncode == 0 and ran_set(last) == {"heap"} and last["keys"]["std"] == key_of["std"],
+      "9. body-only edit of heap: only heap rebuilt (%s); std cached under its old key" % " ".join(sorted(ran_set(last))))
+root = touched_copy("global", "\n// in the codegen interface only FAKE_CODEGEN\n", "cg")
+p, last = build("--override", "global=" + root, expect=0)
+check(p.returncode == 0 and ran_set(last) == {"global"} | above["global"],
+      "9. a change of global's codegen interface alone: global and the %d crates above rebuilt" % len(above["global"]))
+
+# 10: a compiler whose interfaces copy nothing of their dependencies, in a store of its own
+saved = store
+store = os.path.join(work, "store-cutoff")
+cut = {"FAKE_CUTOFF": "1"}
+p, last = build(env_extra=cut, expect=0)
+check(p.returncode == 0 and len(ran_set(last)) == 76, "10. FAKE_CUTOFF=1: full build in its own store")
+direct = {n for n, ds in deps.items() if "global" in ds}
+root = touched_copy("global", "\npub const PROBE: u32 = 1;\n", "pub")
+p, last = build("--override", "global=" + root, env_extra=cut, expect=0)
+check(p.returncode == 0 and ran_set(last) == {"global"} | direct,
+      "10. an interface change of global: global and its direct dependents rebuilt (%s), not the %d above them" % (
+          " ".join(sorted(ran_set(last) - {"global"})), len(above["global"] - direct)))
+store = saved
+
+# 11: a wrong cutoff. alloc's key leaves out global's codegen interface: built so, then global's codegen
+# interface changes and alloc's key stays the same
+p, last = build("--target", "std", "--ignore-dep", "alloc:global:codegen-interface", expect=0)
+v = subprocess.run([sys.executable, DRIVER, "verify", "--rattle", RATTLE, "--store", store], capture_output=True, text=True)
+check(v.returncode != 0 and "leaves out global.codegen-interface" in v.stdout,
+      "11. verify sees that alloc's key leaves out what its steps read: " + v.stdout.strip().splitlines()[0][:110])
+root = touched_copy("global", "\n// in the codegen interface only, again FAKE_CODEGEN\n", "cg2")
+p, last = build("--target", "std", "--ignore-dep", "alloc:global:codegen-interface", "--override", "global=" + root, expect=1)
+stale = [x for x in last["problems"] if x["crate"] == "alloc" and "STALE" in x["text"]]
+check(p.returncode != 0 and stale and "global.codegen-interface" in stale[0]["text"],
+      "11. negative control: the wrong cutoff is caught: %s" % (stale[0]["text"][:120] if stale else "NOT CAUGHT"))
+p, last = build("--target", "std", "--override", "global=" + root, expect=0)
+check(p.returncode == 0 and "alloc" in ran_set(last), "11. the same touch with the right keys rebuilds alloc")
+
+# 12: a selfbuild-2 store. Made from a store of this version: each entry moved to the key selfbuild-2
+# gives the same sources (selfbuild.legacy_keys), its meta as selfbuild-2 wrote it.
+p, last = build(expect=0)
+legacy_store = os.path.join(work, "store-v2")
+shutil.rmtree(legacy_store, ignore_errors=True)
+shutil.copytree(store, legacy_store)
+args = selfbuild.argparse.Namespace(rattle=RATTLE, top="compiler/cli/bootstrap", crates=None, override=None, step_option=None)
+crates = selfbuild.load_graph(args)
+tool = selfbuild.sha256_file(fake)
+_, srcs = selfbuild.own_keys(crates, set(crates), tool, args)
+lk = selfbuild.legacy_keys(crates, set(crates), tool, args, srcs)
+for n in crates:
+    cdir = os.path.join(legacy_store, "crates", n)
+    for k in os.listdir(cdir):
+        if k != last["keys"][n]:
+            shutil.rmtree(os.path.join(cdir, k))
+    os.rename(os.path.join(cdir, last["keys"][n]), os.path.join(cdir, lk[n]))
+    mp = os.path.join(cdir, lk[n], "meta.json")
+    m = json.load(open(mp))
+    m = {"crate": n, "key": lk[n], "steps": m["steps"]}
+    json.dump(m, open(mp, "w"))
+bad_input = os.path.join(legacy_store, "crates", "alloc", lk["alloc"], "meta.json")
+m = json.load(open(bad_input))
+m["steps"]["object"]["inputs"]["global"]["interface"] = "0" * 64  # built against something else
+json.dump(m, open(bad_input, "w"))
+store = legacy_store
+p, last = build(expect=0)
+adopted = {x["crate"] for x in last.get("adopted", [])}
+alloc_adopted = [x["steps"] for x in last.get("adopted", []) if x["crate"] == "alloc"]
+check(p.returncode == 0 and len(adopted) == 76 and ran_set(last) == {"alloc"} and
+      {r["crate"]: r["ran"] for r in last["crates"]}["alloc"] == ["object"] and
+      alloc_adopted == [["interface", "codegen-interface"]],
+      "12. a selfbuild-2 store: %d crates adopted, ran only %s (whose recorded object input was not today's)" % (
+          len(adopted), {r["crate"]: r["ran"] for r in last["crates"] if r["ran"]}))
+p, last = build(expect=0)
+check(p.returncode == 0 and ran_set(last) == set() and not last.get("adopted"),
+      "12. and a rerun has nothing left to adopt or build")
+v = subprocess.run([sys.executable, DRIVER, "verify", "--rattle", RATTLE, "--store", store], capture_output=True, text=True)
+check(v.returncode == 0, "12. verify on the adopted store: " + v.stdout.strip().splitlines()[-1])
+store = saved
 
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

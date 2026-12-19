@@ -259,6 +259,130 @@ def classify_gap_lines(lines):
 ITEM_HEAD = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:struct|enum|union|type|trait|const|static|impl|macro_rules!)"
                        r"(?:<[^>]*>)?\s*([A-Za-z_]\w*)(?:\s*<[^{]*?>)?(?:\s+for\s+([A-Za-z_]\w*))?")
 
+# The start of any item, after its attributes, visibility and qualifiers: group 1 is the item's keyword.
+ITEM_START = re.compile(r"^\s*(?:#!?\[[^\]]*\]\s*)*(?:pub(?:\s*\([^)]*\))?\s+)?"
+                        r"(?:(?:unsafe|const|async|default|safe|extern(?:\s+\"[^\"]*\")?)\s+)*"
+                        r"(struct|enum|union|type|trait|const|static|impl|mod|fn|use|extern|macro_rules!)(?![\w])")
+IMPL_RE = re.compile(r"\bimpl\b\s*(?:<[^{]*?>)?\s*(.*?)\s*(?:\bwhere\b.*)?\{?\s*$")
+# Where an added item goes, measured with the native stage 1 (heap, alloc; W6.3/README.md "Which
+# additions change an interface"): only what other crates can name reaches a crate's interface files.
+# A plain `pub` item does (also one in a private module: whether a `pub use` reaches it is not read from
+# the text, so it counts as exported); so does any item of an inherent impl of an exported type, even a
+# private method. Private and pub(crate) items, private macros, and private generic, `#[inline]` and
+# `const fn` functions do not.
+
+
+def visibility(line):
+    """'pub' (plain pub: exported), 'restricted' (pub(crate), pub(super), pub(in ..)) or 'private'."""
+    m = re.match(r"^\s*(?:#!?\[[^\]]*\]\s*)*pub\b(\s*\()?", line)
+    return "private" if not m else ("restricted" if m.group(1) else "pub")
+
+
+def indent(line):
+    return len(line) - len(line.lstrip(" \t"))
+
+
+def header_chain(lines, at):
+    """The item headers line `at` (1-based) lies in, innermost first: [(line, text)]. The line itself
+    comes first when it starts an item. Empty when no header is found (outside every item)."""
+    out = []
+    line = lines[at - 1]
+    if ITEM_START.match(line):
+        out.append((at, line))
+    cur = indent(line)
+    for j in range(at - 2, max(-1, at - 400), -1):
+        if cur == 0:
+            break
+        s = lines[j]
+        if not s.strip():
+            continue
+        li = indent(s)
+        if li >= cur:
+            continue
+        if ITEM_START.match(s):
+            out.append((j + 1, s))
+            cur = li
+        elif li == 0 and s.strip() in ("}", "};"):
+            break  # past the end of an item: the line is in none
+    return out
+
+
+def is_trivia(line):
+    s = line.strip()
+    return not s or s.startswith(("//", "/*", "*")) or s in ("}", "{", "};")
+
+
+def added_exposure(lines, at, inserted):
+    """What an inserted gap line adds to its crate's interface:
+      ("existing", item)  it goes into an item that was there before (a field, a variant, an item of an
+                          existing trait or extern block): a change of that item, not an addition;
+      ("public", why)     an exported item; ("private", why) an item no other crate can name;
+      ("type", T)         an item of an inherent impl of T: exported if the crate exports T.
+    lines: the new text's lines; inserted: the line numbers (1-based) that the diff adds."""
+    line = lines[at - 1]
+    s = line.strip()
+    if s.startswith("#!["):
+        return ("public", "a crate attribute")
+    if s.startswith("#[") and not ITEM_START.match(line):
+        # an attribute line: it belongs to the item below it
+        if "#[macro_export" in s:
+            return ("public", "an exported macro")
+        for k in range(at, min(len(lines), at + 40)):  # lines[k] is line k + 1
+            nxt = lines[k]
+            if is_trivia(nxt) or nxt.strip().startswith("#["):
+                continue
+            if k + 1 in inserted:
+                return added_exposure(lines, k + 1, inserted)
+            hm = ITEM_HEAD.match(nxt)
+            return ("existing", hm.group(1) if hm else nxt.strip()[:40])
+        return ("public", "an attribute of no item found")
+    chain = header_chain(lines, at)
+    if not chain:
+        return ("public", "no item header found for %r" % s[:60])
+    # the innermost header that was there before: the line changes that item
+    for i, (ln, h) in enumerate(chain):
+        if ln in inserted:
+            continue
+        kw = ITEM_START.match(h).group(1)
+        inner = chain[i - 1][1] if i else None
+        if kw == "impl":
+            if re.search(r"\bfor\b", h):
+                return ("public", "an item of a trait impl")
+            if inner and visibility(inner) == "pub":
+                return ("public", "a pub item of an impl")
+            m = IMPL_RE.search(h)
+            ty = re.match(r"[&\s]*(?:mut\s+)?([A-Za-z_]\w*)", m.group(1)) if m else None
+            return ("type", ty.group(1)) if ty else ("public", "an impl of an unknown type")
+        if kw == "mod":
+            break  # a new item in an existing inline module: as at the top level
+        if kw == "extern":
+            return ("public", "a foreign item")  # not measured: taken as exported
+        hm = ITEM_HEAD.match(h)
+        return ("existing", hm.group(1) if hm else h.strip()[:40])
+    # every header is new: the outermost item decides, an inline module passes it on
+    new = [h for ln, h in chain if ln in inserted]
+    if not new:
+        return ("public", "no new item header for %r" % s[:60])
+    outer = next((h for h in reversed(new) if ITEM_START.match(h).group(1) != "mod"), new[0])
+    kw = ITEM_START.match(outer).group(1)
+    vis = visibility(outer)
+    if kw == "impl":
+        if re.search(r"\bfor\b", outer):
+            return ("public", "a trait impl")
+        if any(visibility(h) == "pub" for h in new if h is not outer):
+            return ("public", "a pub item of an impl")
+        m = IMPL_RE.search(outer)
+        ty = re.match(r"[&\s]*(?:mut\s+)?([A-Za-z_]\w*)", m.group(1)) if m else None
+        return ("type", ty.group(1)) if ty else ("public", "an impl of an unknown type")
+    if kw == "extern":
+        return ("public", "a foreign block")
+    if kw == "macro_rules!":
+        above = "\n".join(lines[max(0, at - 6):at])
+        return ("public", "an exported macro") if "#[macro_export" in above else ("private", "a private macro")
+    if vis == "pub":
+        return ("public", "a pub %s" % kw)
+    return ("private", "a %s %s" % ("pub(..)" if vis == "restricted" else "private", kw))
+
 
 def enclosing_item(lines, at):
     """The item (struct, enum, impl, ...) a line in a gap belongs to, by looking back for its header."""
@@ -306,10 +430,15 @@ def derive_file(path, old, new):
         else:
             continue
         f = b or a
-        claims.append({"region": key, "kind": kind, "keys": [key], "path": path, "items": [f["name"]],
-                       "removed": [f["name"]] if b is None and not re.search(r"\bfn\s+%s\b" % re.escape(f["name"]), new or "") else [],
-                       "old": a and {"sig": a["sig"], "params": a["params"]},
-                       "new": b and {"sig": b["sig"], "params": b["params"]}})
+        extra = {}
+        if kind == "add":  # an exported function, a method (exported with its type), or a private one
+            extra = {"public": True} if exported(b["sig"], b) else {"public": False}
+            if not extra["public"] and b.get("selftype"):
+                extra["public_if_exported"] = [b["selftype"]]
+        claims.append(dict({"region": key, "kind": kind, "keys": [key], "path": path, "items": [f["name"]],
+                            "removed": [f["name"]] if b is None and not re.search(r"\bfn\s+%s\b" % re.escape(f["name"]), new or "") else [],
+                            "old": a and {"sig": a["sig"], "params": a["params"]},
+                            "new": b and {"sig": b["sig"], "params": b["params"]}}, **extra))
     # gaps: lines outside every function on either side
     ol, nl = po.lines if old is not None else [], pn.lines if new is not None else []
     gaps = {}
@@ -339,15 +468,28 @@ def derive_file(path, old, new):
                     items.add(it)
         # only new lines, or old ones that were trivia: new items, which nothing uses yet
         old_kind = classify_gap_lines(gp["old"])[0]
+        extra = {}
         if old is None or (kind == "signature" and old_kind == "body" and
                            not any(enclosing_item(ol, ln) for side, ln in gp["at"] if side == "old")):
             if kind == "signature":
-                kind = "add"
+                # an addition, unless a line goes into an item that was there before (a field, a
+                # variant): then it is a change of that item
+                inserted = {ln for side, ln in gp["at"] if side == "new"}
+                exp = [added_exposure(nl, ln, inserted) for ln in sorted(inserted) if not is_trivia(nl[ln - 1])]
+                existing = {e[1] for e in exp if e[0] == "existing"}
+                if existing:
+                    items |= existing
+                else:
+                    kind = "add"
+                    public = any(e[0] == "public" for e in exp)
+                    extra = {"public": public,
+                             "public_if_exported": sorted({e[1] for e in exp if e[0] == "type"}),
+                             "exposure": sorted({e[1] for e in exp if e[0] == ("public" if public else "private")})[:6]}
         new_text = new or ""
         removed = sorted(i for i in classify_gap_lines(gp["old"])[1] if not re.search(WORD.format(re.escape(i)), new_text))
         macro = any("macro_rules!" in l for l in gp["lines"])
-        claims.append({"region": k, "kind": kind, "keys": [k], "path": path, "items": sorted(items),
-                       "removed": removed, "macro": macro})
+        claims.append(dict({"region": k, "kind": kind, "keys": [k], "path": path, "items": sorted(items),
+                            "removed": removed, "macro": macro}, **extra))
     return claims
 
 
@@ -1065,8 +1207,10 @@ def invalidated(idx, changes, texts=None):
 
     A crate reruns its steps when its own source changed or a direct dependency's interface or
     codegen interface changed. Its interface output changes when an exported header, a type, a
-    `pub use` or a macro changed, or when its public items name a changed item of a dependency (the
-    interface copies what its public names reach). Where that is not so, propagation stops.
+    `pub use` or a macro changed, when an exported item was added (add_exposed), or when its public
+    items name a changed item of a dependency (the interface copies what its public names reach). Its
+    codegen interface also changes when core's or std's files change, or for std when any dependency's
+    do (they record those checksums). Where none of that holds, propagation stops.
     """
     task = {"texts": texts or {}}
     res, outside = {}, []
@@ -1089,13 +1233,20 @@ def invalidated(idx, changes, texts=None):
             e["interface_changed"] = e["codegen_interface_changed"] = True
             e["why"].append("BUILD file (what the crate copies may change; dependents are cut off unless they name it)")
             continue
+        if kind == "add":
+            hit, why = add_exposed(idx, c, r, task)
+            if hit:
+                e["interface_changed"] = e["codegen_interface_changed"] = True
+                e["names"] |= set(r.get("items", []))
+                e["why"].append("added %s: %s" % (",".join(r.get("items", [])) or k0, why))
+            continue
         for k in r["keys"]:
             if k.startswith("fn:"):
                 sig = _sig(idx, r, k)
                 meta = idx.fn_meta(task, k)
                 pub = exported(sig, meta)
                 name = k.rsplit("::", 1)[-1].split("#")[0]
-                if kind in ("signature", "contract", "add") and pub:
+                if kind in ("signature", "contract") and pub:
                     e["interface_changed"] = e["codegen_interface_changed"] = True
                     e["fns"].add(name)
                     e["why"].append("%s of exported %s" % (kind, name))
@@ -1126,6 +1277,11 @@ def invalidated(idx, changes, texts=None):
             de = entry(d)
             de["rerun"] |= {"interface", "codegen-interface", "object"}
             de["why"].append("%s's interface changed" % c.replace("crate:", ""))
+            # every codegen interface records the checksums of its core's and std's two files, and
+            # std's records those of all of its dependencies (driver/src/session.rt library_checksums)
+            if c.rsplit(":", 1)[-1] in LIBRARY_CHECKSUMS or d.rsplit(":", 1)[-1] == "std":
+                de["codegen_interface_changed"] = True
+                de["why"].append("its codegen interface records %s's checksums" % c.rsplit(":", 1)[-1])
             # a dependent's interface copies the types its public headers name, and a function only
             # through a `pub use`; its codegen interface also what its private fields and consts reach
             names, fns = e["names"], e["fns"]
@@ -1176,6 +1332,52 @@ def invalidated(idx, changes, texts=None):
                       "object_may_change": e["object_may_change"], "export_changed": e["export_changed"],
                       "names": sorted(e["names"])[:50], "functions": sorted(e["fns"])[:50], "why": sorted(set(e["why"]))[:8]}
     return {"crates": out, "outside": outside, "order": [c for c in order if c in out]}
+
+
+LIBRARY_CHECKSUMS = ("core", "std")
+
+
+def type_exported(idx, cid, name, texts=None):
+    """Whether crate cid declares the type or trait `name` plain `pub` (an inherent impl's items, private
+    methods too, are in the interface of an exported type). Not found at all: taken as exported."""
+    texts = texts or {}
+    pub_rx = re.compile(r"(?m)^[ \t]*(?:#\[[^\]\n]*\][ \t]*)*pub\s+(?:unsafe\s+)?(?:struct|enum|union|type|trait)\s+%s\b"
+                        % re.escape(name))
+    any_rx = re.compile(r"\b(?:struct|enum|union|type|trait)\s+%s\b" % re.escape(name))
+    paths = {idx.g.nodes[m]["path"] for m in idx_modules_of(idx, cid)}
+    paths |= {p for p in texts if idx.crate_of_path(p) == cid}
+    private = False
+    for p in sorted(paths):
+        src = texts[p] if p in texts else idx.parsed_now(p).src
+        if pub_rx.search(src):
+            return True
+        private |= bool(any_rx.search(src))
+    return not private
+
+
+def add_exposed(idx, cid, r, task=None):
+    """(bool, why): whether an `add` claim reaches its crate's interface. derive_file marks it: "public"
+    (True or False) and "public_if_exported" (the types whose inherent impls it adds to). A claim without
+    the mark (claims.py claim --kind add, not --private) counts as exported, unless it names a function of
+    the given text that is private and not a method."""
+    texts = (task or {}).get("texts", {})
+    for t in r.get("public_if_exported") or []:
+        if type_exported(idx, cid, t, texts):
+            return True, "an item of %s, which the crate exports" % t
+    pub = r.get("public")
+    if pub is None:
+        k = r["keys"][0]
+        meta = idx.fn_meta(task, k) if k.startswith("fn:") else None
+        if not meta:
+            return True, "a new item, not marked private: taken as exported"
+        if exported(meta["sig"], meta):
+            return True, "a new exported function"
+        if meta.get("selftype") and type_exported(idx, cid, meta["selftype"], texts):
+            return True, "a method of %s, which the crate exports" % meta["selftype"]
+        return False, "a new private function"
+    if pub:
+        return True, ", ".join(r.get("exposure") or []) or "a new exported item"
+    return False, "private: " + (", ".join(r.get("exposure") or []) or "not exported")
 
 
 def idx_modules_of(idx, cid):

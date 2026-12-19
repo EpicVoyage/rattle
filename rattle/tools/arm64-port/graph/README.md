@@ -280,7 +280,11 @@ A claim is a region and a kind.
   (`<path>` or `mod:<path>`), or `crate:<label>` (avoid it: it takes every file of the crate).
 - Kind:
   - `body`: only the inside of function bodies, comments and private `use` lines;
-  - `add`: new functions or items;
+  - `add`: new functions or items. It is public or private: `derive` marks each one (`"public"`), and
+    `claim --kind add --private` says so for a claim. An exported addition changes its crate's interface
+    (dependents rebuild), a private one only its object; neither changes anything another claim depends
+    on, since nothing names the new item yet, so the conflict rules treat both alike. `verify` reports a
+    `--private` claim whose change adds an exported item;
   - `contract`: `requires`/`ensures`/`decreases` clauses, `#[total]`, module-level `ghost` lines,
     `specs/*.antt`;
   - `signature`: a function header (name, parameters, result, generics, attributes), a type, trait,
@@ -393,14 +397,24 @@ regions.independent_lanes(idx, tasks)               # {lanes, rounds, likely}
   or when a direct dependency's interface or codegen interface changed. Those are the files each step
   reads.
 - Its interface output changes for any of these:
-  - a header or contract of an exported function (plain `pub`, or a trait method), or a new one;
+  - a header or contract of an exported function (plain `pub`, or a trait method);
   - a gap item: a type, trait, const, `pub use` or macro;
+  - an added item that other crates can name (`add_exposed`): a plain `pub` item (also inside a private
+    module, since whether a `pub use` reaches it is not read from the text), a `pub use`, an impl of a
+    trait, an exported macro, a crate attribute, a foreign item, and any item of an inherent impl of a
+    type the crate declares `pub`, private methods included. Not: private and `pub(crate)` items,
+    private macros, private generic, `#[inline]` and `const fn` functions, items of an impl of a private
+    type. Lines inserted into an item that was there before (a field, a variant) are a change of that
+    item, not an addition;
   - a BUILD change;
   - a dependent's public header that names a changed type of a dependency, or a `pub use` of a changed
     item. The interface copies what its public names reach.
 - Its codegen interface output also changes for these:
   - the body of a `const fn`, whose MIR it carries;
-  - a dependent's private field or const that names a changed type.
+  - a dependent's private field or const that names a changed type;
+  - a change of core's or std's interfaces, for every crate that depends on them directly, and of any
+    dependency's, for std: a codegen interface records the checksums of those files
+    (`driver/src/session.rt`, `library_checksums`).
 - A body edit of any other function changes only its own crate's object. The stage-1 build is the
   baseline. Generic and `#[inline]` bodies reach other crates only in the optimizing build's `export`
   step, and those are flagged as `export_changed`.
@@ -408,6 +422,13 @@ regions.independent_lanes(idx, tasks)               # {lanes, rounds, likely}
 
 How exact it is:
 - The decision is made from the text: the header before and after, and names matched as words.
+- The rule for additions was measured: 25 edits of heap and alloc (W6.3/README.md, "Which additions
+  change an interface"), each built with the native stage 1 and its interface bytes compared. The model
+  is right on 22 and errs toward more on 3: a `pub` const and a `pub fn` in a private module (not
+  reachable, so the bytes stay), and a body edit of heap's `deallocate`: the function parser ends that
+  function at its `total_if { .. }` clause, so the body's lines lie in a gap, and a line inserted there
+  counts as a change of the item around it. It missed none. Before, an added item never counted, and W6.3's predict test missed alloc and std after
+  a `pub const` was added to global.
 - It errs toward more in three places:
   - a contract change of an exported function counts as an interface change;
   - any type change counts as a layout change;

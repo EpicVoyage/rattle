@@ -10,7 +10,11 @@ built, and one side redoes its part. The aim is the least expected rework, not t
 A claim is a region and a kind:
   region  fn:<path>::<Type>::<name>, <path>:<line> or <path>:<a>-<b>, a file path (mod:<path>), crate:<label>
   kind    body       only the inside of function bodies (and comments, private `use` lines)
-          add        new functions or items, nothing existing changes
+          add        new functions or items, nothing existing changes. Public (the default) or --private:
+                     no other claim depends on a new item, so neither conflicts, but an exported one
+                     changes its crate's interface, so its dependents rebuild (regions.invalidated);
+                     a private one (private, pub(crate), or an item of an inherent impl of a private
+                     type) changes only its crate's object. derive marks each add with "public".
           contract   requires/ensures/decreases clauses, ghost lines, specs/*.antt
           signature  a function header (name, parameters, result, generics, attributes), a type,
                      a trait, a const or static, a `pub use`, a macro; also a removed function
@@ -30,7 +34,7 @@ with no edge, a contract change under a caller's body edit, a macro in the same 
 Body-only claims on different functions never conflict, even in one file or crate.
 
 Commands (every one reads graph.json and git read-only; only claim/release write claims.json):
-  claims.py claim --agent A --task T --kind K REGION... [--items X,Y] [--with-callers] [--force]
+  claims.py claim --agent A --task T --kind K REGION... [--items X,Y] [--with-callers] [--private] [--force]
   claims.py release --agent A [--task T]
   claims.py list
   claims.py callers REGION...                 what a signature change of these would have to edit
@@ -116,6 +120,8 @@ def cmd_claim(w, args):
         keys, items, path = resolve_region(w, region, kind, args.items.split(",") if args.items else None)
         macro = any("macro_rules!" in w.text_of(None, k) for k in keys if k.startswith("gap:"))
         new.append({"region": region, "kind": kind, "keys": keys, "items": items, "path": path, "macro": macro})
+        if kind == "add" and args.private:
+            new[-1]["public"] = False  # else unmarked: counts as exported
         if args.with_callers and kind == "signature":
             for k in keys:
                 if k.startswith("fn:"):
@@ -249,6 +255,11 @@ def cmd_verify(w, args):
                 bad.append((k, c["kind"], "not claimed"))
             elif max(RANK[m["kind"]] for m in cover) < RANK[c["kind"]]:
                 bad.append((k, c["kind"], "claimed only as %s" % "/".join(sorted({m["kind"] for m in cover}))))
+            elif c["kind"] == "add" and all(m["kind"] == "add" and m.get("public") is False for m in cover):
+                hit, why = regions.add_exposed(w, w.crate_of_path(c["path"]), c, t)
+                if hit:
+                    bad.append((k, "add", "claimed as a private add, but it adds an exported item (%s): its "
+                                          "crate's interface changes" % why))
     for k, kind, why in bad:
         print("outside the claims: %s (%s): %s" % (k, kind, why))
     print("%d change(s), %d outside the claims of %s" % (sum(len(c["keys"]) for c in t["claims"]), len(bad), args.agent))
@@ -537,6 +548,60 @@ def merge_control(w, f, c, name, other):
     return failed
 
 
+def invalidated_control(w):
+    """regions.invalidated on additions to the library crates, against what the native stage 1's
+    interface bytes showed (W6.3's predict-test and probes): 1 per wrong verdict."""
+    def run(path, edit):
+        old = read_text(os.path.join(REPO, path))
+        new = edit(old)
+        claims = regions.derive_file(path, old, new)
+        return claims, regions.invalidated(w, claims, {path: new})["crates"]
+
+    def crate(inv, name):
+        return next((e for c, e in inv.items() if c.rsplit(":", 1)[-1] == name), None)
+
+    def insert_after(anchor, text):
+        def f(src):
+            assert src.count(anchor) == 1, anchor
+            return src.replace(anchor, anchor + text)
+        return f
+    pub_const = lambda src: src + "\n/// Added by touch-test.sh, to change the interface.\npub const SELFBUILD_PROBE: u32 = 1;\n"
+    cases = [
+        # (title, file, edit, crate, interface changes?, crates that must rerun, a claim kind expected)
+        ("a pub const added to global (W6.3's miss: alloc, std rebuilt)", "library/global/src/lib.rt", pub_const,
+         "global", True, {"global", "alloc", "std"}, "add"),
+        ("a private const added to global (control)", "library/global/src/lib.rt",
+         lambda src: src + "\nconst SELFBUILD_PROBE: u32 = 1;\n", "global", False, {"global"}, "add"),
+        ("a pub(crate) fn added to heap (control)", "library/heap/src/hints.rt",
+         lambda src: src + "\npub(crate) fn selfbuild_probe() -> u32 {\n    1\n}\n", "heap", False, {"heap"}, "add"),
+        ("a private method added to pub type Heap", "library/heap/src/alloc.rt",
+         lambda src: src + "\nimpl Heap {\n    fn selfbuild_probe(&self) -> u32 {\n        1\n    }\n}\n",
+         "heap", True, {"heap", "std"}, "add"),
+        ("a private method added to private type Heaps (control)", "library/heap/src/alloc.rt",
+         insert_after("impl Heaps {\n", "    fn selfbuild_probe(&self) -> u32 {\n        1\n    }\n\n"),
+         "heap", False, {"heap"}, "add"),
+        ("a field inserted into an existing struct is no add", "library/heap/src/alloc.rt",
+         insert_after("struct Heaps {\n", "    selfbuild_probe: u32,\n"), "heap", True, {"heap", "std"}, "signature"),
+    ]
+    failed = 0
+    for title, path, edit, name, want_iface, want_rerun, want_kind in cases:
+        try:
+            claims, inv = run(path, edit)
+        except (OSError, AssertionError) as e:
+            print("skip %s: %s" % (title, e))
+            continue
+        e = crate(inv, name) or {}
+        iface = bool(e.get("interface_changed") or e.get("codegen_interface_changed"))
+        rerun = {c.rsplit(":", 1)[-1] for c, x in inv.items() if x["rerun"]}
+        kinds = {c["kind"] for c in claims}
+        ok = iface == want_iface and want_rerun <= rerun and (want_iface or rerun == {name}) and want_kind in kinds
+        failed += not ok
+        print("%-4s %-60s interface changed=%s, rerun %d crates (%s), claims %s" % (
+            "ok" if ok else "FAIL", title, iface, len(rerun), " ".join(sorted(rerun & (want_rerun | {name}))),
+            ",".join(sorted(kinds))))
+    return failed
+
+
 def cmd_selftest(w, args):
     """Builds tasks from real graph nodes and checks the three rules, each with its negative control."""
     g = w.g
@@ -590,6 +655,7 @@ def cmd_selftest(w, args):
     # the merge check: A adds a parameter to f, B edits the caller's body; both patches apply, and the
     # check must name B to redo. Control: B's edit of an unrelated function must not be named.
     failed += merge_control(w, f, c, name, other)
+    failed += invalidated_control(w)
     print("%d failed" % failed)
     sys.exit(1 if failed else 0)
 
@@ -680,6 +746,7 @@ def main():
     p.add_argument("--kind", required=True)
     p.add_argument("--items")
     p.add_argument("--with-callers", action="store_true", help="also claim the bodies of the sure callers")
+    p.add_argument("--private", action="store_true", help="an add of private items only (its crate's interface stays)")
     p.add_argument("--force", action="store_true")
     p.add_argument("regions", nargs="+")
     p = sub.add_parser("release")
