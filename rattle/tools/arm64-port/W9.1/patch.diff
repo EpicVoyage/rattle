@@ -1,0 +1,432 @@
+diff --git a/rattle/compiler/backend/build/theory/src/lib.rt b/rattle/compiler/backend/build/theory/src/lib.rt
+--- a/rattle/compiler/backend/build/theory/src/lib.rt
++++ b/rattle/compiler/backend/build/theory/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! From runs of the optimizer to the executable.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/common/lanes/src/lib.rt b/rattle/compiler/backend/codegen/common/lanes/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/lanes/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/lanes/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! MIR's vectors as the bits of their lanes.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/common/refinement/src/lib.rt b/rattle/compiler/backend/codegen/common/refinement/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/refinement/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/refinement/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! How the theorems of the passes add up.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/common/routines/src/lib.rt b/rattle/compiler/backend/codegen/common/routines/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/routines/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/routines/src/lib.rt
+@@ -4,3 +4,5 @@
+ //! The proof that an `asm fn`'s instructions refine its tree, whatever they are. It has no Rattle code.
+ //!
+ //! `specs/Obeys.antt` says what it needs of the processor, and `lemmas/Theorem.antt` has the result.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/common/rules/src/lib.rt b/rattle/compiler/backend/codegen/common/rules/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/rules/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/rules/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Rules for proving that a function of Mid follows its MIR. They don't depend on the lowering's code.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/common/tracking/src/lib.rt b/rattle/compiler/backend/codegen/common/tracking/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/tracking/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/tracking/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! The terms in which a lowering is proved. They do not depend on its code.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/assumed/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/assumed/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/assumed/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/assumed/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What the passes assume of memory.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/emission/bytes/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/emission/bytes/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/emission/bytes/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/emission/bytes/src/lib.rt
+@@ -4,3 +4,5 @@
+ //! Why a function's object code, once it is linked and loaded, does what its lines say.
+ //!
+ //! This crate has only specs and proofs.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/emission/given/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/emission/given/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/emission/given/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/emission/given/src/lib.rt
+@@ -4,3 +4,5 @@
+ //! Why loaded code gives the passes what they assume of memory.
+ //!
+ //! This crate has only proofs.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/emission/theory/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/emission/theory/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/emission/theory/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/emission/theory/src/lib.rt
+@@ -4,3 +4,5 @@
+ //! Why laid out code does what its function of Low does.
+ //!
+ //! This crate has only specs and proofs.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/back/alloc/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/back/alloc/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/back/alloc/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/back/alloc/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What register allocation is held to, and why that keeps a function's meaning.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/back/selected/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/back/selected/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/back/selected/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/back/selected/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What selection is held to on any processor, and why that keeps a function's meaning.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/bits/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/bits/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/bits/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/bits/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! A crate of theory alone: sets as bits of words, and the arithmetic that `support` computes.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/lanes/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/lanes/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/lanes/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/lanes/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What each of Mid's operations on lanes leaves in one lane.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/lowering/building/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/lowering/building/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/lowering/building/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/lowering/building/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Only proofs live in this crate.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/lowering/kit/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/lowering/kit/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/lowering/kit/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/lowering/kit/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Only proofs live in this crate.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/lowering/ops/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/lowering/ops/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/lowering/ops/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/lowering/ops/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Lemmas about signed and wrapping arithmetic on words.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/lowering/rules/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/lowering/rules/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/lowering/rules/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/lowering/rules/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What a straight run of Mid's lines computes.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/lowering/wordwise/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/lowering/wordwise/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/lowering/wordwise/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/lowering/wordwise/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! The rules by which lowering computes whole words of an operation on vectors.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/columns/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/columns/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/columns/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/columns/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Loads from columns of numbers in place of a switch.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/counted/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/counted/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/counted/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/counted/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Why a loop with a counter ends.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/expand/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/expand/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/expand/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/expand/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What expansion is held to, and why that keeps a function's meaning.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/idle/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/idle/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/idle/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/idle/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Dropping a loop that does nothing and surely ends.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/packs/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/packs/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/packs/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/packs/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Why the lines of a block may change places.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/simplify/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/simplify/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/simplify/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/simplify/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What each step of simplification is held to, and why that keeps a function's meaning.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/vector/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/vector/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/vector/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/vector/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Why some turns of a loop may run as the lanes of words.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/versions/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/versions/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/versions/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/versions/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! A second version of a loop, which holds words of memory in registers.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/walk/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/walk/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/walk/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/walk/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What the walk of simplification is held to, and why that keeps a function's meaning.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/walk_rules/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/walk_rules/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/walk_rules/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/walk_rules/src/lib.rt
+@@ -3,3 +3,5 @@
+ 
+ //! What the rewrites of simplify's walk rest on: what a known range says of a word, and the
+ //! equations of the operations.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/pipeline/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/pipeline/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/pipeline/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/pipeline/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What each step on Mid keeps.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/tables/abi/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/tables/abi/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/tables/abi/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/tables/abi/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! A crate of theory alone: what the table of signatures says of each function's call.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/theory/assemble/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/theory/assemble/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/theory/assemble/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/theory/assemble/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What assembling is.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/theory/double/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/theory/double/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/theory/double/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/theory/double/src/lib.rt
+@@ -3,3 +3,5 @@
+ 
+ //! What the pass that joins instructions on 128 bits is held to, and why that keeps a function's
+ //! meaning.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/theory/layout/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/theory/layout/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/theory/layout/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/theory/layout/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What layout is held to, and why code so laid out serves the function's account.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/theory/select/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/theory/select/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/theory/select/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/theory/select/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What selection is held to, and why that keeps a function's meaning.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/quick/emission/src/lib.rt b/rattle/compiler/backend/codegen/quick/emission/src/lib.rt
+--- a/rattle/compiler/backend/codegen/quick/emission/src/lib.rt
++++ b/rattle/compiler/backend/codegen/quick/emission/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Lines that are chosen well do what their program does.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/quick/machine/src/lib.rt b/rattle/compiler/backend/codegen/quick/machine/src/lib.rt
+--- a/rattle/compiler/backend/codegen/quick/machine/src/lib.rt
++++ b/rattle/compiler/backend/codegen/quick/machine/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! From operations with homes to machine code.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/quick/rules/src/lib.rt b/rattle/compiler/backend/codegen/quick/rules/src/lib.rt
+--- a/rattle/compiler/backend/codegen/quick/rules/src/lib.rt
++++ b/rattle/compiler/backend/codegen/quick/rules/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Rules about programs that don't depend on the code that writes them.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/quick/stages/src/lib.rt b/rattle/compiler/backend/codegen/quick/stages/src/lib.rt
+--- a/rattle/compiler/backend/codegen/quick/stages/src/lib.rt
++++ b/rattle/compiler/backend/codegen/quick/stages/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What each stage of the flat backend ensures, and that the stages add up.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/quick/sweeping/src/lib.rt b/rattle/compiler/backend/codegen/quick/sweeping/src/lib.rt
+--- a/rattle/compiler/backend/codegen/quick/sweeping/src/lib.rt
++++ b/rattle/compiler/backend/codegen/quick/sweeping/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! The theory of the sweep: its steps keep an invariant, which gives what it ensures.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/passes/atomics/executable/src/lib.rt b/rattle/compiler/backend/passes/atomics/executable/src/lib.rt
+--- a/rattle/compiler/backend/passes/atomics/executable/src/lib.rt
++++ b/rattle/compiler/backend/passes/atomics/executable/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! The compiler's theorem for a program whose atomics were made plain.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/passes/common/executable/src/lib.rt b/rattle/compiler/backend/passes/common/executable/src/lib.rt
+--- a/rattle/compiler/backend/passes/common/executable/src/lib.rt
++++ b/rattle/compiler/backend/passes/common/executable/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! The compiler's theorem for an inlined program.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/passes/prune/executable/src/lib.rt b/rattle/compiler/backend/passes/prune/executable/src/lib.rt
+--- a/rattle/compiler/backend/passes/prune/executable/src/lib.rt
++++ b/rattle/compiler/backend/passes/prune/executable/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! The compiler's theorem for a program without what `main` can't reach.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/passes/quick-specialize/executable/src/lib.rt b/rattle/compiler/backend/passes/quick-specialize/executable/src/lib.rt
+--- a/rattle/compiler/backend/passes/quick-specialize/executable/src/lib.rt
++++ b/rattle/compiler/backend/passes/quick-specialize/executable/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! The compiler's theorem for a specialized program.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/passes/recursion/executable/src/lib.rt b/rattle/compiler/backend/passes/recursion/executable/src/lib.rt
+--- a/rattle/compiler/backend/passes/recursion/executable/src/lib.rt
++++ b/rattle/compiler/backend/passes/recursion/executable/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Proves that an executable of the new program is an executable of the old.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/passes/recursion/outcome/src/lib.rt b/rattle/compiler/backend/passes/recursion/outcome/src/lib.rt
+--- a/rattle/compiler/backend/passes/recursion/outcome/src/lib.rt
++++ b/rattle/compiler/backend/passes/recursion/outcome/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! The pass's contract, which its users can cite before they link it.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/passes/statics/executable/src/lib.rt b/rattle/compiler/backend/passes/statics/executable/src/lib.rt
+--- a/rattle/compiler/backend/passes/statics/executable/src/lib.rt
++++ b/rattle/compiler/backend/passes/statics/executable/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Proves that an executable of the new program is an executable of the old.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/refinement/assembly/src/lib.rt b/rattle/compiler/backend/refinement/assembly/src/lib.rt
+--- a/rattle/compiler/backend/refinement/assembly/src/lib.rt
++++ b/rattle/compiler/backend/refinement/assembly/src/lib.rt
+@@ -3,3 +3,5 @@
+ 
+ //! The proof that x86-64 does what the machine in `logic/assembly` says, with the bytes that it
+ //! assembles. `specs/Follows.antt` has the statement.
++
++#![targets("x86_64-linux")]

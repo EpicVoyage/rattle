@@ -1,0 +1,76 @@
+core                 L0  library/core/src/lib.rt  <- 
+os                   L1  library/os/src/lib.rt  <- core
+access               L2  library/access/src/lib.rt  <- core os
+global               L1  library/global/src/lib.rt  <- core
+alloc                L2  library/alloc/src/lib.rt  <- core global
+heap                 L3  library/heap/src/lib.rt  <- core access os
+std                  L4  library/std/src/lib.rt  <- core access alloc global heap os
+std_lemmas           L5  compiler/lemmas/std/src/lib.rt  <- core std
+goal_lemmas          L6  compiler/lemmas/goals/src/lib.rt  <- core std_lemmas std
+limits               L7  compiler/limits/src/lib.rt  <- core goal_lemmas std
+base                 L8  compiler/base/src/lib.rt  <- core goal_lemmas std_lemmas limits std
+encoding             L9  compiler/encoding/src/lib.rt  <- core base goal_lemmas std_lemmas limits std
+stack                L8  compiler/base/stack/src/lib.rt  <- core goal_lemmas limits std
+mir                  L10 compiler/mir/src/lib.rt  <- core base stack encoding goal_lemmas std_lemmas limits std
+memo                 L7  compiler/base/memo/src/lib.rt  <- core goal_lemmas std
+walk                 L9  compiler/base/walk/src/lib.rt  <- core base goal_lemmas limits std
+pool                 L8  compiler/pool/src/lib.rt  <- core goal_lemmas limits std
+parallel             L9  compiler/pool/parallel/src/lib.rt  <- core base goal_lemmas std_lemmas limits pool std
+types                L10 compiler/types/src/lib.rt  <- core base memo walk encoding goal_lemmas std_lemmas limits pool parallel std
+foreign              L11 compiler/backend/abi/ffi/foreign/src/lib.rt  <- core base encoding goal_lemmas limits mir types std
+layout               L11 compiler/backend/abi/layout/src/lib.rt  <- core base stack goal_lemmas std_lemmas limits mir std
+object               L10 compiler/backend/object/src/lib.rt  <- core base encoding goal_lemmas std_lemmas limits pool std
+assembler            L11 compiler/backend/x86/assembler/src/lib.rt  <- core object base goal_lemmas limits std
+adapters             L12 compiler/backend/abi/ffi/adapters/src/lib.rt  <- core foreign layout object assembler base encoding goal_lemmas limits mir std
+runtime              L12 compiler/backend/runtime/src/lib.rt  <- core object assembler base goal_lemmas limits std
+hosted               L13 compiler/backend/abi/ffi/hosted/src/lib.rt  <- core adapters object runtime assembler base goal_lemmas limits std
+table_listings       L12 build/compiler/backend/abi/tables/listings/src/lib.rt  <- core assembler std
+table_linking        L12 compiler/backend/abi/tables/linking/src/lib.rt  <- core object assembler std
+recipes              L13 compiler/backend/abi/tables/recipes/src/lib.rt  <- core layout table_linking object assembler base goal_lemmas limits mir std
+tables               L14 compiler/backend/abi/tables/src/lib.rt  <- core table_listings recipes object assembler base goal_lemmas limits std
+x64_refinement       L12 compiler/backend/codegen/baseline/refinement/src/lib.rt  <- core layout object assembler mir std
+x64_backend          L14 compiler/backend/codegen/baseline/src/lib.rt  <- core layout recipes x64_refinement object assembler base stack encoding goal_lemmas std_lemmas limits mir std
+wide_run             L5  compiler/backend/codegen/optimizing/run/src/lib.rt  <- core std
+machine              L6  compiler/backend/x86/machine/src/lib.rt  <- core std_lemmas std
+x64                  L7  compiler/backend/x86/inst/src/lib.rt  <- core machine goal_lemmas std_lemmas std
+x64_support          L8  compiler/backend/x86/support/src/lib.rt  <- core x64 machine goal_lemmas std
+parts                L9  compiler/backend/x86/encode/parts/src/lib.rt  <- core x64 machine x64_support goal_lemmas std_lemmas std
+x64_theory           L8  compiler/backend/x86/theory/laws/src/lib.rt  <- core x64 machine std
+x64_performs         L10 compiler/backend/x86/theory/performs/src/lib.rt  <- core parts x64 machine x64_support x64_theory std
+x86_processor        L11 compiler/backend/refinement/x86/src/lib.rt  <- core parts x64 machine x64_theory x64_performs std
+assembler_theory     L12 compiler/backend/x86/assembler/theory/src/lib.rt  <- core object x86_processor assembler parts x64 machine x64_theory x64_performs std
+o3_interface         L15 compiler/backend/codegen/common/interface/src/lib.rt  <- core layout recipes x64_refinement x64_backend wide_run object x86_processor assembler assembler_theory mir std
+ids                  L7  compiler/backend/codegen/optimizing/ir/ids/src/lib.rt  <- core machine goal_lemmas std_lemmas std
+wide_limits          L7  compiler/limits/optimizing/src/lib.rt  <- core goal_lemmas std
+mid                  L8  compiler/backend/codegen/optimizing/ir/mid/src/lib.rt  <- core ids wide_run machine goal_lemmas std_lemmas wide_limits std
+o3_graph             L16 compiler/backend/codegen/common/graph/src/lib.rt  <- core layout recipes x64_refinement x64_backend o3_interface ids mid wide_run object machine base goal_lemmas mir std
+link                 L11 compiler/backend/link/src/lib.rt  <- core object base goal_lemmas std_lemmas limits pool std
+linux                L12 compiler/backend/refinement/linux/src/lib.rt  <- core x86_processor std
+runtime_theory       L13 compiler/backend/runtime/theory/src/lib.rt  <- core x64_refinement link object linux x86_processor runtime assembler assembler_theory base std
+x64_linking          L16 compiler/backend/codegen/common/linking/src/lib.rt  <- core layout tables table_linking table_listings x64_refinement x64_backend o3_interface link object linux x86_processor runtime runtime_theory assembler assembler_theory base mir std
+codegen              L17 compiler/backend/codegen/src/lib.rt  <- core hosted layout tables table_linking recipes x64_refinement x64_backend o3_graph o3_interface x64_linking link object linux runtime runtime_theory assembler base encoding goal_lemmas std_lemmas limits mir pool parallel std
+mir_library          L18 compiler/backend/bodies/src/lib.rt  <- core foreign layout codegen object base memo encoding goal_lemmas std_lemmas limits mir pool std
+link_prune           L11 compiler/backend/link/prune/src/lib.rt  <- core object base encoding goal_lemmas limits pool parallel std
+field_order          L12 compiler/lower/order/src/lib.rt  <- core layout base goal_lemmas limits mir types std
+syntax               L9  compiler/syntax/src/lib.rt  <- core base goal_lemmas std_lemmas limits std
+expansion            L10 compiler/syntax/expand/src/lib.rt  <- core base encoding goal_lemmas limits syntax std
+traits               L11 compiler/traits/src/lib.rt  <- core base stack walk goal_lemmas limits pool parallel types std
+resolve              L13 compiler/resolve/src/lib.rt  <- core base memo stack walk encoding foreign goal_lemmas limits field_order pool parallel syntax expansion traits types os alloc std
+link_versions        L18 compiler/backend/link/versions/src/lib.rt  <- core codegen base encoding goal_lemmas resolve std
+file_header          L7  compiler/cli/header/src/lib.rt  <- core goal_lemmas std
+compiler_source      L1  build/compiler/cli/source-hash/src/lib.rt  <- core
+sparse_file          L11 compiler/cli/sparse/src/lib.rt  <- core object goal_lemmas std
+body                 L11 compiler/body/src/lib.rt  <- core base walk goal_lemmas std_lemmas types std
+known                L12 compiler/known/src/lib.rt  <- core base body goal_lemmas limits types std
+borrowck             L13 compiler/borrowck/src/lib.rt  <- core base stack walk body known goal_lemmas std_lemmas limits types std
+files                L9  compiler/driver/files/src/lib.rt  <- core base goal_lemmas std_lemmas std
+held                 L12 compiler/traits/held/src/lib.rt  <- core base walk goal_lemmas limits traits types std
+typeck               L14 compiler/typeck/src/lib.rt  <- core base memo walk encoding goal_lemmas limits resolve syntax traits types std
+elaborate            L15 compiler/elaborate/src/lib.rt  <- core foreign base stack walk body goal_lemmas std_lemmas limits syntax traits held typeck types std
+engine               L9  compiler/engine/src/lib.rt  <- core base goal_lemmas std_lemmas pool std
+interpreter          L12 compiler/interpreter/src/lib.rt  <- core layout base stack goal_lemmas std_lemmas limits mir std
+lower                L13 compiler/lower/src/lib.rt  <- core foreign object base stack walk body known goal_lemmas std_lemmas limits mir types std
+lang_items           L11 compiler/types/lang_items/src/lib.rt  <- core goal_lemmas types std
+driver               L19 compiler/driver/src/lib.rt  <- core foreign layout recipes mir_library codegen x64_backend object assembler base memo stack body borrowck files elaborate encoding engine interpreter known goal_lemmas std_lemmas limits lower field_order mir pool parallel resolve syntax expansion traits held typeck types lang_items std
+cli                  L20 compiler/cli/src/lib.rt  <- core adapters foreign hosted mir_library codegen link link_prune link_versions object runtime base file_header compiler_source sparse_file driver files elaborate encoding engine goal_lemmas limits lower pool parallel resolve syntax traits alloc global std
+bootstrap            L21 compiler/cli/bootstrap/src/main.rt  <- core cli goal_lemmas pool std
