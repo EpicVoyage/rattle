@@ -1,0 +1,25 @@
+rattle-prove: rattle /Volumes/StorSSD/rattle/scratch/m4-3/bin/rattle-arm64 (sha256 5da56f7c9996c942), source /Volumes/StorSSD/rattle/scratch/m4-3/tree/rattle, cache /Volumes/StorSSD/rattle/scratch/m4-3/cache-native2, 2 threads
+rattle-prove: bare: interface
+rattle-prove: bare: contracts
+rattle-prove: bare: theorem
+error: `next` has goals that proofs/ doesn't answer
+ --> /tmp/out/work/low.rt:1:11
+  |
+1 | #![total] pub fn next(n: u8) -> u8 requires { n < 42 } ensures { result ≤ 42 } { n + 1 }
+  |           ^
+      this-call : ThisCall
+      args : { n : ℕ; }
+      requires : ⟦n < 42⟧ where n = args.n
+      ranges : { n : args.n < (2 ^ 8); }
+    goal overflow_add-result, line 1 : (args.n + 1) < (2 ^ 8)
+    goal returns, line 1 : ⟦result ≤ 42⟧ where result = args.n + 1
+    answer each goal in proofs/, like this:
+      from RattleGenerated.Prelude use ThisTarget
+      mod proofs ⦃this_target : ThisTarget⦄ where
+      from Rattle.bare.crate.needs use next-overflow_add-result-goal
+      pub next-overflow_add-result {𝓁} : next-overflow_add-result-goal {𝓁}
+      -- A tactic sees inside an `unfoldable` spec only with the line `unfolding NAME` here.
+      next-overflow_add-result known = grind_qf
+
+found 1 error
+rattle-prove: the theorem step of bare failed (exit 1)

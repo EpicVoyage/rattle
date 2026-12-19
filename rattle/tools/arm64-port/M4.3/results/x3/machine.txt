@@ -1,0 +1,2 @@
+Linux modal 4.19.0-gvisor #1 SMP Sun Jan 10 15:06:54 PST 2016 x86_64 GNU/Linux
+94eab04dea98b954ae70ff6ef045d3c500146c768eff7264323b5bdd5325187b  /opt/m43/rattle

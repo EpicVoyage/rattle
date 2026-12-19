@@ -1,0 +1,676 @@
+diff --git a/rattle/tools/prove/rattle-prove b/rattle/tools/prove/rattle-prove
+new file mode 100755
+--- /dev/null
++++ b/rattle/tools/prove/rattle-prove
+@@ -0,0 +1,671 @@
++#!/bin/bash
++# Copyright 2026 Anthropic PBC
++# SPDX-License-Identifier: Apache-2.0
++
++# rattle-prove: proves a program's crates and builds its verdict, with no Bazel. It only orders rattle's own
++# steps, as bazel/proofs.bzl and bazel/rules.bzl do: for each crate, dependencies first, `interface`,
++# `contracts`, `theorem` (given its own contracts) and `typing`, then one `verdict` over the theorems. The
++# standard library's crates and the checked logic are proved once and kept in a cache. Run it with --help.
++#
++# It is bash 3.2 (macOS's /bin/bash) with POSIX tools, awk and perl, so that it runs on a Mac as it is.
++
++usage() {
++  cat << 'END'
++usage: rattle-prove [OPTION]... --output FILE CRATE...
++
++Proves the crates and builds the last one, which has the `main`. A crate is NAME=ROOT[,DEPENDENCY]...,
++as for `rattle build`; dependencies come first on the line. A crate depends on those that it lists, and on
++core if one of those has it below. ROOT is a crate's folder (with src/lib.rt or src/main.rt, and any specs/,
++lemmas/ and proofs/ beside src/) or its root file. A dependency that isn't given but is a folder of the
++source's library/, such as core or std, is the standard library's: it is proved with its own BUILD.bazel's
++words, once, and kept in the cache.
++
++options:
++  --output FILE             where the verdict writes the program (required unless --prove-only)
++  --rattle FILE             the compiler (default: $RATTLE, else `rattle` beside this script, else on PATH)
++  --source DIR              the rattle/ folder with library/, logic/, bazel/, antt/ and ../x86-model
++                            (default: $RATTLE_SOURCE, else the one this script is in)
++  --cache DIR               the checked logic and the library's proofs (default: $RATTLE_PROVE_CACHE,
++                            else $XDG_CACHE_HOME/rattle-prove, else ~/.cache/rattle-prove)
++  --work DIR                the steps' outputs for the crates given here (default: FILE.proofs)
++  --threads COUNT           threads for each step (default: one per processor)
++  --target NAME             x86_64-linux or aarch64-macos, for every step (default: the host's)
++  --max-type-depth COUNT    the build's limit; a crate's needs_type_depth still holds for its proofs
++  --library-crates NAME,... give every step this list, as tests/prover/steps.sh does, in place of
++                            Bazel's (the standard library's crates below the crate, for `contracts`)
++  --untracked               the crates given here don't record their sources either (the library's
++                            never do, as under Bazel); by default a verdict refuses a stale one
++  --proof CRATE/NAME=FILE   a file of the crate's proofs/, for a crate whose ROOT is a file
++  --spec CRATE/NAME=FILE    a file of the crate's specs/, the same way
++  --prove-only              stop after the last crate's typing, with no verdict
++  --verbose                 print each step's command
++  -O3, --baseline, --fuel COUNT, --no-fallback, --stack-size BYTES, --table-space BYTES,
++  --processor NAME, --mir   passed to the verdict (the processor to theorem too)
++
++For x86_64-linux, the verdict writes the executable: it compiles the MIR that it proved. For aarch64-macos,
++the verdict checks the same and writes that MIR to FILE.mir; the executable is then compiled from the same
++sources by the baseline arm64 generator (`object --baseline`, `link`), which is tested but not proved, and
++linked with the runtime's C half (clang, and cc unless rattle's link takes --executable).
++
++A crate's folder may have a BUILD.bazel with a rattle_library or rattle_binary rule, whose attributes
++needs_type_depth, sliced, unproved, axioms, const_eval and large are used as Bazel uses them.
++Exit status: 0 if the verdict holds and was written, 1 if a step refused, 2 for a usage error.
++END
++}
++
++set -o pipefail
++export LC_ALL=C
++# As bazel/malloc.bzl; a static rattle ignores it.
++export GLIBC_TUNABLES=glibc.malloc.top_pad=67108864:glibc.malloc.hugetlb=1:glibc.malloc.tcache_count=1000
++
++say() { printf 'rattle-prove: %s\n' "$*" >&2; }
++die() { say "error: $*"; exit "${STATUS:-1}"; }
++usage_error() { STATUS=2 die "$* (see --help)"; }
++
++absolute() {
++  case $1 in
++    /*) printf '%s\n' "$1" ;;
++    *) printf '%s/%s\n' "$(pwd)" "${1#./}" ;;
++  esac
++}
++
++if command -v sha256sum > /dev/null 2>&1; then
++  sha256_command='[ $# = 0 ] || sha256sum -- "$@"'
++else
++  sha256_command='[ $# = 0 ] || shasum -a 256 -- "$@"'
++fi
++sha256_files() { sh -c "$sha256_command" sum "$@"; }
++sha256_of() { sha256_files "$1" | cut -d ' ' -f 1; }
++sha256_stdin() { local f; f=$(mktemp) && cat > "$f" && sha256_of "$f"; rm -f "$f"; }
++
++processors() {
++  getconf _NPROCESSORS_ONLN 2> /dev/null || sysctl -n hw.ncpu 2> /dev/null || echo 4
++}
++
++# Per-crate fields live in variables C_<crate>_<field>; crate names are identifiers.
++put() { printf -v "C_$1_$2" '%s' "$3"; }
++get() { local v="C_$1_$2"; printf '%s' "${!v-}"; }
++
++contains() { local it; for it in $2; do [ "$it" = "$1" ] && return 0; done; return 1; }
++
++# ---------------------------------------------------------------------------------------------------- options
++
++here=$(cd "$(dirname "$0")" && pwd)
++rattle=${RATTLE:-}
++source_dir=${RATTLE_SOURCE:-}
++cache=${RATTLE_PROVE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/rattle-prove}
++output='' work='' threads='' target='' max_type_depth='' library_override='' untracked=0
++prove_only=0 verbose=0
++verdict_options=() processor=() crates=() explicit_files=()
++
++while [ $# -gt 0 ]; do
++  case $1 in
++    --help | -h) usage; exit 0 ;;
++    --output | --rattle | --source | --cache | --work | --threads | --target | --max-type-depth | \
++      --library-crates | --proof | --spec | --fuel | --stack-size | --table-space | --processor)
++      [ $# -ge 2 ] || usage_error "$1 needs a value"
++      case $1 in
++        --output) output=$2 ;;
++        --rattle) rattle=$2 ;;
++        --source) source_dir=$2 ;;
++        --cache) cache=$2 ;;
++        --work) work=$2 ;;
++        --threads) threads=$2 ;;
++        --target) target=$2 ;;
++        --max-type-depth) max_type_depth=$2 ;;
++        --library-crates) library_override=$2 ;;
++        --proof | --spec) explicit_files+=("${1#--} $2") ;;
++        --processor) processor=(--processor "$2") ;;
++        *) verdict_options+=("$1" "$2") ;;
++      esac
++      shift 2
++      ;;
++    --untracked) untracked=1; shift ;;
++    --prove-only) prove_only=1; shift ;;
++    --verbose) verbose=1; shift ;;
++    -O3 | --baseline | --no-fallback | --mir) verdict_options+=("$1"); shift ;;
++    -*) usage_error "unknown option $1" ;;
++    *=*) crates+=("$1"); shift ;;
++    *) usage_error "expected NAME=ROOT[,DEPENDENCY]..., and found $1" ;;
++  esac
++done
++
++[ ${#crates[@]} -gt 0 ] || usage_error "no crate"
++[ -n "$output" ] || [ $prove_only = 1 ] || usage_error "--output is required"
++if [ -z "$rattle" ]; then
++  if [ -x "$here/rattle" ]; then rattle=$here/rattle; else rattle=$(command -v rattle) || usage_error "no rattle; give --rattle"; fi
++fi
++[ -x "$rattle" ] || usage_error "$rattle isn't an executable"
++rattle=$(absolute "$rattle")
++if [ -z "$source_dir" ]; then source_dir=$here/../..; fi
++[ -d "$source_dir/library/core" ] && [ -f "$source_dir/bazel/BUILD.bazel" ] ||
++  usage_error "$source_dir isn't the rattle/ folder of a source tree; give --source"
++source_dir=$(cd "$source_dir" && pwd)
++[ -n "$threads" ] || threads=$(processors)
++case $threads in '' | *[!0-9]*) usage_error "--threads takes a number" ;; esac
++if [ -n "$output" ]; then output=$(absolute "$output"); fi
++if [ -z "$work" ]; then if [ -n "$output" ]; then work=$output.proofs; else work=rattle-prove.work; fi; fi
++mkdir -p "$work" "$cache" || die "can't create $work or $cache"
++work=$(cd "$work" && pwd)
++cache=$(cd "$cache" && pwd)
++rattle_sum=$(sha256_of "$rattle") || die "can't read $rattle"
++if [ -z "$target" ]; then
++  case $(uname -s)-$(uname -m) in
++    Darwin-arm64) target=aarch64-macos ;;
++    *) target=x86_64-linux ;;
++  esac
++fi
++target_words=(--target "$target")
++limit_words=()
++[ -z "$max_type_depth" ] || limit_words=(--max-type-depth "$max_type_depth")
++
++# ---------------------------------------------------------------------------------------------------- steps
++
++# run CRATE STEP WORD...: runs rattle STEP WORD...; its output and errors pass through unchanged.
++run() {
++  local crate=$1 step=$2 start status
++  shift 2
++  start=$(date +%s)
++  say "$crate: $step"
++  [ $verbose = 0 ] || say "  $rattle $step $*"
++  nice -n "${RATTLE_PROVE_NICE:-0}" "$rattle" "$step" "$@" < /dev/null
++  status=$?
++  if [ $status != 0 ]; then
++    say "the $step step of $crate failed (exit $status)"
++    exit 1
++  fi
++  [ $verbose = 0 ] || say "  $step of $crate: $(($(date +%s) - start)) s"
++}
++
++# ---------------------------------------------------------------------------------------------------- the logic
++
++# logic_sets: NAME FOLDER for each library of bazel/BUILD.bazel's logic() blocks that a verdict has
++# (compiler_logic, stated_logic, logic and linux_logic, each adding to the one before), dependencies first.
++logic_sets() {
++  local set label name folder
++  for set in compiler_logic stated_logic logic linux_logic; do
++    awk -v set="$set" '
++      $0 == "    name = \"" set "\"," { inside = 1; next }
++      inside && /^\)/ { exit }
++      inside && match($0, /"\/\/[^"]*": "[^"]*"/) {
++        split(substr($0, RSTART, RLENGTH), part, "\"")
++        print substr(part[2], 3), part[4]
++      }' "$source_dir/bazel/BUILD.bazel"
++  done | while read -r label name; do
++    case $label in
++      antt:*) folder=antt/$(awk -v n="${label#antt:}" '
++        /antt_own_library\(/ { got = "" }
++        /^    name = / { split($0, p, "\""); got = p[2] }
++        /^    folder = / { split($0, p, "\""); if (got == n) { print p[2]; exit } }' "$source_dir/antt/BUILD.bazel") ;;
++      logic/linux/table) folder=@table ;;
++      *) folder=$label ;;
++    esac
++    printf '%s %s\n' "$name" "$folder"
++  done
++}
++
++# write_call_table OUT: the call table from the model of x86, as bootstrap/steps.sh's write_call_table.
++write_call_table() {
++  local out=$1 model=${X86_MODEL:-$source_dir/../x86-model} sum file module header parent part
++  [ -d "$model" ] || die "no model of x86 at $model; set X86_MODEL"
++  mkdir -p "$out" || return 1
++  while read -r sum file; do
++    module=${file#*/*/*/}
++    mkdir -p "$(dirname "$out/$module")"
++    header=$(awk '(NR == 1 && !/^-- Copyright /) || !/^--( [^\r]*)?$/ { exit }
++      { header = header $0 "\n" }
++      /^-- (SPDX-License-Identifier: |Modified by )/ { printf "%s", header; exit }' "$model/$file" | wc -l)
++    tail -n +$((header + 1)) "$model/$file" > "$out/$module"
++    [ "$(sha256_of "$out/$module")" = "$sum" ] ||
++      die "$file in the model of x86 differs from logic/linux/table/model.lock"
++    perl -pi -e 's/\bX86(User)?\.([A-Z])/RattleCallTable.$2/g' "$out/$module"
++  done < "$source_dir/logic/linux/table/model.lock"
++  for module in $(cut -d / -f 4- "$source_dir/logic/linux/table/model.lock"); do
++    parent=$out
++    for part in $(printf '%s\n' "${module%.antt}" | tr / ' '); do
++      [ -e "$parent.antt" ] || grep -qsx "pub mod $part" "$parent/Lib.antt" || echo "pub mod $part" >> "$parent/Lib.antt"
++      parent=$parent/$part
++    done
++  done
++}
++
++# hash_library NAME FOLDER FILE...: the line that compiler/proving/known-logic expects (bazel/hash_library.sh).
++hash_library() {
++  local name=$1 folder=$2 zero length byte prefix='' path
++  shift 2
++  zero=$(mktemp) && printf '\0' > "$zero"
++  # One process for all of the files.
++  contents() { local all=(); for path; do all+=("$folder/$path" "$zero"); done; cat -- "${all[@]}"; }
++  length=$(contents "$@" | wc -c | tr -d ' ')
++  for byte in 0 1 2 3 4 5 6 7; do prefix=$prefix$(printf '\\%03o' $((length >> 8 * byte & 255))); done
++  printf '%s %s' "$name" "$({ printf "$prefix"; contents "$@"; } | sha256_stdin)"
++  printf ' %s' "$@"
++  printf '\n'
++  rm -f "$zero"
++}
++
++# antt_files FOLDER: its .antt files, from it, sorted
++antt_files() { (cd "$1" && find -L . -name '*.antt' -type f | sed 's|^\./||' | sort); }
++
++# prepare_logic: sets logic_dir and logic_words (--logic-hashes and each --logic), checking it once per cache.
++prepare_logic() {
++  local fresh=$cache/logic.new.$$ name folder abs key
++  rm -rf "$fresh"
++  mkdir -p "$fresh" || die "can't create $fresh"
++  write_call_table "$fresh/call-table/src" || die "can't write the call table"
++  : > "$fresh/logic.hashes"
++  logic_sets > "$fresh/sets" || die "can't read bazel/BUILD.bazel"
++  while read -r name folder; do
++    case $folder in
++      @table) abs=$fresh/call-table ;;
++      *) abs=$source_dir/$folder ;;
++    esac
++    [ -d "$abs/src" ] || die "no src/ for the logic library $name ($folder)"
++    # shellcheck disable=SC2046
++    hash_library "$name" "$abs/src" $(antt_files "$abs/src") >> "$fresh/logic.hashes" || die "can't hash $name"
++  done < "$fresh/sets"
++  key=$({ echo "rattle-prove logic 1"; echo "$rattle_sum"; echo "$source_dir"; cat "$fresh/logic.hashes"; } | sha256_stdin)
++  logic_dir=$cache/logic-${key:0:20}
++  if [ -f "$logic_dir/done" ]; then
++    rm -rf "$fresh"
++  else
++    rm -rf "$logic_dir"
++    mv "$fresh" "$logic_dir" || die "can't create $logic_dir"
++  fi
++  logic_words=(--logic-hashes "$logic_dir/logic.hashes")
++  while read -r name folder; do
++    case $folder in
++      @table) logic_words+=(--logic "$name=$logic_dir/call-table/src") ;;
++      *) logic_words+=(--logic "$name=$source_dir/$folder/src") ;;
++    esac
++  done < "$logic_dir/sets"
++  if [ ! -f "$logic_dir/done" ]; then
++    rm -rf "$logic_dir/checked"
++    run logic logic --crate-name core --library-crates core --threads "$threads" --output "$logic_dir/checked" \
++      "${logic_words[@]}"
++    : > "$logic_dir/done"
++  fi
++}
++
++# ---------------------------------------------------------------------------------------------------- crates
++
++# build_attributes FILE: KEY VALUE... for the attributes of its first rattle_library or rattle_binary rule
++build_attributes() {
++  awk '
++    /^rattle_(library|binary)\(/ { inside = 1; next }
++    inside && /^\)/ { exit }
++    !inside { next }
++    { sub(/#.*/, "") }
++    inlist { value = value " " $0; if ($0 ~ /\]/) { finish(); } next }
++    match($0, /^    [a-z_]+ = /) {
++      key = substr($0, 5, RLENGTH - 7); value = substr($0, RLENGTH + 1)
++      if (value ~ /^\[/ && value !~ /\]/) { inlist = 1; next }
++      finish()
++    }
++    function finish() {
++      inlist = 0; gsub(/[\[\]",]/, " ", value); gsub(/  +/, " ", value); sub(/^ /, "", value); sub(/ $/, "", value)
++      print key, value
++    }' "$1"
++}
++
++# read_attributes CRATE FILE
++read_attributes() {
++  local key value
++  put "$1" depth -1
++  [ -f "$2" ] || return 0
++  while read -r key value; do
++    case $key in
++      needs_type_depth) put "$1" depth "$value" ;;
++      sliced | const_eval | large) [ "$value" = True ] && put "$1" "$key" 1 ;;
++      unproved) put "$1" unproved "$value" ;;
++      axioms) put "$1" axioms "$value" ;;
++      uses_core) put "$1" uses_core "$value" ;;
++      deps) put "$1" build_deps "$value" ;;
++    esac
++  done < <(build_attributes "$2")
++}
++
++order=''        # every crate, dependencies first
++library_order=''
++
++# add_library NAME: the standard library's crate, after its own dependencies
++add_library() {
++  local name=$1 dep deps=''
++  contains "$name" "$order" && return 0
++  [ "$(get "$name" adding)" != 1 ] || die "the library's crate $name depends on itself"
++  put "$name" adding 1
++  read_attributes "$name" "$source_dir/library/$name/BUILD.bazel"
++  [ "$(get "$name" uses_core)" = False ] || [ "$name" = core ] || deps=core
++  for dep in $(get "$name" build_deps); do
++    case $dep in
++      //library/*) deps="$deps ${dep#//library/}" ;;
++      *) die "library/$name/BUILD.bazel names $dep" ;;
++    esac
++  done
++  for dep in $deps; do add_library "$dep"; done
++  put "$name" deps "$deps"
++  put "$name" library 1
++  put "$name" folder "$source_dir/library/$name"
++  put "$name" root "$source_dir/library/$name/src/lib.rt"
++  order="$order $name"
++  library_order="$library_order $name"
++}
++
++for word in "${crates[@]}"; do
++  name=${word%%=*}
++  rest=${word#*=}
++  case $name in '' | [0-9]* | *[!A-Za-z0-9_]*) usage_error "$name isn't a crate's name" ;; esac
++  contains "$name" "$order" && usage_error "two crates are named $name"
++  IFS=, read -r root deps_line <<< "$rest"
++  deps=$(printf '%s' "$deps_line" | tr , ' ')
++  for dep in $deps; do
++    contains "$dep" "$order" && continue
++    [ -d "$source_dir/library/$dep" ] || usage_error "$name depends on $dep, which comes before it neither on the line nor in library/"
++    add_library "$dep"
++  done
++  root=$(absolute "$root")
++  folder=''
++  if [ -d "$root" ]; then
++    folder=$root
++    if [ -f "$root/src/main.rt" ] && [ -f "$root/src/lib.rt" ]; then usage_error "$root has both src/main.rt and src/lib.rt"; fi
++    if [ -f "$root/src/main.rt" ]; then root=$root/src/main.rt; else root=$root/src/lib.rt; fi
++  elif [ "$(basename "$(dirname "$root")")" = src ]; then
++    folder=$(dirname "$(dirname "$root")")
++  fi
++  [ -f "$root" ] || usage_error "no $root"
++  put "$name" root "$root"
++  put "$name" folder "$folder"
++  put "$name" deps "$deps"
++  put "$name" library 0
++  read_attributes "$name" "${folder:+$folder/BUILD.bazel}"
++  order="$order $name"
++done
++program=$name
++
++for entry in ${explicit_files[@]+"${explicit_files[@]}"}; do
++  kind=${entry%% *} value=${entry#* }
++  crate=${value%%/*} file=${value#*/}
++  contains "$crate" "$order" && [ "$(get "$crate" library)" = 0 ] || usage_error "--$kind names $crate, which isn't a crate given here"
++  case $file in *=*) ;; *) usage_error "--$kind takes CRATE/NAME=FILE" ;; esac
++  put "$crate" "$kind"s "$(get "$crate" "$kind"s)
++--antt
++${file%%=*}=$(absolute "${file#*=}")"
++done
++
++# below CRATE: every crate below it, dependencies first
++below() {
++  local it all=''
++  for it in $(get "$1" deps); do all="$all $(get "$it" below) $it"; done
++  for it in $order; do contains "$it" "$all" && printf '%s ' "$it"; done
++}
++for name in $order; do
++  put "$name" below "$(below "$name")"
++  # As under Bazel, where every crate but core names core: a crate that has it below names it too, since its
++  # interface and proofs need core's.
++  if [ "$(get "$name" library)" = 0 ] && contains core "$(get "$name" below)" && ! contains core "$(get "$name" deps)"; then
++    put "$name" deps "core $(get "$name" deps)"
++  fi
++  if [ "$(get "$name" sliced)" = 1 ]; then
++    for dep in $(get "$name" deps); do
++      [ "$(get "$dep" sliced)" = 1 ] || die "a sliced crate can't depend on $dep, which isn't sliced"
++    done
++  fi
++done
++
++# The .antt words of a crate's folder, as proofs.bzl's antt_name names them.
++spec_words() {
++  local folder=$1 file
++  [ -n "$folder" ] || return 0
++  if [ -d "$folder/specs" ]; then for file in $(antt_files "$folder/specs"); do printf -- '--antt\n%s=%s\n' "$file" "$folder/specs/$file"; done; fi
++  if [ -d "$folder/lemmas" ]; then for file in $(antt_files "$folder/lemmas"); do printf -- '--antt\nLemmas/%s=%s\n' "$file" "$folder/lemmas/$file"; done; fi
++  [ -f "$folder/proofs/Impls.antt" ] && printf -- '--antt\n../proofs/Impls.antt=%s\n' "$folder/proofs/Impls.antt"
++  if [ -d "$folder/proofs/Impls" ]; then for file in $(antt_files "$folder/proofs/Impls"); do printf -- '--antt\n../proofs/Impls/%s=%s\n' "$file" "$folder/proofs/Impls/$file"; done; fi
++  return 0
++}
++proof_words() {
++  local folder=$1 file
++  [ -n "$folder" ] && [ -d "$folder/proofs" ] || return 0
++  for file in $(antt_files "$folder/proofs"); do printf -- '--antt\n%s=%s\n' "$file" "$folder/proofs/$file"; done
++}
++
++# words NAME LINES: sets the array NAME to the lines
++words() {
++  local line
++  eval "$1=()"
++  while IFS= read -r line; do
++    [ -n "$line" ] && eval "$1+=(\"\$line\")"
++  done <<< "$2"
++}
++
++# libraries_for CRATE STEP: the --library-crates words, as proofs.bzl's crate_words gives them
++libraries_for() {
++  local name=$1 step=$2 list='' it
++  if [ -n "$library_override" ]; then printf -- '--library-crates\n%s\n' "$library_override"; return; fi
++  if [ "$step" = contracts ]; then
++    for it in $(get "$name" below); do [ "$(get "$it" library)" = 1 ] && list="$list,$it"; done
++  fi
++  [ "$(get "$name" library)" = 1 ] && list="$list,$name"
++  [ -z "$list" ] || printf -- '--library-crates\n%s\n' "${list#,}"
++}
++
++# crate_key CRATE WORDS...: what its outputs are made from: the steps' words (with @DIR@ for its own folder),
++# rattle, and the bytes of every file that the words name or that its folder has.
++crate_key() {
++  local name=$1 folder root line
++  shift
++  folder=$(get "$name" folder) root=$(get "$name" root)
++  {
++    echo "rattle-prove crate 1"
++    echo "rattle $rattle_sum"
++    # The thread counts don't change what a step writes.
++    printf '%s\n' "$@" | awk '$0 == "--threads" { getline; next } { print }'
++    if [ -n "$folder" ]; then
++      (cd "$folder" && find -L . -type f \( -path './src/*' -o -path './specs/*' -o -path './lemmas/*' -o -path './proofs/*' -o -name BUILD.bazel \) | sort |
++        tr '\n' '\0' | xargs -0 sh -c "$sha256_command" sum)
++    else
++      (cd "$(dirname "$root")" && find -L . -type f \( -name '*.rt' -o -name '*.rs' \) | sort | tr '\n' '\0' | xargs -0 sh -c "$sha256_command" sum)
++    fi
++    # The files beside the source that the words name (explicit --proof and --spec files).
++    for line in $(get "$name" proofs) $(get "$name" specs); do
++      case $line in *=*) sha256_files "${line#*=}" ;; esac
++    done
++    # The dependencies' outputs are named by their folders, which their keys name, or else by their keys here.
++    for line in $(get "$name" deps); do echo "dependency $line $(get "$line" key)"; done
++  } | sha256_stdin
++}
++
++# prove CRATE: its interface, contracts, theorem and typing, into its folder, unless they are there already.
++prove() {
++  local name=$1 dir=@DIR@ key it depth threads_here root untracked_words=() interfaces=() codegen=()
++  local deps below specs proofs selection limits_proved typing_contracts own_contracts direct='' sliced
++  local interface_words contracts_words theorem_words typing_words
++  root=$(get "$name" root) deps=$(get "$name" deps) below=$(get "$name" below)
++
++  if [ "$(get "$name" library)" = 1 ] || [ $untracked = 1 ]; then untracked_words=(--untracked); fi
++  depth=$(get "$name" depth)
++  limits_proved=(${limit_words[@]+"${limit_words[@]}"})
++  [ "$depth" = -1 ] || limits_proved=(--max-type-depth "$depth")
++  for it in $deps; do
++    interfaces+=(--interface "$(get "$it" dir)/$it.interface")
++    codegen+=(--codegen-interface "$(get "$it" dir)/$it.rtc")
++  done
++  # The contracts that its steps read: the standard library's below it, then its dependencies'.
++  for it in $below; do [ "$(get "$it" library)" = 1 ] && direct="$direct $it"; done
++  for it in $deps; do contains "$it" "$direct" || direct="$direct $it"; done
++  own_contracts=()
++  for it in $direct; do own_contracts+=(--contracts "$(get "$it" dir)/$it.contracts"); done
++  typing_contracts=()
++  for it in $below; do typing_contracts+=(--contracts "$(get "$it" dir)/$it.contracts"); done
++  logic_common=("${target_words[@]}")
++  for it in $(get "$name" axioms); do logic_common+=(--axiom "$it"); done
++  logic_common+=("${logic_words[@]}" --checked-logic "$logic_dir/checked")
++  proof_codegen=()
++  [ "$(get "$name" const_eval)" = 1 ] && proof_codegen=(${codegen[@]+"${codegen[@]}"})
++
++  words libraries "$(libraries_for "$name" interface)"
++  interface_words=(--crate-name "$name" ${libraries[@]+"${libraries[@]}"} --threads "$threads"
++    --output "$dir/$name.interface" "${target_words[@]}" ${limit_words[@]+"${limit_words[@]}"} ${interfaces[@]+"${interfaces[@]}"}
++    ${codegen[@]+"${codegen[@]}"} --codegen-output "$dir/$name.rtc" "$root")
++
++  words libraries "$(libraries_for "$name" contracts)"
++  words specs "$(spec_words "$(get "$name" folder)")
++$(get "$name" specs)"
++  contracts_words=(--crate-name "$name" ${libraries[@]+"${libraries[@]}"} --output "$dir/$name.contracts"
++    --threads "$threads" "${logic_common[@]}" ${limits_proved[@]+"${limits_proved[@]}"} ${interfaces[@]+"${interfaces[@]}"}
++    ${proof_codegen[@]+"${proof_codegen[@]}"} ${own_contracts[@]+"${own_contracts[@]}"} ${specs[@]+"${specs[@]}"}
++    ${untracked_words[@]+"${untracked_words[@]}"} "$root")
++
++  words libraries "$(libraries_for "$name" theorem)"
++  words proofs "$(proof_words "$(get "$name" folder)")
++$(get "$name" proofs)"
++  selection=(${processor[@]+"${processor[@]}"})
++  for it in $(get "$name" unproved); do selection+=(--unproved-module "$it"); done
++  [ "$(get "$name" sliced)" = 1 ] && selection+=(--sliced)
++  # proofs.bzl: outside the library, a large crate's theorem has 4 threads, since each takes memory.
++  threads_here=$threads
++  [ "$(get "$name" large)" = 1 ] && [ "$(get "$name" library)" = 0 ] && [ "$threads" -gt 4 ] && threads_here=4
++  theorem_words=(--crate-name "$name" ${libraries[@]+"${libraries[@]}"} --output "$dir/$name.theorem"
++    --threads "$threads_here" "${logic_common[@]}" ${limits_proved[@]+"${limits_proved[@]}"} ${interfaces[@]+"${interfaces[@]}"}
++    ${proof_codegen[@]+"${proof_codegen[@]}"} ${own_contracts[@]+"${own_contracts[@]}"} --contracts "$dir/$name.contracts"
++    ${selection[@]+"${selection[@]}"} ${proofs[@]+"${proofs[@]}"} ${untracked_words[@]+"${untracked_words[@]}"} "$root")
++
++  words libraries "$(libraries_for "$name" typing)"
++  sliced=()
++  [ "$(get "$name" sliced)" = 1 ] && sliced=(--sliced)
++  typing_words=(--crate-name "$name" ${libraries[@]+"${libraries[@]}"} --output "$dir/$name.typing"
++    --threads "$threads" "${logic_common[@]}" ${limit_words[@]+"${limit_words[@]}"} ${typing_contracts[@]+"${typing_contracts[@]}"}
++    "$dir/$name.theorem" ${sliced[@]+"${sliced[@]}"})
++
++  key=$(crate_key "$name" interface "${interface_words[@]}" contracts "${contracts_words[@]}" theorem "${theorem_words[@]}" \
++    typing "${typing_words[@]}") || die "can't hash $name"
++  put "$name" key "$key"
++  if [ "$(get "$name" library)" = 1 ]; then
++    dir=$cache/crates/$name-${key:0:20}
++  else
++    dir=$work
++  fi
++  put "$name" dir "$dir"
++  if [ -f "$dir/$name.done" ] && [ "$(cat "$dir/$name.done")" = "$key" ]; then
++    say "$name: proved already ($dir)"
++    return 0
++  fi
++  mkdir -p "$dir" || die "can't create $dir"
++  rm -f "$dir/$name.done"
++  rm -rf "$dir/$name.interface" "$dir/$name.rtc" "$dir/$name.contracts" "$dir/$name.contracts".* "$dir/$name.theorem" \
++    "$dir/$name.theorem.cache" "$dir/$name.typing" "$dir/$name.typing.cache"
++  run "$name" interface "${interface_words[@]//@DIR@/$dir}"
++  run "$name" contracts "${contracts_words[@]//@DIR@/$dir}"
++  run "$name" theorem "${theorem_words[@]//@DIR@/$dir}"
++  run "$name" typing "${typing_words[@]//@DIR@/$dir}"
++  printf '%s\n' "$key" > "$dir/$name.done"
++}
++
++# ---------------------------------------------------------------------------------------------------- main
++
++say "rattle $rattle (sha256 ${rattle_sum:0:16}), source $source_dir, cache $cache, $threads threads"
++lock=$cache/.lock
++until mkdir "$lock" 2> /dev/null; do
++  say "waiting for $lock (another rattle-prove, or remove it if none runs)"
++  sleep 10
++done
++trap 'rmdir "$lock" 2> /dev/null' EXIT INT TERM
++prepare_logic
++for name in $order; do
++  [ "$(get "$name" library)" = 1 ] && prove "$name"
++done
++rmdir "$lock" 2> /dev/null
++trap - EXIT INT TERM
++for name in $order; do
++  [ "$(get "$name" library)" = 0 ] && prove "$name"
++done
++[ $prove_only = 0 ] || exit 0
++
++# The verdict links the theorems, dependencies first: a sliced crate's own, and another's typing.
++theorems=()
++for name in $(get "$program" below) "$program"; do
++  if [ "$(get "$name" sliced)" = 1 ]; then
++    theorems+=("$(get "$name" dir)/$name.theorem")
++  else
++    theorems+=("$(get "$name" dir)/$name.typing")
++  fi
++done
++words libraries "$(libraries_for "$program" verdict)"
++axioms=()
++for it in $(get "$program" axioms); do axioms+=(--axiom "$it"); done
++# A verdict writes x86-64 Linux code. For aarch64-macos it writes the MIR that it verified, and the
++# executable is compiled from the same sources by the baseline arm64 backend, which is tested, not proved.
++verdict_output=$output
++if [ "$target" = aarch64-macos ] && ! contains --mir "${verdict_options[*]-}"; then
++  for it in ${verdict_options[@]+"${verdict_options[@]}"}; do
++    case $it in -O3 | --fuel | --no-fallback) usage_error "aarch64-macos has only the baseline generator, so $it doesn't apply" ;; esac
++  done
++  verdict_output=$output.mir
++  verdict_options+=(--mir)
++fi
++rm -rf "$verdict_output" "$verdict_output.cache"
++run "$program" verdict --crate-name "$program" ${libraries[@]+"${libraries[@]}"} --output "$verdict_output" \
++  --threads "$threads" "${target_words[@]}" ${axioms[@]+"${axioms[@]}"} "${logic_words[@]}" --checked-logic "$logic_dir/checked" \
++  "${limit_words[@]}" ${verdict_options[@]+"${verdict_options[@]}"} ${processor[@]+"${processor[@]}"} "${theorems[@]}"
++if [ "$verdict_output" = "$output" ]; then
++  say "$program: the verdict holds; wrote $output"
++  exit 0
++fi
++say "$program: the verdict holds; wrote the MIR that it verified to $verdict_output"
++
++# object CRATE: its baseline object for the target, beside its other outputs
++object() {
++  local name=$1 dir it interfaces=() key
++  dir=$(get "$name" dir) key=$(get "$name" key)
++  if [ -f "$dir/$name.object.done" ] && [ "$(cat "$dir/$name.object.done")" = "$key" ]; then return 0; fi
++  for it in $(get "$name" deps); do
++    interfaces+=(--interface "$(get "$it" dir)/$it.interface" --codegen-interface "$(get "$it" dir)/$it.rtc")
++  done
++  words libraries "$(libraries_for "$name" object)"
++  rm -f "$dir/$name.rto" "$dir/$name.object.done"
++  run "$name" object --baseline --crate-name "$name" ${libraries[@]+"${libraries[@]}"} --threads "$threads" \
++    --output "$dir/$name.rto" "${target_words[@]}" "${limit_words[@]}" ${interfaces[@]+"${interfaces[@]}"} "$(get "$name" root)"
++  printf '%s\n' "$key" > "$dir/$name.object.done"
++}
++
++# The runtime's C halves for macOS (compiler/backend/runtime/darwin), compiled once.
++darwin=$source_dir/compiler/backend/runtime/darwin
++c_key=$(cat "$darwin"/*.c "$darwin"/*.h | sha256_stdin)
++c_dir=$cache/darwin-${c_key:0:20}
++if [ ! -f "$c_dir/threads.o" ]; then
++  command -v clang > /dev/null || die "the macOS runtime needs clang (xcode-select --install)"
++  mkdir -p "$c_dir" || die "can't create $c_dir"
++  for it in shim threads; do
++    say "runtime: clang $it.c"
++    clang -arch arm64 -Wall -Werror -O2 -c "$darwin/$it.c" -o "$c_dir/$it.o.new" && mv "$c_dir/$it.o.new" "$c_dir/$it.o" ||
++      die "clang failed on $darwin/$it.c"
++  done
++fi
++
++lock=$cache/.lock
++until mkdir "$lock" 2> /dev/null; do sleep 10; done
++trap 'rmdir "$lock" 2> /dev/null' EXIT INT TERM
++for name in $library_order; do contains "$name" "$(get "$program" below)" && object "$name"; done
++rmdir "$lock" 2> /dev/null
++trap - EXIT INT TERM
++objects=()
++for name in $(get "$program" below) "$program"; do
++  [ "$(get "$name" library)" = 1 ] || object "$name"
++  objects+=("$(get "$name" dir)/$name.rto")
++done
++link_options=()
++for ((i = 0; i < ${#verdict_options[@]}; i++)); do
++  case ${verdict_options[i]} in --stack-size | --table-space) link_options+=("${verdict_options[i]}" "${verdict_options[i + 1]}") ;; esac
++done
++rm -f "$output"
++if "$rattle" --help 2> /dev/null | grep -q -- '--executable'; then
++  run "$program" link --unproved --crate-name "$program" --output "$output" --threads "$threads" "${target_words[@]}" \
++    --executable --native-object "$c_dir/shim.o" --native-object "$c_dir/threads.o" ${link_options[@]+"${link_options[@]}"} "${objects[@]}"
++else
++  # An older rattle writes the program's Mach-O object, and Apple's linker makes the executable (P3.9).
++  run "$program" link --unproved --crate-name "$program" --output "$work/$program.o" --threads "$threads" "${target_words[@]}" \
++    ${link_options[@]+"${link_options[@]}"} "${objects[@]}"
++  say "$program: cc"
++  cc -arch arm64 "$work/$program.o" "$c_dir/shim.o" "$c_dir/threads.o" -o "$output" && codesign -v "$output" ||
++    die "cc or codesign failed on $work/$program.o"
++fi
++say "$program: wrote $output, compiled for aarch64-macos by the baseline generator from the sources that the verdict holds for"

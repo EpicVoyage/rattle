@@ -1,0 +1,8 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+from Rattle.mylib.crate.needs use next-overflow_add-result-goal
+from Rattle.mylib.crate.needs use next-returns-goal
+pub next-overflow_add-result {𝓁} : next-overflow_add-result-goal {𝓁}
+next-overflow_add-result known = grind_qf
+pub next-returns {𝓁} : next-returns-goal {𝓁}
+next-returns known = grind_qf

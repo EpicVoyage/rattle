@@ -1,0 +1,10 @@
+{
+ "status": 1,
+ "wall_s": 1328.9,
+ "tests": "same refusals library recorded",
+ "size": "m",
+ "cpu": 8.0,
+ "memory_mib": 24576,
+ "local_wall_s": 1335.8,
+ "estimate_dollars": 0.2201
+}

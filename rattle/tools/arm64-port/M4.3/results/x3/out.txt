@@ -1,0 +1,17 @@
+Linux modal 4.19.0-gvisor #1 SMP Sun Jan 10 15:06:54 PST 2016 x86_64 GNU/Linux
+94eab04dea98b954ae70ff6ef045d3c500146c768eff7264323b5bdd5325187b  /opt/m43/rattle
+== library.1: bash /src/rattle/tools/prove/rattle-prove --rattle /opt/m43/rattle --source /src/rattle --cache /tmp/m43/cache --threads 24 --verbose --output /tmp/m43/library/app --work /tmp/m43/library/work mylib=/tmp/m43/crates/mylib,std app=/tmp/m43/crates/app,mylib,std
+   status 0, wall 1416.06s, max RSS 11637 MiB
+CHECK ok: run 1: one command proves the crate graph and builds app
+CHECK ok: run 1: app exits 42
+== library.2: bash /src/rattle/tools/prove/rattle-prove --rattle /opt/m43/rattle --source /src/rattle --cache /tmp/m43/cache --threads 24 --verbose --output /tmp/m43/library/app --work /tmp/m43/library/work mylib=/tmp/m43/crates/mylib,std app=/tmp/m43/crates/app,mylib,std
+   status 0, wall 30.85s, max RSS 1946 MiB
+CHECK ok: run 2: one command proves the crate graph and builds app
+CHECK ok: run 2: app exits 42
+== library.mir: bash /src/rattle/tools/prove/rattle-prove --rattle /opt/m43/rattle --source /src/rattle --cache /tmp/m43/cache --threads 24 --mir --output /tmp/m43/library/app.mir --work /tmp/m43/library/work mylib=/tmp/m43/crates/mylib,std app=/tmp/m43/crates/app,mylib,std
+   status 0, wall 30.11s, max RSS 1963 MiB
+72fd5b4798071ebf2e6afe4c572dd965e2efa32700cf51ce930b60c0506bc54c  /tmp/m43/library/app.mir
+CHECK ok: run 2 reuses the logic and the 7 crates of the library
+failures: 0
+
+--- stderr ---

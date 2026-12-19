@@ -1,0 +1,6 @@
+rattle-prove: rattle /Volumes/StorSSD/rattle/scratch/m4-3/bin/rattle-arm64 (sha256 5da56f7c9996c942), source /Volumes/StorSSD/rattle/scratch/m4-3/tree/rattle, cache /Volumes/StorSSD/rattle/scratch/m4-3/cache-native2, 2 threads
+rattle-prove: low: proved already (/tmp/out/work)
+rattle-prove: app: proved already (/tmp/out/work)
+rattle-prove: app: verdict
+error: this compiler's assembler can't write code for `x86_64-linux`
+rattle-prove: the verdict step of app failed (exit 1)

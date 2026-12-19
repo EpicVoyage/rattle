@@ -1,0 +1,12 @@
+rattle-prove: rattle /Volumes/StorSSD/rattle/scratch/m4-3/bin/rattle-arm64 (sha256 5da56f7c9996c942), source /Volumes/StorSSD/rattle/scratch/m4-3/tree/rattle, cache /Volumes/StorSSD/rattle/scratch/m4-3/cache-native2, 2 threads
+rattle-prove: logic: logic
+rattle-prove: low: interface
+rattle-prove: low: contracts
+rattle-prove: low: theorem
+rattle-prove: low: typing
+rattle-prove: app: interface
+rattle-prove: app: contracts
+rattle-prove: app: theorem
+rattle-prove: app: typing
+rattle-prove: app: verdict
+rattle-prove: app: the verdict holds; wrote /tmp/out/work/app.mir

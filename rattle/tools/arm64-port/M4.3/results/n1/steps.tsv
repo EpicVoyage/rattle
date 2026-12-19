@@ -1,0 +1,6 @@
+tag	status	wall_s	max_rss_kib
+same.mir	0	431.02	386416
+same.exe	1	17.31	7152
+bare	1	40.93	372720
+bad	1	41.31	372560
+wrong	1	43.04	378288

@@ -1,0 +1,9 @@
+error: change the statement, or bring in a hypothesis that rules out the values shown — `grind_qf`: the goal does not follow.
+ --> /tmp/out/work/bad.Lib.antt:5:28
+  |
+5 | main-next-requires known = grind_qf
+  |                            ^^^^^^^^
+      The hypotheses hold, and the goal fails, where it asks for `next-requires-as-written {𝓁} record {} known.this-call 200`, at `known.this-call.lock_limit` = `4294967296`
+      (to paste this, add: from Rattle.low.contracts use next-requires-as-written)
+
+found 1 error

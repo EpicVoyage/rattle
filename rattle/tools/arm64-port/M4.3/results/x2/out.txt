@@ -1,0 +1,31 @@
+Linux modal 4.19.0-gvisor #1 SMP Sun Jan 10 15:06:54 PST 2016 x86_64 GNU/Linux
+94eab04dea98b954ae70ff6ef045d3c500146c768eff7264323b5bdd5325187b  /opt/m43/rattle
+== same.mir: bash /src/rattle/tools/prove/rattle-prove --rattle /opt/m43/rattle --source /src/rattle --cache /tmp/m43/cache --threads 24 --work /tmp/out/work --target x86_64-linux --library-crates core,global --fuel 0 --no-fallback --proof low/Lib.antt=/tmp/out/work/low.Lib.antt --proof app/Lib.antt=/tmp/out/work/app.Lib.antt --mir --output /tmp/out/work/app.mir low=/tmp/out/work/low.rt app=/tmp/out/work/app.rt,low
+   status 0, wall 28.01s, max RSS 2422 MiB
+CHECK ok: one command proves low and app, and the verdict holds (MIR)
+700b402b81c399764abbdeb98aab4a43b6259b18580dc63cb8b5074a7aadd0c1  /tmp/out/work/app.mir
+== same.exe: bash /src/rattle/tools/prove/rattle-prove --rattle /opt/m43/rattle --source /src/rattle --cache /tmp/m43/cache --threads 24 --work /tmp/out/work --target x86_64-linux --library-crates core,global --fuel 0 --no-fallback --proof low/Lib.antt=/tmp/out/work/low.Lib.antt --proof app/Lib.antt=/tmp/out/work/app.Lib.antt --output /tmp/out/work/app low=/tmp/out/work/low.rt app=/tmp/out/work/app.rt,low
+   status 0, wall 8.90s, max RSS 622 MiB
+CHECK ok: the second command reuses every step and writes the executable
+CHECK ok: the verdict's program exits 42
+low.interface: exact
+low.contracts: exact
+low.theorem: exact
+low.typing: exact
+app.contracts: exact
+app.theorem: exact
+app.typing: exact
+app: exact
+CHECK ok: all 8 outputs are M4.1's, byte for byte
+== library.1: bash /src/rattle/tools/prove/rattle-prove --rattle /opt/m43/rattle --source /src/rattle --cache /tmp/m43/cache --threads 24 --verbose --output /tmp/m43/library/app --work /tmp/m43/library/work mylib=/tmp/m43/crates/mylib,std app=/tmp/m43/crates/app,mylib,std
+   status 0, wall 1414.57s, max RSS 11525 MiB
+CHECK ok: run 1: one command proves the crate graph and builds app
+CHECK ok: run 1: app exits 42
+== library.2: bash /src/rattle/tools/prove/rattle-prove --rattle /opt/m43/rattle --source /src/rattle --cache /tmp/m43/cache --threads 24 --verbose --output /tmp/m43/library/app --work /tmp/m43/library/work mylib=/tmp/m43/crates/mylib,std app=/tmp/m43/crates/app,mylib,std
+   status 0, wall 27.22s, max RSS 1975 MiB
+CHECK ok: run 2: one command proves the crate graph and builds app
+CHECK ok: run 2: app exits 42
+CHECK ok: run 2 reuses the logic and the 7 crates of the library
+failures: 0
+
+--- stderr ---

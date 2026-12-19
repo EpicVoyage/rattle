@@ -1,0 +1,12 @@
+rattle-prove: rattle /opt/m43/rattle (sha256 94eab04dea98b954), source /src/rattle, cache /tmp/m43/cache, 24 threads
+rattle-prove: logic: logic
+rattle-prove: low: interface
+rattle-prove: low: contracts
+rattle-prove: low: theorem
+rattle-prove: low: typing
+rattle-prove: app: interface
+rattle-prove: app: contracts
+rattle-prove: app: theorem
+rattle-prove: app: typing
+rattle-prove: app: verdict
+rattle-prove: app: the verdict holds; wrote /tmp/out/work/app.mir

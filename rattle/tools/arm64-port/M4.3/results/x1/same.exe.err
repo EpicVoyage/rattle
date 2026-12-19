@@ -1,0 +1,5 @@
+rattle-prove: rattle /opt/m43/rattle (sha256 94eab04dea98b954), source /src/rattle, cache /tmp/m43/cache, 24 threads
+rattle-prove: low: proved already (/tmp/out/work)
+rattle-prove: app: proved already (/tmp/out/work)
+rattle-prove: app: verdict
+rattle-prove: app: the verdict holds; wrote /tmp/out/work/app

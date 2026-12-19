@@ -1,0 +1,7 @@
+low.interface: equal once the compiler's identity is masked
+low.contracts: differs: 68481 vs 68521 bytes, masked 68011 vs 68011, 618 bytes differ
+low.theorem: differs: 114843 vs 114939 bytes, masked 113715 vs 113715, 1548 bytes differ
+low.typing: differs: 125902 vs 126006 bytes, masked 124680 vs 124680, 2127 bytes differ
+app.contracts: differs: 74914 vs 74994 bytes, masked 73974 vs 73974, 1092 bytes differ
+app.theorem: differs: 122507 vs 122643 bytes, masked 120909 vs 120909, 2182 bytes differ
+app.typing: differs: 134343 vs 134487 bytes, masked 132651 vs 132651, 2987 bytes differ

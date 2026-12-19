@@ -1,0 +1,15 @@
+rattle-prove: rattle /Volumes/StorSSD/rattle/scratch/m4-3/bin/rattle-arm64 (sha256 5da56f7c9996c942), source /Volumes/StorSSD/rattle/scratch/m4-3/tree/rattle, cache /Volumes/StorSSD/rattle/scratch/m4-3/cache-native2, 2 threads
+rattle-prove: low: proved already (/tmp/out/work)
+rattle-prove: bad: interface
+rattle-prove: bad: contracts
+rattle-prove: bad: theorem
+error: change the statement, or bring in a hypothesis that rules out the values shown — `grind_qf`: the goal does not follow.
+ --> /tmp/out/work/bad.Lib.antt:5:28
+  |
+5 | main-next-requires known = grind_qf
+  |                            ^^^^^^^^
+      The hypotheses hold, and the goal fails, where it asks for `next-requires-as-written {𝓁} record {} known.this-call 200`, at `known.this-call.lock_limit` = `4294967296`
+      (to paste this, add: from Rattle.low.contracts use next-requires-as-written)
+
+found 1 error
+rattle-prove: the theorem step of bad failed (exit 1)

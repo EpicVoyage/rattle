@@ -1,0 +1,14 @@
+rattle-prove: rattle /Volumes/StorSSD/rattle/scratch/m4-3/bin/rattle-arm64 (sha256 5da56f7c9996c942), source /Volumes/StorSSD/rattle/scratch/m4-3/tree/rattle, cache /Volumes/StorSSD/rattle/scratch/m4-3/cache-native2, 2 threads
+rattle-prove: wrong: interface
+rattle-prove: wrong: contracts
+rattle-prove: wrong: theorem
+error: change the statement, or bring in a hypothesis that rules out the values shown — `grind_qf`: the goal does not follow.
+ --> /tmp/out/work/wrong.Lib.antt:8:22
+  |
+8 | next-returns known = grind_qf
+  |                      ^^^^^^^^
+      The hypotheses hold, and the goal fails, where it asks for `next-ensures-as-written {𝓁} record {} known.this-call known.args.n (known.args.n + 1)`, at `known.args.n` = `4`
+      (to paste this, add: from Rattle.wrong.contracts use next-ensures-as-written; from RattleGenerated.Prelude use ◌+◌)
+
+found 1 error
+rattle-prove: the theorem step of wrong failed (exit 1)

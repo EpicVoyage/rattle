@@ -1,0 +1,4 @@
+when	tag	tests	cpu	mem_mib	run_s	local_wall_s	status	dollars
+2026-12-19 23:25:29	x1	same refusals library recorded	8.0	24576	1328.9	1335.8	1	0.2201
+2026-12-19 23:52:18	x2	same library	8.0	24576	1494.1	1501.2	0	0.2462
+2026-12-20 00:17:40	x3	library	8.0	24576	1490.3	1501.9	0	0.2456

@@ -1,0 +1,10 @@
+{
+ "status": 0,
+ "wall_s": 1494.1,
+ "tests": "same library",
+ "size": "m",
+ "cpu": 8.0,
+ "memory_mib": 24576,
+ "local_wall_s": 1501.2,
+ "estimate_dollars": 0.2462
+}

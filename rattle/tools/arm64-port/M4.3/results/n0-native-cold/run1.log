@@ -1,0 +1,84 @@
+rattle-prove: rattle /Volumes/StorSSD/rattle/scratch/m4-3/bin/rattle-arm64 (sha256 5da56f7c9996c942), source /Volumes/StorSSD/rattle/scratch/m4-3/tree/rattle, cache /Volumes/StorSSD/rattle/scratch/m4-3/cache-native, 4 threads
+rattle-prove: core: interface
+rattle-prove:   interface of core: 395 s
+rattle-prove: core: contracts
+rattle-prove:   contracts of core: 1703 s
+rattle-prove: core: theorem
+rattle-prove:   theorem of core: 2164 s
+rattle-prove: core: typing
+rattle-prove:   typing of core: 10 s
+rattle-prove: os: interface
+rattle-prove:   interface of os: 2 s
+rattle-prove: os: contracts
+rattle-prove:   contracts of os: 7 s
+rattle-prove: os: theorem
+rattle-prove:   theorem of os: 7 s
+rattle-prove: os: typing
+rattle-prove:   typing of os: 3 s
+rattle-prove: access: interface
+rattle-prove:   interface of access: 1 s
+rattle-prove: access: contracts
+rattle-prove:   contracts of access: 6 s
+rattle-prove: access: theorem
+rattle-prove:   theorem of access: 4 s
+rattle-prove: access: typing
+rattle-prove:   typing of access: 2 s
+rattle-prove: global: interface
+rattle-prove:   interface of global: 1 s
+rattle-prove: global: contracts
+rattle-prove:   contracts of global: 5 s
+rattle-prove: global: theorem
+rattle-prove:   theorem of global: 5 s
+rattle-prove: global: typing
+rattle-prove:   typing of global: 2 s
+rattle-prove: alloc: interface
+rattle-prove:   interface of alloc: 2 s
+rattle-prove: alloc: contracts
+rattle-prove:   contracts of alloc: 12 s
+rattle-prove: alloc: theorem
+rattle-prove:   theorem of alloc: 25 s
+rattle-prove: alloc: typing
+rattle-prove:   typing of alloc: 3 s
+rattle-prove: heap: interface
+rattle-prove:   interface of heap: 1 s
+rattle-prove: heap: contracts
+rattle-prove:   contracts of heap: 5 s
+rattle-prove: heap: theorem
+rattle-prove:   theorem of heap: 15 s
+rattle-prove: heap: typing
+rattle-prove:   typing of heap: 2 s
+rattle-prove: std: interface
+rattle-prove:   interface of std: 15 s
+rattle-prove: std: contracts
+rattle-prove:   contracts of std: 78 s
+rattle-prove: std: theorem
+rattle-prove:   theorem of std: 345 s
+rattle-prove: std: typing
+rattle-prove:   typing of std: 17 s
+rattle-prove: mylib: interface
+error: a dependency was built against a `core` that this crate isn't given
+ --> /Volumes/StorSSD/rattle/scratch/m4-3/crates/mylib/src/lib.rt:1:1
+  |
+1 | //! A contracted library crate.
+  | ^
+
+found 1 error
+rattle-prove: the interface step of mylib failed (exit 1)
+     4843,97 real      6799,29 user       220,18 sys
+          9718628352  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             8545940  page reclaims
+                1487  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                 518  signals received
+               61069  voluntary context switches
+             6746183  involuntary context switches
+            19790818  instructions retired
+            10420639  cycles elapsed
+             1261856  peak memory footprint

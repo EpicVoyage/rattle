@@ -1,0 +1,12 @@
+rattle-prove: rattle /opt/m43/rattle (sha256 94eab04dea98b954), source /src/rattle, cache /tmp/m43/cache, 24 threads
+rattle-prove: core: proved already (/tmp/m43/cache/crates/core-5d53180f372e10d999f4)
+rattle-prove: os: proved already (/tmp/m43/cache/crates/os-495246598ab4bf9993a6)
+rattle-prove: access: proved already (/tmp/m43/cache/crates/access-f583bd81b1ae7b98d8b5)
+rattle-prove: global: proved already (/tmp/m43/cache/crates/global-d1a82d5fed1c609fb9e8)
+rattle-prove: alloc: proved already (/tmp/m43/cache/crates/alloc-04b94eef35e380d4d022)
+rattle-prove: heap: proved already (/tmp/m43/cache/crates/heap-babd432f61714caec881)
+rattle-prove: std: proved already (/tmp/m43/cache/crates/std-a06c913a20b8538bf66a)
+rattle-prove: mylib: proved already (/tmp/m43/library/work)
+rattle-prove: app: proved already (/tmp/m43/library/work)
+rattle-prove: app: verdict
+rattle-prove: app: the verdict holds; wrote /tmp/m43/library/app.mir

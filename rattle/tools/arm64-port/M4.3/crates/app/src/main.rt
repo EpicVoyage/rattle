@@ -1,0 +1,3 @@
+//! The program: it calls mylib within its contract.
+#![total]
+fn main() -> u8 { mylib::next(41) }

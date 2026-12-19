@@ -1,0 +1,3 @@
+//! A contracted library crate.
+#![total]
+pub fn next(n: u8) -> u8 requires { n < 42 } ensures { result ≤ 42 } { n + 1 }
