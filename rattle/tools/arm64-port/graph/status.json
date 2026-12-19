@@ -959,8 +959,12 @@
    "green_commit": "b21e9598d"
   },
   "pkg:P2.1": {
-   "status": "doing",
-   "evidence": "wave 3 (in progress on 2026-12-19)"
+   "status": "done",
+   "evidence": "wave 3/3b results 2026-12-19 (wave2.json/wave3b.json)",
+   "own_hash": "bcdba056223699bb",
+   "hash": "5f4f1077e7a564f1",
+   "when": "2026-12-19T01:13:18",
+   "green_commit": "8a26247a6"
   },
   "pkg:P2.3": {
    "status": "doing",
@@ -975,20 +979,32 @@
    "evidence": "wave 3 (in progress on 2026-12-19)"
   },
   "pkg:P3.8": {
-   "status": "doing",
-   "evidence": "wave 3 side (in progress on 2026-12-19)"
+   "status": "done",
+   "evidence": "wave 3/3b results 2026-12-19 (wave2.json/wave3b.json)",
+   "own_hash": "4b567ee41d282055",
+   "hash": "3869cfa10da36061",
+   "when": "2026-12-19T01:13:18",
+   "green_commit": "8a26247a6"
   },
   "pkg:P3.9": {
-   "status": "doing",
-   "evidence": "wave 3 side (in progress on 2026-12-19)"
+   "status": "done",
+   "evidence": "wave 3/3b results 2026-12-19 (wave2.json/wave3b.json)",
+   "own_hash": "78c5973a818e6028",
+   "hash": "d47acb24662d1fc1",
+   "when": "2026-12-19T01:13:18",
+   "green_commit": "8a26247a6"
   },
   "pkg:P4.1": {
    "status": "doing",
    "evidence": "wave 3 side (in progress on 2026-12-19)"
   },
   "pkg:P4.3": {
-   "status": "doing",
-   "evidence": "wave 3 side (in progress on 2026-12-19)"
+   "status": "done",
+   "evidence": "wave 3/3b results 2026-12-19 (wave2.json/wave3b.json)",
+   "own_hash": "5975754980b07e30",
+   "hash": "59140980824dc036",
+   "when": "2026-12-19T01:13:18",
+   "green_commit": "8a26247a6"
   },
   "mod:bootstrap/backend-a64/src/Code.antt": {
    "status": "done",
@@ -1104,11 +1120,12 @@
   },
   "mod:bootstrap/backend-a64/src/Statements/Atomics.antt": {
    "status": "done",
-   "by": "pkg:P1.7",
-   "green_commit": "e5793648a",
-   "own_hash": "9e48125efa3445ed",
+   "by": "pkg:P2.1",
+   "green_commit": "8a26247a6",
+   "own_hash": "362177fc42c0c2cd",
    "hash_basis": "file at the green commit",
-   "evidence": "owned by P1.7, done"
+   "evidence": "green with pkg:P2.1",
+   "hash": "30cd1c76ce2838de"
   },
   "mod:bootstrap/backend-a64/src/Statements/Calls.antt": {
    "status": "done",
@@ -1120,11 +1137,12 @@
   },
   "mod:bootstrap/backend-a64/src/Statements/Floats.antt": {
    "status": "done",
-   "by": "pkg:P1.7",
-   "green_commit": "e5793648a",
-   "own_hash": "ef2817a2820ee482",
+   "by": "pkg:P2.1",
+   "green_commit": "8a26247a6",
+   "own_hash": "f621c0cb155450d0",
    "hash_basis": "file at the green commit",
-   "evidence": "owned by P1.7, done"
+   "evidence": "green with pkg:P2.1",
+   "hash": "8d76cc7ecef70089"
   },
   "mod:tools/a64-harness/calls/CallsTest.antt": {
    "status": "done",
@@ -1320,11 +1338,12 @@
   },
   "mod:bootstrap/for-musl.sh": {
    "status": "done",
-   "by": "pkg:P0.1",
-   "green_commit": "b21e9598d",
+   "by": "pkg:P4.3",
+   "green_commit": "8a26247a6",
    "own_hash": "87235b4f76fae0c6",
    "hash_basis": "file at the green commit",
-   "evidence": "owned by P0.1, done"
+   "evidence": "green with pkg:P4.3",
+   "hash": "8db7d4357aee2466"
   },
   "mod:bootstrap/mac-env.sh": {
    "status": "done",
@@ -1584,11 +1603,12 @@
   },
   "mod:compiler/backend/runtime/darwin/shim.c": {
    "status": "done",
-   "by": "pkg:P2.2",
-   "green_commit": "b21e9598d",
+   "by": "pkg:P3.8",
+   "green_commit": "8a26247a6",
    "own_hash": "7ed93753d6551e5c",
    "hash_basis": "file at the green commit",
-   "evidence": "owned by P2.2, done"
+   "evidence": "green with pkg:P3.8",
+   "hash": "230d5e4599c6d336"
   },
   "mod:compiler/backend/runtime/darwin/shim.h": {
    "status": "done",
@@ -1860,6 +1880,208 @@
    "own_hash": "8214facfeaa60b4d",
    "hash": "4463cdbf38ad5679",
    "when": "2026-12-19T00:49:16",
+   "green_commit": null
+  },
+  "mod:compiler/backend/runtime/src/lib.rt": {
+   "by": "pkg:P3.8",
+   "own_hash": "d527726c7bf9111e",
+   "hash": "af9834ed2873cd55",
+   "green_commit": "8a26247a6",
+   "evidence": "green with pkg:P3.8",
+   "status": "done"
+  },
+  "mod:compiler/backend/runtime/src/macos_arm64/encode.rt": {
+   "by": "pkg:P3.8",
+   "own_hash": "a0d468f1fa58f1f2",
+   "hash": "577526ccab3fd801",
+   "green_commit": "8a26247a6",
+   "evidence": "green with pkg:P3.8",
+   "status": "done"
+  },
+  "mod:compiler/backend/runtime/src/macos_arm64/routines.rt": {
+   "by": "pkg:P3.8",
+   "own_hash": "28041636a1704946",
+   "hash": "608861b3ce40fc01",
+   "green_commit": "8a26247a6",
+   "evidence": "green with pkg:P3.8",
+   "status": "done"
+  },
+  "mod:compiler/backend/runtime/src/macos_arm64/spawn.rt": {
+   "by": "pkg:P3.8",
+   "own_hash": "b3bdd522dac457e0",
+   "hash": "f48df0e44fef153b",
+   "green_commit": "8a26247a6",
+   "evidence": "green with pkg:P3.8",
+   "status": "done"
+  },
+  "mod:compiler/backend/runtime/src/macos_arm64/start.rt": {
+   "by": "pkg:P3.8",
+   "own_hash": "492eb6ce647ef399",
+   "hash": "bab0c09befbc1c47",
+   "green_commit": "8a26247a6",
+   "evidence": "green with pkg:P3.8",
+   "status": "done"
+  },
+  "mod:compiler/backend/runtime/src/macos_arm64/words.rt": {
+   "by": "pkg:P3.8",
+   "own_hash": "062c483cc635569d",
+   "hash": "ca55600c783eee87",
+   "green_commit": "8a26247a6",
+   "evidence": "green with pkg:P3.8",
+   "status": "done"
+  },
+  "mod:compiler/backend/codegen/src/program.rt": {
+   "by": "pkg:P3.9",
+   "own_hash": "61decdbb715b8371",
+   "hash": "f79eb5355ccf50fc",
+   "green_commit": "8a26247a6",
+   "evidence": "green with pkg:P3.9",
+   "status": "done"
+  },
+  "mod:compiler/cli/rattle/src/build/executable.rt": {
+   "by": "pkg:P3.9",
+   "own_hash": "ad8580cc4c436c11",
+   "hash": "f3b403b60220027b",
+   "green_commit": "8a26247a6",
+   "evidence": "green with pkg:P3.9",
+   "status": "done"
+  },
+  "mod:compiler/cli/src/steps.rt": {
+   "by": "pkg:P3.9",
+   "own_hash": "15166d17aca9ec39",
+   "hash": "595961f2ff6b80d4",
+   "green_commit": "8a26247a6",
+   "evidence": "green with pkg:P3.9",
+   "open_owners": [
+    "pkg:P4.2"
+   ]
+  },
+  "mod:bootstrap/image/allocator.rs": {
+   "by": "pkg:P4.3",
+   "own_hash": "058b5f6fa35c535d",
+   "hash": "8104782a17dd221b",
+   "green_commit": "8a26247a6",
+   "evidence": "green with pkg:P4.3",
+   "status": "done"
+  },
+  "mod:bootstrap/image/memory.rs": {
+   "by": "pkg:P4.3",
+   "own_hash": "e7a9dc9eada3fad0",
+   "hash": "8829ddaf7f3f4713",
+   "green_commit": "8a26247a6",
+   "evidence": "green with pkg:P4.3",
+   "status": "done"
+  },
+  "mod:compiler/backend/runtime/src/calls.rt": {
+   "status": "doing",
+   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "own_hash": "9e6a26abbe3239b1",
+   "hash": "71766149aab262bf",
+   "when": "2026-12-19T01:13:45",
+   "green_commit": null
+  },
+  "mod:compiler/backend/runtime/src/launch.rt": {
+   "status": "doing",
+   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "own_hash": "5f4854329f4c85c1",
+   "hash": "f9614a3f2ba15ad3",
+   "when": "2026-12-19T01:13:45",
+   "green_commit": null
+  },
+  "mod:compiler/backend/runtime/src/pages.rt": {
+   "status": "doing",
+   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "own_hash": "d2953d32bc220ccd",
+   "hash": "e1c256a73e6c1b11",
+   "when": "2026-12-19T01:13:45",
+   "green_commit": null
+  },
+  "mod:compiler/backend/runtime/src/report.rt": {
+   "status": "doing",
+   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "own_hash": "4f416df170a9576e",
+   "hash": "1a7102da1dfb4d91",
+   "when": "2026-12-19T01:13:45",
+   "green_commit": null
+  },
+  "mod:compiler/backend/runtime/src/slots.rt": {
+   "status": "doing",
+   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "own_hash": "5d1c4a635bd37f1b",
+   "hash": "69ad407436220ccd",
+   "when": "2026-12-19T01:13:45",
+   "green_commit": null
+  },
+  "mod:compiler/backend/runtime/src/vdso.rt": {
+   "status": "doing",
+   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "own_hash": "dc2758882ab856d0",
+   "hash": "9839086cb78741dd",
+   "when": "2026-12-19T01:13:45",
+   "green_commit": null
+  },
+  "mod:compiler/backend/runtime/src/futex.rt": {
+   "status": "doing",
+   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "own_hash": "4b2b2bd82ad94708",
+   "hash": "9d50ce7ba3098ddf",
+   "when": "2026-12-19T01:13:45",
+   "green_commit": null
+  },
+  "mod:compiler/backend/runtime/src/thread.rt": {
+   "status": "doing",
+   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "own_hash": "cab225c9ccafede1",
+   "hash": "2b5278225624a158",
+   "when": "2026-12-19T01:13:45",
+   "green_commit": null
+  },
+  "mod:compiler/backend/runtime/src/linux.rt": {
+   "status": "doing",
+   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "own_hash": "e13a39d382a1cf9a",
+   "hash": "1a8f3038ade75b5f",
+   "when": "2026-12-19T01:13:45",
+   "green_commit": null
+  },
+  "mod:compiler/backend/codegen/common/graph/src/lib.rt": {
+   "status": "doing",
+   "evidence": "wave 4b started 2026-12-19 01:30",
+   "own_hash": "035562dd3ce7689f",
+   "hash": "1f896c5b3551463b",
+   "when": "2026-12-19T01:13:46",
+   "green_commit": null
+  },
+  "mod:compiler/backend/codegen/common/words/src/lib.rt": {
+   "status": "doing",
+   "evidence": "wave 4b started 2026-12-19 01:30",
+   "own_hash": "7011242406a612f3",
+   "hash": "4cfdb0be1157cfe8",
+   "when": "2026-12-19T01:13:46",
+   "green_commit": null
+  },
+  "mod:compiler/cli/src/messages.rt": {
+   "status": "doing",
+   "evidence": "wave 4b started 2026-12-19 01:30",
+   "own_hash": "c1bca4b2220620d8",
+   "hash": "28f087f3ccb68180",
+   "when": "2026-12-19T01:13:46",
+   "green_commit": null
+  },
+  "mod:bootstrap/notices.sh": {
+   "status": "doing",
+   "evidence": "wave 4b started 2026-12-19 01:30",
+   "own_hash": "e5152dd0aaac0d65",
+   "hash": "44415782f6376b19",
+   "when": "2026-12-19T01:13:46",
+   "green_commit": null
+  },
+  "pkg:P4.2": {
+   "status": "doing",
+   "evidence": "wave 4b started 2026-12-19 01:30",
+   "own_hash": "0bf21fdcb430023c",
+   "hash": "5f2882e04fe47fe0",
+   "when": "2026-12-19T01:13:46",
    "green_commit": null
   }
  }

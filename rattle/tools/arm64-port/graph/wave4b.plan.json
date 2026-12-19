@@ -1,0 +1,1264 @@
+{
+ "wave": "4b",
+ "generated": "2026-12-19T01:13:22",
+ "graph_head": "88ee1925659d6eaf9f89206315922694a1b9c653",
+ "max_milestone": "M4",
+ "assumed_done": [],
+ "target_specific_modules_by_status": {
+  "doing": 21,
+  "todo": 18,
+  "covered": 154,
+  "deferred": 508,
+  "done": 16
+ },
+ "remaining_units": 72,
+ "ready_components": 2,
+ "ready_locked_out": [],
+ "ready": [
+  {
+   "nodes": [
+    "mod:compiler/backend/runtime/src/calls.rt"
+   ],
+   "weight": 312,
+   "on_critical_path": false,
+   "unblocks": 7
+  },
+  {
+   "nodes": [
+    "mod:bootstrap/notices.sh"
+   ],
+   "weight": 99,
+   "on_critical_path": false,
+   "unblocks": 0
+  }
+ ],
+ "critical_path": [
+  {
+   "nodes": [
+    "mod:compiler/backend/x86/assembler/src/instruction.rt"
+   ],
+   "status": [
+    "doing"
+   ],
+   "weight": 36
+  },
+  {
+   "nodes": [
+    "mod:compiler/backend/x86/assembler/src/encode.rt"
+   ],
+   "status": [
+    "doing"
+   ],
+   "weight": 316
+  },
+  {
+   "nodes": [
+    "mod:compiler/backend/codegen/baseline/src/thunks/short.rt",
+    "mod:compiler/backend/codegen/baseline/src/thunks.rt",
+    "mod:compiler/backend/codegen/baseline/src/statics/main_thunk.rt",
+    "mod:compiler/backend/codegen/baseline/src/memory/routines.rt",
+    "pkg:P3.6",
+    "mod:compiler/backend/codegen/baseline/src/target.rt",
+    "mod:compiler/backend/codegen/baseline/src/statement/cases.rt",
+    "mod:compiler/backend/codegen/baseline/src/prologue.rt",
+    "mod:compiler/backend/codegen/baseline/src/long/division.rt",
+    "mod:compiler/backend/codegen/baseline/src/intrinsic.rt",
+    "mod:compiler/backend/codegen/baseline/src/call/results.rt"
+   ],
+   "status": [
+    "doing"
+   ],
+   "weight": 1126
+  },
+  {
+   "nodes": [
+    "pkg:P3.10"
+   ],
+   "status": [
+    "todo"
+   ],
+   "weight": 50
+  },
+  {
+   "nodes": [
+    "mod:compiler/cli/src/messages.rt",
+    "mod:compiler/backend/abi/ffi/hosted/src/symbols.rt",
+    "mod:compiler/backend/abi/ffi/hosted/src/image.rt",
+    "mod:compiler/backend/abi/ffi/hosted/src/table.rt",
+    "mod:compiler/backend/abi/ffi/hosted/src/enter.rt",
+    "mod:compiler/backend/abi/ffi/hosted/src/routines.rt",
+    "pkg:P4.1",
+    "mod:compiler/backend/abi/ffi/hosted/src/elf.rt",
+    "mod:compiler/backend/abi/ffi/foreign/src/c.rt",
+    "mod:compiler/backend/abi/ffi/adapters/src/plan.rt",
+    "mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+    "mod:compiler/cli/bootstrap/src/main.rt",
+    "pkg:P3.11",
+    "mod:compiler/backend/abi/ffi/adapters/src/classes.rt"
+   ],
+   "status": [
+    "doing",
+    "todo"
+   ],
+   "weight": 1831
+  },
+  {
+   "nodes": [
+    "mod:compiler/cli/src/steps.rt"
+   ],
+   "status": [
+    "todo"
+   ],
+   "weight": 400
+  },
+  {
+   "nodes": [
+    "pkg:P4.2"
+   ],
+   "status": [
+    "todo"
+   ],
+   "weight": 50
+  },
+  {
+   "nodes": [
+    "pkg:P4.4"
+   ],
+   "status": [
+    "todo"
+   ],
+   "weight": 50
+  },
+  {
+   "nodes": [
+    "pkg:P4.5"
+   ],
+   "status": [
+    "todo"
+   ],
+   "weight": 50
+  }
+ ],
+ "critical_path_weight": 3909,
+ "cycles": [
+  [
+   "mod:compiler/backend/runtime/src/futex.rt",
+   "mod:compiler/backend/runtime/src/launch.rt",
+   "mod:compiler/backend/runtime/src/pages.rt",
+   "mod:compiler/backend/runtime/src/report.rt",
+   "mod:compiler/backend/runtime/src/slots.rt",
+   "mod:compiler/backend/runtime/src/thread.rt",
+   "mod:compiler/backend/runtime/src/vdso.rt"
+  ],
+  [
+   "mod:compiler/backend/codegen/baseline/src/call/results.rt",
+   "mod:compiler/backend/codegen/baseline/src/intrinsic.rt",
+   "mod:compiler/backend/codegen/baseline/src/long/division.rt",
+   "mod:compiler/backend/codegen/baseline/src/memory/routines.rt",
+   "mod:compiler/backend/codegen/baseline/src/prologue.rt",
+   "mod:compiler/backend/codegen/baseline/src/statement/cases.rt",
+   "mod:compiler/backend/codegen/baseline/src/statics/main_thunk.rt",
+   "mod:compiler/backend/codegen/baseline/src/target.rt",
+   "mod:compiler/backend/codegen/baseline/src/thunks.rt",
+   "mod:compiler/backend/codegen/baseline/src/thunks/short.rt",
+   "pkg:P3.6"
+  ],
+  [
+   "mod:compiler/interpreter/src/machine/platform.rt",
+   "mod:compiler/interpreter/src/machine/world.rt"
+  ],
+  [
+   "mod:compiler/backend/abi/ffi/adapters/src/classes.rt",
+   "mod:compiler/backend/abi/ffi/adapters/src/code.rt",
+   "mod:compiler/backend/abi/ffi/adapters/src/plan.rt",
+   "mod:compiler/backend/abi/ffi/foreign/src/c.rt",
+   "mod:compiler/backend/abi/ffi/hosted/src/elf.rt",
+   "mod:compiler/backend/abi/ffi/hosted/src/enter.rt",
+   "mod:compiler/backend/abi/ffi/hosted/src/image.rt",
+   "mod:compiler/backend/abi/ffi/hosted/src/routines.rt",
+   "mod:compiler/backend/abi/ffi/hosted/src/symbols.rt",
+   "mod:compiler/backend/abi/ffi/hosted/src/table.rt",
+   "mod:compiler/cli/bootstrap/src/main.rt",
+   "mod:compiler/cli/src/messages.rt",
+   "pkg:P3.11",
+   "pkg:P4.1"
+  ]
+ ],
+ "absorbed_after_ready": [],
+ "stage1_crates_deferred_by_path": [
+  "crate:compiler/backend/codegen/optimizing/ir/ids:ids",
+  "crate:compiler/backend/codegen/optimizing/ir/mid:mid",
+  "crate:compiler/backend/x86/assembler/theory:assembler_theory",
+  "crate:compiler/backend/x86/encode/parts:parts",
+  "crate:compiler/backend/x86/inst:x64",
+  "crate:compiler/backend/x86/machine:machine",
+  "crate:compiler/backend/x86/support:x64_support",
+  "crate:compiler/backend/x86/theory/laws:x64_theory",
+  "crate:compiler/backend/x86/theory/performs:x64_performs"
+ ],
+ "packages": [
+  {
+   "id": "4B.1",
+   "title": "port compiler/backend/runtime:runtime (calls.rt)",
+   "plan_package": null,
+   "milestone": "M3",
+   "on_critical_path": false,
+   "unblocks": 7,
+   "weight_lines": 312,
+   "cycle": false,
+   "nodes": [
+    {
+     "id": "mod:compiler/backend/runtime/src/calls.rt",
+     "level": "module",
+     "status": "todo",
+     "why": "target-specific, no owner done",
+     "owners": null,
+     "inferred_owner": [
+      "pkg:P3.8"
+     ],
+     "class": "target-specific",
+     "severity": "direct",
+     "milestone": "M3",
+     "strong": [
+      "linux_syscall"
+     ],
+     "evidence": [
+      {
+       "kind": "linux_syscall",
+       "at": "compiler/backend/runtime/src/calls.rt:30",
+       "text": "(\"statx\", 332, 13),"
+      },
+      {
+       "kind": "linux_syscall",
+       "at": "compiler/backend/runtime/src/calls.rt:50",
+       "text": "(\"getdents64\", 217, 5),"
+      },
+      {
+       "kind": "linux_syscall",
+       "at": "compiler/backend/runtime/src/calls.rt:106",
+       "text": "(\"epoll_create\", 213, 1),"
+      }
+     ],
+     "target_specific_functions": [],
+     "functions_more": 0
+    }
+   ],
+   "may_edit": [
+    "compiler/backend/runtime/src/calls.rt"
+   ],
+   "deps_satisfied": [],
+   "suggested_tests": [
+    {
+     "test": "test:rung:m3.1",
+     "kind": "ladder_rung",
+     "command": "tools/arm64-ladder/run.sh (rung m3.1)",
+     "programs": [
+      "compiler/backend/build/tests/executables/fixed:fixed_runs",
+      "compiler/backend/codegen/optimizing/tests/gathered:o3_gathered",
+      "compiler/backend/passes/quick-specialize/tests/cold:specialized_cold",
+      "compiler/backend/passes/quick-specialize/tests/stack:specialized_stack",
+      "compiler/backend/codegen/quick/tests/float_moves/operands:flat_operands"
+     ],
+     "covers": 1
+    },
+    {
+     "test": "test:crate:compiler/backend/runtime",
+     "kind": "crate_tests",
+     "command": "compiler/backend/runtime/tests/run.sh",
+     "programs": [],
+     "covers": 1
+    }
+   ],
+   "tests_to_write": [
+    {
+     "node": "mod:compiler/backend/runtime/src/calls.rt",
+     "test": "a small oracle-style program for mod:compiler/backend/runtime/src/calls.rt: call it on edge inputs and compare with the x86 build (tools/x86-oracle style) or a clang/macOS reference; add it to tools/arm64-port/<wave>/ and to the test map"
+    }
+   ],
+   "tests_to_write_more": 0,
+   "must_not_edit": {
+    "doing_packages": {
+     "P2.3": [],
+     "P2.4": [
+      "bootstrap/steps.sh"
+     ],
+     "P3.6": [
+      "compiler/backend/codegen/baseline/src/call/results.rt",
+      "compiler/backend/codegen/baseline/src/intrinsic.rt",
+      "compiler/backend/codegen/baseline/src/long/division.rt",
+      "compiler/backend/codegen/baseline/src/memory/routines.rt",
+      "compiler/backend/codegen/baseline/src/prologue.rt",
+      "compiler/backend/codegen/baseline/src/statement/cases.rt",
+      "compiler/backend/codegen/baseline/src/statics/main_thunk.rt",
+      "compiler/backend/codegen/baseline/src/thunks.rt",
+      "compiler/backend/codegen/baseline/src/thunks/short.rt",
+      "compiler/backend/x86/assembler/src/encode.rt",
+      "compiler/backend/x86/assembler/src/instruction.rt"
+     ],
+     "P4.1": [
+      "compiler/backend/abi/ffi/adapters/src/classes.rt",
+      "compiler/backend/abi/ffi/adapters/src/code.rt",
+      "compiler/backend/abi/ffi/adapters/src/plan.rt",
+      "compiler/backend/abi/ffi/foreign/src/c.rt"
+     ]
+    },
+    "in_flight": [
+     "bootstrap/backend-a64/src/Statements/Atomics.antt",
+     "bootstrap/backend-a64/src/Statements/Floats.antt",
+     "bootstrap/image/allocator.rs",
+     "bootstrap/image/allocator/tests.rs",
+     "bootstrap/image/main.rs",
+     "compiler/backend/abi/ffi/adapters/src/code.rt",
+     "compiler/backend/arm64/assembler/src/encode.rt",
+     "compiler/backend/arm64/assembler/src/instruction.rt",
+     "compiler/backend/codegen/baseline/src/call/results.rt",
+     "compiler/backend/codegen/baseline/src/intrinsic.rt",
+     "compiler/backend/codegen/baseline/src/lib.rt",
+     "compiler/backend/codegen/baseline/src/memory/routines.rt",
+     "compiler/backend/codegen/baseline/src/prologue.rt",
+     "compiler/backend/codegen/baseline/src/statement/cases.rt",
+     "compiler/backend/codegen/baseline/src/statics/main_thunk.rt",
+     "compiler/backend/codegen/baseline/src/target.rt",
+     "compiler/backend/codegen/baseline/src/thunks.rt",
+     "compiler/backend/codegen/src/program.rt",
+     "compiler/backend/runtime/darwin/tests/compare_words.py",
+     "compiler/backend/runtime/darwin/tests/run_threads.sh",
+     "compiler/backend/runtime/darwin/tests/stage0/front/app/main.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/front/base/lib.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/front/limits/lib.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/front/object/lib.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/front/runtime/lib.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/front/std/lib.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/run.sh",
+     "compiler/backend/runtime/darwin/tests/stage0/words/app/main.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/words/rtmac/lib.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/words/rtmac/macos_arm64.rt",
+     "compiler/backend/runtime/darwin/tests/test_threads.c",
+     "compiler/backend/runtime/darwin/tests/twins.S",
+     "compiler/backend/runtime/darwin/threads.c",
+     "compiler/backend/runtime/darwin/threads.h",
+     "compiler/backend/runtime/src/lib.rt",
+     "compiler/backend/runtime/src/macos_arm64.rt",
+     "compiler/backend/runtime/src/macos_arm64/encode.rt",
+     "compiler/backend/runtime/src/macos_arm64/routines.rt",
+     "compiler/backend/runtime/src/macos_arm64/spawn.rt",
+     "compiler/backend/runtime/src/macos_arm64/start.rt",
+     "compiler/backend/runtime/src/macos_arm64/words.rt",
+     "compiler/backend/x86/assembler/src/instruction.rt",
+     "compiler/cli/rattle/src/build/executable.rt",
+     "compiler/cli/src/steps.rt",
+     "third_party/compiler-builtins/compiler/backend/codegen/baseline/src/long/division.rt",
+     "third_party/llvm-libc/bootstrap/image/memory.rs",
+     "tools/a64-harness/floats/floats.c",
+     "tools/a64-harness/floats/gen.py",
+     "tools/a64-harness/floats/run.sh",
+     "tools/a64-harness/floats/t4/expect.c",
+     "tools/a64-harness/floats/t4/main.rt",
+     "tools/arm64-ladder/m2/args/expected.stdout",
+     "tools/arm64-ladder/m2/args/main.rt",
+     "tools/arm64-ladder/m2/catalog.json",
+     "tools/arm64-ladder/m2/hashmap_10k/expected.stdout",
+     "tools/arm64-ladder/m2/hashmap_10k/main.rt",
+     "tools/arm64-ladder/m2/instant/expected.stdout",
+     "tools/arm64-ladder/m2/instant/main.rt",
+     "tools/arm64-ladder/m2/println/expected.stdout",
+     "tools/arm64-ladder/m2/println/main.rt",
+     "tools/arm64-ladder/m2/read_dir/expected.stdout",
+     "tools/arm64-ladder/m2/read_dir/main.rt",
+     "tools/arm64-ladder/m2/read_file/expected.stdout",
+     "tools/arm64-ladder/m2/read_file/fixture.txt",
+     "tools/arm64-ladder/m2/read_file/main.rt",
+     "tools/arm64-ladder/m2/stage0-a64.sh",
+     "tools/arm64-ladder/m2/vec_1e6/expected.stdout",
+     "tools/arm64-ladder/m2/vec_1e6/main.rt",
+     "tools/arm64-port/P3.6/REVIEW.md",
+     "tools/arm64-port/P3.6/app/main.rt",
+     "tools/arm64-port/P3.6/crates-a64",
+     "tools/arm64-port/P3.6/crates-x86",
+     "tools/arm64-port/P3.6/golden.txt",
+     "tools/arm64-port/P3.6/run-stage0.sh",
+     "tools/arm64-port/P3.6/run.sh",
+     "tools/arm64-port/P3.6/twin.c",
+     "tools/arm64-port/P3.7/__pycache__/macho_ref.cpython-315.pyc",
+     "tools/arm64-port/P3.9/app/main.rt",
+     "tools/arm64-port/P3.9/crates.in",
+     "tools/arm64-port/P3.9/link.sh",
+     "tools/arm64-port/P3.9/parse.sh",
+     "tools/arm64-port/P3.9/ref.py",
+     "tools/arm64-port/P3.9/run-e2e.sh",
+     "tools/arm64-port/P4.1/__pycache__/rattle_app.cpython-315.pyc",
+     "tools/arm64-port/P4.1/abi-table.json",
+     "tools/arm64-port/P4.1/gen_table.py",
+     "tools/arm64-port/P4.1/proposed/adapters/src/aapcs.rt.txt",
+     "tools/arm64-port/P4.1/proposed/adapters/src/classes.rt.txt",
+     "tools/arm64-port/P4.1/proposed/adapters/src/code.rt.txt",
+     "tools/arm64-port/P4.1/proposed/adapters/src/lib.rt.txt",
+     "tools/arm64-port/P4.1/proposed/adapters/src/plan.rt.txt",
+     "tools/arm64-port/P4.1/proposed/foreign/src/c.rt.txt",
+     "tools/arm64-port/P4.1/proposed/p4.1.patch",
+     "tools/arm64-port/P4.1/rattle_app.py",
+     "tools/arm64-port/P4.1/run.sh",
+     "tools/arm64-port/P4.1/stage0/app/main.rt",
+     "tools/arm64-port/P4.1/stage0/base/lib.rt",
+     "tools/arm64-port/P4.1/stage0/foreign/lib.rt",
+     "tools/arm64-port/P4.1/stage0/layout/lib.rt",
+     "tools/arm64-port/P4.1/stage0/limits/lib.rt",
+     "tools/arm64-port/P4.1/stage0/make_crates.py",
+     "tools/arm64-port/P4.1/stage0/mir/lib.rt",
+     "tools/arm64-port/P4.1/stage0/object/lib.rt",
+     "tools/arm64-port/P4.1/stage0/std/lib.rt",
+     "tools/arm64-port/P4.1/stage0/types/lib.rt",
+     "tools/arm64-port/P4.3/link-image.sh",
+     "tools/arm64-port/P4.3/stub/antt.shims",
+     "tools/arm64-port/P4.3/stub/rattle.c",
+     "tools/arm64-port/P4.3/stub/run.sh",
+     "tools/arm64-port/W4.1/model.c",
+     "tools/arm64-port/W4.1/run.sh",
+     "tools/arm64-port/W4.2/app/main.rt",
+     "tools/arm64-port/W4.2/check.py",
+     "tools/arm64-port/W4.2/check_unreached.py",
+     "tools/arm64-port/W4.2/crates.in",
+     "tools/arm64-port/W4.2/run.sh",
+     "tools/arm64-port/graph/__pycache__/extract.cpython-315.pyc",
+     "tools/arm64-port/graph/__pycache__/frontier.cpython-315.pyc",
+     "tools/arm64-port/graph/__pycache__/graphlib.cpython-315.pyc",
+     "tools/arm64-port/graph/coverage.json",
+     "tools/arm64-port/graph/coverage.py",
+     "tools/arm64-port/graph/extract.py",
+     "tools/arm64-port/graph/frontier.py",
+     "tools/arm64-port/graph/graph.json",
+     "tools/arm64-port/graph/graphlib.py",
+     "tools/arm64-port/graph/impact.py",
+     "tools/arm64-port/graph/status.json",
+     "tools/arm64-port/graph/wave4.plan.json",
+     "tools/arm64-port/quiet.sh",
+     "tools/x86-oracle/README.md",
+     "tools/x86-oracle/gen_vectors.py",
+     "tools/x86-oracle/ref.py",
+     "tools/x86-oracle/replay/harness.c",
+     "tools/x86-oracle/replay/lower.c",
+     "tools/x86-oracle/replay/mutate.py",
+     "tools/x86-oracle/replay/replay.py",
+     "tools/x86-oracle/replay/run.sh",
+     "tools/x86-oracle/vectors/bits.jsonl",
+     "tools/x86-oracle/vectors/cqo.jsonl",
+     "tools/x86-oracle/vectors/divfit.jsonl",
+     "tools/x86-oracle/vectors/facts.jsonl",
+     "tools/x86-oracle/vectors/idivfit.jsonl",
+     "tools/x86-oracle/vectors/mov.jsonl",
+     "tools/x86-oracle/vectors/movabs.jsonl",
+     "tools/x86-oracle/vectors/rorx.jsonl",
+     "tools/x86-oracle/vectors/signextend.jsonl",
+     "tools/x86-oracle/vectors/zeroextend.jsonl"
+    ],
+    "other_wave_packages": [
+     "bootstrap/notices.sh"
+    ]
+   }
+  },
+  {
+   "id": "4B.2",
+   "title": "port files:bootstrap-scripts (notices.sh)",
+   "plan_package": null,
+   "milestone": "M0",
+   "on_critical_path": false,
+   "unblocks": 0,
+   "weight_lines": 99,
+   "cycle": false,
+   "nodes": [
+    {
+     "id": "mod:bootstrap/notices.sh",
+     "level": "module",
+     "status": "todo",
+     "why": "target-specific, no owner done",
+     "owners": null,
+     "inferred_owner": null,
+     "class": "target-specific",
+     "severity": "direct",
+     "milestone": "M0",
+     "strong": [
+      "host_linux",
+      "target_name"
+     ],
+     "evidence": [
+      {
+       "kind": "bash4?",
+       "at": "bootstrap/notices.sh:9",
+       "text": "shopt -s inherit_errexit"
+      },
+      {
+       "kind": "host_linux",
+       "at": "bootstrap/notices.sh:21",
+       "text": "musl=x86_64-unknown-linux-musl"
+      },
+      {
+       "kind": "target_name",
+       "at": "bootstrap/notices.sh:21",
+       "text": "musl=x86_64-unknown-linux-musl"
+      },
+      {
+       "kind": "host_linux",
+       "at": "bootstrap/notices.sh:46",
+       "text": "cargo tree --quiet --offline --manifest-path \"$scratch\" --target $musl --edges normal,no-proc-macro --no-dedupe --prefix none |"
+      }
+     ],
+     "target_specific_functions": [],
+     "functions_more": 0
+    }
+   ],
+   "may_edit": [
+    "bootstrap/notices.sh"
+   ],
+   "deps_satisfied": [],
+   "suggested_tests": [],
+   "tests_to_write": [
+    {
+     "node": "mod:bootstrap/notices.sh",
+     "test": "a small oracle-style program for mod:bootstrap/notices.sh: call it on edge inputs and compare with the x86 build (tools/x86-oracle style) or a clang/macOS reference; add it to tools/arm64-port/<wave>/ and to the test map"
+    }
+   ],
+   "tests_to_write_more": 0,
+   "warning": "shares a crate with doing package(s) P2.4: coordinate, or wait for them",
+   "must_not_edit": {
+    "doing_packages": {
+     "P2.3": [],
+     "P2.4": [
+      "bootstrap/steps.sh"
+     ],
+     "P3.6": [
+      "compiler/backend/codegen/baseline/src/call/results.rt",
+      "compiler/backend/codegen/baseline/src/intrinsic.rt",
+      "compiler/backend/codegen/baseline/src/long/division.rt",
+      "compiler/backend/codegen/baseline/src/memory/routines.rt",
+      "compiler/backend/codegen/baseline/src/prologue.rt",
+      "compiler/backend/codegen/baseline/src/statement/cases.rt",
+      "compiler/backend/codegen/baseline/src/statics/main_thunk.rt",
+      "compiler/backend/codegen/baseline/src/thunks.rt",
+      "compiler/backend/codegen/baseline/src/thunks/short.rt",
+      "compiler/backend/x86/assembler/src/encode.rt",
+      "compiler/backend/x86/assembler/src/instruction.rt"
+     ],
+     "P4.1": [
+      "compiler/backend/abi/ffi/adapters/src/classes.rt",
+      "compiler/backend/abi/ffi/adapters/src/code.rt",
+      "compiler/backend/abi/ffi/adapters/src/plan.rt",
+      "compiler/backend/abi/ffi/foreign/src/c.rt"
+     ]
+    },
+    "in_flight": [
+     "bootstrap/backend-a64/src/Statements/Atomics.antt",
+     "bootstrap/backend-a64/src/Statements/Floats.antt",
+     "bootstrap/image/allocator.rs",
+     "bootstrap/image/allocator/tests.rs",
+     "bootstrap/image/main.rs",
+     "compiler/backend/abi/ffi/adapters/src/code.rt",
+     "compiler/backend/arm64/assembler/src/encode.rt",
+     "compiler/backend/arm64/assembler/src/instruction.rt",
+     "compiler/backend/codegen/baseline/src/call/results.rt",
+     "compiler/backend/codegen/baseline/src/intrinsic.rt",
+     "compiler/backend/codegen/baseline/src/lib.rt",
+     "compiler/backend/codegen/baseline/src/memory/routines.rt",
+     "compiler/backend/codegen/baseline/src/prologue.rt",
+     "compiler/backend/codegen/baseline/src/statement/cases.rt",
+     "compiler/backend/codegen/baseline/src/statics/main_thunk.rt",
+     "compiler/backend/codegen/baseline/src/target.rt",
+     "compiler/backend/codegen/baseline/src/thunks.rt",
+     "compiler/backend/codegen/src/program.rt",
+     "compiler/backend/runtime/darwin/tests/compare_words.py",
+     "compiler/backend/runtime/darwin/tests/run_threads.sh",
+     "compiler/backend/runtime/darwin/tests/stage0/front/app/main.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/front/base/lib.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/front/limits/lib.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/front/object/lib.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/front/runtime/lib.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/front/std/lib.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/run.sh",
+     "compiler/backend/runtime/darwin/tests/stage0/words/app/main.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/words/rtmac/lib.rt",
+     "compiler/backend/runtime/darwin/tests/stage0/words/rtmac/macos_arm64.rt",
+     "compiler/backend/runtime/darwin/tests/test_threads.c",
+     "compiler/backend/runtime/darwin/tests/twins.S",
+     "compiler/backend/runtime/darwin/threads.c",
+     "compiler/backend/runtime/darwin/threads.h",
+     "compiler/backend/runtime/src/lib.rt",
+     "compiler/backend/runtime/src/macos_arm64.rt",
+     "compiler/backend/runtime/src/macos_arm64/encode.rt",
+     "compiler/backend/runtime/src/macos_arm64/routines.rt",
+     "compiler/backend/runtime/src/macos_arm64/spawn.rt",
+     "compiler/backend/runtime/src/macos_arm64/start.rt",
+     "compiler/backend/runtime/src/macos_arm64/words.rt",
+     "compiler/backend/x86/assembler/src/instruction.rt",
+     "compiler/cli/rattle/src/build/executable.rt",
+     "compiler/cli/src/steps.rt",
+     "third_party/compiler-builtins/compiler/backend/codegen/baseline/src/long/division.rt",
+     "third_party/llvm-libc/bootstrap/image/memory.rs",
+     "tools/a64-harness/floats/floats.c",
+     "tools/a64-harness/floats/gen.py",
+     "tools/a64-harness/floats/run.sh",
+     "tools/a64-harness/floats/t4/expect.c",
+     "tools/a64-harness/floats/t4/main.rt",
+     "tools/arm64-ladder/m2/args/expected.stdout",
+     "tools/arm64-ladder/m2/args/main.rt",
+     "tools/arm64-ladder/m2/catalog.json",
+     "tools/arm64-ladder/m2/hashmap_10k/expected.stdout",
+     "tools/arm64-ladder/m2/hashmap_10k/main.rt",
+     "tools/arm64-ladder/m2/instant/expected.stdout",
+     "tools/arm64-ladder/m2/instant/main.rt",
+     "tools/arm64-ladder/m2/println/expected.stdout",
+     "tools/arm64-ladder/m2/println/main.rt",
+     "tools/arm64-ladder/m2/read_dir/expected.stdout",
+     "tools/arm64-ladder/m2/read_dir/main.rt",
+     "tools/arm64-ladder/m2/read_file/expected.stdout",
+     "tools/arm64-ladder/m2/read_file/fixture.txt",
+     "tools/arm64-ladder/m2/read_file/main.rt",
+     "tools/arm64-ladder/m2/stage0-a64.sh",
+     "tools/arm64-ladder/m2/vec_1e6/expected.stdout",
+     "tools/arm64-ladder/m2/vec_1e6/main.rt",
+     "tools/arm64-port/P3.6/REVIEW.md",
+     "tools/arm64-port/P3.6/app/main.rt",
+     "tools/arm64-port/P3.6/crates-a64",
+     "tools/arm64-port/P3.6/crates-x86",
+     "tools/arm64-port/P3.6/golden.txt",
+     "tools/arm64-port/P3.6/run-stage0.sh",
+     "tools/arm64-port/P3.6/run.sh",
+     "tools/arm64-port/P3.6/twin.c",
+     "tools/arm64-port/P3.7/__pycache__/macho_ref.cpython-315.pyc",
+     "tools/arm64-port/P3.9/app/main.rt",
+     "tools/arm64-port/P3.9/crates.in",
+     "tools/arm64-port/P3.9/link.sh",
+     "tools/arm64-port/P3.9/parse.sh",
+     "tools/arm64-port/P3.9/ref.py",
+     "tools/arm64-port/P3.9/run-e2e.sh",
+     "tools/arm64-port/P4.1/__pycache__/rattle_app.cpython-315.pyc",
+     "tools/arm64-port/P4.1/abi-table.json",
+     "tools/arm64-port/P4.1/gen_table.py",
+     "tools/arm64-port/P4.1/proposed/adapters/src/aapcs.rt.txt",
+     "tools/arm64-port/P4.1/proposed/adapters/src/classes.rt.txt",
+     "tools/arm64-port/P4.1/proposed/adapters/src/code.rt.txt",
+     "tools/arm64-port/P4.1/proposed/adapters/src/lib.rt.txt",
+     "tools/arm64-port/P4.1/proposed/adapters/src/plan.rt.txt",
+     "tools/arm64-port/P4.1/proposed/foreign/src/c.rt.txt",
+     "tools/arm64-port/P4.1/proposed/p4.1.patch",
+     "tools/arm64-port/P4.1/rattle_app.py",
+     "tools/arm64-port/P4.1/run.sh",
+     "tools/arm64-port/P4.1/stage0/app/main.rt",
+     "tools/arm64-port/P4.1/stage0/base/lib.rt",
+     "tools/arm64-port/P4.1/stage0/foreign/lib.rt",
+     "tools/arm64-port/P4.1/stage0/layout/lib.rt",
+     "tools/arm64-port/P4.1/stage0/limits/lib.rt",
+     "tools/arm64-port/P4.1/stage0/make_crates.py",
+     "tools/arm64-port/P4.1/stage0/mir/lib.rt",
+     "tools/arm64-port/P4.1/stage0/object/lib.rt",
+     "tools/arm64-port/P4.1/stage0/std/lib.rt",
+     "tools/arm64-port/P4.1/stage0/types/lib.rt",
+     "tools/arm64-port/P4.3/link-image.sh",
+     "tools/arm64-port/P4.3/stub/antt.shims",
+     "tools/arm64-port/P4.3/stub/rattle.c",
+     "tools/arm64-port/P4.3/stub/run.sh",
+     "tools/arm64-port/W4.1/model.c",
+     "tools/arm64-port/W4.1/run.sh",
+     "tools/arm64-port/W4.2/app/main.rt",
+     "tools/arm64-port/W4.2/check.py",
+     "tools/arm64-port/W4.2/check_unreached.py",
+     "tools/arm64-port/W4.2/crates.in",
+     "tools/arm64-port/W4.2/run.sh",
+     "tools/arm64-port/graph/__pycache__/extract.cpython-315.pyc",
+     "tools/arm64-port/graph/__pycache__/frontier.cpython-315.pyc",
+     "tools/arm64-port/graph/__pycache__/graphlib.cpython-315.pyc",
+     "tools/arm64-port/graph/coverage.json",
+     "tools/arm64-port/graph/coverage.py",
+     "tools/arm64-port/graph/extract.py",
+     "tools/arm64-port/graph/frontier.py",
+     "tools/arm64-port/graph/graph.json",
+     "tools/arm64-port/graph/graphlib.py",
+     "tools/arm64-port/graph/impact.py",
+     "tools/arm64-port/graph/status.json",
+     "tools/arm64-port/graph/wave4.plan.json",
+     "tools/arm64-port/quiet.sh",
+     "tools/x86-oracle/README.md",
+     "tools/x86-oracle/gen_vectors.py",
+     "tools/x86-oracle/ref.py",
+     "tools/x86-oracle/replay/harness.c",
+     "tools/x86-oracle/replay/lower.c",
+     "tools/x86-oracle/replay/mutate.py",
+     "tools/x86-oracle/replay/replay.py",
+     "tools/x86-oracle/replay/run.sh",
+     "tools/x86-oracle/vectors/bits.jsonl",
+     "tools/x86-oracle/vectors/cqo.jsonl",
+     "tools/x86-oracle/vectors/divfit.jsonl",
+     "tools/x86-oracle/vectors/facts.jsonl",
+     "tools/x86-oracle/vectors/idivfit.jsonl",
+     "tools/x86-oracle/vectors/mov.jsonl",
+     "tools/x86-oracle/vectors/movabs.jsonl",
+     "tools/x86-oracle/vectors/rorx.jsonl",
+     "tools/x86-oracle/vectors/signextend.jsonl",
+     "tools/x86-oracle/vectors/zeroextend.jsonl"
+    ],
+    "other_wave_packages": [
+     "compiler/backend/runtime/src/calls.rt"
+    ]
+   }
+  }
+ ],
+ "not_planned_ready_groups": [],
+ "shared_blockers": [
+  {
+   "node": "pkg:P3.10",
+   "blocks": 8,
+   "status": "todo",
+   "why": "no entry in status.json"
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/linux.rt",
+   "blocks": 2,
+   "status": "doing",
+   "why": "twin mod:compiler/backend/runtime/src/macos_arm64.rt is being written"
+  },
+  {
+   "node": "mod:compiler/backend/x86/assembler/src/encode.rt",
+   "blocks": 2,
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)"
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/calls.rt",
+   "blocks": 2,
+   "status": "todo",
+   "why": "target-specific, no owner done"
+  },
+  {
+   "node": "mod:compiler/backend/x86/assembler/src/instruction.rt",
+   "blocks": 2,
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)"
+  },
+  {
+   "node": "mod:compiler/backend/x86/machine/src/lib.rt",
+   "blocks": 2,
+   "status": "deferred",
+   "why": "milestone M5 is after the plan horizon"
+  },
+  {
+   "node": "pkg:P4.1",
+   "blocks": 2,
+   "status": "doing",
+   "why": "status.json"
+  },
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/routines.rt",
+   "blocks": 2,
+   "status": "todo",
+   "why": "the next owner not done is pkg:P4.2 (owners pkg:P4.2)"
+  },
+  {
+   "node": "pkg:P2.4",
+   "blocks": 1,
+   "status": "doing",
+   "why": "status.json"
+  },
+  {
+   "node": "pkg:P3.6",
+   "blocks": 1,
+   "status": "doing",
+   "why": "status.json"
+  },
+  {
+   "node": "mod:compiler/backend/codegen/optimizing/ir/mid/src/lib.rt",
+   "blocks": 1,
+   "status": "deferred",
+   "why": "milestone M6 is after the plan horizon"
+  },
+  {
+   "node": "mod:compiler/backend/codegen/optimizing/ir/ids/src/lib.rt",
+   "blocks": 1,
+   "status": "deferred",
+   "why": "milestone M6 is after the plan horizon"
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/launch.rt",
+   "blocks": 1,
+   "status": "todo",
+   "why": "target-specific, no owner done"
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/statics/main_thunk.rt",
+   "blocks": 1,
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)"
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/statement/cases.rt",
+   "blocks": 1,
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)"
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/thread.rt",
+   "blocks": 1,
+   "status": "todo",
+   "why": "target-specific, no owner done"
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/call/results.rt",
+   "blocks": 1,
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)"
+  },
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/image.rt",
+   "blocks": 1,
+   "status": "todo",
+   "why": "target-specific, no owner done"
+  },
+  {
+   "node": "mod:compiler/cli/src/messages.rt",
+   "blocks": 1,
+   "status": "todo",
+   "why": "target-specific, no owner done"
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/vdso.rt",
+   "blocks": 1,
+   "status": "todo",
+   "why": "target-specific, no owner done"
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/slots.rt",
+   "blocks": 1,
+   "status": "todo",
+   "why": "target-specific, no owner done"
+  },
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/elf.rt",
+   "blocks": 1,
+   "status": "todo",
+   "why": "target-specific, no owner done"
+  },
+  {
+   "node": "mod:compiler/backend/codegen/baseline/src/thunks.rt",
+   "blocks": 1,
+   "status": "doing",
+   "why": "owned by pkg:P3.6 (doing)"
+  },
+  {
+   "node": "mod:compiler/backend/link/src/relink/image.rt",
+   "blocks": 1,
+   "status": "doing",
+   "why": "status.json"
+  },
+  {
+   "node": "mod:compiler/interpreter/src/machine/memory.rt",
+   "blocks": 1,
+   "status": "doing",
+   "why": "status.json"
+  }
+ ],
+ "stale_since_green": [
+  {
+   "id": "mod:compiler/backend/arm64/assembler/src/instruction.rt",
+   "green": "e5793648a",
+   "by": "pkg:P3.4a"
+  },
+  {
+   "id": "mod:compiler/backend/arm64/assembler/src/encode.rt",
+   "green": "e5793648a",
+   "by": "pkg:P3.4b"
+  }
+ ],
+ "plan_vs_code_inversions": [
+  {
+   "from": "mod:compiler/cli/rattle/src/build/executable.rt",
+   "to": "mod:compiler/cli/src/steps.rt",
+   "kind": "uses",
+   "line": 12,
+   "package_from": "pkg:P3.9",
+   "package_to": "pkg:P4.2",
+   "note": "pkg:P3.9 comes before pkg:P4.2 in the plan, but its file uses one pkg:P4.2 changes"
+  },
+  {
+   "from": "mod:compiler/backend/codegen/src/program.rt",
+   "to": "mod:compiler/backend/abi/ffi/hosted/src/routines.rt",
+   "kind": "path-ref",
+   "line": null,
+   "package_from": "pkg:P3.9",
+   "package_to": "pkg:P4.2",
+   "note": "pkg:P3.9 comes before pkg:P4.2 in the plan, but its file uses one pkg:P4.2 changes"
+  },
+  {
+   "from": "mod:compiler/backend/codegen/src/program.rt",
+   "to": "mod:compiler/backend/abi/ffi/adapters/src/plan.rt",
+   "kind": "calls",
+   "line": null,
+   "package_from": "pkg:P3.9",
+   "package_to": "pkg:P4.1",
+   "note": "pkg:P3.9 comes before pkg:P4.1 in the plan, but its file uses one pkg:P4.1 changes"
+  },
+  {
+   "from": "mod:compiler/backend/codegen/src/program.rt",
+   "to": "mod:compiler/backend/abi/ffi/foreign/src/c.rt",
+   "kind": "calls",
+   "line": null,
+   "package_from": "pkg:P3.9",
+   "package_to": "pkg:P4.1",
+   "note": "pkg:P3.9 comes before pkg:P4.1 in the plan, but its file uses one pkg:P4.1 changes"
+  }
+ ],
+ "unowned_target_specific": [
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/elf.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "elf",
+    "page4k"
+   ],
+   "evidence": [
+    {
+     "kind": "page4k",
+     "at": "compiler/backend/abi/ffi/hosted/src/elf.rt:10",
+     "text": "pub const PAGE_BYTES: u64 = 4096;"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/elf.rt:12",
+     "text": "pub const ET_REL: u64 = 1;"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/image.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "elf"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/image.rt:39",
+     "text": "if header.kind != elf::ET_EXEC && header.kind != elf::ET_DYN {"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/image.rt:227",
+     "text": "if segment.kind == elf::PT_LOAD {"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/symbols.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "elf"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/symbols.rt:34",
+     "text": "if section.kind != elf::SHT_PROGBITS && section.kind != elf::SHT_NOBITS {"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/symbols.rt:118",
+     "text": "let index = sections.iter().position(|it| it.kind == elf::SHT_SYMTAB)? as u64;"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/abi/ffi/hosted/src/table.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P4.2"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "elf"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:13",
+     "text": "use assembler::Register::{Rax, Rbx, Rsi};"
+    },
+    {
+     "kind": "elf",
+     "at": "compiler/backend/abi/ffi/hosted/src/table.rt:29",
+     "text": "const SHF_WRITE_ALLOC: u64 = 0x3;"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/common/graph/src/lib.rt",
+   "status": "todo",
+   "inferred_owner": null,
+   "milestone": "M3",
+   "strong": [
+    "x86_direct"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/graph/src/lib.rt:11",
+     "text": "use machine::Width"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/codegen/common/words/src/lib.rt",
+   "status": "todo",
+   "inferred_owner": null,
+   "milestone": "M4",
+   "strong": [
+    "x86_direct"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:13",
+     "text": "use machine::Size"
+    },
+    {
+     "kind": "x86_direct",
+     "at": "compiler/backend/codegen/common/words/src/lib.rt:13",
+     "text": "use machine::Width"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/calls.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "linux_syscall"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/calls.rt:30",
+     "text": "(\"statx\", 332, 13),"
+    },
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/calls.rt:50",
+     "text": "(\"getdents64\", 217, 5),"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/futex.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "linux_syscall"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/futex.rt:11",
+     "text": "use crate::linux::{self, SYS_FUTEX, SYS_SCHED_YIELD};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/futex.rt:13",
+     "text": "use assembler::Register::{R10, Rax, Rcx, Rdx, Rsi, Rsp};"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/launch.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "linux_syscall"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/launch.rt:13",
+     "text": "use crate::linux::{self, SYS_GETRLIMIT, SYS_RT_SIGPROCMASK, SYS_SYSINFO};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/launch.rt:17",
+     "text": "use assembler::Register::{R8, R9, R10, R12, R13, R14, Rax, Rbp, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp};"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/pages.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "linux_syscall"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/pages.rt:10",
+     "text": "use crate::linux::{self, SYS_MADVISE, SYS_MMAP, SYS_MREMAP, SYS_MUNMAP};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/pages.rt:13",
+     "text": "use assembler::Register::{R8, R9, R10, Rax, Rdi, Rdx, Rsi, Rsp};"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/report.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "linux_syscall"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/report.rt:10",
+     "text": "use crate::linux::{self, SYS_PWRITEV2};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/report.rt:12",
+     "text": "use assembler::Register::{R8, R9, R10, Rdi, Rdx, Rsi, Rsp};"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/slots.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "linux_syscall"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/slots.rt:13",
+     "text": "use crate::linux::{self, SYS_MUNMAP};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/slots.rt:17",
+     "text": "use assembler::Register::{R8, R9, R10, Rax, Rbx, Rcx, Rdi, Rsi};"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/thread.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "linux_syscall"
+   ],
+   "evidence": [
+    {
+     "kind": "linux_syscall",
+     "at": "compiler/backend/runtime/src/thread.rt:15",
+     "text": "use crate::linux::{self, SYS_CLONE, SYS_EXIT, SYS_EXIT_GROUP, SYS_MUNMAP, SYS_RT_SIGACTION};"
+    },
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/thread.rt:20",
+     "text": "R8, R9, R10, R12, R13, R14, R15, Rax, Rbp, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp,"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/backend/runtime/src/vdso.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P3.8"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "elf"
+   ],
+   "evidence": [
+    {
+     "kind": "x86_api",
+     "at": "compiler/backend/runtime/src/vdso.rt:21",
+     "text": "use assembler::Register::{R8, R9, R10, R11, R12, R13, Rax, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp};"
+    },
+    {
+     "kind": "page4k?",
+     "at": "compiler/backend/runtime/src/vdso.rt:27",
+     "text": "const LAST_RECORD: i32 = 4096 - 64;"
+    }
+   ]
+  },
+  {
+   "node": "mod:compiler/cli/src/messages.rt",
+   "status": "todo",
+   "inferred_owner": [
+    "pkg:P3.1",
+    "pkg:P3.9",
+    "pkg:P4.2"
+   ],
+   "milestone": "M3",
+   "strong": [
+    "elf"
+   ],
+   "evidence": [
+    {
+     "kind": "elf",
+     "at": "compiler/cli/src/messages.rt:147",
+     "text": "Error::Malformed => format!(\"{path} isn't a valid ELF executable for x86-64\"),"
+    }
+   ]
+  },
+  {
+   "node": "mod:bootstrap/notices.sh",
+   "status": "todo",
+   "inferred_owner": null,
+   "milestone": "M0",
+   "strong": [
+    "host_linux",
+    "target_name"
+   ],
+   "evidence": [
+    {
+     "kind": "bash4?",
+     "at": "bootstrap/notices.sh:9",
+     "text": "shopt -s inherit_errexit"
+    },
+    {
+     "kind": "host_linux",
+     "at": "bootstrap/notices.sh:21",
+     "text": "musl=x86_64-unknown-linux-musl"
+    }
+   ]
+  }
+ ]
+}
