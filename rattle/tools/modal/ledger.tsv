@@ -1,0 +1,6 @@
+when	tag	crates	then	jobs	cpu	mem_request_mib	wall_s	cores_billed	gib_billed	dollars
+2026-12-19 14:07:51	image-build-1	image	-	0	8	16384	700	8	16	0.10
+2026-12-19 14:29:08	core-j4	core	addresses	4	4.0	10240	1261.0	4.0	10.0	0.0965
+2026-12-19 14:37:20	core-j8	core	addresses	8	8.0	18432	1070.1	8.0	18.0	0.1596
+2026-12-19 14:37:33	core-j16	core	addresses	16	16.0	34816	1075.1	16.0	34.0	0.3158
+2026-12-19 14:52:30	core-j16-shm	core	-	16	16.0	34816	834.1	16.0	34.0	0.2469
