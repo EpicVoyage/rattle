@@ -1,0 +1,254 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! 4B.1, A64 side: the real runtime crate (compiler/backend/runtime/src, every module, the Linux ones
+//! too) on the A64 `assembler`, built by stage0 with BACKEND=backend-a64 and run natively.
+//!
+//! For each case (three call sets, with and without a table to fill, two reserves) it makes
+//! `unproved_object` with each of the three starters and checks:
+//!
+//! - `same`: Linux, Libc and MacosArm64 give the same object, byte for byte (`encoding::to_bytes` of
+//!   every definition and import), so a link for aarch64-macos gets the macOS runtime whatever the
+//!   codegen asks for (codegen/src/program.rt asks Libc for a Mach-O object today);
+//! - `a64`: every routine but `_ignore_action` (a 32-byte constant) is whole A64 words, has no word
+//!   that the A64 assembler gives for a Linux `syscall` (brk #0x5c) and no x86 relocation field;
+//! - `imports`: the object imports the eight C functions of darwin/shim.c and darwin/threads.c;
+//! - `calls`: with every call wanted, there is a routine for each of `system_call_names()`, and one
+//!   for the report.
+//!
+//! It prints `keys` with the sorted symbol keys of the case `all/empty/65536`, for run.sh to compare
+//! with the x86 runtime's set (x86/main.rt), and exits 42 if every check holds.
+
+#![dialect(Rust)]
+
+use base::{ItemId, Name};
+use object::{Contents, Declaration, Object, Runtime, Symbol, foreign_id};
+use runtime::{Calls, Fills, Hole, RuntimeConfig, Starter};
+
+const FOREIGN: [&str; 8] = [
+    "rattle_linux_call",
+    "rattle_darwin_map_pages",
+    "rattle_darwin_unmap_pages",
+    "rattle_darwin_wait",
+    "rattle_darwin_wake",
+    "rattle_darwin_report",
+    "rattle_darwin_start",
+    "rattle_darwin_spawn",
+];
+
+/// What the A64 assembler writes for a Linux `syscall`: brk #0x5c (arm64/assembler machine.rt).
+const SYSCALL_TRAP_WORD: u32 = 0xd420_0000 | (0x5c << 5);
+
+fn fnv(bytes: &[u8], start: u64) -> u64 {
+    let mut hash = start;
+    for byte in bytes {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+fn hex(value: u64) -> String {
+    let digits = b"0123456789abcdef";
+    let mut text = String::new();
+    for index in 0..16u32 {
+        let digit = ((value >> (60 - 4 * index)) & 15) as usize;
+        text.push(digits[digit] as char);
+    }
+    text
+}
+
+fn main_declaration() -> Declaration {
+    Declaration::new(
+        Symbol::Function(ItemId::root("app").child("main")),
+        Name::new("app::main"),
+        Vec::new(),
+    )
+}
+
+fn fills(with_table: bool) -> Fills {
+    let mut fills = Fills::new();
+    if with_table {
+        let id = ItemId::root("app").child("TABLE");
+        fills.ids.push(id);
+        fills.holes.push(Hole::new(id, 8, 16).expect("small offsets fit"));
+        fills.imports.push(Declaration::new(Symbol::Static(id), Name::new("app::TABLE"), Vec::new()));
+    }
+    fills
+}
+
+fn calls(which: u32) -> Calls {
+    match which {
+        0 => Calls::all(),
+        1 => Calls::none(),
+        _ => {
+            let mut calls = Calls::none();
+            calls.add(ItemId::root("write"));
+            calls.add(ItemId::root("clock_gettime"));
+            calls.add(ItemId::root("report"));
+            calls
+        }
+    }
+}
+
+fn call_set_name(which: u32) -> &'static str {
+    match which {
+        0 => "all",
+        1 => "none",
+        _ => "some",
+    }
+}
+
+fn starter(which: u32) -> Starter {
+    match which {
+        0 => Starter::Linux,
+        1 => Starter::Libc,
+        _ => Starter::MacosArm64,
+    }
+}
+
+fn starter_name(which: u32) -> &'static str {
+    match which {
+        0 => "Linux",
+        1 => "Libc",
+        _ => "MacosArm64",
+    }
+}
+
+struct Seen {
+    fingerprint: u64,
+    definitions: usize,
+    system_calls: usize,
+    problems: Vec<String>,
+    keys: Vec<u128>,
+}
+
+fn look(object: &Object) -> Seen {
+    let mut seen = Seen {
+        fingerprint: 0xcbf2_9ce4_8422_2325,
+        definitions: 0,
+        system_calls: 0,
+        problems: Vec::new(),
+        keys: Vec::new(),
+    };
+    for batch in object.batches() {
+        for definition in batch.definitions() {
+            seen.definitions += 1;
+            seen.fingerprint = fnv(&encoding::to_bytes(definition), seen.fingerprint);
+            let symbol = definition.symbol();
+            seen.keys.push(symbol.key());
+            let name = String::from(definition.declaration().name().as_str());
+            if matches!(symbol, Symbol::Runtime(Runtime::SystemCall(_))) {
+                seen.system_calls += 1;
+            }
+            let code = match definition.contents() {
+                Contents::Code(code) => code,
+                _ => continue,
+            };
+            for relocation in code.relocations() {
+                if !relocation.field().is_a64() {
+                    seen.problems.push(format!("{name}: a relocation that isn't A64"));
+                }
+            }
+            if matches!(symbol, Symbol::Runtime(Runtime::IgnoreAction)) {
+                continue;
+            }
+            let bytes = code.bytes();
+            if bytes.len() % 4 != 0 {
+                seen.problems.push(format!("{name}: {} bytes, not whole words", bytes.len()));
+                continue;
+            }
+            let mut at = 0;
+            while at < bytes.len() {
+                let word = (bytes[at] as u32)
+                    | (bytes[at + 1] as u32) << 8
+                    | (bytes[at + 2] as u32) << 16
+                    | (bytes[at + 3] as u32) << 24;
+                if word == SYSCALL_TRAP_WORD {
+                    seen.problems.push(format!("{name}: a Linux syscall's trap at {at}"));
+                }
+                at += 4;
+            }
+        }
+    }
+    for import in object.imports() {
+        seen.fingerprint = fnv(&encoding::to_bytes(import), seen.fingerprint);
+    }
+    for name in FOREIGN {
+        let wanted = Symbol::Function(foreign_id(name));
+        if !object.imports().iter().any(|it| it.symbol() == wanted) {
+            seen.problems.push(format!("imports: no {name}"));
+        }
+    }
+    seen.keys.sort();
+    seen
+}
+
+fn main() -> u8 {
+    let mut failures = 0;
+    let mut cases = 0;
+    let names = runtime::system_call_names().len();
+    for which_calls in 0..3u32 {
+        for with_table in [false, true] {
+            for reserve in [65536u32, 300000] {
+                let case = format!(
+                    "{}/{}/{}",
+                    call_set_name(which_calls),
+                    if with_table { "table" } else { "empty" },
+                    reserve
+                );
+                let mut first: Option<u64> = None;
+                for which in 0..3u32 {
+                    cases += 1;
+                    let object = runtime::unproved_object(
+                        main_declaration(),
+                        starter(which),
+                        &calls(which_calls),
+                        &fills(with_table),
+                        RuntimeConfig::new(reserve as u64),
+                        reserve,
+                    );
+                    let seen = look(&object);
+                    println!(
+                        "case {case} {} definitions {} system_calls {} fingerprint {}",
+                        starter_name(which),
+                        seen.definitions,
+                        seen.system_calls,
+                        hex(seen.fingerprint)
+                    );
+                    for problem in &seen.problems {
+                        println!("FAIL a64 {case} {}: {problem}", starter_name(which));
+                        failures += 1;
+                    }
+                    match first {
+                        None => first = Some(seen.fingerprint),
+                        Some(it) if it != seen.fingerprint => {
+                            println!("FAIL same {case}: {} differs from Linux", starter_name(which));
+                            failures += 1;
+                        }
+                        Some(_) => {}
+                    }
+                    if which_calls == 0 && seen.system_calls != names + 1 {
+                        println!(
+                            "FAIL calls {case}: {} system call routines for {} names and the report",
+                            seen.system_calls, names
+                        );
+                        failures += 1;
+                    }
+                    if which_calls == 0 && !with_table && reserve == 65536 && which == 2 {
+                        let mut line = String::from("keys");
+                        for key in &seen.keys {
+                            line.push(' ');
+                            line.push_str(&hex((*key >> 64) as u64));
+                            line.push_str(&hex(*key as u64));
+                        }
+                        println!("{line}");
+                    }
+                }
+            }
+        }
+    }
+    println!("system_call_names {names}");
+    println!("objects {cases} failures {failures}");
+    if failures == 0 { 42 } else { 1 }
+}

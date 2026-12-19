@@ -1,0 +1,204 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! 4B.1, x86 side: the edited runtime crate (`runtime`) and the same crate as git HEAD has it
+//! (`runtime_head`), both on the x86 `assembler`, built by stage0 with BACKEND=backend-a64 and run
+//! natively. The program only makes objects; it runs no x86 code.
+//!
+//! For each case (three call sets, with and without a table to fill, two reserves) it makes
+//! `object`, and `unproved_object` with Starter::Linux and Starter::Libc, from both crates, and
+//! checks that each pair is the same byte for byte (`encoding::to_bytes` of every definition and
+//! import): x86 output is unchanged. It prints `keys`, the sorted symbol keys of Linux's object for
+//! `all/empty/65536`, for run.sh to compare with the macOS runtime's (a64/main.rt), and exits 42 if
+//! every pair is the same.
+//!
+//! With the argument `macos`, it asks the edited crate for Starter::MacosArm64 instead, which must
+//! panic (exit status 132, SIGILL) with the x86 assembler.
+
+#![dialect(Rust)]
+
+use base::{ItemId, Name};
+use object::{Declaration, Object, Symbol};
+
+fn fnv(bytes: &[u8], start: u64) -> u64 {
+    let mut hash = start;
+    for byte in bytes {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+fn hex(value: u64) -> String {
+    let digits = b"0123456789abcdef";
+    let mut text = String::new();
+    for index in 0..16u32 {
+        let digit = ((value >> (60 - 4 * index)) & 15) as usize;
+        text.push(digits[digit] as char);
+    }
+    text
+}
+
+fn main_declaration() -> Declaration {
+    Declaration::new(
+        Symbol::Function(ItemId::root("app").child("main")),
+        Name::new("app::main"),
+        Vec::new(),
+    )
+}
+
+fn table_id() -> ItemId {
+    ItemId::root("app").child("TABLE")
+}
+
+fn table_import() -> Declaration {
+    Declaration::new(Symbol::Static(table_id()), Name::new("app::TABLE"), Vec::new())
+}
+
+struct Seen {
+    fingerprint: u64,
+    definitions: usize,
+    keys: Vec<u128>,
+}
+
+fn look(object: &Object) -> Seen {
+    let mut seen = Seen {
+        fingerprint: 0xcbf2_9ce4_8422_2325,
+        definitions: 0,
+        keys: Vec::new(),
+    };
+    for batch in object.batches() {
+        for definition in batch.definitions() {
+            seen.definitions += 1;
+            seen.fingerprint = fnv(&encoding::to_bytes(definition), seen.fingerprint);
+            seen.keys.push(definition.symbol().key());
+        }
+    }
+    for import in object.imports() {
+        seen.fingerprint = fnv(&encoding::to_bytes(import), seen.fingerprint);
+    }
+    seen.keys.sort();
+    seen
+}
+
+/// `kind` 0 is `object`, 1 `unproved_object` with Linux, 2 with Libc, 3 with MacosArm64.
+fn edited(kind: u32, which_calls: u32, with_table: bool, reserve: u32) -> Object {
+    let mut fills = runtime::Fills::new();
+    if with_table {
+        fills.ids.push(table_id());
+        fills.holes.push(runtime::Hole::new(table_id(), 8, 16).expect("small offsets fit"));
+        fills.imports.push(table_import());
+    }
+    let calls = match which_calls {
+        0 => runtime::Calls::all(),
+        1 => runtime::Calls::none(),
+        _ => {
+            let mut calls = runtime::Calls::none();
+            calls.add(ItemId::root("write"));
+            calls.add(ItemId::root("clock_gettime"));
+            calls.add(ItemId::root("report"));
+            calls
+        }
+    };
+    let config = runtime::RuntimeConfig::new(reserve as u64);
+    let main = main_declaration();
+    match kind {
+        0 => runtime::object(main, &calls, &fills, config, reserve),
+        1 => runtime::unproved_object(main, runtime::Starter::Linux, &calls, &fills, config, reserve),
+        2 => runtime::unproved_object(main, runtime::Starter::Libc, &calls, &fills, config, reserve),
+        _ => runtime::unproved_object(main, runtime::Starter::MacosArm64, &calls, &fills, config, reserve),
+    }
+}
+
+fn head(kind: u32, which_calls: u32, with_table: bool, reserve: u32) -> Object {
+    let mut fills = runtime_head::Fills::new();
+    if with_table {
+        fills.ids.push(table_id());
+        fills.holes.push(runtime_head::Hole::new(table_id(), 8, 16).expect("small offsets fit"));
+        fills.imports.push(table_import());
+    }
+    let calls = match which_calls {
+        0 => runtime_head::Calls::all(),
+        1 => runtime_head::Calls::none(),
+        _ => {
+            let mut calls = runtime_head::Calls::none();
+            calls.add(ItemId::root("write"));
+            calls.add(ItemId::root("clock_gettime"));
+            calls.add(ItemId::root("report"));
+            calls
+        }
+    };
+    let config = runtime_head::RuntimeConfig::new(reserve as u64);
+    let main = main_declaration();
+    match kind {
+        0 => runtime_head::object(main, &calls, &fills, config, reserve),
+        1 => runtime_head::unproved_object(main, runtime_head::Starter::Linux, &calls, &fills, config, reserve),
+        _ => runtime_head::unproved_object(main, runtime_head::Starter::Libc, &calls, &fills, config, reserve),
+    }
+}
+
+fn kind_name(kind: u32) -> &'static str {
+    match kind {
+        0 => "object",
+        1 => "Linux",
+        2 => "Libc",
+        _ => "MacosArm64",
+    }
+}
+
+fn main() -> u8 {
+    let arguments: Vec<String> = std::env::args().collect();
+    if arguments.len() > 1 && arguments[1] == "macos" {
+        let object = edited(3, 1, false, 65536);
+        println!("macos: returned an object of {} definitions, which it must not", look(&object).definitions);
+        return 1;
+    }
+
+    let mut failures = 0;
+    let mut pairs = 0;
+    if runtime::system_call_names() != runtime_head::system_call_names() {
+        println!("FAIL system_call_names differ");
+        failures += 1;
+    }
+    for which_calls in 0..3u32 {
+        for with_table in [false, true] {
+            for reserve in [65536u32, 300000] {
+                for kind in 0..3u32 {
+                    pairs += 1;
+                    let new = look(&edited(kind, which_calls, with_table, reserve));
+                    let old = look(&head(kind, which_calls, with_table, reserve));
+                    let case = format!(
+                        "{}/{}/{}/{}",
+                        kind_name(kind),
+                        which_calls,
+                        if with_table { "table" } else { "empty" },
+                        reserve
+                    );
+                    let same = new.fingerprint == old.fingerprint && new.definitions == old.definitions;
+                    println!(
+                        "pair {case} definitions {} {} fingerprint {} {} {}",
+                        new.definitions,
+                        old.definitions,
+                        hex(new.fingerprint),
+                        hex(old.fingerprint),
+                        if same { "same" } else { "DIFFERENT" }
+                    );
+                    if !same {
+                        failures += 1;
+                    }
+                    if kind == 1 && which_calls == 0 && !with_table && reserve == 65536 {
+                        let mut line = String::from("keys");
+                        for key in &new.keys {
+                            line.push(' ');
+                            line.push_str(&hex((*key >> 64) as u64));
+                            line.push_str(&hex(*key as u64));
+                        }
+                        println!("{line}");
+                    }
+                }
+            }
+        }
+    }
+    println!("pairs {pairs} failures {failures}");
+    if failures == 0 { 42 } else { 1 }
+}
