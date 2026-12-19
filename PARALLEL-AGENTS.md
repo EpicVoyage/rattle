@@ -117,7 +117,42 @@ Measure:
 
 The result goes in this file, whatever it is.
 
-## 7. Models
+## 7. Parallel inside each loop
+
+Sections 1 to 6 run many agents side by side, but each agent still loops in series: write a body,
+check it, read the error, write again. With k rounds, a body takes k generations and k checks one
+after the other. Because Rattle's verdict is exact, that loop can be made wide as well:
+
+- **Sample, don't retry.** Generate N candidate bodies at once and check all N in parallel. Keep the
+  first that passes. The checker decides, not a judge model, so picking among the candidates is free
+  and exact. k rounds in series become one round of N: the wall time is one generation plus one check,
+  as long as some candidate passes.
+- **Branch on the errors.** When none passes, the failures are not all alike. Group the candidates
+  by the checker's message and continue from the best few: a tree search guided by the verifier, the
+  way proof search works, instead of a single chain of fixes.
+- **Split a body.** A long body has parts of its own: the arms of a `match`, the steps of a proof,
+  the helper lemmas a contract needs. These can be stated first and filled in in parallel, the same
+  two passes one level down.
+- **Prune while writing.** With access to the model's logits, the decoder can ask the type checker,
+  token by token, whether the text so far can still type check, and drop the continuations that
+  cannot (type-constrained decoding). A wrong candidate then dies at the first wrong token instead
+  of after a whole generation and a check.
+
+What this needs:
+
+- **Checks that are cheap and run many at once.** One `interface` step per crate is too slow for N
+  candidates of one function. Rattle's goal of under 100 ms from an edit to a binary in incremental
+  mode is the scale needed. Until a per-function check exists, each candidate costs a crate check.
+- **Inference that is cheap at width.** With a hosted API, N samples cost N times the tokens, though
+  not N times the wait. A model we serve ourselves (section 8) shares the prompt (the concept and the
+  contracts) across the N samples in one batch. Decoding is limited by memory bandwidth, so a batch
+  of N takes little longer than one sample. Pruning while writing needs the logits, which only a model
+  we serve gives.
+
+Measure it in the section 6 experiment as a third arm, **C**: B with N candidates per body and the
+checker picking. Count the rounds to a passing body and the tokens spent per passing body.
+
+## 8. Models
 
 The method does not need a model trained for Rattle. A general model that reads the language guide
 and gets the compiler's messages back can write bodies against a fixed boundary. The experiment in
