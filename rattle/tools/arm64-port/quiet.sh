@@ -2,7 +2,7 @@
 # Keeps the port's builds quiet. Every 2 s, every process that works on the Rattle clone (antt,
 # stage0, clang, python, cargo, the agents' shells) goes in the background QoS tier, which macOS
 # runs on the efficiency cores at a low clock: little heat, little fan. FAST of them (default 1),
-# the busiest antt process, may run on a performance core instead (about 4-5 W each), so the long
+# the busiest antt (or stage-1 compiler) process, may run on a performance core instead (about 4-5 W each), so the long
 # build that everything waits for goes about 6x faster. If the CPU draws more than MAX_MW (default
 # 7000 mW, sampled with powermetrics when sudo allows it), the fast ones go back to the background.
 # Stop it with: touch /Volumes/StorSSD/rattle/.quiet-stop
@@ -34,7 +34,7 @@ while [ ! -e "$stop" ]; do
   fi
   # pick the busiest antt processes to be fast
   if [ "$n" -lt "$want" ]; then
-    for pid in $(echo "$procs" | awk '$3 ~ /(antt|lean|cadical)$/ && $2 > 50 {print $2, $1}' | sort -rn | awk '{print $2}'); do
+    for pid in $(echo "$procs" | awk '$3 ~ /(antt|lean|cadical|stage1\/bootstrap|stage1b?\/rattle)$/ && $2 > 15 {print $2, $1}' | sort -rn | awk '{print $2}'); do
       [ "$n" -ge "$want" ] && break
       case "$fast" in *" $pid "*) continue ;; esac
       taskpolicy -B -p "$pid" 2>/dev/null && fast="$fast$pid " && n=$((n + 1))
