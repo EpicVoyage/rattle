@@ -1973,115 +1973,206 @@
    "status": "done"
   },
   "mod:compiler/backend/runtime/src/calls.rt": {
-   "status": "doing",
-   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.1: no change needed; macOS runtime reaches only constants (calls::CALLS checked row by row vs shim.h, 0 mismatches; graph closure 0 Linux-only functions; a64 stage0 app 36 objects exit 42). lib.rt routes by WRITES_A64 (commit with P3.6)",
    "own_hash": "9e6a26abbe3239b1",
    "hash": "71766149aab262bf",
-   "when": "2026-12-19T01:13:45",
-   "green_commit": null
+   "when": "2026-12-19T03:55:10",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.1/run.sh a64",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/backend/runtime/src/launch.rt": {
-   "status": "doing",
-   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.1: no change needed; macOS runtime reaches only constants (calls::CALLS checked row by row vs shim.h, 0 mismatches; graph closure 0 Linux-only functions; a64 stage0 app 36 objects exit 42). lib.rt routes by WRITES_A64 (commit with P3.6)",
    "own_hash": "5f4854329f4c85c1",
    "hash": "f9614a3f2ba15ad3",
-   "when": "2026-12-19T01:13:45",
-   "green_commit": null
+   "when": "2026-12-19T03:55:10",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.1/run.sh a64",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/backend/runtime/src/pages.rt": {
-   "status": "doing",
-   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.1: no change needed; macOS runtime reaches only constants (calls::CALLS checked row by row vs shim.h, 0 mismatches; graph closure 0 Linux-only functions; a64 stage0 app 36 objects exit 42). lib.rt routes by WRITES_A64 (commit with P3.6)",
    "own_hash": "d2953d32bc220ccd",
    "hash": "e1c256a73e6c1b11",
-   "when": "2026-12-19T01:13:45",
-   "green_commit": null
+   "when": "2026-12-19T03:55:10",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.1/run.sh a64",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/backend/runtime/src/report.rt": {
-   "status": "doing",
-   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.1: no change needed; macOS runtime reaches only constants (calls::CALLS checked row by row vs shim.h, 0 mismatches; graph closure 0 Linux-only functions; a64 stage0 app 36 objects exit 42). lib.rt routes by WRITES_A64 (commit with P3.6)",
    "own_hash": "4f416df170a9576e",
    "hash": "1a7102da1dfb4d91",
-   "when": "2026-12-19T01:13:45",
-   "green_commit": null
+   "when": "2026-12-19T03:55:10",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.1/run.sh a64",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/backend/runtime/src/slots.rt": {
-   "status": "doing",
-   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.1: no change needed; macOS runtime reaches only constants (calls::CALLS checked row by row vs shim.h, 0 mismatches; graph closure 0 Linux-only functions; a64 stage0 app 36 objects exit 42). lib.rt routes by WRITES_A64 (commit with P3.6)",
    "own_hash": "5d1c4a635bd37f1b",
    "hash": "69ad407436220ccd",
-   "when": "2026-12-19T01:13:45",
-   "green_commit": null
+   "when": "2026-12-19T03:55:10",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.1/run.sh a64",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/backend/runtime/src/vdso.rt": {
-   "status": "doing",
-   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.1: no change needed; macOS runtime reaches only constants (calls::CALLS checked row by row vs shim.h, 0 mismatches; graph closure 0 Linux-only functions; a64 stage0 app 36 objects exit 42). lib.rt routes by WRITES_A64 (commit with P3.6)",
    "own_hash": "dc2758882ab856d0",
    "hash": "9839086cb78741dd",
-   "when": "2026-12-19T01:13:45",
-   "green_commit": null
+   "when": "2026-12-19T03:55:10",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.1/run.sh a64",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/backend/runtime/src/futex.rt": {
-   "status": "doing",
-   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.1: no change needed; macOS runtime reaches only constants (calls::CALLS checked row by row vs shim.h, 0 mismatches; graph closure 0 Linux-only functions; a64 stage0 app 36 objects exit 42). lib.rt routes by WRITES_A64 (commit with P3.6)",
    "own_hash": "4b2b2bd82ad94708",
    "hash": "9d50ce7ba3098ddf",
-   "when": "2026-12-19T01:13:45",
-   "green_commit": null
+   "when": "2026-12-19T03:55:10",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.1/run.sh a64",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/backend/runtime/src/thread.rt": {
-   "status": "doing",
-   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.1: no change needed; macOS runtime reaches only constants (calls::CALLS checked row by row vs shim.h, 0 mismatches; graph closure 0 Linux-only functions; a64 stage0 app 36 objects exit 42). lib.rt routes by WRITES_A64 (commit with P3.6)",
    "own_hash": "cab225c9ccafede1",
    "hash": "2b5278225624a158",
-   "when": "2026-12-19T01:13:45",
-   "green_commit": null
+   "when": "2026-12-19T03:55:10",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.1/run.sh a64",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/backend/runtime/src/linux.rt": {
-   "status": "doing",
-   "evidence": "wave 4b 4B.1 started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.1: no change needed; macOS runtime reaches only constants (calls::CALLS checked row by row vs shim.h, 0 mismatches; graph closure 0 Linux-only functions; a64 stage0 app 36 objects exit 42). lib.rt routes by WRITES_A64 (commit with P3.6)",
    "own_hash": "e13a39d382a1cf9a",
    "hash": "1a8f3038ade75b5f",
-   "when": "2026-12-19T01:13:45",
-   "green_commit": null
+   "when": "2026-12-19T03:55:10",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.1/run.sh a64",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/backend/codegen/common/graph/src/lib.rt": {
-   "status": "doing",
-   "evidence": "wave 4b started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.4 (85c5d62): no change for graph/words/messages; notices.sh Darwin path; 0 edges from stage 1 into deferred crates",
    "own_hash": "035562dd3ce7689f",
    "hash": "1f896c5b3551463b",
-   "when": "2026-12-19T01:13:46",
-   "green_commit": null
+   "when": "2026-12-19T03:55:11",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.4/run.sh",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/backend/codegen/common/words/src/lib.rt": {
-   "status": "doing",
-   "evidence": "wave 4b started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.4 (85c5d62): no change for graph/words/messages; notices.sh Darwin path; 0 edges from stage 1 into deferred crates",
    "own_hash": "7011242406a612f3",
    "hash": "4cfdb0be1157cfe8",
-   "when": "2026-12-19T01:13:46",
-   "green_commit": null
+   "when": "2026-12-19T03:55:11",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.4/run.sh",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/cli/src/messages.rt": {
-   "status": "doing",
-   "evidence": "wave 4b started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.4 (85c5d62): no change for graph/words/messages; notices.sh Darwin path; 0 edges from stage 1 into deferred crates",
    "own_hash": "c1bca4b2220620d8",
    "hash": "28f087f3ccb68180",
-   "when": "2026-12-19T01:13:46",
-   "green_commit": null
+   "when": "2026-12-19T03:55:11",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.4/run.sh",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:bootstrap/notices.sh": {
-   "status": "doing",
-   "evidence": "wave 4b started 2026-12-19 01:30",
+   "status": "done",
+   "evidence": "4B.4 (85c5d62): no change for graph/words/messages; notices.sh Darwin path; 0 edges from stage 1 into deferred crates",
    "own_hash": "e5152dd0aaac0d65",
    "hash": "44415782f6376b19",
-   "when": "2026-12-19T01:13:46",
-   "green_commit": null
+   "when": "2026-12-19T03:55:11",
+   "green_commit": "85c5d621a",
+   "tests": [
+    {
+     "command": "bash tools/arm64-port/4B.4/run.sh",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "pkg:P4.2": {
    "status": "doing",
-   "evidence": "wave 4b started 2026-12-19 01:30",
+   "evidence": "4B.3 partial: hosted _enter/routines A64 words pass check.py (11 routines, 578 words) with negative control; needs P4.1 adapter change, link_hosted_mach_object, macho symbols",
    "own_hash": "0bf21fdcb430023c",
    "hash": "5f2882e04fe47fe0",
-   "when": "2026-12-19T01:13:46",
+   "when": "2026-12-19T03:55:11",
    "green_commit": null
   }
  }
