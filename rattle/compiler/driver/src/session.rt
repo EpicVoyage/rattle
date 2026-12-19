@@ -27,6 +27,7 @@ use crate::scope::are_shared;
 use crate::scope::reals::Reals;
 use crate::scratch::Scratches;
 use crate::testing::Tests;
+use assembler::Instruction;
 use base::{ItemId, KeyFilter, Name};
 use codegen::{Declarations, Header, Neighbors, Unit};
 use engine::{Cycle, Engine, Mode};
@@ -38,9 +39,11 @@ use resolve::{BuildTarget, Interface};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-/// The target that the `assembler` crate linked into this compiler encodes. With the A64
-/// `assembler` in its place, this has to be `Arm64Macos`, until that crate says which it encodes.
-const ENCODED_TARGET: BuildTarget = BuildTarget::X64Linux;
+/// The target that the `assembler` crate linked into this compiler encodes: the A64 one, which
+/// bootstrap/steps.sh puts in the x86 one's place for `RATTLE_TARGET=aarch64-macos`, says so.
+fn encoded_target() -> BuildTarget {
+    if Instruction::WRITES_A64 { BuildTarget::Arm64Macos } else { BuildTarget::X64Linux }
+}
 
 #[derive(Drop)]
 pub struct Session {
@@ -195,7 +198,7 @@ impl Session {
 
     /// Whether this compiler can write code for the target. It checks crates for any.
     pub fn can_encode(target: BuildTarget) -> bool {
-        target == ENCODED_TARGET
+        target == encoded_target()
     }
 
     /// The buffers that another crate's passes have grown serve this one too.

@@ -142,6 +142,11 @@ options of link and verdict:
   --stack-size BYTES   the stack size to use when `ulimit -s` is too large (default: 8 MiB)
   --table-space BYTES  room for the tables that generic code builds (default: 256 MiB)
 
+options of link for aarch64-macos:
+  --executable          write the signed executable, which loads libSystem, in place of the
+                        Mach-O object that `ld` would link
+  --native-object FILE  with --executable, a Mach-O object to link in, such as the C shim's
+
 option of theorem, and of verdict with no --image:
   --processor NAME  x86-64-v3 (default) or x86-64-v4+vbmi2+vnni+vpopcntdq, which needs VBMI
                     too. A theorem has the code of each `asm fn` that runs on it, and a verdict
@@ -240,6 +245,9 @@ pub struct Arguments<'a> {
     pub if_io_tests: Vec<&'a str>,
     pub threads: Option<usize>,
     pub seed: Option<u64>,
+    /// For aarch64-macos, link writes the executable itself, with these objects.
+    pub writes_executable: bool,
+    pub native_objects: Vec<&'a str>,
 }
 
 impl<'a> Arguments<'a> {
@@ -298,6 +306,8 @@ impl<'a> Arguments<'a> {
             if_io_tests: Vec::new(),
             threads: None,
             seed: None,
+            writes_executable: false,
+            native_objects: Vec::new(),
         };
 
         let mut allows_unproved = false;
@@ -333,6 +343,8 @@ impl<'a> Arguments<'a> {
                 arguments.skips_callees = true;
             } else if word.as_str() == "--no-fallback" {
                 arguments.refuses_fallback = true;
+            } else if word.as_str() == "--executable" {
+                arguments.writes_executable = true;
             } else if let Some(value) = words.next() {
                 arguments.set(word.as_str(), value.as_str())?;
             } else {
@@ -364,6 +376,7 @@ impl<'a> Arguments<'a> {
             return Err(String::from("error: only `interpret` takes `--seed`"));
         }
         arguments.check_image()?;
+        arguments.check_executable()?;
         arguments.check_processor()?;
         arguments.check_mir()?;
         if arguments.is_trial && !matches!(arguments.step, Step::Theorem) {
@@ -523,6 +536,22 @@ impl<'a> Arguments<'a> {
         Ok(())
     }
 
+    fn check_executable(&self) -> Result<(), String> {
+        let is_mach_link = matches!(self.step, Step::Link) && self.target == BuildTarget::Arm64Macos;
+        if (self.writes_executable || !self.native_objects.is_empty()) && !is_mach_link {
+            return Err(String::from(
+                "error: only `link` for aarch64-macos takes `--executable` or `--native-object`",
+            ));
+        }
+        if !self.native_objects.is_empty() && !self.writes_executable {
+            return Err(String::from("error: `--native-object` needs `--executable`"));
+        }
+        if self.writes_executable && self.image.is_some() {
+            return Err(String::from("error: `--executable` takes no `--image`"));
+        }
+        Ok(())
+    }
+
     /// A step also reads source files that no argument names.
     fn may_read(&self, path: &str) -> bool {
         path.ends_with(".rt")
@@ -536,6 +565,7 @@ impl<'a> Arguments<'a> {
             || has_name(&self.contracts, path)
             || has_name(&self.records, path)
             || has_name(&self.bodies, path)
+            || has_name(&self.native_objects, path)
             || matches!(self.image, Some(it) if it == path)
             || matches!(self.logic_hashes, Some(it) if it == path)
             || matches!(self.profile, Some(it) if it == path)
@@ -622,6 +652,7 @@ impl<'a> Arguments<'a> {
             "--codegen-output" => return Err(format!("error: {value} doesn't end in `.rtc`")),
             "--if-io-tests" => self.if_io_tests.push(value),
             "--image" => self.image = Some(value),
+            "--native-object" => self.native_objects.push(value),
             "--axiom" if value.contains(".") => self.logic_axioms.push(value),
             "--axiom" => self.axioms.push(value),
             "--logic" => self.logic.push(value),

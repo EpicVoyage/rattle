@@ -29,9 +29,24 @@ root() {
   ls "${1%:*}"/src/{lib,main}.rt "build/${1%:*}/src/lib.rt" 2> /dev/null || true
 }
 
+# RATTLE_TARGET is the target that the compilers built here write code for: x86_64-linux (the default) or
+# aarch64-macos, whose A64 assembler, with the same crate name and API, takes the x86 one's place.
+assembler() {
+  case ${RATTLE_TARGET:-x86_64-linux} in
+    x86_64-linux) echo compiler/backend/x86/assembler ;;
+    aarch64-macos) echo compiler/backend/arm64/assembler ;;
+    *) echo "error: RATTLE_TARGET is x86_64-linux or aarch64-macos, not $RATTLE_TARGET" >&2; exit 2 ;;
+  esac
+}
+
+# With UNPROVED set, a dependency marked `# specs only` in the build file is left out: only the crate's
+# specs and proofs name it, and an unproved build reads neither.
 dependencies() {
+  local assembler
+  assembler=$(assembler) || return
   [ "$1" = library/core ] || echo library/core
-  sed -En 's|^ *(deps = \[)?"//([^"]*).*|\2|p' "${1%:*}/BUILD.bazel"
+  sed -En "${UNPROVED:+/# specs only\$/d; }"'s|^ *(deps = \[)?"//([^"]*).*|\2|p' "${1%:*}/BUILD.bazel" |
+    sed "s|^compiler/backend/x86/assembler\$|$assembler|"
 }
 
 # Lists a crate and all those below it, each after its dependencies.
@@ -155,10 +170,29 @@ processors() {
   if [ "$darwin" ]; then /usr/sbin/sysctl -n hw.activecpu; else nproc; fi
 }
 
-# compile_with_antt OUTPUT. Each job takes up to 4 GiB.
+# Lists a crate and all those below it as `crates` does, but those that use the assembler, the A64 one's own
+# crates, or the hash of the compiler's sources, come after all the others: the code each target writes is in
+# those, and the hash changes with every source. So a stage0 WORK made for one target, or before a change in
+# one of those crates, keeps the steps of the front end for another (see stage0-cache.sh).
+target_late() (
+  declare -A late
+  local crate dependency first=() last=()
+  for crate in $(crates "$1"); do
+    case $crate in "$(assembler)" | compiler/backend/arm64/* | compiler/cli/source-hash:*) late[$crate]=yes ;; esac
+    for dependency in $(dependencies "$crate"); do
+      [ -z "${late[$dependency]:-}" ] || late[$crate]=yes
+    done
+    if [ "${late[$crate]:-}" ]; then last+=("$crate"); else first+=("$crate"); fi
+  done
+  printf '%s\n' "${first[@]}" "${last[@]}"
+)
+
+# compile_with_antt OUTPUT. Each job takes up to 4 GiB. Stage 1 is unproved, so it leaves out what
+# only specs use.
 compile_with_antt() {
-  local crate dependency fit
-  for crate in $(crates compiler/cli/bootstrap); do
+  local crate dependency fit UNPROVED=1
+  assembler > /dev/null
+  for crate in $(target_late compiler/cli/bootstrap); do
     echo "$(name "$crate") $PWD/$(root "$crate")" $(for dependency in $(dependencies "$crate"); do name "$dependency"; done)
   done > "$1.crates"
 

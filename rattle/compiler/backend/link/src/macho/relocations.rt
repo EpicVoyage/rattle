@@ -14,6 +14,8 @@
 //! | `AdrpAdd`              | a foreign function         | `GOT_LOAD_PAGE21` and `GOT_LOAD_PAGEOFF12`; the `add` becomes an `ldr` |
 //! | `AdrpAdd`, `AdrpLdr`   | an item, marker or the base| `PAGE21` and `PAGEOFF12`, after an `ADDEND` for the base's addend |
 //! | `MovWide`, `Abs64`     | the base                   | none: the addend is a number                   |
+//! | `WordLow`, `WordHigh`  | a recipe, in `__text`      | none: a recipe's 64-bit distance, filled in    |
+//! | `WordLow`, `WordHigh`  | an item in another section | `SUBTRACTOR` (the user) and `UNSIGNED` of 8 bytes |
 //! | a pointer in a static  | any                        | `UNSIGNED` of 8 bytes, which hold the addend   |
 //!
 //! The rest can't be written as a Mach-O object, and are `Error::Malformed`, or `Error::TooFar` for
@@ -98,6 +100,33 @@ impl Relocator {
                         return Err(malformed(definition));
                     };
                     code[offset..offset + 8].copy_from_slice(&addend.to_le_bytes());
+                }
+                // The two halves of a recipe's 64-bit distance to its target, from the `WordLow`'s start.
+                // A target in `__text`, which `ld` keeps as one piece, is filled in as the ELF linker does.
+                // A target in another section (a function's descriptors, in `__data`) is as far as `ld`
+                // puts it: the `WordLow` gets a `SUBTRACTOR` of the recipe's own symbol and an `UNSIGNED`
+                // of the target over all 8 bytes, which hold the addend: minus the field's offset in the
+                // recipe. Its `WordHigh`, the next 4 bytes, is part of that.
+                Field::WordLow | Field::WordHigh => {
+                    let Target::Local { section, address, symbol } = target else {
+                        return Err(malformed(definition));
+                    };
+                    if section as u8 == Section::Text as u8 {
+                        relocation.apply(code, self.start + place, address);
+                    } else if let Field::WordLow = relocation.field() {
+                        let Target::Local { symbol: own, section: own_section, .. } =
+                            resolver.resolve(scope, definition, definition.symbol())?
+                        else {
+                            return Err(malformed(definition));
+                        };
+                        if own_section as u8 != Section::Text as u8 {
+                            return Err(malformed(definition));
+                        }
+                        let addend = 0u64.wrapping_sub(relocation.offset() as u64);
+                        code[offset..offset + 8].copy_from_slice(&addend.to_le_bytes());
+                        self.add(at, own, false, 3, ARM64_RELOC_SUBTRACTOR);
+                        self.add(at, symbol, false, 3, ARM64_RELOC_UNSIGNED);
+                    }
                 }
                 _ => return Err(malformed(definition)),
             }

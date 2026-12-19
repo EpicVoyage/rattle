@@ -1,0 +1,85 @@
+# W8.4: diverse double-compiling, the x86-64 Linux half. Copied to .github/workflows/w8-ddc.yml by patch.diff.
+#
+# C2 is an x86-64 Linux ELF of the arm64-emitting compiler (2a2075b + W6.1's patch + W6.3's source fixes + the relocations fix + W8.4's SUBTRACTOR fix),
+# built on the Mac by the native x86-emitting stage 1 (see rattle/tools/arm64-port/W8.4/README.md). This job
+# runs C2 on GitHub's ubuntu-latest (real x86-64 Linux, no emulation) to compile the W8.4 tree's 58 compiler
+# crates for --compile-target aarch64-macos with selfbuild.py, and uploads the store (interfaces, objects,
+# the linked Mach-O object, logs) as the artifact w8-ddc-store. The link into a program and the byte
+# comparison with W8.1's stage1b happen on the Mac.
+#
+# C2 and the tree tarball are assets of a release made by rattle/tools/arm64-port/W8.4/make-release.sh,
+# downloaded with gh release download and checked against the release's SHA256SUMS and against the
+# sha256 inputs below (so a swapped asset with a rewritten SHA256SUMS is still refused). Started by hand:
+#   gh workflow run w8-ddc.yml --ref arm64-macos
+name: w8-ddc
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: "the repository whose release has C2 and the tree"
+        default: "punnerud/rattle"
+      tag:
+        description: "the release's tag"
+        default: "w8.4-c2-2026-12-19"
+      c2_sha256:
+        description: "the sha256 the C2 asset (c2-arm64-emitting-x86_64-linux) must have"
+        default: "2cb13735a80bdacaafec96daece928e2bc38e4881c73c9984b32b16042bbc235"
+      tree_sha256:
+        description: "the sha256 the tree asset (w8.4-tree.tar.gz) must have"
+        default: "a406880d8837ea2368b78c4c84642883f711ee8a972eeb8f51fadf7ce6dd15f4"
+      jobs:
+        description: "compiler processes at once"
+        default: "4"
+
+permissions:
+  contents: read
+
+jobs:
+  ddc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: download and check C2 and the tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ inputs.repo }}
+          TAG: ${{ inputs.tag }}
+          C2_SHA: ${{ inputs.c2_sha256 }}
+          TREE_SHA: ${{ inputs.tree_sha256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl && cd dl
+          gh release download "$TAG" --repo "$REPO" -p c2-arm64-emitting-x86_64-linux -p w8.4-tree.tar.gz -p SHA256SUMS
+          grep -E '  (c2-arm64-emitting-x86_64-linux|w8.4-tree.tar.gz)$' SHA256SUMS | sha256sum -c -
+          echo "$C2_SHA  c2-arm64-emitting-x86_64-linux" | sha256sum -c -
+          echo "$TREE_SHA  w8.4-tree.tar.gz" | sha256sum -c -
+          file c2-arm64-emitting-x86_64-linux | grep -q 'ELF 64-bit LSB.*x86-64'
+          uname -m
+      - name: unpack the tree at the Mac's path
+        run: |
+          set -euo pipefail
+          # The crate list names roots under this path, so every step sees the paths it saw on the Mac.
+          T=/Volumes/StorSSD/rattle/scratch/w8-W8.4/tree
+          sudo mkdir -p "$T" && sudo chown "$USER" /Volumes /Volumes/StorSSD /Volumes/StorSSD/rattle \
+            /Volumes/StorSSD/rattle/scratch /Volumes/StorSSD/rattle/scratch/w8-W8.4 "$T"
+          tar -xzf dl/w8.4-tree.tar.gz -C "$T"
+          mkdir -p work/stage1 && cp dl/c2-arm64-emitting-x86_64-linux work/stage1/bootstrap && chmod +x work/stage1/bootstrap
+      - name: selfbuild.py with C2, --compile-target aarch64-macos
+        env:
+          JOBS: ${{ inputs.jobs }}
+        run: |
+          set -euo pipefail
+          D=rattle/tools/arm64-port/W8.4
+          python3 "$D/selfbuild.py" build --rattle /Volumes/StorSSD/rattle/scratch/w8-W8.4/tree/rattle \
+            --crates "$D/tree.crates" --stage1 "$PWD/work/stage1/bootstrap" --store "$PWD/work/store" \
+            --compile-target aarch64-macos --jobs "$JOBS" --link 2>&1 | tee work/store-build.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: w8-ddc-store
+          path: |
+            work/store
+            work/store-build.log
+          retention-days: 14

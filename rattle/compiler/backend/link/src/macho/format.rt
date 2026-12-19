@@ -61,6 +61,9 @@ pub const N_SECT: u8 = 0xe;
 
 pub const ARM64_RELOC_UNSIGNED: u32 = 0;
 
+/// With the `UNSIGNED` that follows it: that symbol's address minus this one's, plus the addend in place.
+pub const ARM64_RELOC_SUBTRACTOR: u32 = 1;
+
 pub const ARM64_RELOC_BRANCH26: u32 = 2;
 
 pub const ARM64_RELOC_PAGE21: u32 = 3;
