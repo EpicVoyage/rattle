@@ -117,6 +117,51 @@ Measure:
 
 The result goes in this file, whatever it is.
 
+### Result 1: `kvmap` (2026-12-19)
+
+The task: a small library crate `kvmap`, an ordered u64 map in a sorted Vec with 8 public
+functions (insert, get, remove, len, range_count, merge with tie rules, parse_pairs,
+format_pairs) and every edge case specified. Each arm had the same spec and the same fast
+checker (`check.sh`: the native stage 1's object, interface and codegen-interface steps, about
+6 s, or 0.4 s for the object step alone). The hidden tests (61 checks) ran afterwards on x86-64
+Linux, and no arm saw them. Contracts were not checked: the native compiler has no contracts
+step. The harness is in `scratch/exp1/` (not in git).
+
+| arm | how | wall time | tokens | checks (failed) | hidden tests |
+|---|---|---|---|---|---|
+| A | one Claude agent | 1 min 57 s | 74 k | 1 (0) | 61/61 |
+| B | Claude: concept agent, 17 body agents, integrator | 5 min 10 s (concept 2 min 51 s) | 1.04 M | 21 (1) | 61/61 |
+| C | B with 3 candidates per body, the checker picks | 7 min 28 s | 2.63 M | 17 + bodies (0) | 61/61 |
+| D-fork | one open model (Qwen3-Coder-30B-A3B, FP8, SGLang on one H100), 16 forked branches from the C concept, repairs in each branch | 22-43 s | 11 k prefilled, 2.4 k decoded | 23 (8) | crash, twice |
+| D-serial | the same model writes the 16 bodies in one stream | 32-48 s | 12 k / 2.9 k | 29 (14) | crash, twice |
+| D-fork-N3 | 3 samples per body from the fork | 26-63 s | 11 k / 6.0 k | 60 (17) | 61/61, then crash |
+
+What it shows:
+
+- **Fanning out to agents is not the method.** In B and C every agent re-read the spec, the
+  guide and the concept, so B cost 14x A's tokens and took longer, for the same result. The
+  concept alone took longer than all of A. No body needed a concept change, and in C all 48
+  candidates passed the hidden tests when swapped in one at a time, so sampling had nothing to
+  choose between. On a task this small, one strong agent wins.
+- **Forking inside one model is the method, and it works as designed.** D prefilled the
+  10.4 k-token prefix once: in D-fork's first round 167,306 prompt tokens were processed and 139
+  were not cached. The 16 first drafts took 1.85 s on the GPU against 5.60 s for the same bodies
+  in one stream; 16 streams decode at about 1,640 tokens/s in total against 196 for one (8.4x),
+  48 at about 2,550. Wall time is then dominated by checking, mostly the 9-13 s full check of the
+  merged crate, which is where a per-function check would pay.
+- **The open model is the weak part, not Rattle.** None of its compile errors was specific to
+  Rattle (all would fail in Rust too), and a crib of only what differs from Rust was enough. It
+  ignored "never unwrap" (61 times; a lint caught it), and `merge` swung between `unwrap()` and
+  a borrow error without converging in 3 of 6 runs. One off-by-one in `push_decimal` passed
+  every check: the checker proves the code compiles, not that it is right, which is what
+  contracts and the prover are for. Forked branches repaired a body the serial stream kept
+  getting wrong in the same way 4 rounds in a row.
+
+Next: a larger task (tens of functions over several modules) where one agent no longer fits in
+one pass; Claude with a shared cached prefix in place of the open model; contracts checked as
+part of `check.sh` once the native compiler has the step; and a per-function check, so that
+checking costs per body rather than per crate.
+
 ## 7. Parallel inside each loop
 
 Sections 1 to 6 run many agents side by side, but each agent still loops in series: write a body,
