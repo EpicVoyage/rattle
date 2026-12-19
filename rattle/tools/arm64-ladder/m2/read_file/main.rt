@@ -1,0 +1,63 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! P2.3 std ladder: reading a file (open, fstat, read, close through the shim). It runs in its own source folder
+//! (in_source), so fixture.txt is beside it; it also writes and reads back a file in the scratch folder
+//! that the ladder passes as the first argument.
+
+#![dialect(Rust)]
+
+use std::fs::{self, File};
+use std::io::{BufRead, BufReader, ErrorKind, Read};
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let text = fs::read_to_string("fixture.txt").unwrap();
+    println!("read_to_string: {} bytes, {} lines", text.len(), text.lines().count());
+    println!("first: [{}]", text.lines().next().unwrap());
+    let sum: u64 = text.bytes().map(u64::from).sum();
+    println!("byte sum {}", sum);
+
+    let bytes = fs::read("fixture.txt").unwrap();
+    println!("read: {} bytes, same {}", bytes.len(), bytes == text.as_bytes());
+    println!("metadata len {}, is_file {}", fs::metadata("fixture.txt").unwrap().len(), fs::metadata("fixture.txt").unwrap().is_file());
+
+    let mut file = File::open("fixture.txt").unwrap();
+    let mut chunk = [0u8; 10];
+    let mut total = 0;
+    let mut reads = 0;
+    loop {
+        let n = file.read(&mut chunk).unwrap();
+        if n == 0 {
+            break;
+        }
+        total += n;
+        reads += 1;
+    }
+    println!("chunked: {} bytes in {} reads", total, reads);
+
+    let reader = BufReader::new(File::open("fixture.txt").unwrap());
+    for (i, line) in reader.lines().enumerate() {
+        let line = line.unwrap();
+        println!("line {}: {} chars", i + 1, line.chars().count());
+    }
+
+    match File::open("no-such-file.txt") {
+        Ok(_) => println!("opened a missing file?"),
+        Err(error) => println!("missing: NotFound {}", error.kind() == ErrorKind::NotFound),
+    }
+
+    let scratch = std::env::args().nth(1).expect("the scratch folder");
+    let path = format!("{}/written.txt", scratch);
+    let mut long = String::new();
+    for i in 0..5000 {
+        long.push_str(&i.to_string());
+        long.push('\n');
+    }
+    fs::write(&path, &long).unwrap();
+    let back = fs::read_to_string(&path).unwrap();
+    println!("wrote and read back {} bytes, same {}", back.len(), back == long);
+    fs::remove_file(&path).unwrap();
+    println!("removed: {}", fs::metadata(&path).is_err());
+    ExitCode::SUCCESS
+}

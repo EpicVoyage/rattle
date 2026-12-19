@@ -1,0 +1,18 @@
+hello from std on arm64
+0 255 -128 18446744073709551615
+-9223372036854775808 170141183460469231731687303715884105727
+[   42] [42   ] [ 42  ] [-0042] [+7]
+bee BEE 0xff 10 101 0b00000101
+true é "quote\"d" '\n'
+Some(3) None Ok(-1)
+[1, 2, 3] (1, "two", [3, 3])
+Point { x: -1, y: 2 }
+Point {
+    x: 3,
+    y: 4,
+}
+[   width] [  ab] [tru]
+no newline, then one
+write_all bytes
+writeln 99
+formatted-12 12

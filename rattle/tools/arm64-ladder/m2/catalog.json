@@ -1,0 +1,498 @@
+{
+ "about": "P2.3's std ladder for arm64 macOS: the programs of PLAN.md's P2.3 row, each checked against real rustc's output for the same source. Run with tools/arm64-ladder/run.sh -c tools/arm64-ladder/m2/catalog.json -r p2.3 -- tools/arm64-ladder/m2/stage0-a64.sh",
+ "fields": {
+  "root": "the crate root, relative to the repository",
+  "crates": "the labels of the crates below the program's, in link order; the top-level crates table has each one's name, root and the names of the crates it uses. With app, these are stage0.sh's CRATES lines (run.sh writes them, with absolute roots). @STAGED@ is the folder that run.sh copies `stage` into.",
+  "needs": "what the program's own source (and its non-library crates) uses, by regex: a guide, not a proof",
+  "crate_kinds": "core / alloc (alloc, bump, heap, global, arena, access, os) / std / library / local / compiler",
+  "expect.status": "the exit status, as a shell reports it (128 + signal; 132 = SIGILL panic, 133 = SIGTRAP overflow)",
+  "expect.output": "the file that stdout has to equal byte for byte; null means stdout has to be empty",
+  "expect.text": "reference cases only: stdout then 'returns N', compared without whitespace",
+  "expect.argument_is_scratch": "with no arguments, tests/defs.bzl passes a scratch folder as the one argument",
+  "stage": "files that run.sh copies into the program's staged/ folder (`dialect`: prepend #![dialect(Rust)]), when stage0 can't read the sources in place; staged_because says why",
+  "proved": "the build's `proved` attribute (the port builds everything --unproved)"
+ },
+ "rungs": [
+  {
+   "id": "p2.3",
+   "milestone": "M2",
+   "title": "std ladder of P2.3 (println, args/env, files, read_dir, Instant, Vec 1e6, HashMap 10k)",
+   "proves": "std's start-up, output, inputs, files, directories, clocks and heap through the shim",
+   "count": 8
+  }
+ ],
+ "crates": {
+  "//library/core:core": {
+   "name": "core",
+   "root": "library/core/src/lib.rt",
+   "deps": [],
+   "kind": "core",
+   "proved": true
+  },
+  "//library/os:os": {
+   "name": "os",
+   "root": "library/os/src/lib.rt",
+   "deps": [
+    "core"
+   ],
+   "kind": "alloc",
+   "proved": true
+  },
+  "//library/access:access": {
+   "name": "access",
+   "root": "library/access/src/lib.rt",
+   "deps": [
+    "core",
+    "os"
+   ],
+   "kind": "alloc",
+   "proved": true
+  },
+  "//library/global:global": {
+   "name": "global",
+   "root": "library/global/src/lib.rt",
+   "deps": [
+    "core"
+   ],
+   "kind": "alloc",
+   "proved": true
+  },
+  "//library/alloc:alloc": {
+   "name": "alloc",
+   "root": "library/alloc/src/lib.rt",
+   "deps": [
+    "core",
+    "global"
+   ],
+   "kind": "alloc",
+   "proved": true
+  },
+  "//library/heap:heap": {
+   "name": "heap",
+   "root": "library/heap/src/lib.rt",
+   "deps": [
+    "core",
+    "access",
+    "os"
+   ],
+   "kind": "alloc",
+   "proved": true
+  },
+  "//library/std:std": {
+   "name": "std",
+   "root": "library/std/src/lib.rt",
+   "deps": [
+    "core",
+    "access",
+    "alloc",
+    "global",
+    "heap",
+    "os"
+   ],
+   "kind": "std",
+   "proved": true
+  }
+ },
+ "programs": [
+  {
+   "id": "tools/arm64-ladder/m2/println:println",
+   "kind": "p2.3_std",
+   "package": "tools/arm64-ladder/m2/println",
+   "name": "println",
+   "root": "tools/arm64-ladder/m2/println/main.rt",
+   "proved": false,
+   "crate_kinds": [
+    "alloc",
+    "core",
+    "std"
+   ],
+   "needs": [
+    "std",
+    "stdout"
+   ],
+   "expect": {
+    "status": 0,
+    "output": "tools/arm64-ladder/m2/println/expected.stdout",
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": false,
+    "in_source": false,
+    "variables": {},
+    "ulimits": [],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core",
+    "//library/os:os",
+    "//library/access:access",
+    "//library/global:global",
+    "//library/alloc:alloc",
+    "//library/heap:heap",
+    "//library/std:std"
+   ],
+   "app": {
+    "name": "app",
+    "root": "tools/arm64-ladder/m2/println/main.rt",
+    "deps": [
+     "core",
+     "std"
+    ]
+   },
+   "stage": [],
+   "rung": "p2.3",
+   "order": 1
+  },
+  {
+   "id": "tools/arm64-ladder/m2/args:args",
+   "kind": "p2.3_std",
+   "package": "tools/arm64-ladder/m2/args",
+   "name": "args",
+   "root": "tools/arm64-ladder/m2/args/main.rt",
+   "proved": false,
+   "crate_kinds": [
+    "alloc",
+    "core",
+    "std"
+   ],
+   "needs": [
+    "std",
+    "args",
+    "env"
+   ],
+   "expect": {
+    "status": 0,
+    "output": "tools/arm64-ladder/m2/args/expected.stdout",
+    "input": null,
+    "arguments": [
+     "alpha",
+     "two words",
+     "",
+     "ünï=ok"
+    ],
+    "argument_is_scratch": false,
+    "in_source": false,
+    "variables": {
+     "RATTLE_LADDER_VALUE": "a=b c"
+    },
+    "ulimits": [],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core",
+    "//library/os:os",
+    "//library/access:access",
+    "//library/global:global",
+    "//library/alloc:alloc",
+    "//library/heap:heap",
+    "//library/std:std"
+   ],
+   "app": {
+    "name": "app",
+    "root": "tools/arm64-ladder/m2/args/main.rt",
+    "deps": [
+     "core",
+     "std"
+    ]
+   },
+   "stage": [],
+   "rung": "p2.3",
+   "order": 2
+  },
+  {
+   "id": "tools/arm64-ladder/m2/read_file:read_file",
+   "kind": "p2.3_std",
+   "package": "tools/arm64-ladder/m2/read_file",
+   "name": "read_file",
+   "root": "tools/arm64-ladder/m2/read_file/main.rt",
+   "proved": false,
+   "crate_kinds": [
+    "alloc",
+    "core",
+    "std"
+   ],
+   "needs": [
+    "std",
+    "files"
+   ],
+   "expect": {
+    "status": 0,
+    "output": "tools/arm64-ladder/m2/read_file/expected.stdout",
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "in_source": true,
+    "variables": {},
+    "ulimits": [],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core",
+    "//library/os:os",
+    "//library/access:access",
+    "//library/global:global",
+    "//library/alloc:alloc",
+    "//library/heap:heap",
+    "//library/std:std"
+   ],
+   "app": {
+    "name": "app",
+    "root": "tools/arm64-ladder/m2/read_file/main.rt",
+    "deps": [
+     "core",
+     "std"
+    ]
+   },
+   "stage": [],
+   "rung": "p2.3",
+   "order": 3
+  },
+  {
+   "id": "tools/arm64-ladder/m2/read_dir:read_dir",
+   "kind": "p2.3_std",
+   "package": "tools/arm64-ladder/m2/read_dir",
+   "name": "read_dir",
+   "root": "tools/arm64-ladder/m2/read_dir/main.rt",
+   "proved": false,
+   "crate_kinds": [
+    "alloc",
+    "core",
+    "std"
+   ],
+   "needs": [
+    "std",
+    "files"
+   ],
+   "expect": {
+    "status": 0,
+    "output": "tools/arm64-ladder/m2/read_dir/expected.stdout",
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "in_source": true,
+    "variables": {},
+    "ulimits": [],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core",
+    "//library/os:os",
+    "//library/access:access",
+    "//library/global:global",
+    "//library/alloc:alloc",
+    "//library/heap:heap",
+    "//library/std:std"
+   ],
+   "app": {
+    "name": "app",
+    "root": "tools/arm64-ladder/m2/read_dir/main.rt",
+    "deps": [
+     "core",
+     "std"
+    ]
+   },
+   "stage": [],
+   "rung": "p2.3",
+   "order": 4
+  },
+  {
+   "id": "tools/arm64-ladder/m2/instant:instant",
+   "kind": "p2.3_std",
+   "package": "tools/arm64-ladder/m2/instant",
+   "name": "instant",
+   "root": "tools/arm64-ladder/m2/instant/main.rt",
+   "proved": false,
+   "crate_kinds": [
+    "alloc",
+    "core",
+    "std"
+   ],
+   "needs": [
+    "std",
+    "time"
+   ],
+   "expect": {
+    "status": 0,
+    "output": "tools/arm64-ladder/m2/instant/expected.stdout",
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": false,
+    "in_source": false,
+    "variables": {},
+    "ulimits": [],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core",
+    "//library/os:os",
+    "//library/access:access",
+    "//library/global:global",
+    "//library/alloc:alloc",
+    "//library/heap:heap",
+    "//library/std:std"
+   ],
+   "app": {
+    "name": "app",
+    "root": "tools/arm64-ladder/m2/instant/main.rt",
+    "deps": [
+     "core",
+     "std"
+    ]
+   },
+   "stage": [],
+   "rung": "p2.3",
+   "order": 5
+  },
+  {
+   "id": "tools/arm64-ladder/m2/vec_1e6:vec_1e6",
+   "kind": "p2.3_std",
+   "package": "tools/arm64-ladder/m2/vec_1e6",
+   "name": "vec_1e6",
+   "root": "tools/arm64-ladder/m2/vec_1e6/main.rt",
+   "proved": false,
+   "crate_kinds": [
+    "alloc",
+    "core",
+    "std"
+   ],
+   "needs": [
+    "std",
+    "heap"
+   ],
+   "expect": {
+    "status": 0,
+    "output": "tools/arm64-ladder/m2/vec_1e6/expected.stdout",
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": false,
+    "in_source": false,
+    "variables": {},
+    "ulimits": [],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core",
+    "//library/os:os",
+    "//library/access:access",
+    "//library/global:global",
+    "//library/alloc:alloc",
+    "//library/heap:heap",
+    "//library/std:std"
+   ],
+   "app": {
+    "name": "app",
+    "root": "tools/arm64-ladder/m2/vec_1e6/main.rt",
+    "deps": [
+     "core",
+     "std"
+    ]
+   },
+   "stage": [],
+   "rung": "p2.3",
+   "order": 6
+  },
+  {
+   "id": "tools/arm64-ladder/m2/hashmap_10k:hashmap_10k",
+   "kind": "p2.3_std",
+   "package": "tools/arm64-ladder/m2/hashmap_10k",
+   "name": "hashmap_10k",
+   "root": "tools/arm64-ladder/m2/hashmap_10k/main.rt",
+   "proved": false,
+   "crate_kinds": [
+    "alloc",
+    "core",
+    "std"
+   ],
+   "needs": [
+    "std",
+    "heap"
+   ],
+   "expect": {
+    "status": 0,
+    "output": "tools/arm64-ladder/m2/hashmap_10k/expected.stdout",
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": false,
+    "in_source": false,
+    "variables": {},
+    "ulimits": [],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core",
+    "//library/os:os",
+    "//library/access:access",
+    "//library/global:global",
+    "//library/alloc:alloc",
+    "//library/heap:heap",
+    "//library/std:std"
+   ],
+   "app": {
+    "name": "app",
+    "root": "tools/arm64-ladder/m2/hashmap_10k/main.rt",
+    "deps": [
+     "core",
+     "std"
+    ]
+   },
+   "stage": [],
+   "rung": "p2.3",
+   "order": 7
+  },
+  {
+   "id": "tools/arm64-ladder/m2/read_dir_raw:read_dir_raw",
+   "kind": "p2.3_std",
+   "package": "tools/arm64-ladder/m2/read_dir_raw",
+   "name": "read_dir_raw",
+   "root": "tools/arm64-ladder/m2/read_dir_raw/main.rt",
+   "proved": false,
+   "crate_kinds": [
+    "alloc",
+    "core",
+    "std"
+   ],
+   "needs": [
+    "std",
+    "files"
+   ],
+   "expect": {
+    "status": 0,
+    "output": "tools/arm64-ladder/m2/read_dir_raw/expected.stdout",
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "in_source": true,
+    "variables": {},
+    "ulimits": [],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core",
+    "//library/os:os",
+    "//library/access:access",
+    "//library/global:global",
+    "//library/alloc:alloc",
+    "//library/heap:heap",
+    "//library/std:std"
+   ],
+   "app": {
+    "name": "app",
+    "root": "tools/arm64-ladder/m2/read_dir_raw/main.rt",
+    "deps": [
+     "core",
+     "std"
+    ]
+   },
+   "stage": [],
+   "rung": "p2.3",
+   "order": 8
+  }
+ ]
+}

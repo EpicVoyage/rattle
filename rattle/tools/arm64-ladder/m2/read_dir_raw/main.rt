@@ -1,0 +1,77 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! P2.3 std ladder: listing a directory with std's getdents64 wrapper (std::os::linux), as fs::read_dir does,
+//! because stage0's front end skips std::fs::directory's ReadDir::next_entry ("no such member"), so a
+//! program that calls fs::read_dir has no code for it. It runs in its own source folder (in_source), lists
+//! ../read_dir/fixture, then writes 300 files in the scratch folder that the ladder passes as the first
+//! argument, lists them with a 512-byte buffer (many getdents64 calls) and removes them.
+
+#![dialect(Rust)]
+
+use std::fs::{self, File};
+use std::os::fd::{FromRawFd, IntoRawFd};
+use std::process::ExitCode;
+
+/// The names and d_type of a directory's entries, without . and .., sorted.
+fn names_in(path: &str) -> Vec<(String, u8)> {
+    let descriptor = File::open(path).unwrap().into_raw_fd();
+    let mut buffer = vec![0u8; 512];
+    let mut names = Vec::new();
+    let mut calls = 0;
+    loop {
+        let answer = std::os::linux::getdents64(descriptor as u32, buffer.as_mut_slice(), 512);
+        calls += 1;
+        if answer <= 0 {
+            if answer < 0 {
+                println!("getdents64 failed: {}", answer);
+            }
+            break;
+        }
+        let end = answer as usize;
+        let mut at = 0;
+        while at < end {
+            let size = buffer[at + 16] as usize + 256 * buffer[at + 17] as usize;
+            let kind = buffer[at + 18];
+            let mut stop = at + 19;
+            while buffer[stop] != 0 {
+                stop += 1;
+            }
+            let name = String::from_utf8(buffer[at + 19..stop].to_vec()).unwrap();
+            if name != "." && name != ".." {
+                names.push((name, kind));
+            }
+            at += size;
+        }
+    }
+    drop(unsafe { File::from_raw_fd(descriptor) });
+    names.sort();
+    println!("{}: {} entries, more than one call: {}", path.rsplit('/').next().unwrap(), names.len(), calls > 2);
+    names
+}
+
+fn fixture() {
+    for (name, kind) in names_in("../read_dir/fixture") {
+        // DT_DIR is 4 and DT_REG 8.
+        println!("{} type={}", name, kind);
+    }
+}
+
+fn scratch(folder: &str) {
+    for i in 0..300 {
+        fs::write(format!("{}/f{:03}", folder, i), i.to_string()).unwrap();
+    }
+    let names = names_in(folder);
+    println!("first {}, last {}, all regular {}", names[0].0, names[names.len() - 1].0, names.iter().all(|it| it.1 == 8));
+    for i in 0..300 {
+        fs::remove_file(format!("{}/f{:03}", folder, i)).unwrap();
+    }
+    println!("after removing: {} entries", names_in(folder).len());
+}
+
+fn main() -> ExitCode {
+    let folder = std::env::args().nth(1).expect("the scratch folder");
+    fixture();
+    scratch(&folder);
+    ExitCode::SUCCESS
+}

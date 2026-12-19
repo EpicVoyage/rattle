@@ -1,0 +1,9 @@
+4 entries
+alpha.txt dir=false len=0
+bravo.txt dir=false len=1000
+charlie.txt dir=false len=3
+delta dir=true len=0
+scratch: 300 names, first f000, last f299
+scratch: 790 bytes, all files true
+after removing: 0 names
+read_dir of a missing folder: NotFound

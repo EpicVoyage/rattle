@@ -1,0 +1,40 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! P2.3 std ladder: println! and formatting through the shim (one write per line).
+
+#![dialect(Rust)]
+
+use std::io::Write;
+use std::process::ExitCode;
+
+#[derive(Debug)]
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn main() -> ExitCode {
+    println!("hello from std on arm64");
+    println!("{} {} {} {}", 0u8, 255u8, -128i8, u64::MAX);
+    println!("{} {}", i64::MIN, i128::MAX);
+    println!("[{:5}] [{:<5}] [{:^5}] [{:05}] [{:+}]", 42, 42, 42, -42, 7);
+    println!("{:x} {:X} {:#x} {:o} {:b} {:#010b}", 3054, 3054, 255, 8, 5, 5);
+    println!("{} {} {:?} {:?}", true, 'é', "quote\"d", '\n');
+    println!("{:?} {:?} {:?}", Some(3), None::<u8>, Ok::<i32, ()>(-1));
+    println!("{:?} {:?}", vec![1, 2, 3], (1, "two", [3u8; 2]));
+    println!("{:?}", Point { x: -1, y: 2 });
+    println!("{:#?}", Point { x: 3, y: 4 });
+    let name = "width";
+    println!("[{name:>8}] [{:>w$}] [{:.3}]", "ab", "truncate", w = 4);
+    print!("no newline, ");
+    print!("then {}\n", "one");
+    let mut out = std::io::stdout();
+    out.write_all(b"write_all bytes\n").unwrap();
+    writeln!(out, "writeln {}", 99).unwrap();
+    out.flush().unwrap();
+    eprintln!("this line goes to stderr");
+    let text = format!("{}-{}", "formatted", 12);
+    println!("{} {}", text, text.len());
+    ExitCode::SUCCESS
+}

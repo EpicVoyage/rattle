@@ -1,0 +1,13 @@
+read_to_string: 81 bytes, 4 lines
+first: [first line of the fixture]
+byte sum 6877
+read: 81 bytes, same true
+metadata len 81, is_file true
+chunked: 81 bytes in 9 reads
+line 1: 25 chars
+line 2: 23 chars
+line 3: 0 chars
+line 4: 29 chars
+missing: NotFound true
+wrote and read back 23890 bytes, same true
+removed: true

@@ -1,0 +1,12 @@
+loop result odd or even: true
+after >= start: true
+loop under 10 s: true
+slept at least 30 ms: true
+slept under 5 s: true
+add then subtract: true
+earlier minus later saturates: true
+checked earlier minus later: None
+duration 3.25s = 3250 ms = 3250000000 ns, 3.250 s
+sum 4s, mul 6.5s
+wall clock after 2024 and before 2100: true
+total >= slept: true

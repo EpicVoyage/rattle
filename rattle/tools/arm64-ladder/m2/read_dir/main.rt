@@ -1,0 +1,78 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! P2.3 std ladder: read_dir (openat O_DIRECTORY, getdents64 through the shim). It runs in its own source folder
+//! (in_source), lists fixture/ (three files and a folder), then writes 300 files in the scratch folder that
+//! the ladder passes as the first argument, lists them (more than one 4096-byte getdents64 buffer) and removes
+//! them. It makes and removes no folder: stage0's front end (reference/src/Encoding/Lang.antt) maps only 16
+//! system calls, and mkdir and rmdir are not among them.
+//! Each part is its own function, so a part that the front end skips shows by name in stage0's list.
+
+#![dialect(Rust)]
+
+use std::fs;
+use std::process::ExitCode;
+
+fn name_of(entry: &fs::DirEntry) -> String {
+    entry.file_name().into_string().unwrap()
+}
+
+fn fixture() {
+    let mut entries: Vec<(String, bool, u64)> = Vec::new();
+    for entry in fs::read_dir("fixture").unwrap() {
+        let entry = entry.unwrap();
+        let name = name_of(&entry);
+        let is_dir = entry.file_type().unwrap().is_dir();
+        let len = if is_dir { 0 } else { entry.metadata().unwrap().len() };
+        entries.push((name, is_dir, len));
+    }
+    entries.sort();
+    println!("{} entries", entries.len());
+    for (name, is_dir, len) in &entries {
+        println!("{} dir={} len={}", name, is_dir, len);
+    }
+}
+
+fn made(scratch: &str) {
+    for i in 0..300 {
+        let path = format!("{}/f{:03}", scratch, i);
+        let _ = fs::remove_file(&path);
+        fs::write(&path, i.to_string()).unwrap();
+    }
+}
+
+fn listed(scratch: &str) {
+    let mut names: Vec<String> = Vec::new();
+    let mut bytes = 0;
+    let mut all_files = true;
+    for entry in fs::read_dir(scratch).unwrap() {
+        let entry = entry.unwrap();
+        names.push(name_of(&entry));
+        let found = fs::metadata(entry.path()).unwrap();
+        bytes += found.len();
+        all_files = all_files && found.is_file();
+    }
+    names.sort();
+    println!("scratch: {} names, first {}, last {}", names.len(), names[0], names[names.len() - 1]);
+    println!("scratch: {} bytes, all files {}", bytes, all_files);
+}
+
+fn removed(scratch: &str) {
+    for i in 0..300 {
+        fs::remove_file(format!("{}/f{:03}", scratch, i)).unwrap();
+    }
+    println!("after removing: {} names", fs::read_dir(scratch).unwrap().count());
+    match fs::read_dir("no-such-folder") {
+        Ok(_) => println!("read a missing folder?"),
+        Err(error) => println!("read_dir of a missing folder: {:?}", error.kind()),
+    }
+}
+
+fn main() -> ExitCode {
+    let scratch = std::env::args().nth(1).expect("the scratch folder");
+    fixture();
+    made(&scratch);
+    listed(&scratch);
+    removed(&scratch);
+    ExitCode::SUCCESS
+}

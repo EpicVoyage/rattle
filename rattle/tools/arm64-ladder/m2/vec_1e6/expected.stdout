@@ -1,0 +1,12 @@
+len 1000000 capacity >= len true
+sum 499999500036
+max 1000002 min 0
+sorted: first 0 second 1 last 1000002
+is sorted true
+after dedup 1000000
+evens 500000 xor 16
+retained 1001
+first ten [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000]
+u32 sorted, median 2147481967
+boxes 4999950000
+strings bytes 108890

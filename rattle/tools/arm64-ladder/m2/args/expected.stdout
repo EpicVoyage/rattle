@@ -1,0 +1,13 @@
+count 5
+first ends with /program: true
+1 [alpha] 5 bytes
+2 [two words] 9 bytes
+3 [] 0 bytes
+4 [ünï=ok] 8 bytes
+last two reversed: ["ünï=ok", ""]
+len 5
+RATTLE_LADDER_VALUE=[a=b c]
+missing is not set
+vars() has it: [a=b c]
+found 1
+HOME is absolute: true

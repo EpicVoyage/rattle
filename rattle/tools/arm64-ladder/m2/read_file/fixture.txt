@@ -1,0 +1,4 @@
+first line of the fixture
+second line: 0123456789
+
+fourth line after a blank one

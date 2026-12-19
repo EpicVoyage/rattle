@@ -1,0 +1,41 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! P2.3 std ladder: arguments and environment variables (start.c's input block, std::env).
+
+#![dialect(Rust)]
+
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let all: Vec<String> = std::env::args().collect();
+    println!("count {}", all.len());
+    // The first is the program's path, which depends on where the ladder puts it.
+    println!("first ends with /program: {}", all[0].ends_with("/program"));
+    for (i, argument) in all.iter().enumerate().skip(1) {
+        println!("{} [{}] {} bytes", i, argument, argument.len());
+    }
+    let reversed: Vec<String> = std::env::args().rev().take(2).collect();
+    println!("last two reversed: {:?}", reversed);
+    println!("len {}", std::env::args().len());
+
+    match std::env::var("RATTLE_LADDER_VALUE") {
+        Ok(value) => println!("RATTLE_LADDER_VALUE=[{}]", value),
+        Err(error) => println!("RATTLE_LADDER_VALUE error {:?}", error),
+    }
+    match std::env::var("RATTLE_LADDER_MISSING_VARIABLE") {
+        Ok(value) => println!("missing is set? [{}]", value),
+        Err(_) => println!("missing is not set"),
+    }
+    let mut found = 0;
+    for (key, value) in std::env::vars() {
+        if key == "RATTLE_LADDER_VALUE" {
+            found += 1;
+            println!("vars() has it: [{}]", value);
+        }
+    }
+    println!("found {}", found);
+    let home = std::env::var("HOME").map(|it| it.starts_with('/')).unwrap_or(false);
+    println!("HOME is absolute: {}", home);
+    ExitCode::from(0)
+}

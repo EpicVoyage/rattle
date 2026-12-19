@@ -1,0 +1,45 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! P2.3 std ladder: Instant and SystemTime (clock_gettime through the shim) and thread::sleep (nanosleep).
+//! It prints only facts that hold on any machine.
+
+#![dialect(Rust)]
+
+use std::process::ExitCode;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+fn main() -> ExitCode {
+    let start = Instant::now();
+    let mut x: u64 = 1;
+    for i in 0..2_000_000u64 {
+        x = x.wrapping_mul(6364136223846793005).wrapping_add(i);
+    }
+    let after_loop = Instant::now();
+    println!("loop result odd or even: {}", x % 2 < 2);
+    println!("after >= start: {}", after_loop >= start);
+    let spent = after_loop.duration_since(start);
+    println!("loop under 10 s: {}", spent < Duration::from_secs(10));
+
+    let before_sleep = Instant::now();
+    std::thread::sleep(Duration::from_millis(30));
+    let slept = before_sleep.elapsed();
+    println!("slept at least 30 ms: {}", slept >= Duration::from_millis(30));
+    println!("slept under 5 s: {}", slept < Duration::from_secs(5));
+
+    let later = start + Duration::from_millis(1500);
+    println!("add then subtract: {}", later - start == Duration::from_millis(1500));
+    println!("earlier minus later saturates: {}", start.saturating_duration_since(later) == Duration::ZERO);
+    println!("checked earlier minus later: {:?}", start.checked_duration_since(later));
+
+    let d = Duration::new(3, 250_000_000);
+    println!("duration {:?} = {} ms = {} ns, {}.{:03} s", d, d.as_millis(), d.as_nanos(), d.as_secs(), d.subsec_millis());
+    println!("sum {:?}, mul {:?}", d + Duration::from_micros(750_000), d * 2);
+
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    // 2024-01-01 and 2100-01-01.
+    println!("wall clock after 2024 and before 2100: {}", now.as_secs() > 1_704_067_200 && now.as_secs() < 4_102_444_800);
+    let total = start.elapsed();
+    println!("total >= slept: {}", total >= slept);
+    ExitCode::SUCCESS
+}

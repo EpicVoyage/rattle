@@ -1,0 +1,9 @@
+fixture: 4 entries, more than one call: false
+alpha.txt type=8
+bravo.txt type=8
+charlie.txt type=8
+delta type=4
+scratch: 300 entries, more than one call: true
+first f000, last f299, all regular true
+scratch: 0 entries, more than one call: false
+after removing: 0 entries

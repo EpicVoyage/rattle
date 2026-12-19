@@ -1,0 +1,72 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! P2.3 std ladder: a Vec of a million items (the heap's growth through mmap and munmap), sorting and iterators.
+//! Each part is its own function, so a part that the front end skips shows by name in stage0's list.
+
+#![dialect(Rust)]
+
+use std::process::ExitCode;
+
+fn filled() -> Vec<u64> {
+    let mut v: Vec<u64> = Vec::new();
+    for i in 0..1_000_000u64 {
+        v.push(i * 7 % 1_000_003);
+    }
+    println!("len {} capacity >= len {}", v.len(), v.capacity() >= v.len());
+    v
+}
+
+fn summed(v: &Vec<u64>) {
+    let sum: u64 = v.iter().sum();
+    println!("sum {}", sum);
+    println!("max {} min {}", v.iter().max().unwrap(), v.iter().min().unwrap());
+}
+
+fn sorted(v: &mut Vec<u64>) {
+    v.sort_unstable();
+    println!("sorted: first {} second {} last {}", v[0], v[1], v[v.len() - 1]);
+    println!("is sorted {}", v.windows(2).all(|w| w[0] <= w[1]));
+}
+
+fn thinned(v: &mut Vec<u64>) {
+    v.dedup();
+    println!("after dedup {}", v.len());
+    let evens: Vec<u64> = v.iter().copied().filter(|x| x % 2 == 0).collect();
+    println!("evens {} xor {}", evens.len(), evens.iter().fold(0u64, |a, b| a ^ b));
+    v.retain(|x| x % 1000 == 0);
+    println!("retained {}", v.len());
+    v.truncate(10);
+    println!("first ten {:?}", v);
+}
+
+fn words() {
+    let mut words: Vec<u32> = vec![0; 1_000_000];
+    for (i, w) in words.iter_mut().enumerate() {
+        *w = (i as u32).wrapping_mul(2654435761);
+    }
+    words.sort();
+    println!("u32 sorted, median {}", words[500_000]);
+}
+
+fn boxes() {
+    let boxed: Vec<Box<u64>> = (0..100_000u64).map(Box::new).collect();
+    println!("boxes {}", boxed.iter().map(|b| **b).sum::<u64>());
+    drop(boxed);
+}
+
+fn strings() {
+    let strings: Vec<String> = (0..20_000).map(|i| format!("s{}", i)).collect();
+    println!("strings bytes {}", strings.iter().map(|s| s.len()).sum::<usize>());
+}
+
+fn main() -> ExitCode {
+    let mut v = filled();
+    summed(&v);
+    sorted(&mut v);
+    thinned(&mut v);
+    words();
+    boxes();
+    strings();
+    ExitCode::SUCCESS
+}
