@@ -1835,52 +1835,94 @@
    "evidence": "owned by P3.7, done"
   },
   "mod:compiler/interpreter/src/machine/memory.rt": {
-   "status": "doing",
-   "evidence": "wave 4 agent W4.1 started 2026-12-19",
+   "status": "done",
+   "evidence": "W4.1: no change needed; model.c oracle vs shim 312 checks 0 failures, negative control 6 FAIL; gap: partial unmaps not a 16 KiB multiple (PAGE_SIZE per target is M7 work)",
    "own_hash": "6deb6c005ef5bbba",
    "hash": "01161bf5bc37ef45",
-   "when": "2026-12-19T00:49:14",
-   "green_commit": null
+   "when": "2026-12-19T06:25:28",
+   "green_commit": "67a784ebe",
+   "tests": [
+    {
+     "command": "tools/arm64-port/W4.1/run.sh",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/interpreter/src/machine/platform.rt": {
-   "status": "doing",
-   "evidence": "wave 4 agent W4.1 started 2026-12-19",
+   "status": "done",
+   "evidence": "W4.1: no change needed; model.c oracle vs shim 312 checks 0 failures, negative control 6 FAIL; gap: partial unmaps not a 16 KiB multiple (PAGE_SIZE per target is M7 work)",
    "own_hash": "7bb203bfcd98bdb9",
    "hash": "8b2b8610b1ae0837",
-   "when": "2026-12-19T00:49:14",
-   "green_commit": null
+   "when": "2026-12-19T06:25:28",
+   "green_commit": "67a784ebe",
+   "tests": [
+    {
+     "command": "tools/arm64-port/W4.1/run.sh",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/interpreter/src/machine/world.rt": {
-   "status": "doing",
-   "evidence": "wave 4 agent W4.1 started 2026-12-19",
+   "status": "done",
+   "evidence": "W4.1: no change needed; model.c oracle vs shim 312 checks 0 failures, negative control 6 FAIL; gap: partial unmaps not a 16 KiB multiple (PAGE_SIZE per target is M7 work)",
    "own_hash": "060bc9e0a5fcb821",
    "hash": "b6dbf69bf2249e51",
-   "when": "2026-12-19T00:49:14",
-   "green_commit": null
+   "when": "2026-12-19T06:25:28",
+   "green_commit": "67a784ebe",
+   "tests": [
+    {
+     "command": "tools/arm64-port/W4.1/run.sh",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/interpreter/src/machine/atomics.rt": {
-   "status": "doing",
-   "evidence": "wave 4 agent W4.1 started 2026-12-19",
+   "status": "done",
+   "evidence": "W4.1: no change needed; model.c oracle vs shim 312 checks 0 failures, negative control 6 FAIL; gap: partial unmaps not a 16 KiB multiple (PAGE_SIZE per target is M7 work)",
    "own_hash": "c68675d519c2399d",
    "hash": "2a66dfb78418ec6f",
-   "when": "2026-12-19T00:49:14",
-   "green_commit": null
+   "when": "2026-12-19T06:25:28",
+   "green_commit": "67a784ebe",
+   "tests": [
+    {
+     "command": "tools/arm64-port/W4.1/run.sh",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/interpreter/src/machine/clock.rt": {
-   "status": "doing",
-   "evidence": "wave 4 agent W4.1 started 2026-12-19",
+   "status": "done",
+   "evidence": "W4.1: no change needed; model.c oracle vs shim 312 checks 0 failures, negative control 6 FAIL; gap: partial unmaps not a 16 KiB multiple (PAGE_SIZE per target is M7 work)",
    "own_hash": "affb35477e20587a",
    "hash": "5ba030bf192f068b",
-   "when": "2026-12-19T00:49:14",
-   "green_commit": null
+   "when": "2026-12-19T06:25:28",
+   "green_commit": "67a784ebe",
+   "tests": [
+    {
+     "command": "tools/arm64-port/W4.1/run.sh",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/backend/link/src/relink/image.rt": {
-   "status": "doing",
-   "evidence": "wave 4 agent W4.2 started 2026-12-19",
+   "status": "done",
+   "evidence": "W4.2: no change needed; ELF-only, not reached for aarch64-macos (check_unreached 7/7, 3 negative controls); 15 relink tests pass natively on arm64",
    "own_hash": "8214facfeaa60b4d",
    "hash": "4463cdbf38ad5679",
-   "when": "2026-12-19T00:49:16",
-   "green_commit": null
+   "when": "2026-12-19T06:25:29",
+   "green_commit": "67a784ebe",
+   "tests": [
+    {
+     "command": "tools/arm64-port/W4.2/run.sh",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ]
   },
   "mod:compiler/backend/runtime/src/lib.rt": {
    "by": "pkg:P3.8",
