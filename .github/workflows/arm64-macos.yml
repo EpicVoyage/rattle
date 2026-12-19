@@ -49,7 +49,10 @@ jobs:
       # mtime instead. Not on a partial hit: there the sources differ and must rebuild.
       - name: Keep the cached antt fresh
         if: steps.antt-cache.outputs.cache-hit == 'true'
-        run: git ls-files -z antt | xargs -0 touch -t 200001010000
+        # Folders too: antt-elab's build.rs watches src/ and prelude/ folders (rerun-if-changed).
+        run: |
+          git ls-files -z antt | xargs -0 touch -t 200001010000
+          find antt -type d -not -path '*/target*' -exec touch -t 200001010000 {} +
       - name: Build antt natively
         run: cd antt && cargo build --release -p antt --target-dir ../rattle/build/cargo-mac
       # Saved right after the build, so a later failing step does not lose 20 minutes of cargo.
