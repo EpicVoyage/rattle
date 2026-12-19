@@ -1,0 +1,30 @@
+== case leaf
+steps: syntax 511 steps 1909 s, names 151 steps 1791 s, mir 2694 steps 12329 s, whole 5 steps 62 s, assemble 773 steps 9546 s; syntax median 3.8 s
+prefix-leaf.plan       kept   7167 s of  25637 (28.0%); redo  18470 s |syntax 264/511 names 105/151 mir 1489/2694
+merkle-leaf.plan       kept   8084 s of  25637 (31.5%); redo  17552 s |syntax 510/511 names 105/151 mir 1489/2694
+  steady (estimate)    kept  15250 s of  25637 (59.5%); redo  10387 s |syntax 510/511 names 148/151 mir 2664/2694
+  steady prefix 73 crates; redone: link_prune cli bootstrap
+== case core
+steps: syntax 511 steps 1909 s, names 151 steps 1791 s, mir 2694 steps 12329 s, whole 5 steps 62 s, assemble 773 steps 9546 s; syntax median 3.8 s
+prefix-core.plan       kept      0 s of  25637 ( 0.0%); redo  25637 s |syntax 0/511 names 0/151 mir 0/2694
+merkle-core.plan       kept   1681 s of  25637 ( 6.6%); redo  23956 s |syntax 451/511 names 0/151 mir 0/2694
+  steady (estimate)    kept   1681 s of  25637 ( 6.6%); redo  23956 s |syntax 451/511 names 0/151 mir 0/2694
+  steady prefix 0 crates; redone: core os access global alloc heap std std_lemmas goal_lemmas limits base encoding stack mir memo walk...
+== case x64_backend
+steps: syntax 511 steps 1909 s, names 151 steps 1791 s, mir 2694 steps 12329 s, whole 5 steps 62 s, assemble 773 steps 9546 s; syntax median 3.8 s
+prefix-x64_backend.plan kept   5952 s of  25637 (23.2%); redo  19685 s |syntax 210/511 names 83/151 mir 1315/2694
+merkle-x64_backend.plan kept   6985 s of  25637 (27.2%); redo  18652 s |syntax 492/511 names 83/151 mir 1315/2694
+  steady (estimate)    kept  12932 s of  25637 (50.4%); redo  12705 s |syntax 492/511 names 139/151 mir 2442/2694
+  steady prefix 66 crates; redone: x64_backend o3_interface o3_graph x64_linking codegen mir_library link_versions driver cli bootstrap...
+== case cli
+steps: syntax 511 steps 1909 s, names 151 steps 1791 s, mir 2694 steps 12329 s, whole 5 steps 62 s, assemble 773 steps 9546 s; syntax median 3.8 s
+prefix-cli.plan        kept  15270 s of  25637 (59.6%); redo  10367 s |syntax 506/511 names 149/151 mir 2670/2694
+merkle-cli.plan        kept  15272 s of  25637 (59.6%); redo  10365 s |syntax 507/511 names 149/151 mir 2670/2694
+  steady (estimate)    kept  15272 s of  25637 (59.6%); redo  10365 s |syntax 507/511 names 149/151 mir 2670/2694
+  steady prefix 74 crates; redone: cli bootstrap
+== case w61
+steps: syntax 511 steps 1909 s, names 151 steps 1791 s, mir 2694 steps 12329 s, whole 5 steps 62 s, assemble 773 steps 9546 s; syntax median 3.8 s
+prefix-w61.plan        kept   5453 s of  25637 (21.3%); redo  20184 s |syntax 187/511 names 74/151 mir 1235/2694
+merkle-w61.plan        kept   6587 s of  25637 (25.7%); redo  19050 s |syntax 492/511 names 74/151 mir 1235/2694
+  steady (estimate)    kept  12514 s of  25637 (48.8%); redo  13123 s |syntax 492/511 names 128/151 mir 2360/2694
+  steady prefix 55 crates; redone: assembler adapters runtime hosted table_listings table_linking recipes tables x64_refinement x64_bac...

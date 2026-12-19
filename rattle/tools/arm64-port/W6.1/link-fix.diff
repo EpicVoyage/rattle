@@ -1,0 +1,28 @@
+--- a/rattle/compiler/backend/link/src/macho/relocations.rt
++++ b/rattle/compiler/backend/link/src/macho/relocations.rt
+@@ -14,6 +14,7 @@
+ //! | `AdrpAdd`              | a foreign function         | `GOT_LOAD_PAGE21` and `GOT_LOAD_PAGEOFF12`; the `add` becomes an `ldr` |
+ //! | `AdrpAdd`, `AdrpLdr`   | an item, marker or the base| `PAGE21` and `PAGEOFF12`, after an `ADDEND` for the base's addend |
+ //! | `MovWide`, `Abs64`     | the base                   | none: the addend is a number                   |
++//! | `WordLow`, `WordHigh`  | a recipe, in `__text`      | none: a recipe's 64-bit distance, filled in    |
+ //! | a pointer in a static  | any                        | `UNSIGNED` of 8 bytes, which hold the addend   |
+ //!
+ //! The rest can't be written as a Mach-O object, and are `Error::Malformed`, or `Error::TooFar` for
+@@ -98,6 +99,17 @@
+                         return Err(malformed(definition));
+                     };
+                     code[offset..offset + 8].copy_from_slice(&addend.to_le_bytes());
++                }
++                // The two halves of a recipe's distance to another recipe, filled in as the ELF linker
++                // does. Recipes are code, so both ends are in `__text`, which `ld` keeps as one piece.
++                Field::WordLow | Field::WordHigh => {
++                    let Target::Local { section, address, .. } = target else {
++                        return Err(malformed(definition));
++                    };
++                    if section as u8 != Section::Text as u8 {
++                        return Err(malformed(definition));
++                    }
++                    relocation.apply(code, self.start + place, address);
+                 }
+                 _ => return Err(malformed(definition)),
+             }

@@ -1,0 +1,145 @@
+--- a/rattle/bootstrap/steps.sh
++++ b/rattle/bootstrap/steps.sh
+@@ -29,9 +29,24 @@
+   ls "${1%:*}"/src/{lib,main}.rt "build/${1%:*}/src/lib.rt" 2> /dev/null || true
+ }
+ 
++# RATTLE_TARGET is the target that the compilers built here write code for: x86_64-linux (the default) or
++# aarch64-macos, whose A64 assembler, with the same crate name and API, takes the x86 one's place.
++assembler() {
++  case ${RATTLE_TARGET:-x86_64-linux} in
++    x86_64-linux) echo compiler/backend/x86/assembler ;;
++    aarch64-macos) echo compiler/backend/arm64/assembler ;;
++    *) echo "error: RATTLE_TARGET is x86_64-linux or aarch64-macos, not $RATTLE_TARGET" >&2; exit 2 ;;
++  esac
++}
++
++# With UNPROVED set, a dependency marked `# specs only` in the build file is left out: only the crate's
++# specs and proofs name it, and an unproved build reads neither.
+ dependencies() {
++  local assembler
++  assembler=$(assembler) || return
+   [ "$1" = library/core ] || echo library/core
+-  sed -En 's|^ *(deps = \[)?"//([^"]*).*|\2|p' "${1%:*}/BUILD.bazel"
++  sed -En "${UNPROVED:+/# specs only\$/d; }"'s|^ *(deps = \[)?"//([^"]*).*|\2|p' "${1%:*}/BUILD.bazel" |
++    sed "s|^compiler/backend/x86/assembler\$|$assembler|"
+ }
+ 
+ # Lists a crate and all those below it, each after its dependencies.
+@@ -155,10 +170,29 @@
+   if [ "$darwin" ]; then /usr/sbin/sysctl -n hw.activecpu; else nproc; fi
+ }
+ 
+-# compile_with_antt OUTPUT. Each job takes up to 4 GiB.
++# Lists a crate and all those below it as `crates` does, but those that use the assembler, the A64 one's own
++# crates, or the hash of the compiler's sources, come after all the others: the code each target writes is in
++# those, and the hash changes with every source. So a stage0 WORK made for one target, or before a change in
++# one of those crates, keeps the steps of the front end for another (see stage0-cache.sh).
++target_late() (
++  declare -A late
++  local crate dependency first=() last=()
++  for crate in $(crates "$1"); do
++    case $crate in "$(assembler)" | compiler/backend/arm64/* | compiler/cli/source-hash:*) late[$crate]=yes ;; esac
++    for dependency in $(dependencies "$crate"); do
++      [ -z "${late[$dependency]:-}" ] || late[$crate]=yes
++    done
++    if [ "${late[$crate]:-}" ]; then last+=("$crate"); else first+=("$crate"); fi
++  done
++  printf '%s\n' "${first[@]}" "${last[@]}"
++)
++
++# compile_with_antt OUTPUT. Each job takes up to 4 GiB. Stage 1 is unproved, so it leaves out what
++# only specs use.
+ compile_with_antt() {
+-  local crate dependency fit
+-  for crate in $(crates compiler/cli/bootstrap); do
++  local crate dependency fit UNPROVED=1
++  assembler > /dev/null
++  for crate in $(target_late compiler/cli/bootstrap); do
+     echo "$(name "$crate") $PWD/$(root "$crate")" $(for dependency in $(dependencies "$crate"); do name "$dependency"; done)
+   done > "$1.crates"
+ 
+--- a/rattle/compiler/driver/src/session.rt
++++ b/rattle/compiler/driver/src/session.rt
+@@ -27,6 +27,7 @@
+ use crate::scope::reals::Reals;
+ use crate::scratch::Scratches;
+ use crate::testing::Tests;
++use assembler::Instruction;
+ use base::{ItemId, KeyFilter, Name};
+ use codegen::{Declarations, Header, Neighbors, Unit};
+ use engine::{Cycle, Engine, Mode};
+@@ -38,9 +39,11 @@
+ use std::collections::{HashMap, HashSet};
+ use std::sync::Arc;
+ 
+-/// The target that the `assembler` crate linked into this compiler encodes. With the A64
+-/// `assembler` in its place, this has to be `Arm64Macos`, until that crate says which it encodes.
+-const ENCODED_TARGET: BuildTarget = BuildTarget::X64Linux;
++/// The target that the `assembler` crate linked into this compiler encodes: the A64 one, which
++/// bootstrap/steps.sh puts in the x86 one's place for `RATTLE_TARGET=aarch64-macos`, says so.
++fn encoded_target() -> BuildTarget {
++    if Instruction::WRITES_A64 { BuildTarget::Arm64Macos } else { BuildTarget::X64Linux }
++}
+ 
+ #[derive(Drop)]
+ pub struct Session {
+@@ -195,7 +198,7 @@
+ 
+     /// Whether this compiler can write code for the target. It checks crates for any.
+     pub fn can_encode(target: BuildTarget) -> bool {
+-        target == ENCODED_TARGET
++        target == encoded_target()
+     }
+ 
+     /// The buffers that another crate's passes have grown serve this one too.
+--- a/rattle/compiler/backend/codegen/BUILD.bazel
++++ b/rattle/compiler/backend/codegen/BUILD.bazel
+@@ -15,18 +15,18 @@
+         "//compiler/backend/abi/ffi/hosted",
+         "//compiler/backend/abi/layout",
+         "//compiler/backend/abi/tables",
+-        "//compiler/backend/abi/tables/linking:table_linking",
++        "//compiler/backend/abi/tables/linking:table_linking",  # specs only
+         "//compiler/backend/abi/tables/recipes",
+-        "//compiler/backend/codegen/baseline/refinement:x64_refinement",
++        "//compiler/backend/codegen/baseline/refinement:x64_refinement",  # specs only
+         "//compiler/backend/codegen/baseline:x64_backend",
+-        "//compiler/backend/codegen/common/graph:o3_graph",
+-        "//compiler/backend/codegen/common/interface:o3_interface",
+-        "//compiler/backend/codegen/common/linking:x64_linking",
++        "//compiler/backend/codegen/common/graph:o3_graph",  # specs only
++        "//compiler/backend/codegen/common/interface:o3_interface",  # specs only
++        "//compiler/backend/codegen/common/linking:x64_linking",  # specs only
+         "//compiler/backend/link",
+         "//compiler/backend/object",
+-        "//compiler/backend/refinement/linux",
++        "//compiler/backend/refinement/linux",  # specs only
+         "//compiler/backend/runtime",
+-        "//compiler/backend/runtime/theory:runtime_theory",
++        "//compiler/backend/runtime/theory:runtime_theory",  # specs only
+         "//compiler/backend/x86/assembler",
+         "//compiler/base",
+         "//compiler/encoding",
+--- a/rattle/compiler/backend/codegen/baseline/BUILD.bazel
++++ b/rattle/compiler/backend/codegen/baseline/BUILD.bazel
+@@ -14,7 +14,7 @@
+     deps = [
+         "//compiler/backend/abi/layout",
+         "//compiler/backend/abi/tables/recipes",
+-        "//compiler/backend/codegen/baseline/refinement:x64_refinement",
++        "//compiler/backend/codegen/baseline/refinement:x64_refinement",  # specs only
+         "//compiler/backend/object",
+         "//compiler/backend/x86/assembler",
+         "//compiler/base",
+--- a/rattle/compiler/backend/abi/tables/recipes/BUILD.bazel
++++ b/rattle/compiler/backend/abi/tables/recipes/BUILD.bazel
+@@ -12,7 +12,7 @@
+     threads = 8,
+     deps = [
+         "//compiler/backend/abi/layout",
+-        "//compiler/backend/abi/tables/linking:table_linking",
++        "//compiler/backend/abi/tables/linking:table_linking",  # specs only
+         "//compiler/backend/object",
+         "//compiler/backend/x86/assembler",
+         "//compiler/base",

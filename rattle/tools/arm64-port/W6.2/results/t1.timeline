@@ -1,0 +1,31 @@
+2026-12-19 12:39:25 slot taken
+2026-12-19 12:57:49 slot released
+2026-12-19 12:57:49 b0: status 0 wall 1104 s, steps run 37, program exit 32, Mach-O 64-bit executable arm64
+  b0: stage0-cache: keeping 1 crates' names and MIR and 1 crates' syntax of /Volumes/StorSSD/rattle/scratch/w6-W6.2/t1/out/base-core; order: core a b c app
+2026-12-19 12:57:49 slot taken
+2026-12-19 13:10:31 slot released
+2026-12-19 13:10:31 c1: status 0 wall 762 s, steps run 34, program exit 34, Mach-O 64-bit executable arm64
+  c1: stage0-cache: keeping 1 crates' names and MIR and 4 crates' syntax of /Volumes/StorSSD/rattle/scratch/w6-W6.2/t1/out/b0.work; order: core b a c app
+2026-12-19 13:10:31 slot taken
+2026-12-19 13:42:33 slot released
+2026-12-19 13:42:34 k1: status 0 wall 1923 s, steps run 664, program exit 34, Mach-O 64-bit executable arm64
+2026-12-19 13:42:34 cmp c1 k1: identical (e54a3efad191bdca)
+2026-12-19 13:42:34 slot taken
+2026-12-19 13:50:29 slot released
+2026-12-19 13:50:30 c2: status 0 wall 476 s, steps run 32, program exit 36, Mach-O 64-bit executable arm64
+  c2: stage0-cache: keeping 2 crates' names and MIR and 4 crates' syntax of /Volumes/StorSSD/rattle/scratch/w6-W6.2/t1/out/c1.work; order: core b a c app
+2026-12-19 13:58:09 slot taken
+2026-12-19 14:54:56 slot released
+2026-12-19 14:54:57 k2: status 0 wall 3408 s, steps run 664, program exit 36, Mach-O 64-bit executable arm64
+2026-12-19 14:54:57 cmp c2 k2: identical (816982e880d3ae64)
+2026-12-19 14:55:01 slot taken
+2026-12-19 15:01:36 slot released
+2026-12-19 15:01:36 n1: status 0 wall 395 s, steps run 21, program exit 34, Mach-O 64-bit executable arm64
+  n1: stage0-cache: nothing changed since /Volumes/StorSSD/rattle/scratch/w6-W6.2/t1/out/n1.base
+2026-12-19 15:01:36 cmp n1 k2: DIFFER (/Volumes/StorSSD/rattle/scratch/w6-W6.2/t1/out/n1 /Volumes/StorSSD/rattle/scratch/w6-W6.2/t1/out/k2 differ: char 1833, line 1)
+crate a /Volumes/StorSSD/rattle/scratch/w6-W6.2/t1/src/a/lib.rt core b c9b92d85c4ac2a4d775e1bd0ffe025e846a7a789cb4a638e091f6caaa88c759e
+2026-12-19 15:01:39 slot taken
+2026-12-19 15:10:55 slot released
+2026-12-19 15:10:55 n2: status 0 wall 556 s, steps run 31, program exit 34, Mach-O 64-bit executable arm64
+  n2: stage0-cache: keeping 2 crates' names and MIR and 5 crates' syntax of /Volumes/StorSSD/rattle/scratch/w6-W6.2/t1/out/n2.base; order: core b a c app
+2026-12-19 15:10:55 cmp n2 k2: DIFFER (/Volumes/StorSSD/rattle/scratch/w6-W6.2/t1/out/n2 /Volumes/StorSSD/rattle/scratch/w6-W6.2/t1/out/k2 differ: char 1833, line 1)

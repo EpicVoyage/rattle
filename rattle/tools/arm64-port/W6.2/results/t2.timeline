@@ -1,0 +1,17 @@
+2026-12-19 15:11:30 slot taken
+2026-12-19 15:25:26 slot released
+2026-12-19 15:25:26 s1: status 0 wall 836 s, steps run 65, program exit 12, stdout 'w std', Mach-O 64-bit executable arm64
+  s1: stage0-cache: keeping 7 crates' names and MIR and 7 crates' syntax of /Volumes/StorSSD/rattle/scratch/w6-W6.2/t2/out/base-std; order: core os access global alloc heap std w app
+2026-12-19 15:25:57 slot taken
+2026-12-19 16:17:07 slot released
+2026-12-19 16:17:07 k3: status 0 wall 3070 s, steps run 1183, program exit 12, stdout 'w std', Mach-O 64-bit executable arm64
+2026-12-19 16:17:08 cmp s1 k3: identical (b79e5e1a18361c1b)
+2026-12-19 16:17:38 slot taken
+2026-12-19 16:26:53 slot released
+2026-12-19 16:26:53 s2: status 0 wall 555 s, steps run 64, program exit 13, stdout 'w std', Mach-O 64-bit executable arm64
+  s2: stage0-cache: keeping 7 crates' names and MIR and 8 crates' syntax of /Volumes/StorSSD/rattle/scratch/w6-W6.2/t2/out/s1.work; order: core os access global alloc heap std w app
+2026-12-19 16:27:30 slot taken
+2026-12-19 16:36:19 slot released
+2026-12-19 16:36:19 n3: status 0 wall 529 s, steps run 55, program exit 13, stdout 'w std', Mach-O 64-bit executable arm64
+  n3: stage0-cache: nothing changed since /Volumes/StorSSD/rattle/scratch/w6-W6.2/t2/out/n3.base
+2026-12-19 16:36:19 cmp n3 k3: DIFFER (/Volumes/StorSSD/rattle/scratch/w6-W6.2/t2/out/n3 /Volumes/StorSSD/rattle/scratch/w6-W6.2/t2/out/k3 differ: char 1833, line 7)

@@ -1,0 +1,20 @@
+PASS edit a: prefix: core
+PASS edit a: order: core b a c app
+PASS edit a: syntax: core b c app
+PASS edit a: MIR dropped: Mir100 Mir105 Mir110 Mir115 Mir120 Mir125 Mir130 Mir132
+PASS edit a: names dropped: Crate_a Crate_app Crate_b Crate_c
+PASS edit a again: prefix: core b
+PASS edit a again: order: core b a c app
+PASS edit core: prefix: 
+PASS edit core: order: core a b c app
+PASS edit core: syntax: a b c app
+PASS permuted, unchanged: same
+PASS added z: order: core a b c z app
+PASS added z: prefix: core a b c
+PASS removed a: prefix: core
+PASS removed a: dropped: Crate_a Crate_app Crate_b Crate_c Syntax100_a
+PASS main last: order: core b a app
+PASS main last: prefix: core
+PASS front changed: front
+FAIL negative control (must FAIL): got 'core', want 'core a'
+FAIL mutant without implicit core (must FAIL): got 'a core b c app', want 'core a b c app'
