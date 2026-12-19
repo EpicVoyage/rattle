@@ -56,6 +56,8 @@ jobs:
         # Folders too: antt-elab's build.rs watches src/ and prelude/ folders (rerun-if-changed).
         run: |
           git ls-files -z antt | xargs -0 touch -t 200001010000
+          # Symlinks too (touch -h): cargo scans watched folders with the links' own mtime.
+          git ls-files -z antt | xargs -0 touch -h -t 200001010000
           find antt -type d -not -path '*/target*' -exec touch -t 200001010000 {} +
       - name: Build antt natively
         run: |

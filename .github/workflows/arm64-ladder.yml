@@ -67,6 +67,8 @@ jobs:
         if: steps.antt-cache.outputs.cache-hit == 'true'
         run: |
           git ls-files -z antt | xargs -0 touch -t 200001010000
+          # Symlinks too (touch -h): cargo scans watched folders with the links' own mtime.
+          git ls-files -z antt | xargs -0 touch -h -t 200001010000
           find antt -type d -not -path '*/target*' -exec touch -t 200001010000 {} +
       - name: Build antt natively
         run: cd antt && cargo build --release -p antt --target-dir ../rattle/build/cargo-mac
@@ -122,6 +124,8 @@ jobs:
         if: steps.antt-cache.outputs.cache-hit == 'true'
         run: |
           git ls-files -z antt | xargs -0 touch -t 200001010000
+          # Symlinks too (touch -h): cargo scans watched folders with the links' own mtime.
+          git ls-files -z antt | xargs -0 touch -h -t 200001010000
           find antt -type d -not -path '*/target*' -exec touch -t 200001010000 {} +
       - name: Build antt natively
         run: cd antt && cargo build --release -p antt --target-dir ../rattle/build/cargo-mac
