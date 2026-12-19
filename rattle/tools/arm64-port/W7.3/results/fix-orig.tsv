@@ -1,0 +1,2 @@
+order	rung	verdict	build_s	status	wanted	stdout	run_s	id	detail
+63	m1.1	PASS	473.8	0	0	same	0.38	tests/language/tags/discriminants/proved:proved	-

@@ -1,0 +1,5 @@
+order	rung	verdict	build_s	status	wanted	stdout	run_s	id	detail
+9000	m1.1	PASS	277.3	0	0	same	0.37	w7.3/disc_match:disc_match	-
+9001	m1.1	FAIL	318.5	7	0	same	0.41	w7.3/disc_match_neg:disc_match_neg	status 7, wanted 0
+9010	m1.1	PASS	312.4	0	0	same	0.29	w7.3/disc_bits:disc_bits	-
+9011	m1.1	FAIL	299.7	6	0	same	0.40	w7.3/disc_bits_neg:disc_bits_neg	status 6, wanted 0

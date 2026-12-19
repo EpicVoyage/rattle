@@ -1,0 +1,7 @@
+order	rung	verdict	build_s	status	wanted	stdout	run_s	id	detail
+21	m1.1	PASS	276.2	7	7	same	0.30	tests/programs/operations:operations	-
+69	m1.1	PASS	329.7	0	0	same	0.38	tests/language/patterns/linear_alternatives:linear_alternatives	-
+73	m1.1	PASS	319.8	0	0	same	0.37	library/core/tests/closures:closures	-
+83	m1.1	PASS	317.3	0	0	same	0.39	tests/dialect/default_methods:default_methods	-
+87	m1.1	PASS	295.3	0	0	same	0.42	tests/language/held_impls:held_impls	-
+91	m1.1	PASS	255.2	0	0	same	0.40	tests/dialect/closure_bounds:closure_bounds	-

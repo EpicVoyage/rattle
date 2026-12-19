@@ -1,0 +1,20 @@
+//! W7.3 cut-down of tests/dialect/function_names check 1: the status is the size of a function name's
+//! type. Rust gives 0 (a function item is zero-sized); 8 means the name was typed as `fn() -> u8`.
+
+#![dialect(Rust)]
+
+fn one() -> u8 {
+    1
+}
+
+fn width<T>() -> usize {
+    core::mem::size_of::<T>()
+}
+
+fn width_of<T>(_value: &T) -> usize {
+    width::<T>()
+}
+
+fn main() -> u8 {
+    width_of(&one) as u8
+}

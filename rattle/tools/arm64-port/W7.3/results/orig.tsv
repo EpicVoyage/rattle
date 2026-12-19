@@ -1,0 +1,3 @@
+order	rung	verdict	build_s	status	wanted	stdout	run_s	id	detail
+63	m1.1	FAIL	725.8	132	0	same	0.42	tests/language/tags/discriminants/proved:proved	status 132, wanted 0
+79	m1.1	FAIL	558.0	1	0	same	0.42	tests/dialect/function_names:function_names	status 1, wanted 0

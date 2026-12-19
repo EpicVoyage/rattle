@@ -1,0 +1,53 @@
+//! W7.3: the bits that `mem::discriminant` reads, in two's complement, for the enums of
+//! tests/language/tags/discriminants/proved. The status is the first check that fails, or 0.
+
+#![dialect(Rust)]
+
+use core::mem::discriminant;
+
+enum Either<T> {
+    Left(T),
+    Right(T),
+}
+
+#[repr(i8)]
+enum Coded<T> {
+    Held(T) = -3,
+    Blank = 7,
+}
+
+enum Gaps {
+    Low = -5,
+    High = 1000,
+}
+
+enum Run {
+    Below = -1,
+    Level,
+}
+
+fn bits_of_coded<T>(it: &Coded<T>) -> u64 {
+    discriminant(it).to_bits()
+}
+
+fn main() -> u8 {
+    let blank: Coded<u8> = Coded::Blank;
+    let none: Option<u8> = None;
+    let results = [
+        discriminant(&Either::Left(1u8)).to_bits() == 0,
+        discriminant(&Either::Right(1u8)).to_bits() == 1,
+        bits_of_coded(&Coded::Held(1u8)) == 0xffff_ffff_ffff_fffd,
+        bits_of_coded(&blank) == 7,
+        discriminant(&Gaps::Low).to_bits() == 0xffff_ffff_ffff_fffb,
+        discriminant(&Gaps::High).to_bits() == 1000,
+        discriminant(&Run::Below).to_bits() == 0xffff_ffff_ffff_ffff,
+        discriminant(&Run::Level).to_bits() == 0,
+        discriminant(&none).to_bits() == 0 && discriminant(&Some(0u8)).to_bits() == 1,
+    ];
+    for index in 0..results.len() {
+        if !results[index] {
+            return index as u8 + 1;
+        }
+    }
+    0
+}

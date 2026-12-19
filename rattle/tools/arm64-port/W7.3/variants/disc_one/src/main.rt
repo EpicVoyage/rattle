@@ -1,0 +1,15 @@
+//! W7.3 cut-down of tests/language/tags/discriminants/proved: one call of `mem::discriminant` on a
+//! fieldless enum. Rust gives 0; a call that stage0 leaves to core's body (`abort()`) traps (status 132).
+
+#![dialect(Rust)]
+
+use core::mem::discriminant;
+
+enum Run {
+    Below = -1,
+    Level,
+}
+
+fn main() -> u8 {
+    if discriminant(&Run::Below) != discriminant(&Run::Level) { 0 } else { 1 }
+}

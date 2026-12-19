@@ -1,0 +1,5 @@
+order	rung	verdict	build_s	status	wanted	stdout	run_s	id	detail
+9002	m1.1	FAIL	1855.2	132	0	same	0.39	w7.3/disc_one:disc_one	status 132, wanted 0
+9003	m1.1	FAIL	505.5	8	0	same	0.52	w7.3/fn_width:fn_width	status 8, wanted 0
+9004	m1.1	PASS	498.9	0	0	same	0.38	w7.3/fnames_rest:fnames_rest	-
+9005	m1.1	FAIL	359.5	6	0	same	0.41	w7.3/fnames_rest_neg:fnames_rest_neg	status 6, wanted 0
