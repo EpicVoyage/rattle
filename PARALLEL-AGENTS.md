@@ -1,11 +1,13 @@
 # Concept first, details in parallel: many agents on one Rattle program (design)
 
 > [!NOTE]
-> This is a design with an experiment still to run. Parts of it exist: the claims check
-> ([tools/arm64-port/graph/](rattle/tools/arm64-port/graph/README.md): `claims.py`, `regions.py`)
-> and the content-keyed self-build driver on the native compiler
-> ([tools/arm64-port/W6.3/](rattle/tools/arm64-port/W6.3/README.md): `selfbuild.py`). The speedup
-> claimed below is a hypothesis, not a measurement.
+> A design, now with a first measurement (section 6). One finding is firm: fanning work out to
+> many agents is not the method (14-35x the tokens for the same result); forking decoding branches
+> inside one model is (the shared prefix paid once, 16 bodies drafted 3x faster than one stream).
+> Whether that gives the large speedups claimed for concept-first writing is still a hypothesis:
+> on the tasks measured so far, one strong model with a good concept was fast enough on its own.
+> Parts exist: the claims check ([tools/arm64-port/graph/](rattle/tools/arm64-port/graph/README.md))
+> and the content-keyed self-build driver ([tools/arm64-port/W6.3/](rattle/tools/arm64-port/W6.3/README.md)).
 
 ## 1. Idea
 

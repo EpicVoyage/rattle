@@ -25,7 +25,7 @@
 > Not done yet, plainly: the arm64 backend is not formally verified (Rattle's backend proofs are
 > about x86-64; milestone M7), the prover does not run on the Mac yet (M4), and programs link
 > through the system `cc` with a small shim that maps Rattle's Linux system calls to Darwin. See
-> **[ARM64-MACOS.md](ARM64-MACOS.md)** for the plan, the status of each part and how to try it.
+> **[ARM64-MACOS.md](ARM64-MACOS.md)** for the measured results, the plan, the status of each part and how to try it.
 >
 > A design for **live hot swap** between versions of a running Rattle program, with the state
 > migrated gradually in memory through proved [rRETL](https://github.com/punnerud/mpedb) lens pairs

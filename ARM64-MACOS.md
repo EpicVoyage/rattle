@@ -1,13 +1,35 @@
 # Rattle on native arm64 macOS
 
 A fork of [anthropics/rattle](https://github.com/anthropics/rattle) (Apache 2.0) that ports Rattle
-to build and run natively on Apple Silicon Macs: arm64, Mach-O, macOS. No Docker, no Rosetta, no VM.
-Branch `arm64-macos`; `main` is upstream unchanged.
+to Apple Silicon Macs: arm64, Mach-O, macOS. No Docker, no Rosetta, no VM. Branch `arm64-macos`;
+`main` is upstream unchanged.
 
-Upstream Rattle builds and runs only on x86-64 Linux: the compiler is itself an x86-64 Linux
-program, and everything it emits is x86-64 ELF. This fork changes that part by part, with a small
-test program for each step. Proofs are skipped for now (unproved builds), so nothing here carries
-Rattle's guarantees yet.
+Upstream Rattle builds and runs only on x86-64 Linux. On this branch, **Rattle compiles itself on a
+Mac into a native arm64 compiler, and that compiler reproduces itself exactly.**
+
+## Results (2026-12-19)
+
+| What | Measured | Where |
+|---|---|---|
+| Self-hosting fixpoint | stage 1b = stage 2 = stage 3, byte for byte: 174 crate outputs, the linked object and the signed executable (`ed04ae30…d891`) | `tools/arm64-port/W8.1` |
+| Host independence | stage 1b, cross-built on x86-64 Linux, equals stage 2, built natively on the Mac | `W8.1` |
+| Diverse double-compiling | the arm64-emitting compiler built by stage0 (the AnTT reference) and by Rattle: 174 of 174 outputs identical | `W8.4` |
+| Self-build time | 58 crates, 174 steps, natively in 13-16 min on an M3 Pro, under 0.7 GB | `W8.1` |
+| Against the reference route | stage0, the reference route, needed about 4 h and 8.7 GB to build the 76-crate stage 1 | `W6.1`, M2 |
+| The full toolchain | all 209 crates of the full `rattle` (prover, O3 and quick generators) build on the Mac; 210 against the arm64 assembler | `W9.1` |
+| Programs | `std` programs run natively (`hello std`); a ladder test program builds in 7-9 s | `W8.5`, `W8.2` |
+| Prebuilt | release [`stage1b-arm64-macos-2026-12-19`](https://github.com/punnerud/rattle/releases/tag/stage1b-arm64-macos-2026-12-19), sha256-checked | |
+
+What this does **not** give yet, so that nothing above is read as more than it is:
+
+- **No proofs for arm64 code.** Rattle's backend proofs are about x86-64. The arm64 path is tested
+  (C references against clang and ld, an x86 model in a JIT, Rattle's own test programs, and the
+  self-build itself), not proved. Programs built here are unproved builds without Rattle's
+  end-to-end guarantee (milestone M7).
+- **No prover on the Mac yet.** The full `rattle` compiles here, but it has not been linked and
+  run natively, so `theorem` and `verdict` do not run on the Mac (milestone M4, in progress).
+- **Linux system calls through a shim.** `std` still makes Linux system calls, which a C shim
+  answers over libSystem, and programs link through the system `cc`.
 
 ## How
 
@@ -32,8 +54,8 @@ Rattle's guarantees yet.
 | Bootstrap scripts (`rattle/bootstrap/mac-env.sh`, `stage0-cache.sh`) | stage0 runs on the Mac with the native AnTT: core plus a tiny app in 7 min, 55 s on a cached base (x86 output so far) |
 | `rattle/bootstrap/backend-a64` | **M1 reached**: stage0 compiles Rattle programs on the Mac to signed arm64 Mach-O that run natively (exit code, a 9-argument call and recursion, hello through a system call). Floats and atomics done (202 harness cases). `std` programs run natively: `println!`, a `Vec`, an exit code |
 | Linux-over-libSystem shim | 212 Linux calls; 2,359 C checks pass, also under ASan and UBSan |
-| Target `aarch64-macos`, `arm64_encode`, arm64 relocations, Mach-O object writer | written; each tested through a C or Python reference against clang and ld; the Rattle code is not type-checked yet |
-| A64 assembler for the compiler (x86-shaped API, `compiler/backend/arm64/assembler`) | written; its C reference passes 216k checks and the x86-shaped lowering 440k sequences against an x86 model in a JIT; the Rattle code passes stage0's front end |
+| Target `aarch64-macos`, `arm64_encode`, arm64 relocations, Mach-O object writer | done: compiled by the native compiler and used by every arm64 build here; tested against clang and ld; Mach-O fixes for recipe relocations (W6.1, W8.4) |
+| A64 assembler for the compiler (x86-shaped API, `compiler/backend/arm64/assembler`) | done: the compiler's own arm64 code comes from it; its C reference passes 216k checks and the x86-shaped lowering 440k sequences against an x86 model in a JIT; the table runtime keeps a virtual x86 stack on A64 (W8.5) |
 | `rattle/tools/x86-oracle` | expected x86 results and flags from the formal x86 model in AnTT: 4,465 vectors, about 30,000 cases a minute |
 | `rattle/tools/arm64-ladder` | 1,403 of Rattle's test programs ordered as a ladder, with a runner that builds, runs and compares them |
 
