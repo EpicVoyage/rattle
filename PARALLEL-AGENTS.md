@@ -1,0 +1,139 @@
+# Concept first, details in parallel: many agents on one Rattle program (design)
+
+> [!NOTE]
+> This is a design with an experiment still to run. Parts of it exist: the claims check
+> ([tools/arm64-port/graph/](rattle/tools/arm64-port/graph/README.md): `claims.py`, `regions.py`)
+> and the content-keyed self-build driver on the native compiler
+> ([tools/arm64-port/W6.3/](rattle/tools/arm64-port/W6.3/README.md): `selfbuild.py`). The speedup
+> claimed below is a hypothesis, not a measurement.
+
+## 1. Idea
+
+An LLM, or a person, can write a program in two passes:
+
+1. the **concept**: the types, the function signatures and what each function must do;
+2. the **details**: the function bodies.
+
+Once the concept is fixed, the bodies do not depend on each other. Each body needs only the
+signatures and contracts of what it calls. So the second pass can run in parallel, with one agent
+per body, and the wall time is about that of the longest body instead of the sum of all of them.
+
+Rattle may be the best language for this, because its concept can be written down exactly and
+checked:
+
+- **Signatures and contracts are the concept.** A Rattle function's header and its
+  `requires`/`ensures` clauses say what callers may rely on. That is exactly the boundary an agent
+  writing a body needs, and nothing more.
+- **Each body is checked against its boundary alone.** The type checker, the borrow checker and the
+  prover check a function against its own signature and contract and the contracts of what it calls,
+  not against the other bodies. The usual problem with code written in parallel is that the parts do
+  not fit when they are put together. Here each part is checked on its own, so a misfit is found in
+  the part that has it, by the agent that wrote it, before the merge.
+- **Body-only edits are cheap to build.** A body change that leaves a crate's interface byte for byte
+  the same rebuilds nothing above it (early cutoff, section 4).
+
+## 2. Prior work
+
+- [Skeleton-of-Thought](https://arxiv.org/abs/2307.15337) (Ning et al., ICLR 2024) prompts a model
+  for an answer's skeleton first, then expands the points in parallel. The authors report up to
+  [3.72x](https://www.microsoft.com/en-us/research/?p=983583) faster answers across 12 models, and
+  note that with B points the ceiling is about Bx. It is about text answers, not code, and nothing
+  checks that the expanded points fit together.
+- [Eager](https://arxiv.org/pdf/2604.00491) (2026) overlaps code execution with code generation for
+  Python. It is a different source of speed, which could be combined with this one.
+
+We know of no measurement of 20-50x for code. The ceiling here is the number of truly independent
+bodies, and what stops it is the serial concept pass and the time each check takes (section 5).
+
+## 3. Method
+
+1. **Concept.** One agent, or a person, writes the types, the signatures and the contracts, and
+   leaves the bodies as stubs. Rattle checks the concept on its own: every signature resolves, and
+   every contract is well typed.
+2. **Lanes.** The planner turns the stubs into tasks, one per body, each with a body claim on its
+   function. `claims.py check` groups them into lanes and rounds. Body claims on different functions
+   never conflict, even in one file or one crate, so a concept with N stubs gives up to N lanes.
+3. **Details.** One agent per lane writes its body. It checks the body against the fixed boundary:
+   the type checker and borrow checker now, the prover once it runs on the Mac. A failed check goes
+   back to the same agent with the compiler's message, so it can fix it itself.
+4. **Concept changes.** An agent that finds the concept wrong (a missing parameter, a contract too
+   weak to use) does not change it on its own. It makes a signature or contract claim, which
+   `claims.py` refuses or flags against the bodies that depend on it, and that names the agents who
+   must agree on the change. This is the only coordination, and it is rare: in this port's past
+   waves, about 2.5% of claims changed a signature.
+5. **Merge.** `claims.py merge` applies the patches in order and runs the cheap boundary check. Then
+   `selfbuild.py` builds the merged tree with the native compiler, which is the real check. The
+   optimistic scheme is safe because of this step: a conflict that slips past the claims is caught
+   by the build, and costs only rework.
+
+The same region model plans the build: `regions.py` says which crate steps a change invalidates,
+and `selfbuild.py` keys each crate on its sources and on the interfaces it was built against.
+
+## 4. What exists, measured in this port
+
+| Part | Status | Measured |
+|---|---|---|
+| Claims and lanes (`claims.py`, `regions.py`) | built, 9/9 self-tests with controls | At milestone M7, 138 units could start at once under the boundary rule, against 5 under file-level planning. On the past waves, no redo would have been needed. |
+| Native compiler building itself (`selfbuild.py`) | built | All 76 stage-1 crates and the link in 631 s with 4 processes (stage0: 14254 s). The critical path is 341 s of CPU. |
+| Incremental rebuild | built | Touching `global` rebuilds exactly `global`, `alloc` and `std`; a wrong key is caught as stale. |
+| Early cutoff on interface bytes | in progress | Without it, a body-only edit in `heap` rebuilt `std` for nothing (240 s of CPU). |
+| Proofs on the Mac | missing | The native compiler has no `theorem` step yet, so contracts are type checked but not proved. |
+
+## 5. Limits
+
+- **The concept pass is serial** (Amdahl's law). If it takes a tenth of the work, the speedup is
+  at most 10x, however many agents run. A wrong concept costs the rework of every body that relied
+  on it.
+- **The check runs per crate, not per function.** On the native compiler, the `interface` step of
+  `core` takes 137 s, and of a small crate a few seconds. For fast feedback an agent needs to check
+  one function against a fixed interface. The compiler has the pieces (the interface of the crate
+  and of its dependencies), but no command for this.
+- **Proofs.** The strongest part of the idea, a body proved against its contract alone, waits for
+  the prover on the Mac (milestone M4: the full `rattle` with `theorem`).
+- **Cost.** Many agents at once spend more tokens in total, even when the wall time falls.
+- **Independence has to be real.** Bodies that share a private helper, or a mutable data structure
+  whose invariants are not in a contract, are not independent. The concept pass has to put those
+  invariants in the contracts, or give the helper to one lane.
+
+## 6. Experiment
+
+Once the native compiler emits arm64 and builds itself (stage1b), take a bounded task from this
+port and do it both ways:
+
+- **A.** One agent does all of it.
+- **B.** One agent writes the concept, `claims.py` makes the lanes, one agent per body fills it in,
+  and `selfbuild.py` checks the result.
+
+Candidate tasks: the five floating-point functions that are stubs in today's stage 1 (`mul_add`
+f32/f64, `round` ties-away, two interpreter helpers), or one group of the M1 ladder's failures.
+
+Measure:
+
+- wall time;
+- the total tokens;
+- the number of check failures and rounds per body;
+- the concept changes and how many bodies each forced to be redone;
+- whether the final code passes the same tests.
+
+The result goes in this file, whatever it is.
+
+## 7. Models
+
+The method does not need a model trained for Rattle. A general model that reads the language guide
+and gets the compiler's messages back can write bodies against a fixed boundary. The experiment in
+section 6 uses one. A model of its own could still pay off in two places, both to be decided by
+that experiment:
+
+- **Cheap body agents.** The concept needs the strongest model, but bodies against a fixed contract
+  are smaller tasks. A small open model, fine-tuned on Rattle's own sources and tests, could fill in
+  many bodies at once for less, with the large model left only for the concept and the hard bodies.
+- **Learning from the checker.** Rattle's type checker, borrow checker and prover make a reward that
+  cannot be gamed: a body checks against its contract or it does not. That suits reinforcement
+  learning with verifiable rewards. Every body an agent writes, with the checker's verdict, is a
+  training example.
+
+Rattle itself runs natively on x86-64 Linux, which is upstream's platform, so the checker can run
+beside the model on a GPU cloud such as Modal with no port. The port's Modal tools
+([tools/modal/](rattle/tools/modal/README.md)) already build `antt` and run stage0 there. A first step is
+a small fine-tune, then measuring on the section 6 task whether it beats the general model on cost
+for the same check-pass rate. Only then is a larger effort worth it.

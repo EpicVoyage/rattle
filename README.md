@@ -4,14 +4,20 @@
 > **This is a fork of [anthropics/rattle](https://github.com/anthropics/rattle)** that ports Rattle to
 > build and run natively on Apple Silicon Macs (arm64, Mach-O, macOS), with no Docker, no Rosetta and
 > no VM. The work is on the `arm64-macos` branch (the default here); `main` is upstream unchanged.
-> It is a work in progress: proofs are skipped for now. Small Rattle programs, compiled on the Mac by
-> the bootstrap compiler with the new arm64 backend, already run natively (milestone M1); the whole
-> compiler does not yet. See **[ARM64-MACOS.md](ARM64-MACOS.md)** for the plan, the status of each part and how to try it.
+> It is a work in progress: proofs are skipped for now. Rattle programs compiled on the Mac by the
+> bootstrap compiler with the new arm64 backend run natively (milestone M1), and so does the whole
+> bootstrap compiler (M2), which builds all 76 of its own crates natively in about 10 minutes. It
+> still emits x86-64 code; emitting arm64, and so building itself into a program that runs here, is
+> the next step. See **[ARM64-MACOS.md](ARM64-MACOS.md)** for the plan, the status of each part and how to try it.
 >
 > A design for **live hot swap** between versions of a running Rattle program, with the state
 > migrated gradually in memory through proved rRETL lens pairs and no downtime, is in
 > **[HOTSWAP.md](HOTSWAP.md)**. The same method can move existing programs to Rattle and merge
 > microservices into one system ([section 10](HOTSWAP.md#10-beyond-one-program)).
+>
+> A design for **many agents working on one program at once**, with the concept (signatures and
+> contracts) written first and the function bodies filled in parallel, each checked by Rattle
+> against its own boundary, is in **[PARALLEL-AGENTS.md](PARALLEL-AGENTS.md)**.
 >
 > The rest of this README is upstream's, unchanged.
 
