@@ -60,11 +60,10 @@ jobs:
       - name: Build antt natively
         run: |
           cd antt
-          # Why cargo rebuilds anything on a cache hit (fingerprint reasons), to keep the cache useful.
-          CARGO_LOG=cargo::core::compiler::fingerprint=info \
-            cargo build --release -p antt --target-dir ../rattle/build/cargo-mac 2> "$RUNNER_TEMP/cargo.log" \
+          # -v prints cargo's reason for each rebuilt crate ("Dirty ...: ..."), to keep the cache useful.
+          cargo build -v --release -p antt --target-dir ../rattle/build/cargo-mac 2> "$RUNNER_TEMP/cargo.log" \
             || { tail -50 "$RUNNER_TEMP/cargo.log"; exit 1; }
-          grep -E "stale|dirty|changed|Compiling|Finished" "$RUNNER_TEMP/cargo.log" | grep -v "fresh" | head -60 || true
+          grep -E "Dirty|Compiling|Finished" "$RUNNER_TEMP/cargo.log" | head -40 || true
       # Saved right after the build, so a later failing step does not lose 20 minutes of cargo.
       - name: Save the antt build
         if: steps.antt-cache.outputs.cache-hit != 'true'
