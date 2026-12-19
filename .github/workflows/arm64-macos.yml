@@ -34,14 +34,27 @@ jobs:
       - uses: actions/checkout@v4
       - name: GNU tools
         run: brew install bash coreutils findutils gawk gnu-sed grep
-      - name: Cache the antt build
-        uses: actions/cache@v4
+      - name: Restore the antt build
+        id: antt-cache
+        uses: actions/cache/restore@v4
         with:
           path: rattle/build/cargo-mac
           key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/Cargo.lock', 'antt/**/Cargo.toml', 'antt/crates/**/*.rs') }}
           restore-keys: antt-${{ runner.os }}-${{ runner.arch }}-
       - name: Build antt natively
         run: cd antt && cargo build --release -p antt --target-dir ../rattle/build/cargo-mac
+      # Saved right after the build, so a later failing step does not lose 20 minutes of cargo.
+      - name: Save the antt build
+        if: steps.antt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: rattle/build/cargo-mac
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/Cargo.lock', 'antt/**/Cargo.toml', 'antt/crates/**/*.rs') }}
+      - name: Generate build/mounts (the crates' specs as antt mounts)
+        run: |
+          cd rattle
+          source bootstrap/mac-env.sh
+          bash bootstrap/mounts/generate.sh
       - name: A64 harness cases
         run: |
           cd rattle

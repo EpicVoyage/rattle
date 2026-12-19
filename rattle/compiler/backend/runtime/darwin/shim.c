@@ -271,7 +271,10 @@ int rattle_linux_errno(int e) {
     case EOWNERDEAD: return L_EOWNERDEAD;
     case EBADEXEC: case EBADARCH: case ESHLIBVERS: case EBADMACHO: return L_ENOEXEC;
     case EAUTH: case ENEEDAUTH: return L_EACCES;
-    case ENOPOLICY: case ENOTCAPABLE: return L_EPERM;
+    case ENOPOLICY: return L_EPERM;
+#ifdef ENOTCAPABLE  /* only in the macOS 26 SDK and later */
+    case ENOTCAPABLE: return L_EPERM;
+#endif
     case EQFULL: return L_ENOBUFS;
     case EFTYPE: return L_EINVAL;
     default: return L_EIO;  // EBADRPC, ERPCMISMATCH, EPROG*, EPROCUNAVAIL, EPWROFF, EDEVERR
