@@ -1,0 +1,22 @@
+// variant B test: Rattle and Rust in one executable through the C ABI.
+// Rattle calls Rust's `rust_mix` and `rust_sum` (rust/rlib), and exports `rattle_square`, which
+// Rust calls back from `rust_sum`. Exits 42 if every answer is right.
+#![dialect(Rust)]
+
+unsafe extern "C" {
+    safe fn rust_mix(a: u64, b: u64) -> u64;
+    fn rust_sum(values: *const u32, count: usize) -> u64;
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rattle_square(x: u32) -> u64 {
+    (x as u64) * (x as u64)
+}
+
+fn main() -> u8 {
+    let values: [u32; 4] = [1, 2, 3, 4];
+    // rust_sum returns the sum of the squares, each computed by rattle_square: 1 + 4 + 9 + 16 = 30.
+    let squares = unsafe { rust_sum(values.as_ptr(), 4) };
+    let mixed = rust_mix(5, 7); // 5 * 2 + 7 = 17
+    if squares == 30 && mixed == 17 { 42 } else { 1 }
+}

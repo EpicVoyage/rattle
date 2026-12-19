@@ -1,0 +1,27 @@
+// variant B benchmark: loops, division, checked arithmetic. The longest Collatz chain below 3,000,000;
+// exits with the low byte of its start.
+#![dialect(Rust)]
+
+fn steps(mut n: u64) -> u32 {
+    let mut count = 0;
+    while n != 1 {
+        n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 };
+        count += 1;
+    }
+    count
+}
+
+fn main() -> u8 {
+    let mut best = 0;
+    let mut best_start = 1;
+    let mut start = 1;
+    while start < 3_000_000 {
+        let s = steps(start);
+        if s > best {
+            best = s;
+            best_start = start;
+        }
+        start += 1;
+    }
+    (best_start % 256) as u8
+}

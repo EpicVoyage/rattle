@@ -1,0 +1,14 @@
+// variant B test: an overflow in the Rust dialect panics, which prints a message and dies by SIGILL (132).
+#![dialect(Rust)]
+
+fn grow(x: u8, times: u32) -> u8 {
+    let mut v = x;
+    for _ in 0..times {
+        v += 100;
+    }
+    v
+}
+
+fn main() -> u8 {
+    grow(1, 3)
+}

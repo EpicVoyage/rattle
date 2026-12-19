@@ -1,0 +1,7 @@
+// variant B test: hello through std's println!. Prints a line, exits 0.
+#![dialect(Rust)]
+
+fn main() {
+    let name = "LLVM";
+    println!("hello from Rattle through {}, {} + {} = {}", name, 40, 2, 40 + 2);
+}

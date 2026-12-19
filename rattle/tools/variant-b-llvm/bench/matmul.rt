@@ -1,0 +1,42 @@
+// variant B benchmark: arrays and bounds checks. 64x64 integer matrices multiplied 300 times;
+// exits with the low byte of a checksum.
+#![dialect(Rust)]
+
+const N: usize = 64;
+
+fn multiply(a: &[[u32; N]; N], b: &[[u32; N]; N], c: &mut [[u32; N]; N]) {
+    for i in 0..N {
+        for j in 0..N {
+            let mut sum: u32 = 0;
+            for k in 0..N {
+                sum = sum.wrapping_add(a[i][k].wrapping_mul(b[k][j]));
+            }
+            c[i][j] = sum;
+        }
+    }
+}
+
+fn main() -> u8 {
+    let mut a = [[0u32; N]; N];
+    let mut b = [[0u32; N]; N];
+    let mut c = [[0u32; N]; N];
+    for i in 0..N {
+        for j in 0..N {
+            a[i][j] = (i * 7 + j * 3) as u32 % 17;
+            b[i][j] = (i * 5 + j * 11) as u32 % 13;
+        }
+    }
+    let mut round = 0;
+    while round < 300 {
+        multiply(&a, &b, &mut c);
+        a[round % N][(round * 7) % N] = c[(round * 3) % N][round % N] % 19;
+        round += 1;
+    }
+    let mut check: u32 = 0;
+    for i in 0..N {
+        for j in 0..N {
+            check = check.wrapping_mul(31).wrapping_add(c[i][j]);
+        }
+    }
+    (check % 256) as u8
+}

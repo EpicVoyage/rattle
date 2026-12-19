@@ -1,0 +1,10 @@
+// variant B benchmark: calls. fib(35) by naive recursion; exits with its low byte.
+#![dialect(Rust)]
+
+fn fib(n: u32) -> u64 {
+    if n < 2 { n as u64 } else { fib(n - 1) + fib(n - 2) }
+}
+
+fn main() -> u8 {
+    (fib(35) % 256) as u8
+}

@@ -1,0 +1,30 @@
+// variant B test: loops, an array, recursion. Exits 42 (sum of primes below 100 is 1060; 1060 % 256 = 36; + fib(4)*2 = 6).
+#![dialect(Rust)]
+
+fn fib(n: u32) -> u32 {
+    if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+}
+
+fn main() -> u8 {
+    let mut sieve = [true; 100];
+    sieve[0] = false;
+    sieve[1] = false;
+    let mut i = 2;
+    while i * i < 100 {
+        if sieve[i] {
+            let mut j = i * i;
+            while j < 100 {
+                sieve[j] = false;
+                j += i;
+            }
+        }
+        i += 1;
+    }
+    let mut sum: u32 = 0;
+    for k in 0..100 {
+        if sieve[k] {
+            sum += k as u32;
+        }
+    }
+    ((sum % 256) + fib(4) * 2) as u8
+}

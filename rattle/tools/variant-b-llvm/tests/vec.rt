@@ -1,0 +1,16 @@
+// variant B test: a Vec and a String through std. Exits 42.
+#![dialect(Rust)]
+
+fn main() -> std::process::ExitCode {
+    let mut v: Vec<u64> = Vec::new();
+    for i in 0..1000u64 {
+        v.push(i * 3);
+    }
+    let s: u64 = v.iter().sum();
+    let mut text = String::new();
+    text.push_str("forty");
+    text.push('-');
+    text.push_str("two");
+    let ok = s == 1498500 && text.len() == 9 && v.len() == 1000;
+    std::process::ExitCode::from(if ok { 42 } else { 1 })
+}

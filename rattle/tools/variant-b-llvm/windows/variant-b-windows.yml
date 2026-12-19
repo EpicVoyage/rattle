@@ -1,0 +1,62 @@
+# Variant B (rattle/tools/variant-b-llvm) on Windows x86-64: the study's six programs, lowered from
+# Rattle MIR to LLVM IR and compiled to COFF objects on the Mac (windows/bundle-windows-x86_64.tar.gz),
+# linked here with clang and lld-link against the MSVC runtime, then run; each program's exit status
+# and stdout are checked. Started by hand (Actions tab, or gh workflow run variant-b-windows.yml).
+# To use it: copy this file to .github/workflows/variant-b-windows.yml and commit it together with
+# rattle/tools/variant-b-llvm/{windows/bundle-windows-x86_64.tar.gz,rt/}.
+name: variant-b-windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: rattle/tools/variant-b-llvm
+      - name: Toolchain
+        run: |
+          clang --version
+          where lld-link || true
+      - name: Link and run
+        run: |
+          set -u
+          cd rattle/tools/variant-b-llvm
+          mkdir -p out && tar xzf windows/bundle-windows-x86_64.tar.gz -C out
+          cd out
+          # The MSVC environment (LIB, INCLUDE) for clang's link step, from vswhere's newest install.
+          vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath)
+          echo "Visual Studio: $vs"
+          cat > env.bat <<BAT
+          @call "$vs\\VC\\Auxiliary\\Build\\vcvars64.bat" > nul
+          @set
+          BAT
+          cmd //c env.bat | tr -d '\r' | grep -E '^(LIB|INCLUDE|LIBPATH|PATH)=' | sed 's/^\([A-Z]*\)=\(.*\)$/export \1="\2"/' > env.sh || true
+          # PATH from cmd is in Windows form; keep bash's own and add only LIB and INCLUDE.
+          grep -E '^export (LIB|INCLUDE)=' env.sh > env2.sh; . ./env2.sh
+          clang -target x86_64-pc-windows-msvc -O2 -c ../rt/rt.c -o rt.o
+          clang -target x86_64-pc-windows-msvc -O2 -c ../rt/sys_windows.c -o sys.o
+          declare -A want=([exit42]=42 [arith]=42 [loop]=42 [panic]=-1 [vec]=42 [hello]=0)
+          fail=0
+          for p in exit42 arith loop panic vec hello; do
+            clang -target x86_64-pc-windows-msvc -O2 -c progs/$p.sys.c -o $p.wrap.o
+            if ! clang -target x86_64-pc-windows-msvc -fuse-ld=lld progs/$p.o $p.wrap.o rt.o sys.o -o $p.exe -lkernel32 -lsynchronization; then
+              echo "::error::$p: link failed"; fail=1; continue
+            fi
+            ./$p.exe > $p.stdout 2> $p.stderr; st=$?
+            echo "$p: status $st (want ${want[$p]}); stdout: $(head -c 100 $p.stdout); stderr: $(head -c 200 $p.stderr)"
+            if [ "${want[$p]}" = -1 ]; then
+              # A panic: ud2, an illegal instruction (0xC000001D), seen by bash as some nonzero status.
+              [ $st != 0 ] || { echo "::error::$p: no abort"; fail=1; }
+            elif [ $st != "${want[$p]}" ]; then
+              echo "::error::$p: status $st"; fail=1
+            fi
+          done
+          grep -q "hello from Rattle through LLVM, 40 + 2 = 42" hello.stdout || { echo "::error::hello: stdout"; fail=1; }
+          exit $fail

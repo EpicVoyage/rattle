@@ -1,0 +1,6 @@
+// variant B test: the smallest program. Exits 42.
+#![dialect(Rust)]
+
+fn main() -> u8 {
+    42
+}

@@ -1,0 +1,15 @@
+// variant B test: stack overflow. Unbounded recursion with a large frame must stop the program with a
+// trap (SIGTRAP, as Rattle's own backends report a full stack), not run into other memory.
+#![dialect(Rust)]
+
+fn deep(n: u64, pad: &mut [u64; 512]) -> u64 {
+    let mut local = [0u64; 512];
+    local[(n % 512) as usize] = n;
+    pad[(n % 512) as usize] = n;
+    deep(n + 1, &mut local) + local[3]
+}
+
+fn main() -> u8 {
+    let mut pad = [0u64; 512];
+    (deep(0, &mut pad) % 256) as u8
+}

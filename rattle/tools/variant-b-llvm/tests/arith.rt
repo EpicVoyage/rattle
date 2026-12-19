@@ -1,0 +1,49 @@
+// variant B test: integer arithmetic, calls, a struct and an enum, references. Exits 42.
+#![dialect(Rust)]
+
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+enum Shape {
+    Dot(Point),
+    Square(u32),
+    Nothing,
+}
+
+fn area(s: &Shape) -> u64 {
+    match s {
+        Shape::Dot(p) => (p.x * p.x + p.y * p.y) as u64,
+        Shape::Square(n) => (*n as u64) * (*n as u64),
+        Shape::Nothing => 0,
+    }
+}
+
+fn mix(a: u32, b: u32) -> u32 {
+    a.wrapping_mul(2654435761).rotate_left(5) ^ b
+}
+
+fn bump(p: &mut Point) {
+    p.x += 1;
+    p.y -= 2;
+}
+
+fn main() -> u8 {
+    let mut p = Point { x: 2, y: 3 };
+    bump(&mut p); // (3, 1)
+    let shapes = [Shape::Dot(p), Shape::Square(5), Shape::Nothing];
+    let mut total = 0u64;
+    for s in shapes.iter() {
+        total += area(s);
+    }
+    // 10 + 25 + 0 = 35
+    let h = mix(7, 9);
+    let wide: u128 = (total as u128) << 70;
+    let back = (wide >> 70) as u64;
+    if h == mix(7, 9) && back == 35 {
+        (total + 7) as u8
+    } else {
+        1
+    }
+}
