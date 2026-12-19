@@ -11,13 +11,17 @@
 > the next step. See **[ARM64-MACOS.md](ARM64-MACOS.md)** for the plan, the status of each part and how to try it.
 >
 > A design for **live hot swap** between versions of a running Rattle program, with the state
-> migrated gradually in memory through proved rRETL lens pairs and no downtime, is in
+> migrated gradually in memory through proved [rRETL](https://github.com/punnerud/mpedb) lens pairs
+> (transform, residual, inverse) and no downtime, is in
 > **[HOTSWAP.md](HOTSWAP.md)**. The same method can move existing programs to Rattle and merge
 > microservices into one system ([section 10](HOTSWAP.md#10-beyond-one-program)).
 >
 > A design for **many agents working on one program at once**, with the concept (signatures and
 > contracts) written first and the function bodies filled in parallel, each checked by Rattle
-> against its own boundary, is in **[PARALLEL-AGENTS.md](PARALLEL-AGENTS.md)**.
+> against its own boundary, is in **[PARALLEL-AGENTS.md](PARALLEL-AGENTS.md)**. It builds on
+> [rretl-llm](https://github.com/punnerud/rretl-llm), a research notebook on a small reasoning model
+> with rRETL tools, verifier-guided search and RFS, the 45° triangle-wave gradient through discrete
+> steps ([arXiv 2612.00568](https://arxiv.org/abs/2612.00568)).
 >
 > The rest of this README is upstream's, unchanged.
 

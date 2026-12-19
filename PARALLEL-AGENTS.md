@@ -167,6 +167,13 @@ that experiment:
   learning with verifiable rewards. Every body an agent writes, with the checker's verdict, is a
   training example.
 
+- **Training through discrete choices.** Picking a lemma, a function to call or a pointer into
+  the library is a discrete step, with no gradient. RFS ([arXiv 2612.00568](https://arxiv.org/abs/2612.00568))
+  rotates `round()` by 45°, which gives a triangle wave, and uses its first Fourier term as a smooth
+  surrogate gradient. In rretl-llm it helped some discrete choices (word-sense selection, digit
+  arithmetic) and hurt others (variable binding, where plain softmax won), so it is one option to
+  compare against STE and softmax, not a default.
+
 Rattle itself runs natively on x86-64 Linux, which is upstream's platform, so the checker can run
 beside the model on a GPU cloud such as Modal with no port. The port's Modal tools
 ([tools/modal/](rattle/tools/modal/README.md)) already build `antt` and run stage0 there. A first step is
