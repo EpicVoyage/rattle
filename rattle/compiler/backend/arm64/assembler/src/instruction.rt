@@ -1,7 +1,8 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
-//! The instructions that we emit, the same as x86/assembler's, so that the backend above needs no change.
+//! The instructions that we emit: the same as x86/assembler's, so that the backend above needs no
+//! change, and five at the end that only A64 has, which it reaches through `impl Instruction`.
 //! Each works on all 64 bits unless it has a width or a precision, and means what it means on x86-64;
 //! `machine.rt` says which A64 registers stand for these, and `encode.rt` turns each into A64 words.
 //!
@@ -217,4 +218,59 @@ pub enum Instruction {
     Syscall,
     /// Tells the processor that this is a spin loop.
     Pause,
+
+    // Only this crate has these. The code above names them through the functions below, which
+    // x86/assembler has too.
+    /// LDAR: a `Load` that is also an acquire.
+    LoadAcquire(Register, Width, Address),
+    /// STLR: a `Store` that is also a release.
+    StoreRelease(Width, Address, Register),
+    /// DMB ISH: orders every earlier load and store before every later one. It reads no address.
+    Fence(Address),
+    /// stp x29, x30, [sp, #-16]!: saves rbp and the return address that a `bl` left in x30.
+    PushFrame,
+    /// ldp x29, x30, [sp], #16.
+    PopFrame,
+}
+
+/// The forms that differ between the targets, with the names that x86/assembler gives them.
+impl Instruction {
+    /// Whether this crate writes A64 code rather than x86-64; it writes A64 code, for
+    /// aarch64-macos. A build links one of the two `assembler` crates, and the driver refuses a
+    /// session target that the linked one can't encode, so this is how the code above it knows the
+    /// session's target.
+    pub const WRITES_A64: bool = true;
+
+    pub fn load_acquire(r: Register, width: Width, from: Address) -> Instruction {
+        Instruction::LoadAcquire(r, width, from)
+    }
+
+    pub fn store_release(width: Width, to: Address, r: Register) -> Instruction {
+        Instruction::StoreRelease(width, to, r)
+    }
+
+    /// x86's form changes `rax`, so this sets it to 0, which no code reads.
+    pub fn fence(at: Address) -> [Instruction; 2] {
+        [Instruction::Mov(Register::Rax, Source::Imm(0)), Instruction::Fence(at)]
+    }
+
+    /// stp x29, x30, [sp, #-16]!; mov x29, sp. The frame is laid out as x86's: the saved rbp at
+    /// rbp, the return address at rbp + 8 and the arguments on the stack from rbp + 16. rsp is at
+    /// rbp, where x86 leaves it at rbp + 8.
+    pub fn open_frame() -> [Instruction; 2] {
+        let here = Address {
+            base: Register::Rsp,
+            offset: 0,
+        };
+        [Instruction::PushFrame, Instruction::Lea(Register::Rbp, here)]
+    }
+
+    /// mov sp, x29; ldp x29, x30, [sp], #16.
+    pub fn close_frame() -> [Instruction; 2] {
+        let frame = Address {
+            base: Register::Rbp,
+            offset: 0,
+        };
+        [Instruction::Lea(Register::Rsp, frame), Instruction::PopFrame]
+    }
 }

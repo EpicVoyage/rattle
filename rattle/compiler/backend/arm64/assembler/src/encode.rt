@@ -6,7 +6,8 @@
 //!
 //! The registers follow the port's map: rdi, rsi, rdx, rcx, r8 and r9 are x0 to x5, rax is x6, r10 x7,
 //! r11 x8, rbx x19, r12 x20, r13 x21, r14 x28, r15 x27, rbp x29 and rsp sp. x16 and x17 are scratch here,
-//! and v16 for popcount. x18 is never used.
+//! and v16 for popcount. x18 is never used. x30, the return address of a `bl`, is only saved and restored,
+//! by `PushFrame` and `PopFrame`.
 //!
 //! x86's flags are kept as A64's, with `Flags` saying how they relate: ADDS gives x86's CF in C, SUBS its
 //! inverse. Each arm sets the state that its last flag-setting word leaves.
@@ -25,8 +26,10 @@ use arm64_encode::branch::Barrier;
 use arm64_encode::data::{Arith, Logic, OneSource, Select, ThreeSource, TwoSource, Wide};
 use arm64_encode::float::Convert;
 use arm64_encode::imm::MAX_MATERIALIZE;
-use arm64_encode::memory::{Access, Bytes, Index};
-use arm64_encode::{Cond, Extend, Float, SP, Shift, Size, ZR, branch, data, float, imm, memory};
+use arm64_encode::memory::{Access, Bytes, Index, PairIndex};
+use arm64_encode::{
+    Cond, Extend, FP, Float, LR, SP, Shift, Size, ZR, branch, data, float, imm, memory,
+};
 
 /// Holds a value on its way to or from sp.
 pub const TEMP: u32 = 16;
@@ -85,6 +88,13 @@ pub fn encode(out: &mut Vec<u8>, flags: &mut Flags, instruction: Instruction) {
         Syscall => machine::syscall(out, flags),
         // ISB rather than YIELD, which Apple's cores treat as a NOP; Rust's spin_loop chose the same.
         Pause => word(out, branch::barrier(Barrier::Isb, branch::SY)),
+
+        LoadAcquire(r, width, from) => load_acquire(out, r, width, from),
+        StoreRelease(width, to, r) => store_release(out, width, to, r),
+        // DMB ISH orders loads and stores both ways, as Linux's smp_mb does here. The flags stay.
+        Fence(_) => word(out, branch::barrier(Barrier::Dmb, branch::ISH)),
+        PushFrame => word(out, memory::pair(Access::Store, Bytes::Eight, PairIndex::Pre, FP, LR, SP, PAIR_DOWN)),
+        PopFrame => word(out, memory::pair(Access::Load, Bytes::Eight, PairIndex::Post, FP, LR, SP, PAIR_UP)),
     }
 }
 
@@ -361,6 +371,26 @@ fn store(out: &mut Vec<u8>, width: Width, to: Address, r: Register) {
     let rt = readable(out, r, TEMP);
     access(out, Access::Store, bytes_of(width), rt, to);
 }
+
+/// LDAR, which zero-extends as `load` does. The ordered forms take no offset, so the address goes in
+/// OPERAND first unless it has none.
+fn load_acquire(out: &mut Vec<u8>, r: Register, width: Width, from: Address) {
+    let base = machine::address(out, from);
+    let rd = writable(r);
+    word(out, memory::load_acquire(bytes_of(width), rd, base));
+    written(out, r);
+}
+
+/// STLR, with the address as in `load_acquire`.
+fn store_release(out: &mut Vec<u8>, width: Width, to: Address, r: Register) {
+    let rt = readable(out, r, TEMP);
+    let base = machine::address(out, to);
+    word(out, memory::store_release(bytes_of(width), rt, base));
+}
+
+/// The imm7 fields of -16 and 16 for an STP or LDP of two x registers, as `imm::pair` gives them.
+const PAIR_DOWN: u32 = 0x7E;
+const PAIR_UP: u32 = 2;
 
 /// The low bits, extended. Bits64 changes nothing.
 fn extend(out: &mut Vec<u8>, r: Register, width: Width, signed: bool) {

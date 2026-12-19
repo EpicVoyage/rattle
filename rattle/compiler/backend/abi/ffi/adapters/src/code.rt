@@ -39,7 +39,10 @@ const MAX_RETURNED: u64 = 56;
 
 const WIDE_RESULT: [Register; 7] = [Rax, Rdx, Rcx, Rsi, Rdi, R8, R9];
 
-const JUMP_BYTES: u32 = 5;
+/// The bytes of a jump to a symbol: a `jmp rel32` on x86, and a `b` on A64.
+fn jump_bytes() -> u32 {
+    if Instruction::WRITES_A64 { 4 } else { 5 }
+}
 
 /// An address for an empty slice of any type.
 const DANGLING: i32 = 4096;
@@ -71,7 +74,7 @@ pub fn call(plan: &Plan, callee: Option<ItemId>) -> Option<Code> {
 pub fn entry(plan: &Plan, function: ItemId) -> Option<Code> {
     let mut adapter = Adapter::new(plan, Direction::FromC);
     adapter.save_arguments();
-    adapter.emit(Relative(LoadAddress(R11), JUMP_BYTES));
+    adapter.emit(Relative(LoadAddress(R11), jump_bytes()));
     adapter.refer(Jump, crate::enter().symbol());
 
     adapter.open_frame()?;

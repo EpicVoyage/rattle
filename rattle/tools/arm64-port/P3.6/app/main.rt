@@ -1,0 +1,9 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// The program for the P3.6 front-end check through stage0 (run-stage0.sh). stage0 lowers every item of
+// every crate in the list, so main itself needs nothing from them.
+
+fn main() -> u8 {
+    0
+}

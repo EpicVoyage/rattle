@@ -1,0 +1,15 @@
+open_frame|stp x29, x30, [sp, #-16]!|mov x29, sp
+close_frame|mov sp, x29|ldp x29, x30, [sp], #16
+fence|movz x6, #0|dmb ish
+ldar_x6_x0|ldar x6, [x0]
+ldarb_w6_x0|ldarb w6, [x0]
+ldarh_w6_x1p8|add x17, x1, #8|ldarh w6, [x17]
+ldar_w6_x29m24|sub x17, x29, #24|ldar w6, [x17]
+ldar_x6_spp16|add x17, sp, #16|ldar x6, [x17]
+ldar_x6_x0p0x12345|movz x17, #0x2345|movk x17, #0x1, lsl #16|add x17, x0, x17, uxtx|ldar x6, [x17]
+stlr_x1_x0|stlr x1, [x0]
+stlrb_w1_x0|stlrb w1, [x0]
+stlrh_w1_x0|stlrh w1, [x0]
+stlr_w1_x0p4|add x17, x0, #4|stlr w1, [x17]
+stlr_x6_sp|stlr x6, [sp]
+stlr_x8_x2|stlr x8, [x2]

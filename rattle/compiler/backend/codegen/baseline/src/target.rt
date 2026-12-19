@@ -1,0 +1,24 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! Which target the code is for. Most of it is the same for both, because the `assembler` crate
+//! that the build links turns the same instructions into x86-64 or A64 code. This is for the few
+//! places where aarch64-macos needs other instructions or other sizes: the start of `main`, the
+//! entries of a jump table, a division of 128 bits by 64, and the routines that copy, fill and
+//! compare memory.
+
+use assembler::{Assembler, Instruction};
+
+/// Whether the code is for aarch64-macos rather than x86_64-linux. The driver refuses a session
+/// target that the linked `assembler` can't encode (P3.1), so this is the session's target.
+#[inline(always)]
+pub fn is_a64() -> bool {
+    Instruction::WRITES_A64
+}
+
+/// Emits two instructions that `Instruction` gives for the target, as `open_frame` and `fence`.
+#[inline(always)]
+pub fn emit_pair(asm: &mut Assembler, pair: [Instruction; 2]) {
+    asm.emit(pair[0]);
+    asm.emit(pair[1]);
+}
