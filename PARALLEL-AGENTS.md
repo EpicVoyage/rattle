@@ -172,3 +172,25 @@ beside the model on a GPU cloud such as Modal with no port. The port's Modal too
 ([tools/modal/](rattle/tools/modal/README.md)) already build `antt` and run stage0 there. A first step is
 a small fine-tune, then measuring on the section 6 task whether it beats the general model on cost
 for the same check-pass rate. Only then is a larger effort worth it.
+
+## 9. What carries over from rretl-llm
+
+[rretl-llm](https://github.com/punnerud/rretl-llm) is a research notebook on a small reasoning model
+(Qwen3-1.7B), rRETL-style reversible tools and decision trees at inference time. Its domain is
+physics and math, not Rattle, and its own README warns that the summaries can read stronger than
+the measurements. Several of its measured lessons map onto this design one to one:
+
+| rretl-llm | What it measured | In Rattle |
+|---|---|---|
+| `split_merge.py`: split, parallel sub-LLMs, merge with per-step validation | On 200 tree-shaped physics problems, correct answers went from 28 % (one pass) to 56 % (split) to **88 %** (split, each step checked, resampled on failure). The split came from the library, not from the model. | Sections 3 and 7: concept, parallel bodies, each checked by Rattle. Here the check is exact (type checker and prover) instead of substituting a value into a law. |
+| `plan_split.py`, `plan_rft.py`, `tree_plan.py`: the model makes the split | With prompting alone, the plans were poor (10 % correct). RFT on plans that a verifier accepted without an answer key raised it to 33.5 %. A search tree with a fixed ranking rule reached about 60 %, close to the library's own plan. **The structure did most of the work.** | The concept pass is the hard part (section 5). Treat it as a search: candidate signatures and contracts, checked for consistency by Rattle, with the model choosing only where the search is unsure (the hybrid chooser asked about 1 question per problem). |
+| RFT with a verifier (pytest, `math_verify`): sample k, keep the shortest correct trace; a WiSE-FT merge with the base model | +12 points on physics from the merge alone. Choosing among k samples helped more than a longer thinking budget. | Section 8: the checker's verdict is the reward. Section 7: sample N bodies and let the checker pick. |
+| `mapper.py`: hidden states mapped linearly into a library's embedding space (bge-small), in one forward pass | For which variable each number is, the asked quantity and the laws to use: 80.5 % on synthetic problems, 85 % with a small top-k search. It needed removing about 19 of 4096 dimensions with massive activations. Plain word search (BM25) beat embeddings where the text used the library's own words. | **Axioms and lemmas as an embedded library.** Embed every axiom, lemma, contract and public signature (the prover's lemma library under `compiler/proving/`, the stated axioms, each crate's interface). A mapper from the model's state ranks which of them a body or a proof step needs (premise selection), and the tree and the checker take it from there. Keep a word-match ranking beside it: Rattle names are exact identifiers, where BM25 won. |
+| The pointer protocol (`@1`, `@2`, ...) | When a tool's reading was wrong, accuracy rose from 4 % to 51 %, because the model points at numbered items instead of copying values. | The model refers to lemmas and functions by a pointer into the ranked library, never by a name it writes itself. A cited lemma then cannot be invented, the same way numbers found by a regex cannot be. |
+| `think_tool.py`: tool calls while thinking | It learned to always call the tool, not *when* to call it. Traces where the tool was wrong did not teach skepticism. | Prefer a gate decided before generation (as `rretl_tool.py` does): run the check where it is cheap, and do not train the model to judge the checker. Rattle's checker is not wrong in the way a mapper is. |
+| `rulesolve.py`: rules as data, branching with a verifier | Hard sudoku: 17 % greedy, 89.5 % with refining, **100 %** with 16 branches × refine. | Section 7's "branch on the errors". |
+| rRETL pairs proved in Lean ([movement-lean](https://github.com/punnerud/movement-lean)) | An integer collision step undone exactly; the remainder never has to be stored. | Already used for state migration in [HOTSWAP.md](HOTSWAP.md); the same pairs (transform, residual, inverse) can carry a change of concept to the bodies that rely on it. |
+
+What does not carry over as it is: the numbers. They come from a 1.7B model on mostly synthetic,
+in-distribution problems in another domain. The experiment in section 6 has to show whether any of
+it holds for Rattle code.
