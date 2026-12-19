@@ -1,0 +1,1215 @@
+diff --git a/.github/workflows/w8-ddc.yml b/.github/workflows/w8-ddc.yml
+new file mode 100644
+--- /dev/null
++++ b/.github/workflows/w8-ddc.yml
+@@ -0,0 +1,85 @@
++# W8.4: diverse double-compiling, the x86-64 Linux half. Copied to .github/workflows/w8-ddc.yml by patch.diff.
++#
++# C2 is an x86-64 Linux ELF of the arm64-emitting compiler (2a2075b + W6.1's patch + W6.3's source fixes + the relocations fix + W8.4's SUBTRACTOR fix),
++# built on the Mac by the native x86-emitting stage 1 (see rattle/tools/arm64-port/W8.4/README.md). This job
++# runs C2 on GitHub's ubuntu-latest (real x86-64 Linux, no emulation) to compile the W8.4 tree's 58 compiler
++# crates for --compile-target aarch64-macos with selfbuild.py, and uploads the store (interfaces, objects,
++# the linked Mach-O object, logs) as the artifact w8-ddc-store. The link into a program and the byte
++# comparison with W8.1's stage1b happen on the Mac.
++#
++# C2 and the tree tarball are assets of a release made by rattle/tools/arm64-port/W8.4/make-release.sh,
++# downloaded with gh release download and checked against the release's SHA256SUMS and against the
++# sha256 inputs below (so a swapped asset with a rewritten SHA256SUMS is still refused). Started by hand:
++#   gh workflow run w8-ddc.yml --ref arm64-macos
++name: w8-ddc
++
++on:
++  workflow_dispatch:
++    inputs:
++      repo:
++        description: "the repository whose release has C2 and the tree"
++        default: "punnerud/rattle"
++      tag:
++        description: "the release's tag"
++        default: "w8.4-c2-2026-12-19"
++      c2_sha256:
++        description: "the sha256 the C2 asset (c2-arm64-emitting-x86_64-linux) must have"
++        default: "2cb13735a80bdacaafec96daece928e2bc38e4881c73c9984b32b16042bbc235"
++      tree_sha256:
++        description: "the sha256 the tree asset (w8.4-tree.tar.gz) must have"
++        default: "a406880d8837ea2368b78c4c84642883f711ee8a972eeb8f51fadf7ce6dd15f4"
++      jobs:
++        description: "compiler processes at once"
++        default: "4"
++
++permissions:
++  contents: read
++
++jobs:
++  ddc:
++    runs-on: ubuntu-latest
++    timeout-minutes: 120
++    steps:
++      - uses: actions/checkout@v4
++      - name: download and check C2 and the tree
++        env:
++          GH_TOKEN: ${{ github.token }}
++          REPO: ${{ inputs.repo }}
++          TAG: ${{ inputs.tag }}
++          C2_SHA: ${{ inputs.c2_sha256 }}
++          TREE_SHA: ${{ inputs.tree_sha256 }}
++        run: |
++          set -euo pipefail
++          mkdir -p dl && cd dl
++          gh release download "$TAG" --repo "$REPO" -p c2-arm64-emitting-x86_64-linux -p w8.4-tree.tar.gz -p SHA256SUMS
++          grep -E '  (c2-arm64-emitting-x86_64-linux|w8.4-tree.tar.gz)$' SHA256SUMS | sha256sum -c -
++          echo "$C2_SHA  c2-arm64-emitting-x86_64-linux" | sha256sum -c -
++          echo "$TREE_SHA  w8.4-tree.tar.gz" | sha256sum -c -
++          file c2-arm64-emitting-x86_64-linux | grep -q 'ELF 64-bit LSB.*x86-64'
++          uname -m
++      - name: unpack the tree at the Mac's path
++        run: |
++          set -euo pipefail
++          # The crate list names roots under this path, so every step sees the paths it saw on the Mac.
++          T=/Volumes/StorSSD/rattle/scratch/w8-W8.4/tree
++          sudo mkdir -p "$T" && sudo chown "$USER" /Volumes /Volumes/StorSSD /Volumes/StorSSD/rattle \
++            /Volumes/StorSSD/rattle/scratch /Volumes/StorSSD/rattle/scratch/w8-W8.4 "$T"
++          tar -xzf dl/w8.4-tree.tar.gz -C "$T"
++          mkdir -p work/stage1 && cp dl/c2-arm64-emitting-x86_64-linux work/stage1/bootstrap && chmod +x work/stage1/bootstrap
++      - name: selfbuild.py with C2, --compile-target aarch64-macos
++        env:
++          JOBS: ${{ inputs.jobs }}
++        run: |
++          set -euo pipefail
++          D=rattle/tools/arm64-port/W8.4
++          python3 "$D/selfbuild.py" build --rattle /Volumes/StorSSD/rattle/scratch/w8-W8.4/tree/rattle \
++            --crates "$D/tree.crates" --stage1 "$PWD/work/stage1/bootstrap" --store "$PWD/work/store" \
++            --compile-target aarch64-macos --jobs "$JOBS" --link 2>&1 | tee work/store-build.log
++      - if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: w8-ddc-store
++          path: |
++            work/store
++            work/store-build.log
++          retention-days: 14
+diff --git a/rattle/bootstrap/steps.sh b/rattle/bootstrap/steps.sh
+--- a/rattle/bootstrap/steps.sh
++++ b/rattle/bootstrap/steps.sh
+@@ -29,9 +29,24 @@
+   ls "${1%:*}"/src/{lib,main}.rt "build/${1%:*}/src/lib.rt" 2> /dev/null || true
+ }
+ 
++# RATTLE_TARGET is the target that the compilers built here write code for: x86_64-linux (the default) or
++# aarch64-macos, whose A64 assembler, with the same crate name and API, takes the x86 one's place.
++assembler() {
++  case ${RATTLE_TARGET:-x86_64-linux} in
++    x86_64-linux) echo compiler/backend/x86/assembler ;;
++    aarch64-macos) echo compiler/backend/arm64/assembler ;;
++    *) echo "error: RATTLE_TARGET is x86_64-linux or aarch64-macos, not $RATTLE_TARGET" >&2; exit 2 ;;
++  esac
++}
++
++# With UNPROVED set, a dependency marked `# specs only` in the build file is left out: only the crate's
++# specs and proofs name it, and an unproved build reads neither.
+ dependencies() {
++  local assembler
++  assembler=$(assembler) || return
+   [ "$1" = library/core ] || echo library/core
+-  sed -En 's|^ *(deps = \[)?"//([^"]*).*|\2|p' "${1%:*}/BUILD.bazel"
++  sed -En "${UNPROVED:+/# specs only\$/d; }"'s|^ *(deps = \[)?"//([^"]*).*|\2|p' "${1%:*}/BUILD.bazel" |
++    sed "s|^compiler/backend/x86/assembler\$|$assembler|"
+ }
+ 
+ # Lists a crate and all those below it, each after its dependencies.
+@@ -155,10 +170,29 @@
+   if [ "$darwin" ]; then /usr/sbin/sysctl -n hw.activecpu; else nproc; fi
+ }
+ 
+-# compile_with_antt OUTPUT. Each job takes up to 4 GiB.
++# Lists a crate and all those below it as `crates` does, but those that use the assembler, the A64 one's own
++# crates, or the hash of the compiler's sources, come after all the others: the code each target writes is in
++# those, and the hash changes with every source. So a stage0 WORK made for one target, or before a change in
++# one of those crates, keeps the steps of the front end for another (see stage0-cache.sh).
++target_late() (
++  declare -A late
++  local crate dependency first=() last=()
++  for crate in $(crates "$1"); do
++    case $crate in "$(assembler)" | compiler/backend/arm64/* | compiler/cli/source-hash:*) late[$crate]=yes ;; esac
++    for dependency in $(dependencies "$crate"); do
++      [ -z "${late[$dependency]:-}" ] || late[$crate]=yes
++    done
++    if [ "${late[$crate]:-}" ]; then last+=("$crate"); else first+=("$crate"); fi
++  done
++  printf '%s\n' "${first[@]}" "${last[@]}"
++)
++
++# compile_with_antt OUTPUT. Each job takes up to 4 GiB. Stage 1 is unproved, so it leaves out what
++# only specs use.
+ compile_with_antt() {
+-  local crate dependency fit
+-  for crate in $(crates compiler/cli/bootstrap); do
++  local crate dependency fit UNPROVED=1
++  assembler > /dev/null
++  for crate in $(target_late compiler/cli/bootstrap); do
+     echo "$(name "$crate") $PWD/$(root "$crate")" $(for dependency in $(dependencies "$crate"); do name "$dependency"; done)
+   done > "$1.crates"
+ 
+diff --git a/rattle/compiler/backend/abi/ffi/adapters/src/lib.rt b/rattle/compiler/backend/abi/ffi/adapters/src/lib.rt
+--- a/rattle/compiler/backend/abi/ffi/adapters/src/lib.rt
++++ b/rattle/compiler/backend/abi/ffi/adapters/src/lib.rt
+@@ -6,7 +6,7 @@
+ //!
+ //! This crate has no spec, and the theorem about executables doesn't cover what it makes.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/abi/ffi/foreign/src/lib.rt b/rattle/compiler/backend/abi/ffi/foreign/src/lib.rt
+--- a/rattle/compiler/backend/abi/ffi/foreign/src/lib.rt
++++ b/rattle/compiler/backend/abi/ffi/foreign/src/lib.rt
+@@ -6,7 +6,7 @@
+ //! A function of an `extern "Rust"` block is reached through a shim, which is compiled and checked
+ //! against the real crate.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/abi/ffi/hosted/src/lib.rt b/rattle/compiler/backend/abi/ffi/hosted/src/lib.rt
+--- a/rattle/compiler/backend/abi/ffi/hosted/src/lib.rt
++++ b/rattle/compiler/backend/abi/ffi/hosted/src/lib.rt
+@@ -22,7 +22,7 @@
+ //!
+ //! This crate has no spec, and the theorem about executables doesn't cover what it makes.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod boundary;
+diff --git a/rattle/compiler/backend/abi/layout/src/lib.rt b/rattle/compiler/backend/abi/layout/src/lib.rt
+--- a/rattle/compiler/backend/abi/layout/src/lib.rt
++++ b/rattle/compiler/backend/abi/layout/src/lib.rt
+@@ -17,7 +17,7 @@
+ //! name their `source`, as a verdict's do. That there is an answer wherever there should be is only
+ //! tested.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/abi/tables/listings/line.rt b/rattle/compiler/backend/abi/tables/listings/line.rt
+--- a/rattle/compiler/backend/abi/tables/listings/line.rt
++++ b/rattle/compiler/backend/abi/tables/listings/line.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The table runtime's code. The build appends the listings, from `assembly/src/Print.antt`.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ use assembler::AluOp::*;
+diff --git a/rattle/compiler/backend/abi/tables/recipes/BUILD.bazel b/rattle/compiler/backend/abi/tables/recipes/BUILD.bazel
+--- a/rattle/compiler/backend/abi/tables/recipes/BUILD.bazel
++++ b/rattle/compiler/backend/abi/tables/recipes/BUILD.bazel
+@@ -12,7 +12,7 @@
+     threads = 8,
+     deps = [
+         "//compiler/backend/abi/layout",
+-        "//compiler/backend/abi/tables/linking:table_linking",
++        "//compiler/backend/abi/tables/linking:table_linking",  # specs only
+         "//compiler/backend/object",
+         "//compiler/backend/x86/assembler",
+         "//compiler/base",
+diff --git a/rattle/compiler/backend/abi/tables/recipes/src/lib.rt b/rattle/compiler/backend/abi/tables/recipes/src/lib.rt
+--- a/rattle/compiler/backend/abi/tables/recipes/src/lib.rt
++++ b/rattle/compiler/backend/abi/tables/recipes/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The recipes from which the runtime builds tables. `../README.md` has the design.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod allocate;
+diff --git a/rattle/compiler/backend/abi/tables/src/lib.rt b/rattle/compiler/backend/abi/tables/src/lib.rt
+--- a/rattle/compiler/backend/abi/tables/src/lib.rt
++++ b/rattle/compiler/backend/abi/tables/src/lib.rt
+@@ -6,7 +6,7 @@
+ //! The compiler emits a recipe for each item, and a runtime builds tables from those. `README.md`
+ //! has the design.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod line;
+diff --git a/rattle/compiler/backend/abi/tables/src/line.rt b/rattle/compiler/backend/abi/tables/src/line.rt
+--- a/rattle/compiler/backend/abi/tables/src/line.rt
++++ b/rattle/compiler/backend/abi/tables/src/line.rt
+@@ -2,6 +2,21 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! Assembles a listing.
++//!
++//! The listings are x86 code (`assembly/src/Compile.antt`): every frame lies just below `rsp`, a
++//! caller writes its callee's arguments below its own `rsp`, and the callee finds them past the
++//! return address that `call` pushed, so its `[rsp - 8]` is its caller's `[rsp - 16]`. An `attempt`
++//! keeps the callee's `rsp` in `rdx`, and `unwind` returns from that call with `mov rsp, rdx; ret`.
++//!
++//! On A64 (`Instruction::WRITES_A64`) a `bl` pushes nothing, and sp can't stand in for `rsp`, which
++//! moves by 8 where sp must stay 16-aligned. So there the listings keep their stack through `rbp`
++//! (x29), which no listing names: each `rsp` in an instruction becomes `rbp`. `Call` and `Ret` push
++//! and pop the return address at `rbp` as x86's do, so every offset, and the `rsp` that `unwind`
++//! returns to, mean what they mean on x86. An entrance saves x29 and x30 as `open_frame` does, sets
++//! `rbp` to its x86 `rsp`, and moves sp below all the stack that the runtime may use, so that a
++//! signal never lands on it. `r10`, which no listing names either, carries the return address. And
++//! since A64 doesn't order loads as x86 does, a load of a word from the cache, a table or a recipe
++//! is followed by a fence there. x86's code is the same as before.
+ 
+ ghost { from Rattle.assembler.specs.Assembler use AddsAtMost, Appends, Meets, Nothing };
+ ghost { from Rattle.assembler.specs.Labels use IsComplete };
+@@ -13,15 +28,29 @@
+ ghost { from Rattle.tables.specs.Listings use AreListed, IsListed, IsListing, limit_value };
+ ghost { from native.List use get_elem? as slice_get };
+ 
+-use assembler::{Assembler, Instruction, Label, RelativeOp, Unbound};
++use crate::reserve::stack_reserve;
++use assembler::{
++    Address, Assembler, Instruction, Label, Register, RelativeOp, Source, Unbound, Width,
++};
+ use limits::CompilationConfig;
+ use object::{Code, Runtime, Symbol};
+ use table_listings::{Limit, Line};
+ 
++/// How a listing is called, which only A64 needs to know.
++#[derive(Clone, Copy)]
++pub enum Kind {
++    /// Compiled code calls it: one of `Listings.antt`'s `entered`.
++    Entrance,
++    /// Another listing calls it.
++    Procedure,
++    /// Compiled code calls it, and it neither calls nor names `rsp`: `stubs.rt`'s.
++    Leaf,
++}
++
+ /// One for each number that a line can name.
+ const MAX_LABELS: usize = 256;
+ 
+-pub fn assemble(lines: &[Line], config: CompilationConfig) -> Code
++pub fn assemble(lines: &[Line], config: CompilationConfig, kind: Kind) -> Code
+     requires { IsLabeled lines.now }
+     ensures { Meets result (IsListing config lines.now) }
+ {
+@@ -30,7 +59,12 @@
+     let mut unbound = Vec::new();
+ 
+     name_all(&mut asm, &mut named, &mut unbound, lines);
+-    add_all(&mut asm, &named, &mut unbound, lines, config);
++    if Instruction::WRITES_A64 {
++        if let Kind::Entrance = kind {
++            enter_a64(&mut asm);
++        }
++    }
++    add_all(&mut asm, &named, &mut unbound, lines, config, kind);
+     asm.finish_short()
+ }
+ 
+@@ -78,6 +112,7 @@
+     unbound: &mut Vec<Unbound>,
+     lines: &[Line],
+     config: CompilationConfig,
++    kind: Kind,
+ )
+     requires named { HasNamed asm.old named.now unbound.old lines.now }
+     requires aimed { are_aimed (binds lines.now) lines.now ≡ true }
+@@ -86,7 +121,7 @@
+     ensures complete { IsComplete asm.new }
+ {
+     for line in lines {
+-        add(asm, named, unbound, *line, config);
++        add(asm, named, unbound, *line, config, kind);
+     }
+ }
+ 
+@@ -96,6 +131,7 @@
+     unbound: &mut Vec<Unbound>,
+     line: Line,
+     config: CompilationConfig,
++    kind: Kind,
+ )
+     requires aimed {
+         (numbers : List ℕ) × (is_aimed numbers line ≡ true) × AreNamed asm.old named.now numbers
+@@ -112,6 +148,9 @@
+         → Awaits asm.new named.now unbound.new (binds rest)
+     }
+ {
++    if Instruction::WRITES_A64 && has_stack(kind) && add_a64(asm, line, kind) {
++        return;
++    }
+     match line {
+         Line::Emit(instruction) => asm.emit(instruction),
+         Line::Refer(op, index) => asm.refer(op, Symbol::Runtime(Runtime::Table(index))),
+@@ -144,3 +183,163 @@
+ {
+     named[number as usize].unwrap()
+ }
++
++// ---- A64. The module's head says why; x86 never comes here.
++
++/// What an entrance adds before its first line: stp x29, x30, [sp, #-16]!; mov x29, sp, as
++/// `open_frame` gives. Then `rbp` goes a word below that frame record and plays x86's `rsp` after
++/// the `call`: no listing reads or writes that word, or anything above it, and an entrance's `ret`
++/// is the frame's. sp goes `stack_reserve` bytes below the record, past the most that the runtime
++/// uses (x86 reserves that much below its `rsp`, and the record and the word add 24 bytes here; a
++/// stack on aarch64-macos keeps more than that below its limit, for C).
++fn enter_a64(asm: &mut Assembler) {
++    let frame = Instruction::open_frame();
++    asm.emit(frame[0]);
++    asm.emit(frame[1]);
++    asm.emit(Instruction::Lea(Register::Rbp, at(Register::Rbp, -8)));
++    let below = stack_reserve() as i32;
++    asm.emit(Instruction::Lea(Register::Rsp, at(Register::Rsp, -below)));
++}
++
++/// Whether A64 gives the listing `rbp` for `rsp`: not a leaf, which has no stack.
++fn has_stack(kind: Kind) -> bool {
++    match kind {
++        Kind::Leaf => false,
++        _ => true,
++    }
++}
++
++/// Adds a line that A64 writes its own way, or gives false for one that `add` writes as on x86.
++fn add_a64(asm: &mut Assembler, line: Line, kind: Kind) -> bool {
++    match line {
++        Line::Emit(instruction) => {
++            emit_a64(asm, instruction, kind);
++            true
++        }
++        Line::Refer(op, index) => {
++            if let RelativeOp::Call = op {
++                call_a64(asm, index);
++                return true;
++            }
++            false
++        }
++        _ => false,
++    }
++}
++
++/// x86's `call`: `rbp` goes down a word, which gets the address after the jump.
++fn call_a64(asm: &mut Assembler, index: u8) {
++    let back = asm.new_label();
++    asm.emit(Instruction::Lea(Register::Rbp, at(Register::Rbp, -8)));
++    asm.jump(RelativeOp::LoadAddress(Register::R10), back.label());
++    asm.emit(Instruction::Store(Width::Bits64, at(Register::Rbp, 0), Register::R10));
++    asm.refer(RelativeOp::Jump, Symbol::Runtime(Runtime::Table(index)));
++    asm.bind(back);
++}
++
++fn emit_a64(asm: &mut Assembler, instruction: Instruction, kind: Kind) {
++    match instruction {
++        Instruction::Ret => ret_a64(asm, kind),
++        Instruction::Mov(r, Source::Mem(from)) => {
++            asm.emit(Instruction::Mov(stack(r), Source::Mem(on_stack(from))));
++            if !is_rsp(from.base) {
++                // The fence's second word: dmb ish. ldar would need the word aligned, and recipes
++                // aren't.
++                asm.emit(Instruction::fence(from)[1]);
++            }
++        }
++        _ => asm.emit(with_stack(instruction)),
++    }
++}
++
++/// x86's `ret`, which pops the return address. An entrance's, where `rbp` is back where it began,
++/// goes up to the frame record, restores x29, x30 and sp as `close_frame` does, and returns.
++fn ret_a64(asm: &mut Assembler, kind: Kind) {
++    match kind {
++        Kind::Entrance => {
++            asm.emit(Instruction::Lea(Register::Rbp, at(Register::Rbp, 8)));
++            let frame = Instruction::close_frame();
++            asm.emit(frame[0]);
++            asm.emit(frame[1]);
++            asm.emit(Instruction::Ret);
++        }
++        Kind::Procedure => {
++            asm.emit(Instruction::Mov(Register::R10, Source::Mem(at(Register::Rbp, 0))));
++            asm.emit(Instruction::Lea(Register::Rbp, at(Register::Rbp, 8)));
++            asm.emit(Instruction::JumpIndirect(Register::R10));
++        }
++        Kind::Leaf => asm.emit(Instruction::Ret),
++    }
++}
++
++fn at(base: Register, offset: i32) -> Address {
++    Address { base, offset }
++}
++
++fn is_rsp(r: Register) -> bool {
++    match r {
++        Register::Rsp => true,
++        _ => false,
++    }
++}
++
++/// `rbp` for `rsp`.
++fn stack(r: Register) -> Register {
++    match r {
++        Register::Rsp => Register::Rbp,
++        _ => r,
++    }
++}
++
++fn on_stack(address: Address) -> Address {
++    at(stack(address.base), address.offset)
++}
++
++fn stack_source(from: Source) -> Source {
++    match from {
++        Source::Reg(r) => Source::Reg(stack(r)),
++        Source::Mem(address) => Source::Mem(on_stack(address)),
++        Source::Imm(n) => Source::Imm(n),
++    }
++}
++
++/// The instruction with `rbp` for each `rsp` it names.
++fn with_stack(instruction: Instruction) -> Instruction {
++    match instruction {
++        Instruction::Mov(r, from) => Instruction::Mov(stack(r), stack_source(from)),
++        Instruction::MovAbs(r, n) => Instruction::MovAbs(stack(r), n),
++        Instruction::Lea(r, address) => Instruction::Lea(stack(r), on_stack(address)),
++        Instruction::LeaWide(r, n) => Instruction::LeaWide(stack(r), n),
++        Instruction::Load(r, width, from) => Instruction::Load(stack(r), width, on_stack(from)),
++        Instruction::Store(width, to, r) => Instruction::Store(width, on_stack(to), stack(r)),
++        Instruction::ZeroExtend(r, width) => Instruction::ZeroExtend(stack(r), width),
++        Instruction::SignExtend(r, width) => Instruction::SignExtend(stack(r), width),
++        Instruction::Alu(op, r, from) => Instruction::Alu(op, stack(r), stack_source(from)),
++        Instruction::Imul(r, from) => Instruction::Imul(stack(r), stack_source(from)),
++        Instruction::Mul(r) => Instruction::Mul(stack(r)),
++        Instruction::Div(r) => Instruction::Div(stack(r)),
++        Instruction::Idiv(r) => Instruction::Idiv(stack(r)),
++        Instruction::Shift(op, r) => Instruction::Shift(op, stack(r)),
++        Instruction::ShiftImm(op, r, n) => Instruction::ShiftImm(op, stack(r), n),
++        Instruction::Rorx(r, n) => Instruction::Rorx(stack(r), n),
++        Instruction::Set(condition, r) => Instruction::Set(condition, stack(r)),
++        Instruction::Cmov(condition, r, from) => {
++            Instruction::Cmov(condition, stack(r), stack(from))
++        }
++        Instruction::Bits(op, r, from) => Instruction::Bits(op, stack(r), stack(from)),
++        Instruction::Locked(op, width, address, r) => {
++            Instruction::Locked(op, width, on_stack(address), stack(r))
++        }
++        Instruction::ToXmm(x, r) => Instruction::ToXmm(x, stack(r)),
++        Instruction::FromXmm(precision, r, x) => Instruction::FromXmm(precision, stack(r), x),
++        Instruction::IntToFloat(precision, x, r) => Instruction::IntToFloat(precision, x, stack(r)),
++        Instruction::FloatToInt(precision, r, x) => Instruction::FloatToInt(precision, stack(r), x),
++        Instruction::LoadWide(address) => Instruction::LoadWide(on_stack(address)),
++        Instruction::StoreWide(address) => Instruction::StoreWide(on_stack(address)),
++        Instruction::EqualWide(address) => Instruction::EqualWide(on_stack(address)),
++        Instruction::SignsWide(r) => Instruction::SignsWide(stack(r)),
++        Instruction::CallIndirect(r) => Instruction::CallIndirect(stack(r)),
++        Instruction::JumpIndirect(r) => Instruction::JumpIndirect(stack(r)),
++        _ => instruction,
++    }
++}
+diff --git a/rattle/compiler/backend/abi/tables/src/routine.rt b/rattle/compiler/backend/abi/tables/src/routine.rt
+--- a/rattle/compiler/backend/abi/tables/src/routine.rt
++++ b/rattle/compiler/backend/abi/tables/src/routine.rt
+@@ -14,7 +14,7 @@
+ ghost { use RattleTables.BuiltIn as spec };
+ ghost { from std.List use map };
+ 
+-use crate::line::assemble;
++use crate::line::{Kind, assemble};
+ use crate::stubs;
+ use base::Name;
+ use limits::CompilationConfig;
+@@ -62,12 +62,14 @@
+         "_table_read_variant",
+         stubs::READ_VARIANT,
+         config,
++        Kind::Leaf,
+     ));
+     definitions.push(routine(
+         Routine::WriteTag as u8,
+         "_table_write_tag",
+         stubs::WRITE_TAG,
+         config,
++        Kind::Leaf,
+     ));
+     Object::new(definitions, Vec::new())
+ }
+@@ -103,9 +105,18 @@
+     requires { index < length listings }
+     ensures { (lines : _) × IsListingAt index lines × IsRoutine config result index lines }
+ {
+-    routine(index, &name_of(index), listing(index), config)
++    routine(index, &name_of(index), listing(index), config, kind_of(index))
+ }
+ 
++/// The first listings are the entrances, one for each name in `Listings.antt`'s `entered`: those of
++/// `Routine::Start` to `Routine::EnterScope`, and that of `find_variant`, which `stubs::READ_VARIANT`
++/// jumps to.
++const ENTRANCES: u8 = 5;
++
++fn kind_of(index: u8) -> Kind {
++    if index < ENTRANCES { Kind::Entrance } else { Kind::Procedure }
++}
++
+ fn name_of(index: u8) -> String {
+     format!("_table_{index}")
+ }
+@@ -154,14 +165,20 @@
+     GROUP_3
+ }
+ 
+-fn routine(index: u8, name: &str, lines: &[Line], config: CompilationConfig) -> Definition
++fn routine(
++    index: u8,
++    name: &str,
++    lines: &[Line],
++    config: CompilationConfig,
++    kind: Kind,
++) -> Definition
+     requires { IsLabeled lines.now }
+     ensures { IsRoutine config result index lines.now }
+ {
+     define(
+         Runtime::Table(index),
+         name,
+-        Contents::Code(assemble(lines, config)),
++        Contents::Code(assemble(lines, config, kind)),
+     )
+ }
+ 
+diff --git a/rattle/compiler/backend/arm64/assembler/src/lib.rt b/rattle/compiler/backend/arm64/assembler/src/lib.rt
+--- a/rattle/compiler/backend/arm64/assembler/src/lib.rt
++++ b/rattle/compiler/backend/arm64/assembler/src/lib.rt
+@@ -9,7 +9,7 @@
+ //! Unproved: it has no specs yet, and the arm64 port builds without proofs. The C twins under tests/
+ //! are the references the code was translated from, and they run against x86 models on this Mac.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod assembler;
+diff --git a/rattle/compiler/backend/arm64/encode/src/lib.rt b/rattle/compiler/backend/arm64/encode/src/lib.rt
+--- a/rattle/compiler/backend/arm64/encode/src/lib.rt
++++ b/rattle/compiler/backend/arm64/encode/src/lib.rt
+@@ -9,7 +9,7 @@
+ //! A line-by-line C twin of every function, tested against clang, is the reference this was translated
+ //! from; the C names are the same, with `imm_` for `imm::`.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ pub mod branch;
+diff --git a/rattle/compiler/backend/bodies/src/lib.rt b/rattle/compiler/backend/bodies/src/lib.rt
+--- a/rattle/compiler/backend/bodies/src/lib.rt
++++ b/rattle/compiler/backend/bodies/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The MIR that one crate gives to another's optimizer, with a summary of each function.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/codegen/BUILD.bazel b/rattle/compiler/backend/codegen/BUILD.bazel
+--- a/rattle/compiler/backend/codegen/BUILD.bazel
++++ b/rattle/compiler/backend/codegen/BUILD.bazel
+@@ -15,18 +15,18 @@
+         "//compiler/backend/abi/ffi/hosted",
+         "//compiler/backend/abi/layout",
+         "//compiler/backend/abi/tables",
+-        "//compiler/backend/abi/tables/linking:table_linking",
++        "//compiler/backend/abi/tables/linking:table_linking",  # specs only
+         "//compiler/backend/abi/tables/recipes",
+-        "//compiler/backend/codegen/baseline/refinement:x64_refinement",
++        "//compiler/backend/codegen/baseline/refinement:x64_refinement",  # specs only
+         "//compiler/backend/codegen/baseline:x64_backend",
+-        "//compiler/backend/codegen/common/graph:o3_graph",
+-        "//compiler/backend/codegen/common/interface:o3_interface",
+-        "//compiler/backend/codegen/common/linking:x64_linking",
++        "//compiler/backend/codegen/common/graph:o3_graph",  # specs only
++        "//compiler/backend/codegen/common/interface:o3_interface",  # specs only
++        "//compiler/backend/codegen/common/linking:x64_linking",  # specs only
+         "//compiler/backend/link",
+         "//compiler/backend/object",
+-        "//compiler/backend/refinement/linux",
++        "//compiler/backend/refinement/linux",  # specs only
+         "//compiler/backend/runtime",
+-        "//compiler/backend/runtime/theory:runtime_theory",
++        "//compiler/backend/runtime/theory:runtime_theory",  # specs only
+         "//compiler/backend/x86/assembler",
+         "//compiler/base",
+         "//compiler/encoding",
+diff --git a/rattle/compiler/backend/codegen/baseline/BUILD.bazel b/rattle/compiler/backend/codegen/baseline/BUILD.bazel
+--- a/rattle/compiler/backend/codegen/baseline/BUILD.bazel
++++ b/rattle/compiler/backend/codegen/baseline/BUILD.bazel
+@@ -14,7 +14,7 @@
+     deps = [
+         "//compiler/backend/abi/layout",
+         "//compiler/backend/abi/tables/recipes",
+-        "//compiler/backend/codegen/baseline/refinement:x64_refinement",
++        "//compiler/backend/codegen/baseline/refinement:x64_refinement",  # specs only
+         "//compiler/backend/object",
+         "//compiler/backend/x86/assembler",
+         "//compiler/base",
+diff --git a/rattle/compiler/backend/codegen/baseline/src/lib.rt b/rattle/compiler/backend/codegen/baseline/src/lib.rt
+--- a/rattle/compiler/backend/codegen/baseline/src/lib.rt
++++ b/rattle/compiler/backend/codegen/baseline/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! The baseline generator: MIR to machine code, in one pass with no register allocation. It writes
+ //! x86-64 instructions, which the linked `assembler` crate encodes for x86-64 or for A64.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/codegen/src/lib.rt b/rattle/compiler/backend/codegen/src/lib.rt
+--- a/rattle/compiler/backend/codegen/src/lib.rt
++++ b/rattle/compiler/backend/codegen/src/lib.rt
+@@ -6,7 +6,7 @@
+ //! A proved build has three steps, of which only the last waits for the program's proofs:
+ //! [`compile_piece`], [`link_pieces`] and [`executable_for`]. `specs/Program.antt` says what they ensure.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ 
+ mod callees;
+diff --git a/rattle/compiler/backend/link/prune/src/lib.rt b/rattle/compiler/backend/link/prune/src/lib.rt
+--- a/rattle/compiler/backend/link/prune/src/lib.rt
++++ b/rattle/compiler/backend/link/prune/src/lib.rt
+@@ -9,7 +9,7 @@
+ //!
+ //! No theorem covers this, so no verdict uses it.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/link/src/lib.rt b/rattle/compiler/backend/link/src/lib.rt
+--- a/rattle/compiler/backend/link/src/lib.rt
++++ b/rattle/compiler/backend/link/src/lib.rt
+@@ -9,7 +9,7 @@
+ //!
+ //! After an edit, a [`Relinker`] can patch the executable instead. It is only tested.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/link/src/macho/format.rt b/rattle/compiler/backend/link/src/macho/format.rt
+--- a/rattle/compiler/backend/link/src/macho/format.rt
++++ b/rattle/compiler/backend/link/src/macho/format.rt
+@@ -61,6 +61,9 @@
+ 
+ pub const ARM64_RELOC_UNSIGNED: u32 = 0;
+ 
++/// With the `UNSIGNED` that follows it: that symbol's address minus this one's, plus the addend in place.
++pub const ARM64_RELOC_SUBTRACTOR: u32 = 1;
++
+ pub const ARM64_RELOC_BRANCH26: u32 = 2;
+ 
+ pub const ARM64_RELOC_PAGE21: u32 = 3;
+diff --git a/rattle/compiler/backend/link/src/macho/relocations.rt b/rattle/compiler/backend/link/src/macho/relocations.rt
+--- a/rattle/compiler/backend/link/src/macho/relocations.rt
++++ b/rattle/compiler/backend/link/src/macho/relocations.rt
+@@ -14,6 +14,8 @@
+ //! | `AdrpAdd`              | a foreign function         | `GOT_LOAD_PAGE21` and `GOT_LOAD_PAGEOFF12`; the `add` becomes an `ldr` |
+ //! | `AdrpAdd`, `AdrpLdr`   | an item, marker or the base| `PAGE21` and `PAGEOFF12`, after an `ADDEND` for the base's addend |
+ //! | `MovWide`, `Abs64`     | the base                   | none: the addend is a number                   |
++//! | `WordLow`, `WordHigh`  | a recipe, in `__text`      | none: a recipe's 64-bit distance, filled in    |
++//! | `WordLow`, `WordHigh`  | an item in another section | `SUBTRACTOR` (the user) and `UNSIGNED` of 8 bytes |
+ //! | a pointer in a static  | any                        | `UNSIGNED` of 8 bytes, which hold the addend   |
+ //!
+ //! The rest can't be written as a Mach-O object, and are `Error::Malformed`, or `Error::TooFar` for
+@@ -99,6 +101,33 @@
+                     };
+                     code[offset..offset + 8].copy_from_slice(&addend.to_le_bytes());
+                 }
++                // The two halves of a recipe's 64-bit distance to its target, from the `WordLow`'s start.
++                // A target in `__text`, which `ld` keeps as one piece, is filled in as the ELF linker does.
++                // A target in another section (a function's descriptors, in `__data`) is as far as `ld`
++                // puts it: the `WordLow` gets a `SUBTRACTOR` of the recipe's own symbol and an `UNSIGNED`
++                // of the target over all 8 bytes, which hold the addend: minus the field's offset in the
++                // recipe. Its `WordHigh`, the next 4 bytes, is part of that.
++                Field::WordLow | Field::WordHigh => {
++                    let Target::Local { section, address, symbol } = target else {
++                        return Err(malformed(definition));
++                    };
++                    if section as u8 == Section::Text as u8 {
++                        relocation.apply(code, self.start + place, address);
++                    } else if let Field::WordLow = relocation.field() {
++                        let Target::Local { symbol: own, section: own_section, .. } =
++                            resolver.resolve(scope, definition, definition.symbol())?
++                        else {
++                            return Err(malformed(definition));
++                        };
++                        if own_section as u8 != Section::Text as u8 {
++                            return Err(malformed(definition));
++                        }
++                        let addend = 0u64.wrapping_sub(relocation.offset() as u64);
++                        code[offset..offset + 8].copy_from_slice(&addend.to_le_bytes());
++                        self.add(at, own, false, 3, ARM64_RELOC_SUBTRACTOR);
++                        self.add(at, symbol, false, 3, ARM64_RELOC_UNSIGNED);
++                    }
++                }
+                 _ => return Err(malformed(definition)),
+             }
+         }
+diff --git a/rattle/compiler/backend/link/versions/src/lib.rt b/rattle/compiler/backend/link/versions/src/lib.rt
+--- a/rattle/compiler/backend/link/versions/src/lib.rt
++++ b/rattle/compiler/backend/link/versions/src/lib.rt
+@@ -11,7 +11,7 @@
+ //! A version leaves out names, so a stale object still links if a `pub use` changed. A specialized object
+ //! copies bodies from its dependencies, so those have a version too.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/object/src/lib.rt b/rattle/compiler/backend/object/src/lib.rt
+--- a/rattle/compiler/backend/object/src/lib.rt
++++ b/rattle/compiler/backend/object/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! An object is a compiled crate: its functions and statics, and what they assume of other crates.
+ //! A backend makes one, and the linker joins them.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/runtime/src/lib.rt b/rattle/compiler/backend/runtime/src/lib.rt
+--- a/rattle/compiler/backend/runtime/src/lib.rt
++++ b/rattle/compiler/backend/runtime/src/lib.rt
+@@ -19,7 +19,7 @@
+ //! `RuntimeConfig`. `object`, which a theorem covers, and the helpers that abi/ffi/hosted uses
+ //! (`set_up_library`, `map_stack`, `enter_region` and the rest) write Linux code for x86-64 only.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.assembler.specs.Assembler use Appends, Fragment, Is, Meets };
+diff --git a/rattle/compiler/base/memo/src/lib.rt b/rattle/compiler/base/memo/src/lib.rt
+--- a/rattle/compiler/base/memo/src/lib.rt
++++ b/rattle/compiler/base/memo/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! A value that is worked out on first use, by whichever thread needs it.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ use std::marker::Model;
+diff --git a/rattle/compiler/base/src/lib.rt b/rattle/compiler/base/src/lib.rt
+--- a/rattle/compiler/base/src/lib.rt
++++ b/rattle/compiler/base/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The types that every pass shares.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod boxed;
+diff --git a/rattle/compiler/base/stack/src/lib.rt b/rattle/compiler/base/stack/src/lib.rt
+--- a/rattle/compiler/base/stack/src/lib.rt
++++ b/rattle/compiler/base/stack/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Recursion that keeps its state on the heap, so that deep input can't overflow the call stack.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/base/walk/src/lib.rt b/rattle/compiler/base/walk/src/lib.rt
+--- a/rattle/compiler/base/walk/src/lib.rt
++++ b/rattle/compiler/base/walk/src/lib.rt
+@@ -5,7 +5,7 @@
+ //!
+ //! A walker knows nothing of the tree. Its caller has the loop, and names each node's children.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod distinct;
+diff --git a/rattle/compiler/body/src/lib.rt b/rattle/compiler/body/src/lib.rt
+--- a/rattle/compiler/body/src/lib.rt
++++ b/rattle/compiler/body/src/lib.rt
+@@ -7,7 +7,7 @@
+ //! one array, in the order that they are written, and everything that they mention is a small handle
+ //! into that function.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/borrowck/src/lib.rt b/rattle/compiler/borrowck/src/lib.rt
+--- a/rattle/compiler/borrowck/src/lib.rt
++++ b/rattle/compiler/borrowck/src/lib.rt
+@@ -5,7 +5,7 @@
+ //!
+ //! `README.md` has the design.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/cli/bootstrap/src/main.rt b/rattle/compiler/cli/bootstrap/src/main.rt
+--- a/rattle/compiler/cli/bootstrap/src/main.rt
++++ b/rattle/compiler/cli/bootstrap/src/main.rt
+@@ -4,7 +4,7 @@
+ //! Only the steps that compile, with no optimizer, prover or antt. They are enough to build the whole
+ //! `rattle` command.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/cli/header/src/lib.rt b/rattle/compiler/cli/header/src/lib.rt
+--- a/rattle/compiler/cli/header/src/lib.rt
++++ b/rattle/compiler/cli/header/src/lib.rt
+@@ -6,7 +6,7 @@
+ //! It is the line `rattle COMPILER KIND`. Keep that form, so that any two compilers recognize each
+ //! other's files. After it come the versions that `link_versions` compares, with their length first.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ #[derive(Clone, Copy)]
+diff --git a/rattle/compiler/cli/src/lib.rt b/rattle/compiler/cli/src/lib.rt
+--- a/rattle/compiler/cli/src/lib.rt
++++ b/rattle/compiler/cli/src/lib.rt
+@@ -9,7 +9,7 @@
+ //! Only this folder's crates write files or print errors. The others have no spec, but for the verdict's
+ //! executable.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/driver/files/src/lib.rt b/rattle/compiler/driver/files/src/lib.rt
+--- a/rattle/compiler/driver/files/src/lib.rt
++++ b/rattle/compiler/driver/files/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The files that a build reads. Only `cli` writes any.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/driver/src/lib.rt b/rattle/compiler/driver/src/lib.rt
+--- a/rattle/compiler/driver/src/lib.rt
++++ b/rattle/compiler/driver/src/lib.rt
+@@ -11,7 +11,7 @@
+ //!
+ //! Lowering *makes up* some items that the source doesn't name, such as tuples and a future's frame.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/driver/src/session.rt b/rattle/compiler/driver/src/session.rt
+--- a/rattle/compiler/driver/src/session.rt
++++ b/rattle/compiler/driver/src/session.rt
+@@ -27,6 +27,7 @@
+ use crate::scope::reals::Reals;
+ use crate::scratch::Scratches;
+ use crate::testing::Tests;
++use assembler::Instruction;
+ use base::{ItemId, KeyFilter, Name};
+ use codegen::{Declarations, Header, Neighbors, Unit};
+ use engine::{Cycle, Engine, Mode};
+@@ -38,9 +39,11 @@
+ use std::collections::{HashMap, HashSet};
+ use std::sync::Arc;
+ 
+-/// The target that the `assembler` crate linked into this compiler encodes. With the A64
+-/// `assembler` in its place, this has to be `Arm64Macos`, until that crate says which it encodes.
+-const ENCODED_TARGET: BuildTarget = BuildTarget::X64Linux;
++/// The target that the `assembler` crate linked into this compiler encodes: the A64 one, which
++/// bootstrap/steps.sh puts in the x86 one's place for `RATTLE_TARGET=aarch64-macos`, says so.
++fn encoded_target() -> BuildTarget {
++    if Instruction::WRITES_A64 { BuildTarget::Arm64Macos } else { BuildTarget::X64Linux }
++}
+ 
+ #[derive(Drop)]
+ pub struct Session {
+@@ -195,7 +198,7 @@
+ 
+     /// Whether this compiler can write code for the target. It checks crates for any.
+     pub fn can_encode(target: BuildTarget) -> bool {
+-        target == ENCODED_TARGET
++        target == encoded_target()
+     }
+ 
+     /// The buffers that another crate's passes have grown serve this one too.
+diff --git a/rattle/compiler/elaborate/src/lib.rt b/rattle/compiler/elaborate/src/lib.rt
+--- a/rattle/compiler/elaborate/src/lib.rt
++++ b/rattle/compiler/elaborate/src/lib.rt
+@@ -7,7 +7,7 @@
+ //! variable on each way out of its scope. What the draft does with each place then decides what a
+ //! closure captures, which parts are dropped, and where each variable lives.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/encoding/src/lib.rt b/rattle/compiler/encoding/src/lib.rt
+--- a/rattle/compiler/encoding/src/lib.rt
++++ b/rattle/compiler/encoding/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The encoding of everything that the compiler writes to disk for itself.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.encoding.specs.Format use Format, Reads, Writes };
+diff --git a/rattle/compiler/engine/src/lib.rt b/rattle/compiler/engine/src/lib.rt
+--- a/rattle/compiler/engine/src/lib.rt
++++ b/rattle/compiler/engine/src/lib.rt
+@@ -18,7 +18,7 @@
+ //! Three things are tested and not proved: how little reruns, that a build doesn't hang, and that a
+ //! cycle stops only the goals that reach it.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod boxed;
+diff --git a/rattle/compiler/interpreter/src/lib.rt b/rattle/compiler/interpreter/src/lib.rt
+--- a/rattle/compiler/interpreter/src/lib.rt
++++ b/rattle/compiler/interpreter/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! An interpreter for MIR, to be read beside `logic/semantics`. `README.md` says how they differ.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/known/src/lib.rt b/rattle/compiler/known/src/lib.rt
+--- a/rattle/compiler/known/src/lib.rt
++++ b/rattle/compiler/known/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! What the passes after elaboration may read with no way to fail, once it has been tested.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/limits/src/lib.rt b/rattle/compiler/limits/src/lib.rt
+--- a/rattle/compiler/limits/src/lib.rt
++++ b/rattle/compiler/limits/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Every limit in the toolchain.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod config;
+diff --git a/rattle/compiler/lower/order/src/lib.rt b/rattle/compiler/lower/order/src/lib.rt
+--- a/rattle/compiler/lower/order/src/lib.rt
++++ b/rattle/compiler/lower/order/src/lib.rt
+@@ -11,7 +11,7 @@
+ //! Any other struct with no parameters moves its simple fields to the end, if that looks smaller. A
+ //! generic type, or one with a `repr`, keeps its order.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/lower/src/lib.rt b/rattle/compiler/lower/src/lib.rt
+--- a/rattle/compiler/lower/src/lib.rt
++++ b/rattle/compiler/lower/src/lib.rt
+@@ -7,7 +7,7 @@
+ //! crate is proved to give them.
+ //! It takes only what `known` has admitted.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/mir/src/lib.rt b/rattle/compiler/mir/src/lib.rt
+--- a/rattle/compiler/mir/src/lib.rt
++++ b/rattle/compiler/mir/src/lib.rt
+@@ -6,7 +6,7 @@
+ //! An item is one string of bytes, so copying, comparing and saving it are cheap. Passes never see
+ //! those bytes. They write and read plain enums, which follow the syntax in `logic/semantics`.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod body;
+diff --git a/rattle/compiler/pool/parallel/src/lib.rt b/rattle/compiler/pool/parallel/src/lib.rt
+--- a/rattle/compiler/pool/parallel/src/lib.rt
++++ b/rattle/compiler/pool/parallel/src/lib.rt
+@@ -5,7 +5,7 @@
+ //!
+ //! No result depends on the number of threads. A short list stays on the caller's thread.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ 
+ ghost { from RattleLemmas.Options use IsNone, IsSome };
+diff --git a/rattle/compiler/pool/src/lib.rt b/rattle/compiler/pool/src/lib.rt
+--- a/rattle/compiler/pool/src/lib.rt
++++ b/rattle/compiler/pool/src/lib.rt
+@@ -13,7 +13,7 @@
+ //!
+ //! The same workers run jobs that wait for one another (`agenda`). `snapshot` serves only the proofs.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.pool.specs.Map use Accepts, Maps };
+diff --git a/rattle/compiler/resolve/src/lib.rt b/rattle/compiler/resolve/src/lib.rt
+--- a/rattle/compiler/resolve/src/lib.rt
++++ b/rattle/compiler/resolve/src/lib.rt
+@@ -10,7 +10,7 @@
+ //! Headers resolve in parallel. Naming the items, following imports, inferring from fields and
+ //! storing the results are serial.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/syntax/expand/src/lib.rt b/rattle/compiler/syntax/expand/src/lib.rt
+--- a/rattle/compiler/syntax/expand/src/lib.rt
++++ b/rattle/compiler/syntax/expand/src/lib.rt
+@@ -15,7 +15,7 @@
+ //! These can decide which rule matches: a fragment ends where the parser's grammar ends it, a derive
+ //! sees no `#[derive]` or ghost field, and a variable named by a keyword has no mark.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/syntax/src/lib.rt b/rattle/compiler/syntax/src/lib.rt
+--- a/rattle/compiler/syntax/src/lib.rt
++++ b/rattle/compiler/syntax/src/lib.rt
+@@ -9,7 +9,7 @@
+ //! Each is proved to end and, unless memory runs out, to agree with the grammar in `specs/`, as are the
+ //! views of its result. What a span covers, and which error is reported, are only tested.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/traits/held/src/lib.rt b/rattle/compiler/traits/held/src/lib.rt
+--- a/rattle/compiler/traits/held/src/lib.rt
++++ b/rattle/compiler/traits/held/src/lib.rt
+@@ -7,7 +7,7 @@
+ //! crate have both markers, and leaves its [`Holdings`]. [`Rules`] then tests each assumption, and gives
+ //! the conditions that other crates see.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/traits/src/lib.rt b/rattle/compiler/traits/src/lib.rt
+--- a/rattle/compiler/traits/src/lib.rt
++++ b/rattle/compiler/traits/src/lib.rt
+@@ -9,7 +9,7 @@
+ //! A body may take a type from the only default impl that fits, unless it imports a named one. So a
+ //! new impl can break other crates.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/typeck/src/lib.rt b/rattle/compiler/typeck/src/lib.rt
+--- a/rattle/compiler/typeck/src/lib.rt
++++ b/rattle/compiler/typeck/src/lib.rt
+@@ -7,7 +7,7 @@
+ //! unification or the trait solver sets later. Lifetimes, moves and mutability are the borrow
+ //! checker's.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/types/lang_items/src/lib.rt b/rattle/compiler/types/lang_items/src/lib.rt
+--- a/rattle/compiler/types/lang_items/src/lib.rt
++++ b/rattle/compiler/types/lang_items/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Checks that a lang item has the fields, members and signatures that later passes rely on.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/types/src/lib.rt b/rattle/compiler/types/src/lib.rt
+--- a/rattle/compiler/types/src/lib.rt
++++ b/rattle/compiler/types/src/lib.rt
+@@ -6,7 +6,7 @@
+ //! A [`Ty`] is an index into a [`Table`]. Each item and each body has its own table, so there is no
+ //! global interner.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/third_party/rust/compiler/cli/sparse/src/lib.rt b/rattle/third_party/rust/compiler/cli/sparse/src/lib.rt
+--- a/rattle/third_party/rust/compiler/cli/sparse/src/lib.rt
++++ b/rattle/third_party/rust/compiler/cli/sparse/src/lib.rt
+@@ -2,7 +2,7 @@
+ 
+ //! Writing a rope to a new file.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 

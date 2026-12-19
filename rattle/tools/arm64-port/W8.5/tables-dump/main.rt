@@ -1,0 +1,44 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// W8.5: prints the table runtime that `tables::object` makes, one line per definition with its bytes in
+// hex and one per relocation, so that two builds of the tables crate can be compared byte for byte.
+// Built against x86/assembler it shows the x86 code; build-dump-x86.sh's crate lists say which tables.
+// It builds for x86_64-linux, as the x86 assembler does.
+
+#![targets("x86_64-linux")]
+
+use limits::{CompilationConfig, DEFAULT_TYPE_DEPTH};
+use object::Contents;
+
+const HEX: &[u8] = b"0123456789abcdef";
+
+fn hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        out.push(HEX[(*b >> 4) as usize] as char);
+        out.push(HEX[(*b & 15) as usize] as char);
+    }
+    out
+}
+
+fn main() -> u8 {
+    let object = tables::object(CompilationConfig::new(DEFAULT_TYPE_DEPTH));
+    let mut count = 0;
+    for batch in object.batches() {
+        for definition in batch.definitions() {
+            let name = definition.declaration().name().as_str();
+            if let Contents::Code(code) = definition.contents() {
+                println!("{} code {} {}", name, code.bytes().len(), hex(code.bytes()));
+                for relocation in code.relocations() {
+                    println!("{} relocation {:?}", name, relocation);
+                }
+            } else {
+                println!("{} other", name);
+            }
+            count += 1;
+        }
+    }
+    println!("definitions {}", count);
+    0
+}

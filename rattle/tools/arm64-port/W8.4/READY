@@ -1,0 +1,50 @@
+W8.4 READY (written by W8.5, 2026-12-19 18:20). The native arm64-emitting Rattle compiler works.
+Details: tools/arm64-port/W8.5/README.md. All paths below are under /Volumes/StorSSD/rattle.
+
+COMPILER
+  path    scratch/w8-W8.4/w85/native5/bootstrap   (Mach-O 64-bit executable arm64, signed ad hoc)
+  sha256  ed04ae30034c7e63659258f3a38b125de4ca09eb57d2631717e1c19b5360d891
+  object  scratch/w8-W8.4/w85/native5/bootstrap.o  3c5ab6f745d73fea1bf33c919af05f5b466cabb042b1c0418e8a1ab095a7a0c5
+  built   by C2d = scratch/w8-W8.4/w85/c2d/c2-arm64-emitting-x86_64-linux
+          (sha256 1546611bf0208b951b65d691083a35ad711f627a7073805ff499205423e1c4e0), on x86-64 Linux (Modal, run5:
+          58/58 crates, 174 steps, 162 s; link exit 0, 6.1 s), from the tree below.
+          C2d itself was built by W6.3's native x86-emitting stage 1 (sha256 6678f0ef...3829), as W8.4's C2b. No stage0.
+
+TREE
+  folder  scratch/w8-W8.4/w85/tree (an APFS clone of W8.4's scratch/w8-W8.4/tree, then changed as below)
+  = W8.4's TREE.md (tools/arm64-port/W8.4/TREE.md), plus these changes:
+    rattle/compiler/backend/abi/tables/src/line.rt
+        bd53000f672021fc7b4df3d9a1f883f61b96f797d5c30144aa256a435058b34d -> 44d6ea148da087ee63cb496ce97baba76ed0fb0330cd507889880800d7574a3d
+    rattle/compiler/backend/abi/tables/src/routine.rt
+        38c76e7d6c1851b40e9bf8647aca63fb9c406ded5f21891bf1002a87dc961c44 -> e9e3f80fb2ef87312e1faf2aef930d0ab81f09f00bfc2e005580af213754d9a5
+    rattle/build/compiler/cli/source-hash/src/lib.rt (generated, compiler_source)
+        913b76dd1b90ea60a653ad156f87888e707bd1ad867c3d9d5ae119e933a44eba -> 49a6ca740c508e2b85e9c4d1d3e2c79b93ec0b8eaccf512f6bfb6fe2f4a0d008
+        (HASH b927bf2d69cfeda9 -> 16b96ddcacc02e5e; tools/arm64-port/W8.5/source-hash.sh, RATTLE_TARGET=aarch64-macos)
+    .github/workflows/w8-ddc.yml (W8.4's workflow from its patch.diff; no build reads it)
+  table_listings and logic_hashes are unchanged (no AnTT file changed).
+  upload tarball  scratch/w8-W8.4/w85/tree-upload.tar.gz  f93e699559a4b69f36e8cfe197a3ab94a19c5b343551b571d31a8d7aa3d9cc9f
+  crate list      scratch/w8-W8.4/w85/tree.crates (W8.4's tree.crates with the folder moved to w85/tree)
+  patch           tools/arm64-port/W8.5/patch.diff: HEAD (cfb560c11c9b8d6e07a145a2bce80f0fa4a27ec6) -> this tree over
+                  rattle/{compiler,library,third_party}, .github and rattle/bootstrap/steps.sh, 58 files; git apply
+                  takes it, and applied to a HEAD archive it gives this tree's files byte for byte.
+
+LINK STEP (Mac)
+  source rattle/bootstrap/mac-env.sh   # MACOSX_DEPLOYMENT_TARGET=13.0
+  tools/arm64-port/W8.5/link-app.sh STORE_TGZ OUTDIR bootstrap
+  (W8.4's link-mac.sh generalized: unpacks the store, takes store/link/*/NAME, runs the tree's P3.9/link.sh:
+   cc -arch arm64 OBJ shim.o threads.o, ld signs ad hoc, codesign -v. shim.o e89ec252...4125, threads.o 630fcabd...d937)
+  For a program the native compiler builds: tools/arm64-port/W8.5/run-native.sh COMPILER OUTDIR CRATES [STATUS].
+
+TESTS (one line each: what, command, result)
+  listings check     W8.5/check-listings.py w85/tree/rattle/build/.../listings/src/lib.rt     all checks hold (120 listings, deepest entrance leaves 392 bytes)
+  tables-app, C2b    (W8.4's C2, negative control) Modal tapp2-c2b + link-app.sh, run          exit 139 (SIGSEGV, _table_114 from _table_0 from main)
+  tables-app, C2c    (first fix, ldar) Modal tapp2-c2c + link-app.sh, run                       exit 138 (SIGBUS, EXC_ARM_DA_ALIGN in _table_35: ldar of an unaligned recipe word)
+  tables-app, C2d    (final fix) Modal tapp3-c2d + link-app.sh, run                             exit 42
+  disassembly        otool -tV of _table_0, _table_109 (attempt), _table_24 (unwind), _table_read_variant, checked by hand: W8.5/disasm-tables-app.txt   as designed
+  58 crates          Modal run5: C2d, selfbuild --compile-target aarch64-macos --jobs 8 --link  58/58 ok, link exit 0
+  Mac link           link-app.sh run5-store.tar.gz native5 bootstrap                           signed arm64 executable, codesign -v ok
+  --help             native5/bootstrap --help                                                  exit 1, usage text byte-identical to the x86-emitting stage 1's (which also exits 1)
+  core + app         run-native.sh native5/bootstrap native5-core core-app.crates 42             core and app: interface, codegen-interface, object; link; Mac link; run: exit 42 (6 steps, 158 s)
+  core..std + hello  run-native.sh native5/bootstrap native5-std std-app.crates 0                8/8 crates, 24 steps, link, Mac link; run: exit 0, stdout "hello std" (282 s)
+  tables-app, native run-native.sh native5/bootstrap native5-tapp tapp-native.crates 42          exit 42 (table runtime written by the native compiler itself)
+  x86 unchanged      W8.5/build-dump-x86.sh new|old (W6.3 stage 1, x86_64-linux), run on Modal  byte-identical x86 table runtime, sha256 4e9c65a138134a4419c53b96916d1d957e69e9b61738f374ad4907b2a6fa545a

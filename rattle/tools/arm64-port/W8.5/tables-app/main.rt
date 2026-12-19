@@ -1,0 +1,85 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// W8.5: a core-only app that goes through the table runtime: generic functions over two types each
+// (their slots, `Routine::Start`), a generic Option (a laid-out type's tag) and a `dyn` call. Each
+// part adds to the status, which is 42 when all are right.
+
+trait Shape {
+    fn area(&self) -> u32;
+}
+
+#[derive(Clone, Copy)]
+struct Square {
+    side: u32,
+}
+
+#[derive(Clone, Copy)]
+struct Rect {
+    w: u32,
+    h: u32,
+}
+
+impl Shape for Square {
+    fn area(&self) -> u32 {
+        self.side * self.side
+    }
+}
+
+impl Shape for Rect {
+    fn area(&self) -> u32 {
+        self.w * self.h
+    }
+}
+
+fn total<T: Shape>(items: &[T]) -> u32 {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < items.len() {
+        sum += items[i].area();
+        i += 1;
+    }
+    sum
+}
+
+fn pick<T: Copy>(flag: bool, a: T) -> Option<T> {
+    if flag { Some(a) } else { None }
+}
+
+fn or_else<T: Copy>(o: Option<T>, d: T) -> T {
+    match o {
+        Some(v) => v,
+        None => d,
+    }
+}
+
+fn dyn_area(s: &dyn Shape) -> u32 {
+    s.area()
+}
+
+#[derive(Clone, Copy)]
+struct Wrap<T> {
+    inner: T,
+    extra: u8,
+}
+
+fn wrap<T: Shape + Copy>(t: T, extra: u8) -> Wrap<T> {
+    Wrap { inner: t, extra }
+}
+
+fn wrapped_area<T: Shape + Copy>(w: &Wrap<T>) -> u32 {
+    w.inner.area() + w.extra as u32
+}
+
+fn main() -> u8 {
+    let squares = [Square { side: 2 }, Square { side: 3 }];
+    let rects = [Rect { w: 2, h: 5 }];
+    let a = total(&squares) + total(&rects); // 13 + 10
+    let b = or_else(pick(true, 7u64), 0) as u32; // 7
+    let c = or_else(pick(false, 1u16), 5) as u32; // 5
+    let d = dyn_area(&Rect { w: 1, h: 3 }); // 3
+    let one = wrap(Square { side: 1 }, 2);
+    let two = wrap(Rect { w: 1, h: 1 }, 0);
+    let e = wrapped_area(&one) + wrapped_area(&two); // 3 + 1
+    (a + b + c + d + e) as u8
+}
