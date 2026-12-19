@@ -1,0 +1,27 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A stand-in root for //compiler/backend/abi/ffi/hosted: the real boundary.rt, enter.rt and routines.rt
+//! (run.sh copies them here), without the ELF modules, which nothing on Mach-O reaches. `with_export`
+//! gives the test a boundary with an export and a thread-end function, which only the adapters' real
+//! crossings would give.
+
+mod boundary;
+mod enter;
+mod routines;
+
+use base::ItemId;
+pub use boundary::{Boundary, ExportError};
+pub use routines::{entry, library_runtime, mach_exports, runtime};
+
+pub fn with_export(main: ItemId, name: &str, entry: ItemId, destroy_all: ItemId) -> Boundary {
+    let mut boundary = Boundary::importing(Vec::new(), main);
+    boundary.exports.push((base::Name::new(name), entry));
+    boundary.destroy_all = Some(destroy_all);
+    boundary
+}
+
+/// `_enter` and the routines that it calls, which `runtime` adds too.
+pub fn entry_routines(reserve: i32) -> Vec<object::Definition> {
+    enter::definitions(reserve)
+}

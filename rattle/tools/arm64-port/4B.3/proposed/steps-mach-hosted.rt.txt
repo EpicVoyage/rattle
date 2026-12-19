@@ -1,0 +1,88 @@
+// 4B.3's proposal for compiler/cli/src/steps.rt, once these are in (they aren't yet; .txt so that stage0
+// never parses it):
+//   - P4.1's adapters::{add_for, Convention} (tools/arm64-port/P4.1/proposed/p4.1.patch), with the
+//     change to its Apple entry adapter that hosted's A64 `_enter` needs (4B.3's needs_from_others);
+//   - codegen::link_hosted_mach_object, as below;
+//   - the Mach-O writer making exported foreign functions external (N_EXT), as below.
+//
+// In link_inputs, the Mach-O branch then becomes:
+//
+//     let crossings = stored::load_crossings(&inputs, pool)?;
+//     if is_mach_object && adapters::needs_image(&crossings).is_some() {
+//         return link_hosted_mach_object(arguments, stored::load_whole(inputs, pool)?, pool);
+//     }
+//     check_needs_no_image(&crossings)?;
+//
+// and check_mach_calls_no_c goes.
+
+/// A Mach-O program that calls C (or that C calls back): the hosted link, with no image and no join.
+/// `ld` binds each import to the undefined `_name` that the Mach-O writer gives a foreign function,
+/// and finds each export by its C name.
+#[unconfined]
+fn link_hosted_mach_object(
+    arguments: &Arguments<'_>,
+    objects: Vec<Object>,
+    pool: &Pool,
+) -> Result<(), String> {
+    let boundary = boundary_of(arguments, &objects)?;
+    if boundary.is_library() {
+        return Err(format!(
+            "error: a library that C starts isn't supported for {} yet",
+            arguments.target.name()
+        ));
+    }
+    let Some(convention) = adapters::Convention::of_target(arguments.target.name()) else {
+        return Err(format!("error: no C convention for {}", arguments.target.name()));
+    };
+    let objects = adapters::add_for(objects, arguments.limits, convention).map_err(
+        |error| format!("error: {}", messages::adapter_error(&error)),
+    )?;
+    let mut needed = pruned(objects, boundary.roots(), pool);
+    let exports = hosted::mach_exports(&boundary, &needed);
+    needed.push(exports);
+
+    let (limits, config) = (arguments.limits, arguments.runtime());
+    let file = codegen::link_hosted_mach_object(
+        needed,
+        arguments.crate_name,
+        limits,
+        config,
+        arguments.foreign_stack,
+        pool,
+    )
+    .map_err(|error| link_error(arguments, &error))?;
+    let outcome = disk::write_executable(arguments.output, &file);
+    parallel::leave(pool, file.into_runs());
+    outcome
+}
+
+// compiler/backend/codegen/src/program.rt (not 4B.3's), next to link_with_libc:
+//
+// /// Like [`link_hosted`], for arm64 macOS: the macOS runtime made hosted (its start is C's `main`,
+// /// which calls hosted's `_hosted_main`), written as a whole Mach-O object.
+// #[never_panics]
+// pub fn link_hosted_mach_object(
+//     mut objects: Vec<Object>,
+//     main_crate: &str,
+//     limits: CompilationConfig,
+//     config: RuntimeConfig,
+//     foreign_stack: u64,
+//     pool: &Pool,
+// ) -> Result<Rope, BuildError> {
+//     let fills = hosted_fills(objects.as_slice(), true)?;
+//     let reserve = hosted_reserve(foreign_stack)?;
+//     let (entry, calls) = (hosted::entry(), Calls::all());
+//     let standalone =
+//         unproved_runtime(entry, Starter::MacosArm64, &calls, &fills, limits, config, reserve);
+//     objects.append(&mut hosted::runtime(&standalone, declare_main(main_crate), reserve as i32));
+//     let linked = link::link_macho_object(&objects, pool);
+//     std::mem::forget(objects);
+//     linked.map_err(|error| BuildError::Link(error))
+// }
+//
+// compiler/backend/link/src/macho/symbols.rt (not 4B.3's), in SymbolTable::new: after `_main`, an
+// external symbol `_NAME` (N_SECT | N_EXT, in the defined-external range, which `defined` counts) for
+// each item whose declaration `is_foreign()` and whose name is a C identifier ([A-Za-z_][A-Za-z0-9_]*),
+// at the item's address. Those are exactly mach_exports' definitions: adapters are foreign too, but
+// their names end in `::adapter`; hosted's routines (`_enter`, ...) aren't foreign. Their imports are
+// then defined, so foreign_names already leaves them out of the undefined symbols.

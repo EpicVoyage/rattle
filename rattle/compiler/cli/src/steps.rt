@@ -181,8 +181,17 @@ pub fn shims(arguments: &Arguments<'_>, pool: &Pool) -> Result<(), String> {
     disk::write(arguments.output, source.as_bytes())
 }
 
+/// An ELF object for the system's linker to make an image of. A Mach-O program has no image: `ld`
+/// links its object itself, whose foreign functions are undefined `_name` symbols.
 #[unconfined]
 pub fn imports(arguments: &Arguments<'_>, pool: &Pool) -> Result<(), String> {
+    if arguments.target == BuildTarget::Arm64Macos {
+        return Err(format!(
+            "error: `imports` makes an ELF image's table, and {} has no image: `ld` links the \
+             program's object with the foreign code",
+            arguments.target.name()
+        ));
+    }
     let (_, objects) = read_objects(arguments, pool)?;
     let boundary = boundary_of(arguments, &objects)?;
     disk::write(arguments.output, &hosted::imports(&boundary))
@@ -204,7 +213,7 @@ pub fn check_versions(objects: &[Versions]) -> Result<(), String> {
 /// Loads only the code that stays, unless the program has an image.
 ///
 /// For `aarch64-macos` the output is a Mach-O object, which a script links with the C shim and
-/// signs: `cc prog.o shim.o -o prog`.
+/// signs: `cc prog.o shim.o -o prog`. Nothing is ever joined to it, so it takes no `--image`.
 #[unconfined]
 pub fn link_inputs(
     arguments: &Arguments<'_>,
@@ -215,13 +224,19 @@ pub fn link_inputs(
     if let Some(path) = arguments.image {
         if is_mach_object {
             return Err(format!(
-                "error: `--image` isn't supported for {} yet",
+                "error: {} has no image to join a program to, so it takes no `--image`",
                 arguments.target.name()
             ));
         }
         return link_hosted(arguments, path, stored::load_whole(inputs, pool)?, pool);
     }
-    check_needs_no_image(&stored::load_crossings(&inputs, pool)?)?;
+    {
+        let crossings = stored::load_crossings(&inputs, pool)?;
+        if is_mach_object {
+            check_mach_calls_no_c(arguments, &crossings)?;
+        }
+        check_needs_no_image(&crossings)?;
+    }
 
     let main = ItemId::root(arguments.crate_name).child("main");
     let needed = stored::load_reached(&inputs, main, pool)?;
@@ -263,6 +278,22 @@ fn link_mach_object(
     let outcome = disk::write_executable(arguments.output, &file);
     parallel::leave(pool, file.into_runs());
     outcome
+}
+
+/// A Mach-O program that calls C needs adapters for Apple's arm64 convention, which `adapters`
+/// doesn't make yet (System V's would pass and return values in the wrong places), and codegen's
+/// hosted Mach-O link. Until both are in, it is refused here, where x86-64 Linux asks for an image.
+/// As there, exports alone don't make a program hosted.
+fn check_mach_calls_no_c(arguments: &Arguments<'_>, objects: &[Object]) -> Result<(), String> {
+    match adapters::needs_image(objects) {
+        Some(it) => Err(format!(
+            "error: the program calls foreign code through `{}`, which this compiler can't link for \
+             {} yet",
+            it.as_str(),
+            arguments.target.name()
+        )),
+        None => Ok(()),
+    }
 }
 
 pub fn check_needs_no_image(objects: &[Object]) -> Result<(), String> {

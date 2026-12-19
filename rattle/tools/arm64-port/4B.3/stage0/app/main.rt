@@ -1,0 +1,168 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! 4B.3's word dump: the hosted runtime that abi/ffi/hosted makes from a standalone one, through the A64
+//! `assembler`, as the compiler would make it for aarch64-macos, and the object that `mach_exports`
+//! gives for one export. For each definition it prints `item NAME`, then `word N` for each 4-byte word
+//! (little-endian, as a number) and `reloc OFFSET FIELD TARGET`. check.py disassembles and checks them.
+
+use base::{ItemId, Name};
+use object::{
+    Code, Contents, Declaration, Definition, Field, Marker, Object, Runtime, Symbol, foreign_id,
+};
+
+const LIBC: [&str; 8] = [
+    "exit",
+    "mprotect",
+    "pthread_create",
+    "pthread_detach",
+    "pthread_getspecific",
+    "pthread_key_create",
+    "pthread_self",
+    "pthread_setspecific",
+];
+
+const ROUTINES: [&str; 7] = [
+    "_hosted_main",
+    "_adopt_thread",
+    "_borrowed_size",
+    "_end_thread",
+    "_drop_locals",
+    "enter",
+    "key",
+];
+
+fn routine_symbol(name: &str) -> Symbol {
+    Symbol::Function(foreign_id("main").child(name))
+}
+
+fn placeholder(symbol: Symbol, name: &str) -> Definition {
+    // `udf #0`
+    let code = Code::new(vec![0, 0, 0, 0], Vec::new());
+    Definition::new(Declaration::new(symbol, Name::new(name), Vec::new()), Contents::Code(code))
+}
+
+fn app(name: &str) -> ItemId {
+    ItemId::root("app").child(name)
+}
+
+fn field_name(field: Field) -> &'static str {
+    match field {
+        Field::Branch26 => "Branch26",
+        Field::Cond19 => "Cond19",
+        Field::AdrpAdd => "AdrpAdd",
+        Field::AdrpLdr => "AdrpLdr",
+        Field::MovWide => "MovWide",
+        Field::Abs64 => "Abs64",
+        _ => "other",
+    }
+}
+
+fn target_name(symbol: Symbol) -> String {
+    for name in LIBC {
+        if symbol == Symbol::Function(foreign_id(name)) {
+            return format!("libc:{}", name);
+        }
+    }
+    for name in ROUTINES {
+        if symbol == routine_symbol(name) {
+            return format!("routine:{}", name);
+        }
+    }
+    if symbol == Symbol::Static(foreign_id("main").child("key")) {
+        return String::from("static:key");
+    }
+    if symbol == Symbol::Function(foreign_id("main").child("enter")) {
+        return String::from("routine:_enter");
+    }
+    if symbol == Symbol::Function(app("main")) {
+        return String::from("rattle:main");
+    }
+    if symbol == Symbol::Function(app("callback::adapter")) {
+        return String::from("rattle:callback::adapter");
+    }
+    if symbol == Symbol::Function(app("destroy::adapter")) {
+        return String::from("rattle:destroy::adapter");
+    }
+    match symbol {
+        Symbol::Runtime(Runtime::MapPages) => String::from("runtime:MapPages"),
+        Symbol::Runtime(Runtime::UnmapPages) => String::from("runtime:UnmapPages"),
+        Symbol::Runtime(Runtime::Overflow) => String::from("runtime:Overflow"),
+        Symbol::Runtime(Runtime::Panic) => String::from("runtime:Panic"),
+        Symbol::Runtime(Runtime::Settings) => String::from("runtime:Settings"),
+        Symbol::Marker(Marker::LoadAddress) => String::from("marker:LoadAddress"),
+        Symbol::Marker(Marker::LocalsStart) => String::from("marker:LocalsStart"),
+        Symbol::Marker(Marker::LocalsEnd) => String::from("marker:LocalsEnd"),
+        Symbol::Marker(Marker::LocalsAlign) => String::from("marker:LocalsAlign"),
+        Symbol::Marker(Marker::FirstLocal) => String::from("marker:FirstLocal"),
+        _ => String::from("unknown"),
+    }
+}
+
+fn print_definition(definition: &Definition) {
+    println!("item {}", definition.declaration().name().as_str());
+    if let Contents::Code(code) = definition.contents() {
+        let bytes = code.bytes();
+        let mut at = 0;
+        while at + 4 <= bytes.len() {
+            let word = u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]);
+            println!("word {}", word);
+            at += 4;
+        }
+        if at != bytes.len() {
+            println!("ragged {}", bytes.len());
+        }
+        for relocation in code.relocations() {
+            println!(
+                "reloc {} {} {}",
+                relocation.offset(),
+                field_name(relocation.field()),
+                target_name(relocation.target())
+            );
+        }
+    } else {
+        println!("data");
+    }
+}
+
+fn print_objects(objects: &[Object]) {
+    for object in objects {
+        for batch in object.batches() {
+            for definition in batch.definitions() {
+                print_definition(definition);
+            }
+        }
+        for import in object.imports() {
+            println!("import {}", import.name().as_str());
+        }
+    }
+}
+
+fn main() -> u8 {
+    let reserve: i32 = 100 << 10;
+    let standalone = Object::new(
+        vec![
+            placeholder(Symbol::Runtime(Runtime::Start), "_start"),
+            placeholder(Symbol::Runtime(Runtime::Spawn), "_spawn"),
+            placeholder(Symbol::Runtime(Runtime::SystemCall(ItemId::root("exit_group"))), "exit_group"),
+            placeholder(Symbol::Runtime(Runtime::MapPages), "_map_pages"),
+        ],
+        Vec::new(),
+    );
+    let main = Declaration::new(Symbol::Function(app("main")), Name::new("app::main"), Vec::new());
+    println!("section runtime");
+    print_objects(&hosted::runtime(&[standalone], main, reserve));
+
+    // exports-begin
+    println!("section exports");
+    let boundary = hosted::with_export(
+        app("main"),
+        "rt_callback",
+        app("callback::adapter"),
+        app("destroy::adapter"),
+    );
+    print_objects(&[hosted::mach_exports(&boundary, &[])]);
+    // exports-end
+    println!("end");
+    0
+}
