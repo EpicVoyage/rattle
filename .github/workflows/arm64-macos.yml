@@ -1,0 +1,57 @@
+# The arm64 macOS port's checks, on GitHub's Apple Silicon runners (free for public repositories):
+# the C tests of the Darwin shim and threads, the A64 harness cases of backend-a64, and the M1 ladder
+# (programs compiled by stage0 with BACKEND=backend-a64 and run natively).
+name: arm64-macos
+
+on:
+  push:
+    branches: [arm64-macos]
+  workflow_dispatch:
+
+concurrency:
+  group: arm64-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  c-tests:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shim tests
+        run: bash rattle/compiler/backend/runtime/darwin/tests/run.sh "$RUNNER_TEMP/shim"
+      - name: Thread runtime tests
+        run: bash rattle/compiler/backend/runtime/darwin/tests/run_threads.sh "$RUNNER_TEMP/threads"
+
+  antt-and-ladder:
+    runs-on: macos-15
+    timeout-minutes: 300
+    env:
+      JOBS: "2"
+      SKIP_BACKEND_PROOF: "1"
+      LOCK: none
+    steps:
+      - uses: actions/checkout@v4
+      - name: GNU tools
+        run: brew install bash coreutils findutils gawk gnu-sed grep
+      - name: Cache the antt build
+        uses: actions/cache@v4
+        with:
+          path: rattle/build/cargo-mac
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/Cargo.lock', 'antt/**/Cargo.toml', 'antt/crates/**/*.rs') }}
+          restore-keys: antt-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build antt natively
+        run: cd antt && cargo build --release -p antt --target-dir ../rattle/build/cargo-mac
+      - name: A64 harness cases
+        run: |
+          cd rattle
+          source bootstrap/mac-env.sh
+          export ANTT_CACHE_DIR="$RUNNER_TEMP/antt-cache"
+          bash tools/a64-harness/run-cases.sh "$RUNNER_TEMP/cases"
+          bash tools/a64-harness/floats/run.sh "$RUNNER_TEMP/floats"
+      - name: M1 ladder (stage0 with backend-a64, run natively)
+        run: |
+          cd rattle
+          source bootstrap/mac-env.sh
+          export ANTT_CACHE_DIR="$RUNNER_TEMP/antt-cache-a64"
+          bash tools/a64-harness/m1/run.sh "$RUNNER_TEMP/base-core" "$RUNNER_TEMP/m1"
