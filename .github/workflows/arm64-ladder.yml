@@ -1,0 +1,199 @@
+# The arm64 macOS port's whole test ladder (rattle/tools/arm64-ladder: 1403 programs with expected
+# results), on GitHub's Apple Silicon runners: each program compiled by stage0 with
+# BACKEND=backend-a64 and run natively. A job builds the base WORK folders (core, std) once and
+# caches them; the shards reuse them and each run every Nth program. Started by hand (Actions tab, or
+# gh workflow run arm64-ladder.yml -f rungs=m1 -f shards=8); the summary lists every non-pass.
+name: arm64-ladder
+
+on:
+  workflow_dispatch:
+    inputs:
+      rungs:
+        description: "rungs, as run.sh -r takes them (m1.1, m2, all, comma-separated)"
+        default: m1
+      shards:
+        description: "number of shard jobs (about 20 programs each fits well in the 6-hour job limit)"
+        default: "8"
+      parallel:
+        description: "shard jobs at a time (GitHub runs 5 macOS jobs at once on a free plan; 4 leaves one for push CI)"
+        default: "4"
+
+concurrency:
+  group: arm64-ladder
+  cancel-in-progress: false
+
+env:
+  SKIP_BACKEND_PROOF: "1"
+  LOCK: none
+  JOBS: "3"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      bases: ${{ steps.plan.outputs.bases }}
+    steps:
+      - id: plan
+        env:
+          RUNGS: ${{ inputs.rungs }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          n = int(os.environ["SHARDS"])
+          rungs = os.environ["RUNGS"].lower().split(",")
+          std = any(r == "all" or not r.startswith("m1") for r in rungs)
+          print("shards=" + json.dumps(list(range(n))))
+          print("bases=" + ("core std" if std else "core"))
+          EOF
+
+  bases:
+    needs: plan
+    runs-on: macos-15
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: GNU tools
+        run: brew install bash coreutils findutils gawk gnu-sed grep
+      - name: Restore the antt build
+        id: antt-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: rattle/build/cargo-mac
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/Cargo.lock', 'antt/**/Cargo.toml', 'antt/crates/**/*.rs') }}
+          restore-keys: antt-${{ runner.os }}-${{ runner.arch }}-
+      - name: Keep the cached antt fresh
+        if: steps.antt-cache.outputs.cache-hit == 'true'
+        run: |
+          git ls-files -z antt | xargs -0 touch -t 200001010000
+          find antt -type d -not -path '*/target*' -exec touch -t 200001010000 {} +
+      - name: Build antt natively
+        run: cd antt && cargo build --release -p antt --target-dir ../rattle/build/cargo-mac
+      - name: Save the antt build
+        if: steps.antt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: rattle/build/cargo-mac
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/Cargo.lock', 'antt/**/Cargo.toml', 'antt/crates/**/*.rs') }}
+      - name: Restore the bases
+        id: bases-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/bases
+          key: ladder-bases-${{ needs.plan.outputs.bases }}-${{ hashFiles('rattle/reference/**', 'rattle/bootstrap/**', 'rattle/library/**', 'rattle/tools/arm64-ladder/ci/**', 'antt/Cargo.lock') }}
+      - name: Build the bases
+        if: steps.bases-cache.outputs.cache-hit != 'true'
+        run: |
+          cd rattle
+          source bootstrap/mac-env.sh
+          bash bootstrap/mounts/generate.sh
+          export ANTT_CACHE_DIR="$RUNNER_TEMP/antt-cache"
+          bash tools/arm64-ladder/ci/bases.sh "$RUNNER_TEMP/bases" ${{ needs.plan.outputs.bases }}
+          rm -f "$RUNNER_TEMP"/bases/*.bin
+      - name: Save the bases
+        if: steps.bases-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/bases
+          key: ladder-bases-${{ needs.plan.outputs.bases }}-${{ hashFiles('rattle/reference/**', 'rattle/bootstrap/**', 'rattle/library/**', 'rattle/tools/arm64-ladder/ci/**', 'antt/Cargo.lock') }}
+
+  shard:
+    needs: [plan, bases]
+    runs-on: macos-15
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.parallel) }}
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: GNU tools
+        run: brew install bash coreutils findutils gawk gnu-sed grep
+      - name: Restore the antt build
+        id: antt-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: rattle/build/cargo-mac
+          key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/Cargo.lock', 'antt/**/Cargo.toml', 'antt/crates/**/*.rs') }}
+          restore-keys: antt-${{ runner.os }}-${{ runner.arch }}-
+      - name: Keep the cached antt fresh
+        if: steps.antt-cache.outputs.cache-hit == 'true'
+        run: |
+          git ls-files -z antt | xargs -0 touch -t 200001010000
+          find antt -type d -not -path '*/target*' -exec touch -t 200001010000 {} +
+      - name: Build antt natively
+        run: cd antt && cargo build --release -p antt --target-dir ../rattle/build/cargo-mac
+      - name: Restore the bases
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/bases
+          key: ladder-bases-${{ needs.plan.outputs.bases }}-${{ hashFiles('rattle/reference/**', 'rattle/bootstrap/**', 'rattle/library/**', 'rattle/tools/arm64-ladder/ci/**', 'antt/Cargo.lock') }}
+          fail-on-cache-miss: true
+      - name: Ladder shard ${{ matrix.shard }} of ${{ inputs.shards }}
+        env:
+          RUNGS: ${{ inputs.rungs }}
+        run: |
+          cd rattle
+          source bootstrap/mac-env.sh
+          bash bootstrap/mounts/generate.sh
+          export ANTT_CACHE_DIR="$RUNNER_TEMP/antt-cache" KEEP_WORK=0
+          export BASE_CORE="$RUNNER_TEMP/bases/base-core" BASE_STD="$RUNNER_TEMP/bases/base-std"
+          match=$(bash tools/arm64-ladder/ci/shard.sh ${{ matrix.shard }} ${{ inputs.shards }} "$RUNGS")
+          bash tools/arm64-ladder/run.sh -r "$RUNGS" -m "$match" -t 60 -b 3600 -w "$RUNNER_TEMP/ladder" \
+            -- tools/arm64-ladder/m2/stage0-a64.sh || true
+          test -s "$RUNNER_TEMP/ladder/results.tsv"
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ladder-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/ladder/results.tsv
+            ${{ runner.temp }}/ladder/*/build.log
+          if-no-files-found: ignore
+
+  summary:
+    needs: shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ladder-*
+          path: results
+      - name: Summary
+        run: |
+          python3 - <<'EOF'
+          import csv, glob, os, collections
+          rows = []
+          for path in sorted(glob.glob("results/ladder-*/results.tsv")):
+              with open(path) as f:
+                  rows += list(csv.DictReader(f, delimiter="\t"))
+          rows.sort(key=lambda r: int(r["order"]))
+          by = collections.defaultdict(collections.Counter)
+          for r in rows:
+              by[r["rung"]][r["verdict"]] += 1
+          verdicts = sorted({v for c in by.values() for v in c})
+          out = ["## arm64 ladder", "", "| rung | " + " | ".join(verdicts) + " | total |",
+                 "|---|" + "---|" * (len(verdicts) + 1)]
+          for rung in sorted(by):
+              c = by[rung]
+              out.append(f"| {rung} | " + " | ".join(str(c[v]) for v in verdicts) + f" | {sum(c.values())} |")
+          bad = [r for r in rows if r["verdict"] != "PASS"]
+          out += ["", f"{len(rows) - len(bad)} of {len(rows)} pass.", ""]
+          if bad:
+              out += ["| order | rung | verdict | status | wanted | id | detail |", "|---|---|---|---|---|---|---|"]
+              out += [f"| {r['order']} | {r['rung']} | {r['verdict']} | {r['status']} | {r['wanted']} | {r['id']} | {r['detail'][:120]} |" for r in bad]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\n".join(out) + "\n")
+          with open("results.tsv", "w") as f:
+              w = csv.DictWriter(f, fieldnames=list(rows[0].keys()) if rows else ["order"], delimiter="\t")
+              w.writeheader(); w.writerows(rows)
+          print("\n".join(out[:12 + len(by)]))
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ladder-results
+          path: results.tsv
