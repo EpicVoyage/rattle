@@ -69,6 +69,11 @@ BACKEND=backend-a64 reference/stage0/stage0.sh --unproved /tmp/t1.crates t1
 ./t1; echo $?
 ```
 
+The programs need macOS 13 or later on Apple silicon (mac-env.sh sets
+`MACOSX_DEPLOYMENT_TARGET=13.0`). Building works with Xcode 16 (macOS 15) and Xcode 26; with
+Xcode 16, `link.sh` falls back to `-ld_classic`, as its ld writes a broken `__PAGEZERO` for the
+pinned segments. CI (`.github/workflows/arm64-macos.yml`) builds and runs on GitHub's arm64 Macs.
+
 The first run takes about 7 minutes; with `bootstrap/stage0-cache.sh` and a cached base, about a
 minute.
 
