@@ -1078,8 +1078,18 @@ HANDLER(getdents64) {
     size_t size = (size_t)UINT(a2);
     off_t base = 0;
     off_t start = lseek(fd, 0, SEEK_CUR);
+    if (size >= 18) memset(buffer + 16, 0, 2);  // the first record's d_reclen, to see if one came
     ssize_t got = __getdirentries64(fd, buffer, size, &base);
     if (got < 0) return fail();
+    uint16_t first = 0;
+    if (got >= 18) memcpy(&first, buffer + 16, 2);
+    if (got > 0 && (got < 21 || first < 21 || first > got)) {
+        // macOS 15 answers a buffer too small for the next entry with the buffer's size, writes no
+        // record and moves the position on (seen on GitHub's macos-15 runners; macOS 26 answers 0).
+        // Treat it as "nothing fitted", from where the call started.
+        lseek(fd, start, SEEK_SET);
+        got = 0;
+    }
     if (got == 0 && size < 2048) {
         // Darwin also answers 0 when the next entry doesn't fit, where Linux says EINVAL. A
         // buffer of 2048 holds any entry, so if that finds one, go back and say EINVAL.

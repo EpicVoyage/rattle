@@ -44,6 +44,12 @@ jobs:
           path: rattle/build/cargo-mac
           key: antt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('antt/Cargo.lock', 'antt/**/Cargo.toml', 'antt/crates/**/*.rs') }}
           restore-keys: antt-${{ runner.os }}-${{ runner.arch }}-
+      # A fresh checkout gives every source a new mtime, so cargo would rebuild antt's own crates
+      # even on an exact cache hit. On an exact hit (same sources by hash) the sources get an old
+      # mtime instead. Not on a partial hit: there the sources differ and must rebuild.
+      - name: Keep the cached antt fresh
+        if: steps.antt-cache.outputs.cache-hit == 'true'
+        run: git ls-files -z antt | xargs -0 touch -t 200001010000
       - name: Build antt natively
         run: cd antt && cargo build --release -p antt --target-dir ../rattle/build/cargo-mac
       # Saved right after the build, so a later failing step does not lose 20 minutes of cargo.

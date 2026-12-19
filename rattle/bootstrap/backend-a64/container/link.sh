@@ -57,13 +57,31 @@ cc=(clang -arch arm64 -Wall -Werror -O2)
 "${cc[@]}" -I "$container" -I "$(dirname "$shim_c")" -c "$start_c" -o "$work/start.o"
 "${cc[@]}" -c "$shim_c" -o "$work/shim.o"
 # zero.o first: ld orders the segments by first appearance (NOTE.md gotcha 1).
-rm -f "$out"
-clang -arch arm64 "$work/zero.o" "$work/start.o" "$work/shim.o" -o "$out" \
-  -Wl,-sectcreate,__RATTLE_TEXT,__image,"$work/text.bin" \
-  -Wl,-sectcreate,__RATTLE_DATA,__image,"$work/data.bin" \
-  -Wl,-segprot,__RATTLE_TEXT,rx,rx -Wl,-segprot,__RATTLE_DATA,rw,rw \
-  -Wl,-segaddr,__RATTLE_TEXT,"$(hex $X)" -Wl,-segaddr,__RATTLE_DATA,"$(hex $((X + data)))" \
-  -Wl,-sectalign,__RATTLE_TEXT,__image,0x4000 -Wl,-sectalign,__RATTLE_DATA,__image,0x4000
+# The ld of Xcode 16 (ld-1167, macOS 15) makes __PAGEZERO 0 bytes when segments are pinned with
+# -segaddr, -pagezero_size or not, and the kernel kills that program at launch (exit 137,
+# "Malformed Mach-o"). The ld of Xcode 26 doesn't. So: link, check __PAGEZERO, and if it is wrong
+# link again with -ld_classic, which Xcode 16 still has and which does it right.
+link() {
+  rm -f "$out"
+  clang -arch arm64 "$work/zero.o" "$work/start.o" "$work/shim.o" -o "$out" "$@" \
+    -Wl,-pagezero_size,0x100000000 \
+    -Wl,-sectcreate,__RATTLE_TEXT,__image,"$work/text.bin" \
+    -Wl,-sectcreate,__RATTLE_DATA,__image,"$work/data.bin" \
+    -Wl,-segprot,__RATTLE_TEXT,rx,rx -Wl,-segprot,__RATTLE_DATA,rw,rw \
+    -Wl,-segaddr,__RATTLE_TEXT,"$(hex $X)" -Wl,-segaddr,__RATTLE_DATA,"$(hex $((X + data)))" \
+    -Wl,-sectalign,__RATTLE_TEXT,__image,0x4000 -Wl,-sectalign,__RATTLE_DATA,__image,0x4000
+}
+pagezero_ok() {
+  otool -l "$out" | awk '$1 == "segname" { seg = $2 }
+    seg == "__PAGEZERO" && $1 == "vmaddr" { a = $2 } seg == "__PAGEZERO" && $1 == "vmsize" { n = $2 }
+    END { exit !(a == "0x0000000000000000" && n == "0x0000000100000000") }'
+}
+link
+if ! pagezero_ok; then
+  echo "link.sh: this ld ($(ld -v 2>&1 | head -1 | sed 's/.*PROJECT://')) gave a bad __PAGEZERO; linking with -ld_classic" >&2
+  link -Wl,-ld_classic 2>&1 | grep -v "ld_classic is deprecated" >&2 || true
+  [ -f "$out" ] && pagezero_ok || fail "no __PAGEZERO of 4 GiB at 0 in $out, even with -ld_classic"
+fi
 
 # Where ld put things: segment and section starts, and the sizes, must be the layout's.
 otool -l "$out" | awk -v X="$X" -v data="$data" -v bss="$bss" -v end="$end" '
