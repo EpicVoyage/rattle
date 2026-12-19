@@ -967,12 +967,27 @@
    "green_commit": "8a26247a6"
   },
   "pkg:P2.3": {
-   "status": "doing",
-   "evidence": "wave 3 (in progress on 2026-12-19)"
+   "status": "done",
+   "evidence": "17/21 ladder + 5/7 p2.3 targets natively; open items are front-end (W5.A) and stage0 limits",
+   "own_hash": "b9bcb2fa72216084",
+   "hash": "1e9da52da3fe74c1",
+   "when": "2026-12-19T12:09:02",
+   "green_commit": "088cba710"
   },
   "pkg:P2.4": {
-   "status": "doing",
-   "evidence": "wave 3 (in progress on 2026-12-19)"
+   "status": "done",
+   "evidence": "stage 1 built natively by stage0 (14282 s, 8.7 GB), runs: core interface/codegen-interface/object + app link",
+   "tests": [
+    {
+     "command": "tools/arm64-port/P2.4/run.sh",
+     "result": "done",
+     "when": "2026-12-19"
+    }
+   ],
+   "own_hash": "0cb0ef9d3e4918c4",
+   "hash": "4d76c4ae19f86ee5",
+   "when": "2026-12-19T12:09:02",
+   "green_commit": "088cba710"
   },
   "pkg:P3.6": {
    "status": "doing",
@@ -1362,12 +1377,16 @@
    "evidence": "owned by P0.1, done"
   },
   "mod:bootstrap/steps.sh": {
-   "status": "done",
-   "by": "pkg:P0.1",
-   "green_commit": "b21e9598d",
+   "by": "pkg:P2.4",
+   "green_commit": "088cba710",
    "own_hash": "bb22cd700afcb5d6",
    "hash_basis": "file at the green commit",
-   "evidence": "owned by P0.1, done"
+   "evidence": "green with pkg:P2.4",
+   "hash": "fd38d9bd3b7f8d53",
+   "open_owners": [
+    "pkg:P3.10",
+    "pkg:P4.4"
+   ]
   },
   "mod:reference/stage0/stage0.sh": {
    "status": "done",
