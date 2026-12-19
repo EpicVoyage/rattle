@@ -1,0 +1,135 @@
+diff --git a/rattle/compiler/backend/abi/tables/linking/src/lib.rt b/rattle/compiler/backend/abi/tables/linking/src/lib.rt
+index ccbad80..14814c0 100644
+--- a/rattle/compiler/backend/abi/tables/linking/src/lib.rt
++++ b/rattle/compiler/backend/abi/tables/linking/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What a link has to hold for the runtime's tables. This crate has no code.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/baseline/refinement/src/lib.rt b/rattle/compiler/backend/codegen/baseline/refinement/src/lib.rt
+index 0d2f587..a511fc2 100644
+--- a/rattle/compiler/backend/codegen/baseline/refinement/src/lib.rt
++++ b/rattle/compiler/backend/codegen/baseline/refinement/src/lib.rt
+@@ -4,3 +4,5 @@
+ //! The proof that the code which `x64_backend` emits refines its MIR. It has no Rattle code.
+ //!
+ //! `specs/Convention.antt` is the ABI, and `lemmas/Theorem.antt` has the result.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/common/interface/src/lib.rt b/rattle/compiler/backend/codegen/common/interface/src/lib.rt
+index 5090f14..eb5278c 100644
+--- a/rattle/compiler/backend/codegen/common/interface/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/interface/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What O3 proves of one function, and what lowering and the back end each prove.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/codegen/common/linking/src/lib.rt b/rattle/compiler/backend/codegen/common/linking/src/lib.rt
+index c40fb97..cbdc5a2 100644
+--- a/rattle/compiler/backend/codegen/common/linking/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/linking/src/lib.rt
+@@ -4,3 +4,5 @@
+ //! The proof that linking the backend's objects gives an executable of their MIR. It has no Rattle code.
+ //!
+ //! `specs/` says what the objects have to hold, and `lemmas/Theorem.antt` has the result.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/link/src/macho/object.rt b/rattle/compiler/backend/link/src/macho/object.rt
+index 242511e..f81db7a 100644
+--- a/rattle/compiler/backend/link/src/macho/object.rt
++++ b/rattle/compiler/backend/link/src/macho/object.rt
+@@ -257,12 +257,15 @@ fn write_file(
+     pad_to(&file, &mut text, rodata_offset);
+     file.push(text);
+     file.append(rodata);
+-    push_zeros(&mut file, (data_offset - file.len() as u64) as usize);
++    let pad = (data_offset - file.len() as u64) as usize;
++    push_zeros(&mut file, pad);
+     file.append(data);
+-    push_zeros(&mut file, (text_relocations_offset - file.len() as u64) as usize);
++    let pad = (text_relocations_offset - file.len() as u64) as usize;
++    push_zeros(&mut file, pad);
+     file.push(text_relocations.entries);
+     file.push(data_relocations.entries);
+-    push_zeros(&mut file, (symbols_offset - file.len() as u64) as usize);
++    let pad = (symbols_offset - file.len() as u64) as usize;
++    push_zeros(&mut file, pad);
+     file.push(table.entries);
+     let mut names = table.names;
+     names.resize(names_size as usize, 0);
+diff --git a/rattle/compiler/backend/link/src/macho/symbols.rt b/rattle/compiler/backend/link/src/macho/symbols.rt
+index f2e4268..1f37c50 100644
+--- a/rattle/compiler/backend/link/src/macho/symbols.rt
++++ b/rattle/compiler/backend/link/src/macho/symbols.rt
+@@ -182,6 +182,7 @@ impl SymbolTable {
+ }
+ 
+ /// Finds what references go to.
++#[derive(Drop)]
+ pub struct Resolver<'a, 'b> {
+     pub(crate) table: &'a SymbolTable,
+     pub(crate) layout: &'a Layout<'b>,
+diff --git a/rattle/compiler/backend/refinement/linux/src/lib.rt b/rattle/compiler/backend/refinement/linux/src/lib.rt
+index 31d24dc..ff33bd9 100644
+--- a/rattle/compiler/backend/refinement/linux/src/lib.rt
++++ b/rattle/compiler/backend/refinement/linux/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! What the linker has to prove of an executable, on the model of x86-64 and Linux.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/refinement/x86/src/lib.rt b/rattle/compiler/backend/refinement/x86/src/lib.rt
+index 4b6e8eb..499d7f1 100644
+--- a/rattle/compiler/backend/refinement/x86/src/lib.rt
++++ b/rattle/compiler/backend/refinement/x86/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! x86-64 as a processor for the refinement statement. This crate has only specs and proofs.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/runtime/theory/src/lib.rt b/rattle/compiler/backend/runtime/theory/src/lib.rt
+index e7ef0f0..1b3975f 100644
+--- a/rattle/compiler/backend/runtime/theory/src/lib.rt
++++ b/rattle/compiler/backend/runtime/theory/src/lib.rt
+@@ -3,3 +3,5 @@
+ 
+ //! The proof that the runtime and the linker give the theorem about executables what it needs.
+ //! Start with `lemmas/Theorem.antt`.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/x86/assembler/theory/src/lib.rt b/rattle/compiler/backend/x86/assembler/theory/src/lib.rt
+index 2847135..2b70ff4 100644
+--- a/rattle/compiler/backend/x86/assembler/theory/src/lib.rt
++++ b/rattle/compiler/backend/x86/assembler/theory/src/lib.rt
+@@ -3,3 +3,5 @@
+ 
+ //! The proof that x86-64 does what the assembler's `specs/Machine.antt` says. It is a crate of its
+ //! own so that other proofs needn't load the x86 model.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/x86/theory/laws/src/lib.rt b/rattle/compiler/backend/x86/theory/laws/src/lib.rt
+index 91e06f5..aa7a788 100644
+--- a/rattle/compiler/backend/x86/theory/laws/src/lib.rt
++++ b/rattle/compiler/backend/x86/theory/laws/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! A crate of proofs alone: laws of the x86-64 model.
++
++#![targets("x86_64-linux")]
+diff --git a/rattle/compiler/backend/x86/theory/performs/src/lib.rt b/rattle/compiler/backend/x86/theory/performs/src/lib.rt
+index cde121e..35980cb 100644
+--- a/rattle/compiler/backend/x86/theory/performs/src/lib.rt
++++ b/rattle/compiler/backend/x86/theory/performs/src/lib.rt
+@@ -2,3 +2,5 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ //! A crate of proofs alone. They are in `lemmas/`.
++
++#![targets("x86_64-linux")]

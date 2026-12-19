@@ -257,12 +257,15 @@ fn write_file(
     pad_to(&file, &mut text, rodata_offset);
     file.push(text);
     file.append(rodata);
-    push_zeros(&mut file, (data_offset - file.len() as u64) as usize);
+    let pad = (data_offset - file.len() as u64) as usize;
+    push_zeros(&mut file, pad);
     file.append(data);
-    push_zeros(&mut file, (text_relocations_offset - file.len() as u64) as usize);
+    let pad = (text_relocations_offset - file.len() as u64) as usize;
+    push_zeros(&mut file, pad);
     file.push(text_relocations.entries);
     file.push(data_relocations.entries);
-    push_zeros(&mut file, (symbols_offset - file.len() as u64) as usize);
+    let pad = (symbols_offset - file.len() as u64) as usize;
+    push_zeros(&mut file, pad);
     file.push(table.entries);
     let mut names = table.names;
     names.resize(names_size as usize, 0);

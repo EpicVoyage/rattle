@@ -182,6 +182,7 @@ impl SymbolTable {
 }
 
 /// Finds what references go to.
+#[derive(Drop)]
 pub struct Resolver<'a, 'b> {
     pub(crate) table: &'a SymbolTable,
     pub(crate) layout: &'a Layout<'b>,
