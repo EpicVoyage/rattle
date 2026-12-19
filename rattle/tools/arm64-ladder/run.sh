@@ -100,12 +100,15 @@ while IFS=$'\t' read -r folder order rung runnable id root crate proved needs; d
     perl "$ladder" exec "$build_timeout" "$folder/build.log" -- "${compiler[@]}" "$folder/crates" "$binary"
   status=$?
   took=$(perl -e "printf '%.1f', $(seconds) - $begin")
-  if [ "$status" = 124 ]; then
+  # ladder.pl says so in the log's last line, for the compiler can exit 124 itself.
+  if [ "$status" = 124 ] && tail -n 1 "$folder/build.log" | grep -qx "ladder.pl: timed out after $build_timeout s"; then
     row BUILD-TIMEOUT "$order" "$rung" "$took" - - - - "$id" "no build in ${build_timeout}s; $folder/build.log"
     build_timed_out=$((build_timed_out + 1))
     continue
   elif [ "$status" != 0 ]; then
-    last=$(grep . "$folder/build.log" | tail -n 1 | cut -c 1-100)
+    # The last error line, if any, says more than the compiler's last line.
+    last=$(grep '^error: ' "$folder/build.log" | tail -n 1 | cut -c 1-160)
+    [ -n "$last" ] || last=$(grep . "$folder/build.log" | tail -n 1 | cut -c 1-100)
     row BUILD-FAIL "$order" "$rung" "$took" - - - - "$id" "exit $status: ${last:-no output}"
     build_failed=$((build_failed + 1))
     continue

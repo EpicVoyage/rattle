@@ -13,7 +13,9 @@
 #       `program.json`. Prints a line for each: folder, order, rung, runnable (1/0), id, root, crate, proved, needs.
 #   ladder.pl exec SECONDS LOG -- COMMAND...
 #       runs COMMAND in its own process group, with stdout and stderr to LOG, and kills the group after
-#       SECONDS. Exits with its status (128 + signal for a signal), or 124 if it timed out.
+#       SECONDS. Exits with its status (128 + signal for a signal), or 124 if it timed out; then the last line
+#       of LOG is "ladder.pl: timed out after SECONDS s", since COMMAND can exit 124 too (xargs does when a
+#       child exits 255, as stage0's steps do when they fail).
 #   ladder.pl run FOLDER BINARY SECONDS REPO
 #       runs BINARY as tests/defs.bzl (or compiler/test-harness/compare.sh) would, then compares. Prints one
 #       line: verdict (PASS, FAIL or TIMEOUT), status, expected status, stdout (same, differs, -), seconds, detail.
@@ -173,7 +175,13 @@ sub command_exec {
         open(STDERR, '>&', \*STDOUT);
     }, @command);
     my ($status, $timed_out) = wait_until($pid, time() + $seconds);
-    exit($timed_out ? 124 : $status);
+    if ($timed_out) {
+        open(my $f, '>>', $log) or die "can't write $log: $!\n";
+        print $f "\nladder.pl: timed out after $seconds s\n";
+        close $f;
+        exit 124;
+    }
+    exit $status;
 }
 
 sub strip_spaces {

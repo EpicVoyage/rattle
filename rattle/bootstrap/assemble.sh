@@ -36,11 +36,35 @@ survey SurveyRuntime "survey_runtime"
 survey SurveyMain "first_need Whole" Whole
 [ ! -e statics ] || sed 's/^/needs static_item /' statics > SurveyStatics.lines
 : > seen
+# Limits for a survey that would never end. A generic function that calls itself with a larger type
+# (polymorphic recursion, as in tests/config/tables.rt) needs a new item in every round; Rattle builds
+# those at run time from its type tables, but stage0 compiles each one, so it would survey for ever. Stage 1
+# (tools/arm64-port/P2.4) takes 43 rounds and 90617 items, and none of its items' types nests more than 12
+# deep. A type's depth is that of its Concrete term (instance_of, array_of, simd_of, maybe_uninit_of,
+# witness_of; a pointer is a scalar, so this is the depth of what is laid out), and the default limit is the
+# compiler's type depth (MAX_TYPE_DEPTH, 128), past which Rattle aborts the program at run time
+# (compiler/backend/abi/tables/tests/too_deep). compiler/backend/abi/tables/tests/deep nests 82 deep.
+rounds_limit=${SURVEY_ROUNDS:-500} items_limit=${SURVEY_ITEMS:-1000000} depth_limit=${SURVEY_DEPTH:-${MAX_TYPE_DEPTH:-128}}
+too_far() {
+  echo "error: the survey stops: $1; the program needs more and more items, as polymorphic recursion does," \
+    "which stage0 can't compile (it has no runtime type tables). $2 raises the limit." >&2
+  exit 1
+}
 for ((round = 1000; ; round++)); do
   sed -n 's/^needs //p' Survey*.lines | sort -u | comm -23 - seen > new
   [ -s new ] || break
-  count=$(wc -l < new)
+  count=$(wc -l < new) total=$(($(wc -l < seen) + $(wc -l < new)))
   echo "survey: $count items" >&2
+  ((round - 1000 < rounds_limit)) || too_far "it has had $rounds_limit rounds and would need another, for $count items" SURVEY_ROUNDS
+  ((total <= items_limit)) || too_far "it would have $total items, more than $items_limit" SURVEY_ITEMS
+  deepest=$(perl -ne '$d = $m = 0; @s = ();
+    while (/(\((C\.(?:instance_of|array_of|simd_of|maybe_uninit_of|witness_of)\b)?)|\)/g) {
+      if (defined $1) { push @s, defined $2; $d++ if defined $2; $m = $d if $d > $m } elsif (pop @s) { $d-- }
+    }
+    ($max, $item) = ($m, $_) if $m > ($max // -1);
+    END { print "$max $item" if defined $max }' new)
+  ((${deepest%% *} <= depth_limit)) ||
+    too_far "an item's type nests ${deepest%% *} deep, more than $depth_limit: $(echo "${deepest#* }" | cut -c 1-300)" SURVEY_DEPTH
   sort -o seen seen new
   lines=$(((count + JOBS - 1) / JOBS))
   split --lines=$((lines < 40 ? 40 : lines > ${BATCH:=300} ? BATCH : lines)) new "_${round}_"

@@ -89,6 +89,12 @@ JOBS=${JOBS:-2} BACKEND=backend-a64 SKIP_BACKEND_PROOF=1 ANTT_CACHE_DIR=${ANTT_C
   WORK=$work nice -n 10 /usr/bin/time -l bash bootstrap/stage0-cache.sh "$base" "$crates" "$output"
 status=$?
 if [ "$lock" != none ]; then rmdir "$lock"; trap - EXIT; fi
+if [ $status = 124 ]; then
+  # Not a timeout: xargs exits 124 when a child exits 255, as a failed step does (bootstrap/modules.sh's
+  # evaluate), and stage0.sh passes that on. run.sh and timeout(1) read 124 as a timeout, so it becomes 1.
+  echo "stage0-a64: stage0 exited 124, since a step failed (exit 255) under xargs; that is status 1, not a timeout" >&2
+  status=1
+fi
 echo "stage0-a64: status $status, stage0 took $(($(date +%s) - start)) s" >&2
 [ $status != 0 ] || [ "${KEEP_WORK:-1}" = 1 ] || rm -rf "$work"
 exit $status

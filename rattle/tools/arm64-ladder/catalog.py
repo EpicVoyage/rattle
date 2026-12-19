@@ -401,10 +401,29 @@ RUNGS = [
 ]
 RUNG_INDEX = {r[0]: i for i, r in enumerate(RUNGS)}
 
+# Programs that stage0 (reference/stage0, the ladder's compiler today) can't build or can't build right,
+# though the compiler can: they need Rattle's runtime type tables. Each calls a generic function with a
+# larger type every time (polymorphic recursion), or nests generic arguments past a limit that only the
+# runtime enforces. stage0 compiles every instance before the program runs, so its survey of the items to
+# compile never ends (bootstrap/assemble.sh stops it at a limit), or the program runs without the runtime's
+# check. They stay in their rungs, not runnable, with this reason; the M1 ladder of run 50473600055 showed
+# each (BUILD-TIMEOUT after 3600 s, or a wrong status).
+POLYMORPHIC = ("calls a generic function with a larger type at each step (polymorphic recursion), which needs "
+               "Rattle's runtime type tables; stage0 compiles each instance ahead of time, so its survey never ends")
+STAGE0_CANNOT = {
+    "tests/config:tables_fit": POLYMORPHIC,
+    "tests/config:tables_overflow": POLYMORPHIC + "; it also needs table_space, which stage0 doesn't have",
+    "compiler/backend/abi/tables/tests/deep_part:deep_part": POLYMORPHIC,
+    "compiler/backend/abi/tables/tests/too_deep:too_deep": POLYMORPHIC,
+    "compiler/backend/abi/tables/tests/too_nested:too_nested":
+        "wants the runtime's abort (133) when generic arguments nest past twice the depth limit; stage0 has no "
+        "runtime type tables and no such limit, so the program counts all 1000 levels and exits 232",
+}
+
 
 def choose_rung(entry):
     needs, crates = set(entry["needs"]), set(entry["crate_kinds"])
-    if not entry["runnable"]:
+    if not entry["runnable"] and "stage0_cannot" not in entry:
         return "m3.2"
     if "compiler" in crates:
         return "m3.1"
@@ -749,7 +768,17 @@ def build(repo):
             entry["unresolved"] = missing
         if not runnable:
             entry["why_not_runnable"] = "needs a foreign image, which a C or Rust toolchain links"
+        if "table_space" in program_kwargs:
+            entry["flags"]["table_space"] = program_kwargs["table_space"]
+        if entry["id"] in STAGE0_CANNOT:
+            entry["runnable"] = False
+            entry["stage0_cannot"] = STAGE0_CANNOT[entry["id"]]
+            entry["why_not_runnable"] = "stage0 can't build it: " + STAGE0_CANNOT[entry["id"]]
         entries.append(entry)
+
+    unknown = set(STAGE0_CANNOT) - {e["id"] for e in entries}
+    if unknown:
+        raise SystemExit("catalog.py: STAGE0_CANNOT names programs that aren't there: %s" % ", ".join(sorted(unknown)))
 
     entries += reference_cases(repo, catalog, table)
 
@@ -782,6 +811,8 @@ def build(repo):
             "stage": "files that run.sh copies into the program's staged/ folder (`dialect`: prepend #![dialect(Rust)]), "
                      "when stage0 can't read the sources in place; staged_because says why",
             "proved": "the build's `proved` attribute (the port builds everything --unproved)",
+            "stage0_cannot": "why stage0 can't build the program (right), though the compiler can; such a program stays in "
+                             "its rung but isn't runnable, so run.sh skips it with why_not_runnable",
         },
         "rungs": [{"id": r[0], "milestone": r[1], "title": r[2], "proves": r[3], "count": counts.get(r[0], 0)}
                   for r in RUNGS],

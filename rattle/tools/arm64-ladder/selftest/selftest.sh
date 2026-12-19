@@ -39,8 +39,13 @@ while IFS=$'\t' read -r id wanted; do
     problems=$((problems + 1))
   fi
 done < "$work/wanted.tsv"
-summary="summary: rungs all: 6 of 14 passed; 4 failed, 1 timed out, 2 build failures, 1 build timeouts, 1 skipped (of 15;"
+summary="summary: rungs all: 6 of 15 passed; 4 failed, 1 timed out, 3 build failures, 1 build timeouts, 1 skipped (of 16;"
 grep -qF "$summary" "$work/catalog.out" || { echo "BAD  summary line; wanted: $summary"; problems=$((problems + 1)); }
+grep -q $'\tBUILD-FAIL\t.*\tselftest:exits_124\texit 124: xargs: ' "$work/catalog/results.tsv" ||
+  { echo "BAD  a compiler's own exit 124 wasn't a build failure with its last line"; problems=$((problems + 1)); }
+grep -q $'\tBUILD-TIMEOUT\t.*\tselftest:build_hangs\t' "$work/catalog/results.tsv" &&
+  tail -n 1 "$(ls -d "$work"/catalog/*build_hangs)/build.log" | grep -qx 'ladder.pl: timed out after 3 s' ||
+  { echo "BAD  the hanging build's log doesn't end with ladder.pl's timeout line"; problems=$((problems + 1)); }
 grep -q 'first difference at byte 0' "$work/catalog/results.tsv" || { echo "BAD  no byte offset for wrong_output"; problems=$((problems + 1)); }
 [ -s "$(ls -d "$work"/catalog/*wrong_output)/stdout.diff" ] || { echo "BAD  no stdout.diff for wrong_output"; problems=$((problems + 1)); }
 

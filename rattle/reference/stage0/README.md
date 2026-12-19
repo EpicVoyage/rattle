@@ -25,6 +25,7 @@ Each line of `crates` has a crate's name, its root file relative to that list, a
 | `JOBS` | How many copies of AnTT run at once | 8 |
 | `JOB_MEMORY` | How many GiB each may take. A batch that needs more is run again, with fewer jobs. | 4 |
 | `MAX_TYPE_DEPTH`, `SEARCH_DEPTH`, `MAX_MACRO_DEPTH` | The limits, as the compiler's options of those names give them | The compiler's |
+| `SURVEY_ROUNDS`, `SURVEY_ITEMS`, `SURVEY_DEPTH` | When bootstrap/assemble.sh stops a survey that wouldn't end (polymorphic recursion, which stage0 can't compile): after this many rounds, past this many items, or at an item whose type nests deeper than this. Stage 1 takes 43 rounds, 90617 items and a depth of 12 | 500, 1000000, `MAX_TYPE_DEPTH` (128) |
 | `SKIPPED`, `UNCOMPILED` | Files that list the items which may be skipped, but for functions' bodies, and the functions which may be left uncompiled | Any may |
 | `WORK` | A folder for the steps' results. A run goes on from what is there, so empty it when the source changes. | A new one |
 

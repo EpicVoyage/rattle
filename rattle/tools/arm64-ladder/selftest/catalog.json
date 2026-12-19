@@ -5,7 +5,7 @@
    "id": "m1.1",
    "milestone": "M1",
    "title": "self-test",
-   "count": 15
+   "count": 16
   }
  ],
  "crates": {
@@ -658,6 +658,48 @@
    "selftest": {
     "pick": "hello",
     "verdict": "FAIL"
+   }
+  },
+  {
+   "id": "selftest:exits_124",
+   "kind": "selftest",
+   "package": "tools/arm64-ladder/selftest",
+   "name": "exits_124",
+   "root": "tools/arm64-ladder/selftest/main.rt",
+   "proved": false,
+   "needs": [],
+   "crate_kinds": [
+    "core"
+   ],
+   "expect": {
+    "status": 0,
+    "output": null,
+    "input": null,
+    "arguments": [],
+    "argument_is_scratch": true,
+    "variables": {},
+    "ulimits": [
+     "-s 8192"
+    ],
+    "signal": null
+   },
+   "runnable": true,
+   "crates": [
+    "//library/core:core"
+   ],
+   "app": {
+    "name": "exits_124",
+    "root": "tools/arm64-ladder/selftest/main.rt",
+    "deps": [
+     "core"
+    ]
+   },
+   "stage": [],
+   "rung": "m1.1",
+   "order": 16,
+   "selftest": {
+    "pick": "exit124",
+    "verdict": "BUILD-FAIL"
    }
   }
  ]

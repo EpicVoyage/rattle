@@ -1,0 +1,355 @@
+diff --git a/rattle/bootstrap/assemble.sh b/rattle/bootstrap/assemble.sh
+index eac5818..a532dc8 100755
+--- a/rattle/bootstrap/assemble.sh
++++ b/rattle/bootstrap/assemble.sh
+@@ -36,11 +36,35 @@ survey SurveyRuntime "survey_runtime"
+ survey SurveyMain "first_need Whole" Whole
+ [ ! -e statics ] || sed 's/^/needs static_item /' statics > SurveyStatics.lines
+ : > seen
++# Limits for a survey that would never end. A generic function that calls itself with a larger type
++# (polymorphic recursion, as in tests/config/tables.rt) needs a new item in every round; Rattle builds
++# those at run time from its type tables, but stage0 compiles each one, so it would survey for ever. Stage 1
++# (tools/arm64-port/P2.4) takes 43 rounds and 90617 items, and none of its items' types nests more than 12
++# deep. A type's depth is that of its Concrete term (instance_of, array_of, simd_of, maybe_uninit_of,
++# witness_of; a pointer is a scalar, so this is the depth of what is laid out), and the default limit is the
++# compiler's type depth (MAX_TYPE_DEPTH, 128), past which Rattle aborts the program at run time
++# (compiler/backend/abi/tables/tests/too_deep). compiler/backend/abi/tables/tests/deep nests 82 deep.
++rounds_limit=${SURVEY_ROUNDS:-500} items_limit=${SURVEY_ITEMS:-1000000} depth_limit=${SURVEY_DEPTH:-${MAX_TYPE_DEPTH:-128}}
++too_far() {
++  echo "error: the survey stops: $1; the program needs more and more items, as polymorphic recursion does," \
++    "which stage0 can't compile (it has no runtime type tables). $2 raises the limit." >&2
++  exit 1
++}
+ for ((round = 1000; ; round++)); do
+   sed -n 's/^needs //p' Survey*.lines | sort -u | comm -23 - seen > new
+   [ -s new ] || break
+-  count=$(wc -l < new)
++  count=$(wc -l < new) total=$(($(wc -l < seen) + $(wc -l < new)))
+   echo "survey: $count items" >&2
++  ((round - 1000 < rounds_limit)) || too_far "it has had $rounds_limit rounds and would need another, for $count items" SURVEY_ROUNDS
++  ((total <= items_limit)) || too_far "it would have $total items, more than $items_limit" SURVEY_ITEMS
++  deepest=$(perl -ne '$d = $m = 0; @s = ();
++    while (/(\((C\.(?:instance_of|array_of|simd_of|maybe_uninit_of|witness_of)\b)?)|\)/g) {
++      if (defined $1) { push @s, defined $2; $d++ if defined $2; $m = $d if $d > $m } elsif (pop @s) { $d-- }
++    }
++    ($max, $item) = ($m, $_) if $m > ($max // -1);
++    END { print "$max $item" if defined $max }' new)
++  ((${deepest%% *} <= depth_limit)) ||
++    too_far "an item's type nests ${deepest%% *} deep, more than $depth_limit: $(echo "${deepest#* }" | cut -c 1-300)" SURVEY_DEPTH
+   sort -o seen seen new
+   lines=$(((count + JOBS - 1) / JOBS))
+   split --lines=$((lines < 40 ? 40 : lines > ${BATCH:=300} ? BATCH : lines)) new "_${round}_"
+diff --git a/rattle/reference/stage0/README.md b/rattle/reference/stage0/README.md
+index 641dc27..09711e9 100644
+--- a/rattle/reference/stage0/README.md
++++ b/rattle/reference/stage0/README.md
+@@ -25,6 +25,7 @@ Each line of `crates` has a crate's name, its root file relative to that list, a
+ | `JOBS` | How many copies of AnTT run at once | 8 |
+ | `JOB_MEMORY` | How many GiB each may take. A batch that needs more is run again, with fewer jobs. | 4 |
+ | `MAX_TYPE_DEPTH`, `SEARCH_DEPTH`, `MAX_MACRO_DEPTH` | The limits, as the compiler's options of those names give them | The compiler's |
++| `SURVEY_ROUNDS`, `SURVEY_ITEMS`, `SURVEY_DEPTH` | When bootstrap/assemble.sh stops a survey that wouldn't end (polymorphic recursion, which stage0 can't compile): after this many rounds, past this many items, or at an item whose type nests deeper than this. Stage 1 takes 43 rounds, 90617 items and a depth of 12 | 500, 1000000, `MAX_TYPE_DEPTH` (128) |
+ | `SKIPPED`, `UNCOMPILED` | Files that list the items which may be skipped, but for functions' bodies, and the functions which may be left uncompiled | Any may |
+ | `WORK` | A folder for the steps' results. A run goes on from what is there, so empty it when the source changes. | A new one |
+ 
+diff --git a/rattle/tools/arm64-ladder/catalog.json b/rattle/tools/arm64-ladder/catalog.json
+index 11e5f3b..78f3029 100644
+--- a/rattle/tools/arm64-ladder/catalog.json
++++ b/rattle/tools/arm64-ladder/catalog.json
+@@ -10,7 +10,8 @@
+   "expect.text": "reference cases only: stdout then 'returns N', compared without whitespace",
+   "expect.argument_is_scratch": "with no arguments, tests/defs.bzl passes a scratch folder as the one argument",
+   "stage": "files that run.sh copies into the program's staged/ folder (`dialect`: prepend #![dialect(Rust)]), when stage0 can't read the sources in place; staged_because says why",
+-  "proved": "the build's `proved` attribute (the port builds everything --unproved)"
++  "proved": "the build's `proved` attribute (the port builds everything --unproved)",
++  "stage0_cannot": "why stage0 can't build the program (right), though the compiler can; such a program stays in its rung but isn't runnable, so run.sh skips it with why_not_runnable"
+  },
+  "rungs": [
+   {
+@@ -484,7 +485,7 @@
+   {"id":"compiler/typeck/tests/addresses:addresses","kind":"program_test","package":"compiler/typeck/tests/addresses","name":"addresses","root":"compiler/typeck/tests/addresses/src/main.rt","build_file":"compiler/typeck/tests/addresses/BUILD.bazel","line":6,"proved":false,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":47,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":13,"bytes":388,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"addresses","root":"compiler/typeck/tests/addresses/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":9},
+   {"id":"tests/main:unit","kind":"program_test","package":"tests/main","name":"unit","root":"tests/main/unit.rt","build_file":"tests/main/BUILD.bazel","line":7,"proved":true,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":13,"bytes":175,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"unit","root":"@STAGED@/unit.rt","deps":["core"]},"stage":[{"from":"tests/main/unit.rt","to":"unit.rt"}],"staged_because":["4 other .rt files below its root's folder, which stage0 would read too"],"rung":"m1.1","order":10},
+   {"id":"tests/programs/levels/claim:claim","kind":"program_test","package":"tests/programs/levels/claim","name":"claim","root":"tests/programs/levels/claim/src/main.rt","build_file":"tests/programs/levels/claim/BUILD.bazel","line":6,"proved":true,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":7,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":14,"bytes":277,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"claim","root":"tests/programs/levels/claim/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":11},
+-  {"id":"tests/config:tables_fit","kind":"program_test","package":"tests/config","name":"tables_fit","root":"tests/config/tables.rt","build_file":"tests/config/BUILD.bazel","line":77,"proved":false,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":18,"bytes":393,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"tables_fit","root":"@STAGED@/tables.rt","deps":["core"]},"stage":[{"from":"tests/config/tables.rt","to":"tables.rt"}],"staged_because":["16 other .rt files below its root's folder, which stage0 would read too"],"rung":"m1.1","order":12},
++  {"id":"tests/config:tables_fit","kind":"program_test","package":"tests/config","name":"tables_fit","root":"tests/config/tables.rt","build_file":"tests/config/BUILD.bazel","line":77,"proved":false,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":18,"bytes":393,"local_crate_lines":0,"crates":2},"flags":{"table_space":0},"runnable":false,"crates":["//library/core:core"],"app":{"name":"tables_fit","root":"@STAGED@/tables.rt","deps":["core"]},"stage":[{"from":"tests/config/tables.rt","to":"tables.rt"}],"staged_because":["16 other .rt files below its root's folder, which stage0 would read too"],"stage0_cannot":"calls a generic function with a larger type at each step (polymorphic recursion), which needs Rattle's runtime type tables; stage0 compiles each instance ahead of time, so its survey never ends","why_not_runnable":"stage0 can't build it: calls a generic function with a larger type at each step (polymorphic recursion), which needs Rattle's runtime type tables; stage0 compiles each instance ahead of time, so its survey never ends","rung":"m1.1","order":12},
+   {"id":"tests/language/erased_runs:erased_runs","kind":"program_test","package":"tests/language/erased_runs","name":"erased_runs","root":"tests/language/erased_runs/src/main.rt","build_file":"tests/language/erased_runs/BUILD.bazel","line":6,"proved":true,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":18,"bytes":289,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"erased_runs","root":"tests/language/erased_runs/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":13},
+   {"id":"tests/language/lexical/raw_files:raw_files","kind":"program_test","package":"tests/language/lexical/raw_files","name":"raw_files","root":"tests/language/lexical/raw_files/src/main.rt","build_file":"tests/language/lexical/raw_files/BUILD.bazel","line":6,"proved":true,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":2,"lines":18,"bytes":301,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"raw_files","root":"tests/language/lexical/raw_files/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":14},
+   {"id":"tests/programs/levels/specs:specs","kind":"program_test","package":"tests/programs/levels/specs","name":"specs","root":"tests/programs/levels/specs/src/main.rt","build_file":"tests/programs/levels/specs/BUILD.bazel","line":6,"proved":true,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":7,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":18,"bytes":536,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"specs","root":"tests/programs/levels/specs/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":15},
+@@ -523,7 +524,7 @@
+   {"id":"tests/language/macros/rules:rules","kind":"program_test","package":"tests/language/macros/rules","name":"rules","root":"tests/language/macros/rules/src/main.rt","build_file":"tests/language/macros/rules/BUILD.bazel","line":6,"proved":false,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":43,"bytes":1154,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"rules","root":"tests/language/macros/rules/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":48},
+   {"id":"tests/language/nested_linear:nested_linear","kind":"program_test","package":"tests/language/nested_linear","name":"nested_linear","root":"tests/language/nested_linear/src/main.rt","build_file":"tests/language/nested_linear/BUILD.bazel","line":6,"proved":true,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":43,"bytes":805,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"nested_linear","root":"tests/language/nested_linear/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":49},
+   {"id":"tests/language/padded/app:app","kind":"program_test","package":"tests/language/padded/app","name":"app","root":"tests/language/padded/app/src/main.rt","build_file":"tests/language/padded/app/BUILD.bazel","line":6,"proved":false,"deps":["//tests/language/padded/records:records"],"crate_kinds":["core","local"],"needs":[],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":20,"bytes":519,"local_crate_lines":24,"crates":3},"flags":{},"runnable":true,"crates":["//library/core:core","//tests/language/padded/records:records"],"app":{"name":"app","root":"tests/language/padded/app/src/main.rt","deps":["core","records"]},"stage":[],"rung":"m1.1","order":50},
+-  {"id":"compiler/backend/abi/tables/tests/deep_part:deep_part","kind":"program_test","package":"compiler/backend/abi/tables/tests/deep_part","name":"deep_part","root":"compiler/backend/abi/tables/tests/deep_part/src/main.rt","build_file":"compiler/backend/abi/tables/tests/deep_part/BUILD.bazel","line":6,"proved":false,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":7,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":45,"bytes":889,"local_crate_lines":0,"crates":2},"flags":{"optimize_too":true},"runnable":true,"crates":["//library/core:core"],"app":{"name":"deep_part","root":"compiler/backend/abi/tables/tests/deep_part/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":51},
++  {"id":"compiler/backend/abi/tables/tests/deep_part:deep_part","kind":"program_test","package":"compiler/backend/abi/tables/tests/deep_part","name":"deep_part","root":"compiler/backend/abi/tables/tests/deep_part/src/main.rt","build_file":"compiler/backend/abi/tables/tests/deep_part/BUILD.bazel","line":6,"proved":false,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":7,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":45,"bytes":889,"local_crate_lines":0,"crates":2},"flags":{"optimize_too":true},"runnable":false,"crates":["//library/core:core"],"app":{"name":"deep_part","root":"compiler/backend/abi/tables/tests/deep_part/src/main.rt","deps":["core"]},"stage":[],"stage0_cannot":"calls a generic function with a larger type at each step (polymorphic recursion), which needs Rattle's runtime type tables; stage0 compiles each instance ahead of time, so its survey never ends","why_not_runnable":"stage0 can't build it: calls a generic function with a larger type at each step (polymorphic recursion), which needs Rattle's runtime type tables; stage0 compiles each instance ahead of time, so its survey never ends","rung":"m1.1","order":51},
+   {"id":"library/core/tests/total_loops/pieces:pieces","kind":"program_test","package":"library/core/tests/total_loops/pieces","name":"pieces","root":"library/core/tests/total_loops/pieces/src/main.rt","build_file":"library/core/tests/total_loops/pieces/BUILD.bazel","line":6,"proved":true,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":46,"bytes":1407,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"pieces","root":"library/core/tests/total_loops/pieces/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":52},
+   {"id":"tests/language/cyclic_impls:cyclic_impls","kind":"program_test","package":"tests/language/cyclic_impls","name":"cyclic_impls","root":"tests/language/cyclic_impls/src/main.rt","build_file":"tests/language/cyclic_impls/BUILD.bazel","line":6,"proved":true,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":47,"bytes":671,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"cyclic_impls","root":"tests/language/cyclic_impls/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":53},
+   {"id":"tests/programs/orders/rivals:rivals","kind":"program_test","package":"tests/programs/orders/rivals","name":"rivals","root":"tests/programs/orders/rivals/src/main.rt","build_file":"tests/programs/orders/rivals/BUILD.bazel","line":6,"proved":true,"deps":[],"crate_kinds":["core"],"needs":[],"expect":{"status":121,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":47,"bytes":712,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"rivals","root":"tests/programs/orders/rivals/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":54},
+@@ -604,12 +605,12 @@
+   {"id":"tests/dialect/panics:signed_subtract","kind":"program_test","package":"tests/dialect/panics","name":"signed_subtract","root":"tests/dialect/panics/signed_subtract.rt","build_file":"tests/dialect/panics/BUILD.bazel","line":7,"proved":true,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":132,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":12,"bytes":207,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"signed_subtract","root":"@STAGED@/signed_subtract.rt","deps":["core"]},"stage":[{"from":"tests/dialect/panics/signed_subtract.rt","to":"signed_subtract.rt"}],"staged_because":["18 other .rt files below its root's folder, which stage0 would read too"],"rung":"m1.1","order":129},
+   {"id":"tests/dialect/panics:subtract","kind":"program_test","package":"tests/dialect/panics","name":"subtract","root":"tests/dialect/panics/subtract.rt","build_file":"tests/dialect/panics/BUILD.bazel","line":7,"proved":true,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":132,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":12,"bytes":186,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"subtract","root":"@STAGED@/subtract.rt","deps":["core"]},"stage":[{"from":"tests/dialect/panics/subtract.rt","to":"subtract.rt"}],"staged_because":["18 other .rt files below its root's folder, which stage0 would read too"],"rung":"m1.1","order":130},
+   {"id":"tests/dialect/panics:word_shift","kind":"program_test","package":"tests/dialect/panics","name":"word_shift","root":"tests/dialect/panics/word_shift.rt","build_file":"tests/dialect/panics/BUILD.bazel","line":7,"proved":true,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":132,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":12,"bytes":198,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"word_shift","root":"@STAGED@/word_shift.rt","deps":["core"]},"stage":[{"from":"tests/dialect/panics/word_shift.rt","to":"word_shift.rt"}],"staged_because":["18 other .rt files below its root's folder, which stage0 would read too"],"rung":"m1.1","order":131},
+-  {"id":"compiler/backend/abi/tables/tests/too_deep:too_deep","kind":"program_test","package":"compiler/backend/abi/tables/tests/too_deep","name":"too_deep","root":"compiler/backend/abi/tables/tests/too_deep/src/main.rt","build_file":"compiler/backend/abi/tables/tests/too_deep/BUILD.bazel","line":6,"proved":false,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":133,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":14,"bytes":328,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"too_deep","root":"compiler/backend/abi/tables/tests/too_deep/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":132},
++  {"id":"compiler/backend/abi/tables/tests/too_deep:too_deep","kind":"program_test","package":"compiler/backend/abi/tables/tests/too_deep","name":"too_deep","root":"compiler/backend/abi/tables/tests/too_deep/src/main.rt","build_file":"compiler/backend/abi/tables/tests/too_deep/BUILD.bazel","line":6,"proved":false,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":133,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":14,"bytes":328,"local_crate_lines":0,"crates":2},"flags":{},"runnable":false,"crates":["//library/core:core"],"app":{"name":"too_deep","root":"compiler/backend/abi/tables/tests/too_deep/src/main.rt","deps":["core"]},"stage":[],"stage0_cannot":"calls a generic function with a larger type at each step (polymorphic recursion), which needs Rattle's runtime type tables; stage0 compiles each instance ahead of time, so its survey never ends","why_not_runnable":"stage0 can't build it: calls a generic function with a larger type at each step (polymorphic recursion), which needs Rattle's runtime type tables; stage0 compiles each instance ahead of time, so its survey never ends","rung":"m1.1","order":132},
+   {"id":"tests/dialect/panics:generic","kind":"program_test","package":"tests/dialect/panics","name":"generic","root":"tests/dialect/panics/generic.rt","build_file":"tests/dialect/panics/BUILD.bazel","line":7,"proved":true,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":132,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":14,"bytes":253,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"generic","root":"@STAGED@/generic.rt","deps":["core"]},"stage":[{"from":"tests/dialect/panics/generic.rt","to":"generic.rt"}],"staged_because":["18 other .rt files below its root's folder, which stage0 would read too"],"rung":"m1.1","order":133},
+   {"id":"tests/dialect/panics:index_by_path","kind":"program_test","package":"tests/dialect/panics","name":"index_by_path","root":"tests/dialect/panics/index_by_path.rt","build_file":"tests/dialect/panics/BUILD.bazel","line":7,"proved":true,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":132,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":14,"bytes":243,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"index_by_path","root":"@STAGED@/index_by_path.rt","deps":["core"]},"stage":[{"from":"tests/dialect/panics/index_by_path.rt","to":"index_by_path.rt"}],"staged_because":["18 other .rt files below its root's folder, which stage0 would read too"],"rung":"m1.1","order":134},
+-  {"id":"compiler/backend/abi/tables/tests/too_nested:too_nested","kind":"program_test","package":"compiler/backend/abi/tables/tests/too_nested","name":"too_nested","root":"compiler/backend/abi/tables/tests/too_nested/src/main.rt","build_file":"compiler/backend/abi/tables/tests/too_nested/BUILD.bazel","line":6,"proved":false,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":133,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":15,"bytes":411,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"too_nested","root":"compiler/backend/abi/tables/tests/too_nested/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.1","order":135},
++  {"id":"compiler/backend/abi/tables/tests/too_nested:too_nested","kind":"program_test","package":"compiler/backend/abi/tables/tests/too_nested","name":"too_nested","root":"compiler/backend/abi/tables/tests/too_nested/src/main.rt","build_file":"compiler/backend/abi/tables/tests/too_nested/BUILD.bazel","line":6,"proved":false,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":133,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":15,"bytes":411,"local_crate_lines":0,"crates":2},"flags":{},"runnable":false,"crates":["//library/core:core"],"app":{"name":"too_nested","root":"compiler/backend/abi/tables/tests/too_nested/src/main.rt","deps":["core"]},"stage":[],"stage0_cannot":"wants the runtime's abort (133) when generic arguments nest past twice the depth limit; stage0 has no runtime type tables and no such limit, so the program counts all 1000 levels and exits 232","why_not_runnable":"stage0 can't build it: wants the runtime's abort (133) when generic arguments nest past twice the depth limit; stage0 has no runtime type tables and no such limit, so the program counts all 1000 levels and exits 232","rung":"m1.1","order":135},
+   {"id":"tests/dialect/panics:index_mut_by_path","kind":"program_test","package":"tests/dialect/panics","name":"index_mut_by_path","root":"tests/dialect/panics/index_mut_by_path.rt","build_file":"tests/dialect/panics/BUILD.bazel","line":7,"proved":true,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":132,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":15,"bytes":264,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"index_mut_by_path","root":"@STAGED@/index_mut_by_path.rt","deps":["core"]},"stage":[{"from":"tests/dialect/panics/index_mut_by_path.rt","to":"index_mut_by_path.rt"}],"staged_because":["18 other .rt files below its root's folder, which stage0 would read too"],"rung":"m1.1","order":136},
+-  {"id":"tests/config:tables_overflow","kind":"program_test","package":"tests/config","name":"tables_overflow","root":"tests/config/tables.rt","build_file":"tests/config/BUILD.bazel","line":77,"proved":false,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":133,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":18,"bytes":393,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"tables_overflow","root":"@STAGED@/tables.rt","deps":["core"]},"stage":[{"from":"tests/config/tables.rt","to":"tables.rt"}],"staged_because":["16 other .rt files below its root's folder, which stage0 would read too"],"rung":"m1.1","order":137},
++  {"id":"tests/config:tables_overflow","kind":"program_test","package":"tests/config","name":"tables_overflow","root":"tests/config/tables.rt","build_file":"tests/config/BUILD.bazel","line":77,"proved":false,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":133,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":18,"bytes":393,"local_crate_lines":0,"crates":2},"flags":{"table_space":131072},"runnable":false,"crates":["//library/core:core"],"app":{"name":"tables_overflow","root":"@STAGED@/tables.rt","deps":["core"]},"stage":[{"from":"tests/config/tables.rt","to":"tables.rt"}],"staged_because":["16 other .rt files below its root's folder, which stage0 would read too"],"stage0_cannot":"calls a generic function with a larger type at each step (polymorphic recursion), which needs Rattle's runtime type tables; stage0 compiles each instance ahead of time, so its survey never ends; it also needs table_space, which stage0 doesn't have","why_not_runnable":"stage0 can't build it: calls a generic function with a larger type at each step (polymorphic recursion), which needs Rattle's runtime type tables; stage0 compiles each instance ahead of time, so its survey never ends; it also needs table_space, which stage0 doesn't have","rung":"m1.1","order":137},
+   {"id":"tests/dialect/panics:from_macro","kind":"program_test","package":"tests/dialect/panics","name":"from_macro","root":"tests/dialect/panics/from_macro.rt","build_file":"tests/dialect/panics/BUILD.bazel","line":7,"proved":true,"deps":[],"crate_kinds":["core"],"needs":["panics"],"expect":{"status":132,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":20,"bytes":363,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"from_macro","root":"@STAGED@/from_macro.rt","deps":["core"]},"stage":[{"from":"tests/dialect/panics/from_macro.rt","to":"from_macro.rt"}],"staged_because":["18 other .rt files below its root's folder, which stage0 would read too"],"rung":"m1.1","order":138},
+   {"id":"tests/language/lexical:lexical","kind":"program_test","package":"tests/language/lexical","name":"lexical","root":"tests/language/lexical/src/main.rt","build_file":"tests/language/lexical/BUILD.bazel","line":6,"proved":false,"deps":[],"crate_kinds":["core"],"needs":["floats"],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":30,"bytes":719,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"lexical","root":"tests/language/lexical/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.2","order":139},
+   {"id":"tests/language/wide:wide","kind":"program_test","package":"tests/language/wide","name":"wide","root":"tests/language/wide/src/main.rt","build_file":"tests/language/wide/BUILD.bazel","line":6,"proved":true,"deps":[],"crate_kinds":["core"],"needs":["wide_int"],"expect":{"status":7,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":42,"bytes":796,"local_crate_lines":0,"crates":2},"flags":{},"runnable":true,"crates":["//library/core:core"],"app":{"name":"wide","root":"tests/language/wide/src/main.rt","deps":["core"]},"stage":[],"rung":"m1.2","order":140},
+@@ -1400,7 +1401,7 @@
+   {"id":"tests/library/values:const_calls","kind":"program_test","package":"tests/library/values","name":"const_calls","root":"tests/library/values/const_calls.rs","build_file":"tests/library/values/BUILD.bazel","line":127,"proved":false,"deps":["//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["threads"],"expect":{"status":0,"output":"tests/library/values/const_calls.stdout","input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":47,"bytes":1587,"local_crate_lines":0,"crates":8},"flags":{"const_eval":true},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"const_calls","root":"@STAGED@/const_calls.rt","deps":["core","std"]},"stage":[{"from":"tests/library/values/const_calls.rs","to":"const_calls.rt","dialect":"Rust"}],"staged_because":["14 other .rt files below its root's folder, which stage0 would read too",".rs files, which stage0 doesn't read: copied as .rt with #![dialect(Rust)]"],"rung":"m2.6","order":925},
+   {"id":"tests/programs/mutex:mutex","kind":"program_test","package":"tests/programs/mutex","name":"mutex","root":"tests/programs/mutex/src/main.rs","build_file":"tests/programs/mutex/BUILD.bazel","line":6,"proved":true,"deps":["//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["threads"],"expect":{"status":0,"output":"tests/programs/mutex/output","input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":48,"bytes":1112,"local_crate_lines":0,"crates":8},"flags":{},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"mutex","root":"@STAGED@/main.rt","deps":["core","std"]},"stage":[{"from":"tests/programs/mutex/src/main.rs","to":"main.rt","dialect":"Rust"}],"staged_because":[".rs files, which stage0 doesn't read: copied as .rt with #![dialect(Rust)]"],"rung":"m2.6","order":926},
+   {"id":"tests/programs/allowing/library:library","kind":"program_test","package":"tests/programs/allowing/library","name":"library","root":"tests/programs/allowing/library/src/main.rt","build_file":"tests/programs/allowing/library/BUILD.bazel","line":6,"proved":true,"deps":["//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["fs","threads"],"expect":{"status":42,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":49,"bytes":1282,"local_crate_lines":0,"crates":8},"flags":{},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"library","root":"tests/programs/allowing/library/src/main.rt","deps":["core","std"]},"stage":[],"rung":"m2.6","order":927},
+-  {"id":"library/std/tests/threads/released:released","kind":"program_test","package":"library/std/tests/threads/released","name":"released","root":"library/std/tests/threads/released/src/main.rt","build_file":"library/std/tests/threads/released/BUILD.bazel","line":6,"proved":false,"deps":["//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["threads"],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 16384","-v 278528"],"signal":null},"size":{"files":1,"lines":50,"bytes":1386,"local_crate_lines":0,"crates":8},"flags":{},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"released","root":"library/std/tests/threads/released/src/main.rt","deps":["core","std"]},"stage":[],"rung":"m2.6","order":928},
++  {"id":"library/std/tests/threads/released:released","kind":"program_test","package":"library/std/tests/threads/released","name":"released","root":"library/std/tests/threads/released/src/main.rt","build_file":"library/std/tests/threads/released/BUILD.bazel","line":6,"proved":false,"deps":["//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["threads"],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 16384","-v 278528"],"signal":null},"size":{"files":1,"lines":50,"bytes":1386,"local_crate_lines":0,"crates":8},"flags":{"table_space":1048576},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"released","root":"library/std/tests/threads/released/src/main.rt","deps":["core","std"]},"stage":[],"rung":"m2.6","order":928},
+   {"id":"tests/library/threads:pointers","kind":"program_test","package":"tests/library/threads","name":"pointers","root":"tests/library/threads/pointers.rt","build_file":"tests/library/threads/BUILD.bazel","line":8,"proved":false,"deps":["//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["atomics","threads"],"expect":{"status":0,"output":"tests/library/threads/pointers.stdout","input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":50,"bytes":1363,"local_crate_lines":0,"crates":8},"flags":{"const_eval":true},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"pointers","root":"@STAGED@/pointers.rt","deps":["core","std"]},"stage":[{"from":"tests/library/threads/pointers.rt","to":"pointers.rt"}],"staged_because":["14 other .rt files below its root's folder, which stage0 would read too"],"rung":"m2.6","order":929},
+   {"id":"library/std/tests/collections/kept:kept","kind":"program_test","package":"library/std/tests/collections/kept","name":"kept","root":"library/std/tests/collections/kept/src/main.rt","build_file":"library/std/tests/collections/kept/BUILD.bazel","line":6,"proved":false,"deps":["//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["threads"],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":52,"bytes":1759,"local_crate_lines":0,"crates":8},"flags":{},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"kept","root":"library/std/tests/collections/kept/src/main.rt","deps":["core","std"]},"stage":[],"rung":"m2.6","order":930},
+   {"id":"compiler/proving/proof-terms/tests/examples/constants/counting:counting","kind":"program_test","package":"compiler/proving/proof-terms/tests/examples/constants/counting","name":"counting","root":"compiler/proving/proof-terms/tests/examples/constants/counting/src/main.rt","build_file":"compiler/proving/proof-terms/tests/examples/constants/counting/BUILD.bazel","line":6,"proved":true,"deps":["//compiler/proving/proof-terms/tests/examples/constants/counters:counters","//library/std:std"],"crate_kinds":["alloc","core","local","std"],"needs":["atomics","threads"],"expect":{"status":3,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":16,"bytes":372,"local_crate_lines":36,"crates":9},"flags":{"const_eval":true},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std","//compiler/proving/proof-terms/tests/examples/constants/counters:counters"],"app":{"name":"counting","root":"compiler/proving/proof-terms/tests/examples/constants/counting/src/main.rt","deps":["core","counters","std"]},"stage":[],"rung":"m2.6","order":931},
+@@ -1441,7 +1442,7 @@
+   {"id":"tests/library/threads/dialect:ending","kind":"program_test","package":"tests/library/threads/dialect","name":"ending","root":"tests/library/threads/dialect/ending.rt","build_file":"tests/library/threads/dialect/BUILD.bazel","line":28,"proved":false,"deps":["//library/access:access","//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["atomics","threads","tls"],"expect":{"status":0,"output":"tests/library/threads/dialect/ending.stdout","input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":95,"bytes":2515,"local_crate_lines":0,"crates":8},"flags":{},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"ending","root":"tests/library/threads/dialect/ending.rt","deps":["core","access","std"]},"stage":[],"rung":"m2.6","order":966},
+   {"id":"tests/config:refused_builder","kind":"program_test","package":"tests/config","name":"refused_builder","root":"tests/config/refused_builder.rt","build_file":"tests/config/BUILD.bazel","line":116,"proved":false,"deps":["//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["atomics","threads"],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":2,"lines":101,"bytes":2740,"local_crate_lines":0,"crates":8},"flags":{},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"refused_builder","root":"@STAGED@/refused_builder.rt","deps":["core","std"]},"stage":[{"from":"tests/config/recursion.rt","to":"recursion.rt"},{"from":"tests/config/refused_builder.rt","to":"refused_builder.rt"}],"staged_because":["15 other .rt files below its root's folder, which stage0 would read too"],"rung":"m2.6","order":967},
+   {"id":"tests/library/promised:promised","kind":"program_test","package":"tests/library/promised","name":"promised","root":"tests/library/promised/src/main.rt","build_file":"tests/library/promised/BUILD.bazel","line":6,"proved":true,"deps":["//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["threads"],"expect":{"status":7,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":102,"bytes":2813,"local_crate_lines":0,"crates":8},"flags":{},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"promised","root":"tests/library/promised/src/main.rt","deps":["core","std"]},"stage":[],"rung":"m2.6","order":968},
+-  {"id":"library/std/tests/threads/left_stacks:left_stacks","kind":"program_test","package":"library/std/tests/threads/left_stacks","name":"left_stacks","root":"library/std/tests/threads/left_stacks/src/main.rt","build_file":"library/std/tests/threads/left_stacks/BUILD.bazel","line":6,"proved":false,"deps":["//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["atomics","threads"],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 32768","-v 262144"],"signal":null},"size":{"files":1,"lines":108,"bytes":3007,"local_crate_lines":0,"crates":8},"flags":{},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"left_stacks","root":"library/std/tests/threads/left_stacks/src/main.rt","deps":["core","std"]},"stage":[],"rung":"m2.6","order":969},
++  {"id":"library/std/tests/threads/left_stacks:left_stacks","kind":"program_test","package":"library/std/tests/threads/left_stacks","name":"left_stacks","root":"library/std/tests/threads/left_stacks/src/main.rt","build_file":"library/std/tests/threads/left_stacks/BUILD.bazel","line":6,"proved":false,"deps":["//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["atomics","threads"],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 32768","-v 262144"],"signal":null},"size":{"files":1,"lines":108,"bytes":3007,"local_crate_lines":0,"crates":8},"flags":{"table_space":1048576},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"left_stacks","root":"library/std/tests/threads/left_stacks/src/main.rt","deps":["core","std"]},"stage":[],"rung":"m2.6","order":969},
+   {"id":"tests/programs/destructors/layouts:layouts","kind":"program_test","package":"tests/programs/destructors/layouts","name":"layouts","root":"tests/programs/destructors/layouts/src/main.rt","build_file":"tests/programs/destructors/layouts/BUILD.bazel","line":6,"proved":true,"deps":["//library/access:access","//library/os:os","//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["atomics","tls"],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":112,"bytes":2687,"local_crate_lines":0,"crates":8},"flags":{},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"layouts","root":"tests/programs/destructors/layouts/src/main.rt","deps":["core","access","os","std"]},"stage":[],"rung":"m2.6","order":970},
+   {"id":"tests/programs/destructors/uses/buffer:buffer","kind":"program_test","package":"tests/programs/destructors/uses/buffer","name":"buffer","root":"tests/programs/destructors/uses/buffer/src/main.rt","build_file":"tests/programs/destructors/uses/buffer/BUILD.bazel","line":6,"proved":true,"deps":["//library/access:access","//library/os:os","//library/std:std","//tests/programs/destructors/uses/pool:pool"],"crate_kinds":["alloc","core","local","std"],"needs":["atomics","tls"],"expect":{"status":0,"output":null,"input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":73,"bytes":1691,"local_crate_lines":39,"crates":9},"flags":{},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std","//tests/programs/destructors/uses/pool:pool"],"app":{"name":"buffer","root":"tests/programs/destructors/uses/buffer/src/main.rt","deps":["core","access","os","std","pool"]},"stage":[],"rung":"m2.6","order":971},
+   {"id":"tests/library/slice_blocks:order","kind":"program_test","package":"tests/library/slice_blocks","name":"order","root":"tests/library/slice_blocks/order.rt","build_file":"tests/library/slice_blocks/BUILD.bazel","line":8,"proved":true,"deps":["//library/std:std"],"crate_kinds":["alloc","core","std"],"needs":["floats","tls","wide_int"],"expect":{"status":0,"output":"tests/library/slice_blocks/order.stdout","input":null,"arguments":[],"argument_is_scratch":true,"variables":{},"ulimits":["-s 8192"],"signal":null},"size":{"files":1,"lines":115,"bytes":3858,"local_crate_lines":0,"crates":8},"flags":{"const_eval":true},"runnable":true,"crates":["//library/core:core","//library/os:os","//library/access:access","//library/global:global","//library/alloc:alloc","//library/heap:heap","//library/std:std"],"app":{"name":"order","root":"@STAGED@/order.rt","deps":["core","std"]},"stage":[{"from":"tests/library/slice_blocks/order.rt","to":"order.rt"}],"staged_because":["10 other .rt files below its root's folder, which stage0 would read too"],"rung":"m2.6","order":972},
+diff --git a/rattle/tools/arm64-ladder/catalog.py b/rattle/tools/arm64-ladder/catalog.py
+index 179ff7a..f3beb0b 100644
+--- a/rattle/tools/arm64-ladder/catalog.py
++++ b/rattle/tools/arm64-ladder/catalog.py
+@@ -401,10 +401,29 @@ RUNGS = [
+ ]
+ RUNG_INDEX = {r[0]: i for i, r in enumerate(RUNGS)}
+ 
++# Programs that stage0 (reference/stage0, the ladder's compiler today) can't build or can't build right,
++# though the compiler can: they need Rattle's runtime type tables. Each calls a generic function with a
++# larger type every time (polymorphic recursion), or nests generic arguments past a limit that only the
++# runtime enforces. stage0 compiles every instance before the program runs, so its survey of the items to
++# compile never ends (bootstrap/assemble.sh stops it at a limit), or the program runs without the runtime's
++# check. They stay in their rungs, not runnable, with this reason; the M1 ladder of run 50473600055 showed
++# each (BUILD-TIMEOUT after 3600 s, or a wrong status).
++POLYMORPHIC = ("calls a generic function with a larger type at each step (polymorphic recursion), which needs "
++               "Rattle's runtime type tables; stage0 compiles each instance ahead of time, so its survey never ends")
++STAGE0_CANNOT = {
++    "tests/config:tables_fit": POLYMORPHIC,
++    "tests/config:tables_overflow": POLYMORPHIC + "; it also needs table_space, which stage0 doesn't have",
++    "compiler/backend/abi/tables/tests/deep_part:deep_part": POLYMORPHIC,
++    "compiler/backend/abi/tables/tests/too_deep:too_deep": POLYMORPHIC,
++    "compiler/backend/abi/tables/tests/too_nested:too_nested":
++        "wants the runtime's abort (133) when generic arguments nest past twice the depth limit; stage0 has no "
++        "runtime type tables and no such limit, so the program counts all 1000 levels and exits 232",
++}
++
+ 
+ def choose_rung(entry):
+     needs, crates = set(entry["needs"]), set(entry["crate_kinds"])
+-    if not entry["runnable"]:
++    if not entry["runnable"] and "stage0_cannot" not in entry:
+         return "m3.2"
+     if "compiler" in crates:
+         return "m3.1"
+@@ -749,8 +768,18 @@ def build(repo):
+             entry["unresolved"] = missing
+         if not runnable:
+             entry["why_not_runnable"] = "needs a foreign image, which a C or Rust toolchain links"
++        if "table_space" in program_kwargs:
++            entry["flags"]["table_space"] = program_kwargs["table_space"]
++        if entry["id"] in STAGE0_CANNOT:
++            entry["runnable"] = False
++            entry["stage0_cannot"] = STAGE0_CANNOT[entry["id"]]
++            entry["why_not_runnable"] = "stage0 can't build it: " + STAGE0_CANNOT[entry["id"]]
+         entries.append(entry)
+ 
++    unknown = set(STAGE0_CANNOT) - {e["id"] for e in entries}
++    if unknown:
++        raise SystemExit("catalog.py: STAGE0_CANNOT names programs that aren't there: %s" % ", ".join(sorted(unknown)))
++
+     entries += reference_cases(repo, catalog, table)
+ 
+     for entry in entries:
+@@ -782,6 +811,8 @@ def build(repo):
+             "stage": "files that run.sh copies into the program's staged/ folder (`dialect`: prepend #![dialect(Rust)]), "
+                      "when stage0 can't read the sources in place; staged_because says why",
+             "proved": "the build's `proved` attribute (the port builds everything --unproved)",
++            "stage0_cannot": "why stage0 can't build the program (right), though the compiler can; such a program stays in "
++                             "its rung but isn't runnable, so run.sh skips it with why_not_runnable",
+         },
+         "rungs": [{"id": r[0], "milestone": r[1], "title": r[2], "proves": r[3], "count": counts.get(r[0], 0)}
+                   for r in RUNGS],
+diff --git a/rattle/tools/arm64-ladder/ladder.pl b/rattle/tools/arm64-ladder/ladder.pl
+index 694e040..32f0897 100644
+--- a/rattle/tools/arm64-ladder/ladder.pl
++++ b/rattle/tools/arm64-ladder/ladder.pl
+@@ -13,7 +13,9 @@
+ #       `program.json`. Prints a line for each: folder, order, rung, runnable (1/0), id, root, crate, proved, needs.
+ #   ladder.pl exec SECONDS LOG -- COMMAND...
+ #       runs COMMAND in its own process group, with stdout and stderr to LOG, and kills the group after
+-#       SECONDS. Exits with its status (128 + signal for a signal), or 124 if it timed out.
++#       SECONDS. Exits with its status (128 + signal for a signal), or 124 if it timed out; then the last line
++#       of LOG is "ladder.pl: timed out after SECONDS s", since COMMAND can exit 124 too (xargs does when a
++#       child exits 255, as stage0's steps do when they fail).
+ #   ladder.pl run FOLDER BINARY SECONDS REPO
+ #       runs BINARY as tests/defs.bzl (or compiler/test-harness/compare.sh) would, then compares. Prints one
+ #       line: verdict (PASS, FAIL or TIMEOUT), status, expected status, stdout (same, differs, -), seconds, detail.
+@@ -173,7 +175,13 @@ sub command_exec {
+         open(STDERR, '>&', \*STDOUT);
+     }, @command);
+     my ($status, $timed_out) = wait_until($pid, time() + $seconds);
+-    exit($timed_out ? 124 : $status);
++    if ($timed_out) {
++        open(my $f, '>>', $log) or die "can't write $log: $!\n";
++        print $f "\nladder.pl: timed out after $seconds s\n";
++        close $f;
++        exit 124;
++    }
++    exit $status;
+ }
+ 
+ sub strip_spaces {
+diff --git a/rattle/tools/arm64-ladder/m2/stage0-a64.sh b/rattle/tools/arm64-ladder/m2/stage0-a64.sh
+index 2211f4e..764ef7b 100755
+--- a/rattle/tools/arm64-ladder/m2/stage0-a64.sh
++++ b/rattle/tools/arm64-ladder/m2/stage0-a64.sh
+@@ -89,6 +89,12 @@ JOBS=${JOBS:-2} BACKEND=backend-a64 SKIP_BACKEND_PROOF=1 ANTT_CACHE_DIR=${ANTT_C
+   WORK=$work nice -n 10 /usr/bin/time -l bash bootstrap/stage0-cache.sh "$base" "$crates" "$output"
+ status=$?
+ if [ "$lock" != none ]; then rmdir "$lock"; trap - EXIT; fi
++if [ $status = 124 ]; then
++  # Not a timeout: xargs exits 124 when a child exits 255, as a failed step does (bootstrap/modules.sh's
++  # evaluate), and stage0.sh passes that on. run.sh and timeout(1) read 124 as a timeout, so it becomes 1.
++  echo "stage0-a64: stage0 exited 124, since a step failed (exit 255) under xargs; that is status 1, not a timeout" >&2
++  status=1
++fi
+ echo "stage0-a64: status $status, stage0 took $(($(date +%s) - start)) s" >&2
+ [ $status != 0 ] || [ "${KEEP_WORK:-1}" = 1 ] || rm -rf "$work"
+ exit $status
+diff --git a/rattle/tools/arm64-ladder/run.sh b/rattle/tools/arm64-ladder/run.sh
+index 24b6626..263e215 100755
+--- a/rattle/tools/arm64-ladder/run.sh
++++ b/rattle/tools/arm64-ladder/run.sh
+@@ -100,12 +100,15 @@ while IFS=$'\t' read -r folder order rung runnable id root crate proved needs; d
+     perl "$ladder" exec "$build_timeout" "$folder/build.log" -- "${compiler[@]}" "$folder/crates" "$binary"
+   status=$?
+   took=$(perl -e "printf '%.1f', $(seconds) - $begin")
+-  if [ "$status" = 124 ]; then
++  # ladder.pl says so in the log's last line, for the compiler can exit 124 itself.
++  if [ "$status" = 124 ] && tail -n 1 "$folder/build.log" | grep -qx "ladder.pl: timed out after $build_timeout s"; then
+     row BUILD-TIMEOUT "$order" "$rung" "$took" - - - - "$id" "no build in ${build_timeout}s; $folder/build.log"
+     build_timed_out=$((build_timed_out + 1))
+     continue
+   elif [ "$status" != 0 ]; then
+-    last=$(grep . "$folder/build.log" | tail -n 1 | cut -c 1-100)
++    # The last error line, if any, says more than the compiler's last line.
++    last=$(grep '^error: ' "$folder/build.log" | tail -n 1 | cut -c 1-160)
++    [ -n "$last" ] || last=$(grep . "$folder/build.log" | tail -n 1 | cut -c 1-100)
+     row BUILD-FAIL "$order" "$rung" "$took" - - - - "$id" "exit $status: ${last:-no output}"
+     build_failed=$((build_failed + 1))
+     continue
+diff --git a/rattle/tools/arm64-ladder/selftest/catalog.json b/rattle/tools/arm64-ladder/selftest/catalog.json
+index 2e0ccc8..51de2d9 100644
+--- a/rattle/tools/arm64-ladder/selftest/catalog.json
++++ b/rattle/tools/arm64-ladder/selftest/catalog.json
+@@ -5,7 +5,7 @@
+    "id": "m1.1",
+    "milestone": "M1",
+    "title": "self-test",
+-   "count": 15
++   "count": 16
+   }
+  ],
+  "crates": {
+@@ -659,6 +659,48 @@
+     "pick": "hello",
+     "verdict": "FAIL"
+    }
++  },
++  {
++   "id": "selftest:exits_124",
++   "kind": "selftest",
++   "package": "tools/arm64-ladder/selftest",
++   "name": "exits_124",
++   "root": "tools/arm64-ladder/selftest/main.rt",
++   "proved": false,
++   "needs": [],
++   "crate_kinds": [
++    "core"
++   ],
++   "expect": {
++    "status": 0,
++    "output": null,
++    "input": null,
++    "arguments": [],
++    "argument_is_scratch": true,
++    "variables": {},
++    "ulimits": [
++     "-s 8192"
++    ],
++    "signal": null
++   },
++   "runnable": true,
++   "crates": [
++    "//library/core:core"
++   ],
++   "app": {
++    "name": "exits_124",
++    "root": "tools/arm64-ladder/selftest/main.rt",
++    "deps": [
++     "core"
++    ]
++   },
++   "stage": [],
++   "rung": "m1.1",
++   "order": 16,
++   "selftest": {
++    "pick": "exit124",
++    "verdict": "BUILD-FAIL"
++   }
+   }
+  ]
+ }
+diff --git a/rattle/tools/arm64-ladder/selftest/fake-compiler.sh b/rattle/tools/arm64-ladder/selftest/fake-compiler.sh
+index 1d6c9bc..94a4aad 100755
+--- a/rattle/tools/arm64-ladder/selftest/fake-compiler.sh
++++ b/rattle/tools/arm64-ladder/selftest/fake-compiler.sh
+@@ -4,8 +4,9 @@
+ 
+ # fake-compiler.sh BINARIES CRATES OUTPUT: stands in for stage0.sh in run.sh's self-test. It "compiles" by
+ # copying a prebuilt C program from BINARIES: the one that FAKE_PICK names for this crate, or hello.
+-# FAKE_PICK is "crate=binary crate=binary ...". Two names are not binaries: `fail` exits 1, `hang` never ends,
+-# and `nothing` exits 0 without writing OUTPUT.
++# FAKE_PICK is "crate=binary crate=binary ...". Some names are not binaries: `fail` exits 1, `hang` never ends,
++# `nothing` exits 0 without writing OUTPUT, and `exit124` exits 124 at once, as stage0.sh does when xargs
++# aborts on a failed step (a build failure, not a timeout).
+ set -u
+ binaries=$1 crates=$2 output=$3
+ [ -s "$crates" ] || { echo "fake-compiler: no CRATES list $crates" >&2; exit 2; }
+@@ -22,5 +23,6 @@ case $pick in
+   fail) echo "error: fake-compiler was told to fail" >&2; exit 1 ;;
+   hang) while :; do sleep 1; done ;;
+   nothing) exit 0 ;;
++  exit124) echo "xargs: bash: exited with status 255; aborting" >&2; exit 124 ;;
+   *) cp "$binaries/$pick" "$output" ;;
+ esac
+diff --git a/rattle/tools/arm64-ladder/selftest/selftest.sh b/rattle/tools/arm64-ladder/selftest/selftest.sh
+index 17b2f91..d1cb31c 100755
+--- a/rattle/tools/arm64-ladder/selftest/selftest.sh
++++ b/rattle/tools/arm64-ladder/selftest/selftest.sh
+@@ -39,8 +39,13 @@ while IFS=$'\t' read -r id wanted; do
+     problems=$((problems + 1))
+   fi
+ done < "$work/wanted.tsv"
+-summary="summary: rungs all: 6 of 14 passed; 4 failed, 1 timed out, 2 build failures, 1 build timeouts, 1 skipped (of 15;"
++summary="summary: rungs all: 6 of 15 passed; 4 failed, 1 timed out, 3 build failures, 1 build timeouts, 1 skipped (of 16;"
+ grep -qF "$summary" "$work/catalog.out" || { echo "BAD  summary line; wanted: $summary"; problems=$((problems + 1)); }
++grep -q $'\tBUILD-FAIL\t.*\tselftest:exits_124\texit 124: xargs: ' "$work/catalog/results.tsv" ||
++  { echo "BAD  a compiler's own exit 124 wasn't a build failure with its last line"; problems=$((problems + 1)); }
++grep -q $'\tBUILD-TIMEOUT\t.*\tselftest:build_hangs\t' "$work/catalog/results.tsv" &&
++  tail -n 1 "$(ls -d "$work"/catalog/*build_hangs)/build.log" | grep -qx 'ladder.pl: timed out after 3 s' ||
++  { echo "BAD  the hanging build's log doesn't end with ladder.pl's timeout line"; problems=$((problems + 1)); }
+ grep -q 'first difference at byte 0' "$work/catalog/results.tsv" || { echo "BAD  no byte offset for wrong_output"; problems=$((problems + 1)); }
+ [ -s "$(ls -d "$work"/catalog/*wrong_output)/stdout.diff" ] || { echo "BAD  no stdout.diff for wrong_output"; problems=$((problems + 1)); }
+ 
