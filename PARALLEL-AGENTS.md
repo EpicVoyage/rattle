@@ -7,7 +7,7 @@
 > Whether that gives the large speedups claimed for concept-first writing is still a hypothesis:
 > on the tasks measured so far, one strong model with a good concept was fast enough on its own.
 > Parts exist: the claims check ([tools/arm64-port/graph/](rattle/tools/arm64-port/graph/README.md))
-> and the content-keyed self-build driver ([tools/arm64-port/W6.3/](rattle/tools/arm64-port/W6.3/README.md)).
+> and the content-keyed self-build driver ([tools/arm64-port/W6.3/](rattle/tools/arm64-port/W6.3/README.md)). The experiments' harness and tests are described in [tools/agent-experiments/](rattle/tools/agent-experiments/README.md).
 
 ## 1. Idea
 
