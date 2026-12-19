@@ -1,0 +1,30 @@
+round 1 new: link --executable           41,26 s
+round 1 new: link --executable --threads 4 46,01 s
+round 1 old: link to object 42,30 s + cc 1,55 s
+round 1 writer alone (macho-exec, 4 threads) 16,83 s
+round 1 reference alone (macho_exec.py)  4,20 s
+round 2 new: link --executable           57,07 s
+round 2 new: link --executable --threads 4 35,46 s
+round 2 old: link to object 49,52 s + cc 2,06 s
+round 2 writer alone (macho-exec, 4 threads) 22,34 s
+round 2 reference alone (macho_exec.py)  6,46 s
+round 3 new: link --executable           81,55 s
+round 3 new: link --executable --threads 4 50,39 s
+round 3 old: link to object 42,40 s + cc 1,55 s
+round 3 writer alone (macho-exec, 4 threads) 16,07 s
+round 3 reference alone (macho_exec.py)  4,46 s
+round 4 new: link --executable           66,71 s
+round 4 new: link --executable --threads 4 46,70 s
+round 4 old: link to object 46,09 s + cc 2,16 s
+round 4 writer alone (macho-exec, 4 threads) 15,94 s
+round 4 reference alone (macho_exec.py)  3,90 s
+round 5 new: link --executable           59,31 s
+round 5 new: link --executable --threads 4 41,55 s
+round 5 old: link to object 36,18 s + cc 1,40 s
+round 5 writer alone (macho-exec, 4 threads) 15,92 s
+round 5 reference alone (macho_exec.py)  4,32 s
+link --executable: --threads 4 == --threads 1
+link --executable == macho-exec on the link step's object
+macho-exec == macho_exec.py
+60e6c24d0e6757f762aab06f7db23340effb2a7ca592af14963296ec51c444c0  timing-b/new
+db4ceefddda4c43e8be1996dbfd8dffa56c56f55c5c88e334adf1908dab01150  timing-b/old

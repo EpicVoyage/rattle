@@ -1,0 +1,28 @@
+== hello: load commands (ld | Rattle)
+ sectname __unwind_info			      |	 sectname __literal8
+					      >	 sectname __literal16
+					      >	 segname __TEXT
+ sectname __const			      <	
+ segname __DATA_CONST			      <	
+					      >	 sectname __const
+					      >	 segname __DATA_CONST
+ cmd LC_DYLD_CHAINED_FIXUPS		      |	 cmd LC_DYLD_INFO_ONLY
+ cmd LC_DYLD_EXPORTS_TRIE		      <	
+ cmd LC_SOURCE_VERSION			      <	
+ cmd LC_FUNCTION_STARTS			      <	
+ cmd LC_DATA_IN_CODE			      <	
+== fixups by kind (ld | Rattle)
+ 166 bind	 166 bind
+ 461 rebase	 461 rebase
+   1 type	   1 type
+== bound symbols:      166 |      166, differ: 0
+== exports differ: 0
+== codesign -dvvv
+Identifier=hello|Identifier=hello
+Format=Mach-O thin (arm64)|Format=Mach-O thin (arm64)
+CodeDirectory v=20400 size=2334 flags=0x20002(adhoc,linker-signed) hashes=70+0 location=embedded|CodeDirectory v=20400 size=2462 flags=0x2(adhoc) hashes=72+2 location=embedded
+Hash type=sha256 size=32|Hash type=sha256 size=32
+Signature=adhoc|Signature=adhoc
+== codesign -v -v: ld verify exit 0, Rattle verify exit 0
+== DYLD_PRINT_BINDINGS, the library/symbol that each import resolved to: ld      165, Rattle      165, differ: 0
+== run: ld exit 0, Rattle exit 0; stdout same

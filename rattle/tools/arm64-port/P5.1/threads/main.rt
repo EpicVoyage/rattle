@@ -1,0 +1,31 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! P5.1's threads test: four threads that `spawn` starts and `join` waits for, then two more through
+//! `thread::join`, each summing a range. Exit 42 if every sum is right, 1 if not.
+
+fn work(worker: u64) -> u64 {
+    let mut sum = 0u64;
+    let mut i = 0u64;
+    while i < 100000 {
+        sum = sum.wrapping_add(i * (worker + 1));
+        i += 1;
+    }
+    sum
+}
+
+fn main() -> u8 {
+    let mut handles = Vec::new();
+    let mut worker = 0u64;
+    while worker < 4 {
+        handles.push(std::thread::spawn(move || work(worker)));
+        worker += 1;
+    }
+    let mut total = 0u64;
+    for handle in handles {
+        total += handle.join();
+    }
+    let (left, right) = std::thread::join(|| work(10), || work(20));
+    println!("threads {} {}", total, left + right);
+    if total == 49999500000 && left + right == 159998400000 { 42 } else { 1 }
+}

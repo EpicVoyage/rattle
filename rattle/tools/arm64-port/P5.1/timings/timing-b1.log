@@ -1,0 +1,10 @@
+round 1 new: link --executable           4,02 s
+round 1 new: link --executable --threads 4 35,98 s
+round 1 old: link to object 2,69 s + cc 0,13 s
+round 1 writer alone (macho-exec, 4 threads) 1,03 s
+round 1 reference alone (macho_exec.py)  0,34 s
+link --executable: --threads 4 == --threads 1
+link --executable == macho-exec on the link step's object
+macho-exec == macho_exec.py
+60e6c24d0e6757f762aab06f7db23340effb2a7ca592af14963296ec51c444c0  timing-b/new
+db4ceefddda4c43e8be1996dbfd8dffa56c56f55c5c88e334adf1908dab01150  timing-b/old

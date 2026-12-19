@@ -1,0 +1,3 @@
+app exit 42 want 42 stdout "" ok
+hello exit 0 want 0 stdout "hello std" ok
+threads exit 42 want 42 stdout "threads 49999500000 159998400000" ok

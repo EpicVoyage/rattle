@@ -1,0 +1,7 @@
+$ neg/app-ok; echo "ok exit $?"
+ok exit 42
+$ neg/app-tampered; echo "tampered exit $?"   # one byte of the entry page (0x4fff) flipped
+tampered exit 137
+$ codesign -v neg/app-tampered
+neg/app-tampered: invalid signature (code or signature have been modified)
+In architecture: arm64

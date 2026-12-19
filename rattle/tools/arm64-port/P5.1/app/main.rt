@@ -1,0 +1,60 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! P5.1's driver of the executable writer, with no compiler around it: `macho-exec OUT OBJECT...`
+//! links the Mach-O objects with `link::link_macho_executable` into the signed executable OUT, whose
+//! signature names OUT's last path part. Four threads hash the pages. Exit 0, or 1 with the message.
+
+#![targets("aarch64-macos", "x86_64-linux")]
+
+use link::MachInput;
+
+/// The threads that hash the pages.
+const THREADS: usize = 4;
+
+#[unconfined]
+fn main() -> std::process::ExitCode {
+    let Ok(arguments) = std::env::try_args() else {
+        eprintln!("error: can't read the arguments as UTF-8");
+        return std::process::ExitCode::from(2);
+    };
+    let words: Vec<String> = arguments.skip(1).collect();
+    if words.len() < 2 {
+        eprintln!("usage: macho-exec OUT OBJECT...");
+        return std::process::ExitCode::from(2);
+    }
+    match run(words.as_slice()) {
+        Ok(()) => std::process::ExitCode::from(0),
+        Err(message) => {
+            eprintln!("error: {}", message);
+            std::process::ExitCode::from(1)
+        }
+    }
+}
+
+#[unconfined]
+fn run(words: &[String]) -> Result<(), String> {
+    let mut inputs = Vec::new();
+    for index in 1..words.len() {
+        let path = words[index].as_str();
+        match std::fs::read(path) {
+            Ok(bytes) => inputs.push(MachInput {
+                name: String::from(path),
+                bytes,
+            }),
+            Err(_) => return Err(format!("can't read {}", path)),
+        }
+    }
+    let out = words[0].as_str();
+    let identifier = match out.rfind('/') {
+        Some(at) => &out[at + 1..],
+        None => out,
+    };
+    let pool = pool::Pool::new(THREADS);
+    let file = link::link_macho_executable(inputs.as_slice(), identifier.as_bytes(), &pool)?;
+    let _ = std::fs::remove_file(out);
+    if std::fs::write(out, file.as_slice()).is_err() {
+        return Err(format!("can't write {}", out));
+    }
+    Ok(())
+}

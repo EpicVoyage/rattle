@@ -1,0 +1,5 @@
+link-exec b/bootstrap: 53.14 s wall
+  52,93 real        27,71 user         1,35 sys
+  137003008  maximum resident set size
+old route: link step to a Mach-O object 31.20 s, then cc (ld, signing) 1.83 s
+60e6c24d0e6757f762aab06f7db23340effb2a7ca592af14963296ec51c444c0  b/bootstrap

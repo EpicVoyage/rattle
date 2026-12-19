@@ -1,0 +1,15 @@
+== link --target aarch64-macos --native-object cobj/shim.o
+error: `--native-object` needs `--executable`
+exit 1
+== link --target x86_64-linux --executable
+error: this compiler's assembler can't write code for `x86_64-linux`
+exit 1
+== link --target aarch64-macos --executable --image foo
+error: `--executable` takes no `--image`
+exit 1
+== link --target aarch64-macos --executable --native-object neg-out
+error: writing neg-out would overwrite an input
+exit 1
+== interface --target aarch64-macos --executable
+error: only `link` for aarch64-macos takes `--executable` or `--native-object`
+exit 1

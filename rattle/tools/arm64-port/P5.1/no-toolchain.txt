@@ -1,0 +1,7 @@
+$ nice -n 10 env -i PATH=/var/empty c/bootstrap link --library-crates core,os,access,heap,global,alloc,std --crate-name threads --output nopath/threads --unproved --target aarch64-macos --executable --native-object cobj/shim.o --native-object cobj/threads.o STORE_OBJECTS...
+link exit 0
+threads 49999500000 159998400000
+run exit 42
+same bytes as small-b/threads
+$ nm -u c/bootstrap | grep -ciE "spawn|exec|fork|popen|_system$"
+0
