@@ -9,7 +9,8 @@ Levels (see README.md for how exact each one is):
             plus the AnTT projects bootstrap/backend and bootstrap/backend-a64 and a few groups of plain files
   module    .rt files of every crate (from the `mod` tree of its root), .antt files of the two AnTT backends,
             and the plain files (scripts, C, Rust) the port touches
-  function  functions of the compiler's backend crates (compiler/backend/**), with an approximate call graph
+  function  functions of the compiler's backend crates (compiler/backend/**), or with --fn-level stage1 of every
+            crate of stage 1, with an approximate call graph and exact MIR calls where a WORK has them
   test      ladder rungs and feature groups, oracle families, harness folders, crate test folders
 
 Reads the repo only. Writes only graph.json next to this file.
@@ -1653,6 +1654,9 @@ def main():
     ap.add_argument("--no-mir", action="store_true", help="do not read MIR from scratch/")
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--out", default=GRAPH)
+    ap.add_argument("--fn-level", choices=("backend", "stage1"), default="backend",
+                    help="functions of compiler/backend/** only (default), or also of every other crate of stage 1 "
+                         "(with --mir scratch/stage1-work it reads 740 MB of MIR; a run took over 20 minutes)")
     args = ap.parse_args()
     t0 = time.time()
     say = (lambda *a: None) if args.quiet else (lambda *a: print(*a, file=sys.stderr))
@@ -1664,7 +1668,8 @@ def main():
     modules, by_file, roots = {}, {}, {}
     order = sorted(crates, key=lambda l: (crates[l]["is_test"], l))
     for label in order:
-        fn_level = crates[label]["package"].startswith(FUNCTION_ROOT) and not crates[label]["is_test"]
+        fn_level = not crates[label]["is_test"] and (crates[label]["package"].startswith(FUNCTION_ROOT) or
+                                                     (args.fn_level == "stage1" and crates[label]["in_stage1"]))
         rm = parse_crate_modules(out, crates, label, modules, by_file, fn_level)
         if rm is not None:
             roots[label] = rm

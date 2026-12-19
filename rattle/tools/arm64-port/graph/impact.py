@@ -8,7 +8,7 @@
   impact.py --commit C              one commit (C^..C)
   impact.py --worktree              what is changed now against HEAD (git status)
   impact.py --report C1 C2 ...      a table: affected set against the whole graph, per commit
-  options: --json OUT, --max-tests N
+  options: --json OUT, --max-tests N, --cutoff (also the rebuild set with early cutoff, from regions.py)
 
 The affected set is the changed nodes plus everything that depends on them (the reverse transitive
 closure), at the finest level the graph has: functions in compiler/backend/**, modules elsewhere,
@@ -34,6 +34,7 @@ import sys
 sys.dont_write_bytecode = True  # keep the folder clean
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from graphlib import GRAPH, REPO, TOP, Graph, git, read_text, save_json, sha  # noqa: E402
+import regions  # noqa: E402
 
 FN_EDGES = {"calls", "calls-exact", "refs"}
 MOD_EDGES = {"uses", "calls", "calls-exact", "path-ref", "imports", "refs"}
@@ -284,6 +285,20 @@ def summarize(name, g, imp, res, tests_n, files):
             "approximate_additions": len(res["approximate"]), "not_in_graph": len(res["not_in_graph"])}
 
 
+def cutoff_summary(g, task):
+    """The rebuild set with early cutoff (regions.invalidated) for a task of regions.py."""
+    idx = regions.load(g)
+    inv = regions.invalidated(idx, task["claims"], task.get("texts"))
+    kinds = {}
+    for c in task["claims"]:
+        kinds[c["kind"]] = kinds.get(c["kind"], 0) + 1
+    cr = inv["crates"]
+    return {"cutoff_regions": len(task["claims"]), "cutoff_kinds": " ".join("%s %d" % kv for kv in sorted(kinds.items())),
+            "cutoff_rerun": len(cr), "cutoff_interface_changed": sum(v["interface_changed"] for v in cr.values()),
+            "cutoff_object_may_change": sum(v["object_may_change"] for v in cr.values()),
+            "cutoff_crates": {c: v for c, v in cr.items()}}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*")
@@ -294,6 +309,8 @@ def main():
     ap.add_argument("--graph", default=GRAPH)
     ap.add_argument("--json")
     ap.add_argument("--max-tests", type=int, default=40)
+    ap.add_argument("--cutoff", action="store_true",
+                    help="also the crates to rebuild with early cutoff at unchanged boundaries (regions.py)")
     args = ap.parse_args()
     g = Graph.load(args.graph)
     imp = Impact(g)
@@ -306,16 +323,24 @@ def main():
             res = imp.run(ch)
             tests, tn = imp.tests_for(res, args.max_tests)
             rows.append(summarize("%s %s" % (c, subj[:60]), g, imp, res, tn, len(ch)))
+            if args.cutoff:
+                rows[-1].update(cutoff_summary(g, regions.task_from_commit(c)))
         ch = {strip(p): changed_lines("HEAD", None, strip(p)) if os.path.exists(os.path.join(TOP, p)) else None
               for p in [l[3:].split(" -> ")[-1] for l in git("status", "--short", "--untracked-files=all").split("\n")
                         if len(l) > 3 and l[3:].startswith("rattle/")]}
         res = imp.run(ch)
         tests, tn = imp.tests_for(res, args.max_tests)
         rows.append(summarize("work tree (uncommitted, wave 3 in progress)", g, imp, res, tn, len(ch)))
+        if args.cutoff:
+            rows[-1].update(cutoff_summary(g, regions.task_from_worktree()))
         for r in rows:
             print("%-72s files %3d | functions %-22s modules %-20s crates %-20s tests %s | approx +%d" % (
                 r["change"][:72], r["files"], r["functions"], r["modules"], r["crates_to_rebuild"], r["tests"],
                 r["approximate_additions"]))
+            if args.cutoff:
+                print("    cutoff: %d changed regions (%s); rebuild %d crates, %d with a changed interface, %d whose "
+                      "object may change" % (r["cutoff_regions"], r["cutoff_kinds"], r["cutoff_rerun"],
+                                             r["cutoff_interface_changed"], r["cutoff_object_may_change"]))
         if args.json:
             save_json(args.json, rows)
         return
@@ -335,6 +360,24 @@ def main():
     res = imp.run(changes)
     tests, tn = imp.tests_for(res, args.max_tests)
     t = totals(g)
+    if args.cutoff:
+        if args.git:
+            a, b = args.git.split("..", 1)
+            b = b or "HEAD"
+            task = regions.task_from_versions(args.git, {p: (regions.show(a, p), regions.show(b, p))
+                                                         for p in regions.files_of_diff(a, b)})
+        elif args.commit:
+            task = regions.task_from_commit(args.commit)
+        else:
+            task = regions.task_from_worktree(paths=list(changes) if not args.worktree else None)
+        cs = cutoff_summary(g, task)
+        print("cutoff: %d changed regions (%s)" % (cs["cutoff_regions"], cs["cutoff_kinds"]))
+        print("  rebuild %d of %d crates; interface changed in %d; object may change in %d" % (
+            cs["cutoff_rerun"], t["crate"], cs["cutoff_interface_changed"], cs["cutoff_object_may_change"]))
+        for c, v in cs["cutoff_crates"].items():
+            print("  %-60s %s%s%s  %s" % (c.replace("crate:", ""), "I" if v["interface_changed"] else "-",
+                                          "C" if v["codegen_interface_changed"] else "-", "O" if v["object_may_change"] else "-",
+                                          "; ".join(v["why"][:2])[:120]))
     print("changed files: %d" % len(changes))
     print("seeds: %d functions, %d modules, %d crates" % tuple(len(res["seeds"][k]) for k in ("functions", "modules", "crates")))
     print("affected: %d of %d functions, %d of %d modules; rebuild %d of %d crates" % (

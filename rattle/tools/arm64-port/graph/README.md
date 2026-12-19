@@ -19,6 +19,10 @@ nice -n 10 python3 frontier.py plan --after-doing --out wave4-ahead.plan.json   
 nice -n 10 python3 coverage.py                 # coverage.json and a list of the gaps
 nice -n 10 python3 impact.py --worktree        # what the changes in progress affect
 nice -n 10 python3 impact.py --report          # affected set per recent commit, as a table
+nice -n 10 python3 impact.py --commit C --cutoff   # also the crates to rebuild, cut off at unchanged boundaries
+nice -n 10 python3 claims.py check tasks.json  # can these tasks run at once? conflicts and lanes
+nice -n 10 python3 claims.py history           # the same for the past waves, against their real patches
+nice -n 10 python3 claims.py selftest          # the negative controls
 python3 frontier.py show P3.6 mod:compiler/backend/runtime/src/calls.rt   # status and the reason
 ```
 
@@ -55,6 +59,9 @@ After that, edit status.json only with `mark`.
 | `frontier.py` | The `plan`, `mark`, `seed` and `show` commands. |
 | `impact.py` | The affected set and the tests to rerun, for files, `--git A..B`, `--commit C`, `--worktree` or `--report`. |
 | `coverage.py` | The "have we covered everything" check. |
+| `regions.py` | The region model as a library: a region's nodes and boundary, the claims a diff makes, conflicts and lanes, and the crate build steps a change invalidates. `claims.py`, `impact.py --cutoff` and a build scheduler import it. |
+| `claims.py` | Claims for agents working at once: `claim`, `release`, `list`, `check`, `callers`, `derive`, `verify`, `merge`, `history`, `selftest` (below). |
+| `claims.json` | The live claims. Only `claims.py claim` and `release` write it, under a lock, atomically. |
 | `status.json` | Status per node: `todo`, `doing`, `done` or `failed`, with evidence, tests, hashes and the green commit. `in_flight` lists the files git showed changed at seeding time. |
 | `wave4.plan.json`, `wave4-ahead.plan.json` | The plans for wave 4, strict and look-ahead. |
 
@@ -69,7 +76,7 @@ inferred). Edges point from the dependent to its dependency.
 | package | `pkg:P3.6` | A work package of PLAN.md, its plan dependencies (`plan-dep`) and the files it owns (`owns`) | PLAN.md tables, wave1.json, wave2.json | The dependencies are as written. The P5 dependencies are inferred from the text (P3.10) and marked approx. File names are matched by suffix, preferring files near the row's other paths. Misses are in `files_unresolved`. |
 | crate | `crate:compiler/backend/x86/assembler:assembler` | `rattle_library`, `rattle_binary`, `rattle_test` and `printed_crate` targets. `depends` comes from `deps`, plus core unless `uses_core = False`. It also covers the AnTT projects (`crate:antt:bootstrap/backend`, `crate:antt:bootstrap/backend-a64`) and groups of plain files (`files:*`). | BUILD.bazel. This is the same list `bootstrap/steps.sh` reads for stage0. | Exact as declared. Generated crates (`table_listings`, `logic-hashes`, `source-hash`) have no sources here. |
 | module | `mod:<path>` | Every `.rt` file in a crate's `mod` tree, and every `.antt` file of the two AnTT backends. Also the scripts, C and Rust files the port touches (bootstrap/*.sh, stage0.sh, bootstrap/image, runtime/darwin, backend-a64/container and runtime, tools/a64-harness). | `mod` (with `#[path]` and inline modules) and `use` trees resolved through modules and `pub use` re-exports. AnTT `from X use` / `use X as`, with mounts. | The `mod` tree is exact. `use` resolution is close: it ignores `cfg` and macros. `path-ref` (a qualified path in a body) and `calls` (module-level calls from the function level) are approximate. |
-| function | `fn:<path>::<Type>::<name>` | Functions and methods of the crates under `compiler/backend/**` (about 20k) | Its own brace-matching parser. It skips `ensures`/`requires` clauses and `ghost` blocks. | **Approximate** (below). `calls-exact` edges come from MIR, where a WORK folder has it. |
+| function | `fn:<path>::<Type>::<name>` | Functions and methods of the crates under `compiler/backend/**` (about 20k). With `--fn-level stage1`, also those of every other crate of stage 1. Reading `scratch/stage1-work`'s MIR (740 MB) then took over 20 minutes, so that is not the default. claims.py and regions.py parse functions straight from the source, so claims are at function level in every `.rt` file anyway. | Its own brace-matching parser. It skips `ensures`/`requires` clauses and `ghost` blocks. | **Approximate** (below). `calls-exact` edges come from MIR, where a WORK folder has it. |
 | test | `test:rung:m1.1`, `test:feature:floats`, `test:oracle:add`, `test:harness:calls`, `test:crate:<pkg>`, `test:port:P3.2` | The test map: `exercises` edges to what a test reaches | catalog.json (crate lists, `needs`), x86-oracle vector families, a64-harness folders, crate `tests/` folders and their stage0 `crates` lists, tools/arm64-port/P*, runtime/darwin/tests | Approximate. Ladder features are matched to backend nodes by words. Oracle families are matched to the lowering functions in arm64/assembler by name. Harness folders are matched by module name. |
 
 ### The approximate call graph
@@ -232,9 +239,235 @@ It is conservative in these cases:
 
 The tests to rerun are the tests that exercise anything affected.
 
+`--cutoff` adds the rebuild set with early cutoff from `regions.invalidated`, which is described
+below under "The region model as a library":
+- A body-only edit rebuilds only its own crate's object.
+- An exported header, a type or a `pub use` reruns the direct dependents. It goes further only where
+  their own interface changes.
+
+On the last 15 commits, P3.6 (386b5cd36) has a full closure of 140 crates (10,069 functions). With
+cutoff it reruns 71 crates (the direct dependents of the two assemblers), and the interface changes
+in 4 of them. For 4B.3 the numbers are 80 crates against 5, and for 4B.2/4B.4 79 against 1.
+
+Synthetic cases:
+- a body-only edit of a leaf backend function: 1 crate;
+- a body edit of a plain library/core function: 1 crate;
+- a body edit of a `const fn` in core (`Option::unwrap`): every crate reruns, because core's codegen
+  interface carries its MIR. The interface changes in 2 crates;
+- a signature edit of the most called pub function (`mid_func` `reg`, 738 sure callers): 13 crates
+  rerun and 1 interface changes;
+- a change of `enum Option`: all 1,124 crates rerun, and the interface changes in 322.
+
+Retest and reprove with cutoff are not built.
+
 `coverage.py` checks each open target-specific module and function. For each one it asks whether a
 test reaches it (exact, through its module, or only through its crate) and whether a package owns it
 (or an inferred owner exists).
+
+## Claims: several agents on the same code at once
+
+`claims.py` tells whether two pieces of work can run in parallel, and if not, what the two agents
+have to agree on. It is optimistic, like MVCC. Rattle type-checks everything, so a conflict that the
+claims miss shows up when the patches are merged and built, and one side redoes its part. A missed
+conflict costs rework, not safety. So claims are hints at function level, nothing is widened to a
+whole crate, and the guesses of the graph give a score, not a block.
+
+### A claim
+
+A claim is a region and a kind.
+
+- Region: `fn:<path>::<Type>::<name>` (the graph's id), `<path>:<line>` or `<path>:<a>-<b>`, a file
+  (`<path>` or `mod:<path>`), or `crate:<label>` (avoid it: it takes every file of the crate).
+- Kind:
+  - `body`: only the inside of function bodies, comments and private `use` lines;
+  - `add`: new functions or items;
+  - `contract`: `requires`/`ensures`/`decreases` clauses, `#[total]`, module-level `ghost` lines,
+    `specs/*.antt`;
+  - `signature`: a function header (name, parameters, result, generics, attributes), a type, trait,
+    const, static, `pub use` or macro, and removing a function;
+  - `build`: a BUILD.bazel file;
+  - `file`: a whole file that is not Rattle source (scripts, C, the AnTT backends, docs).
+
+A line outside every function belongs to a gap, named by the functions around it
+(`gap:<path>@<before>|<after>`). A struct or an impl header lives in a gap.
+
+### When two claims conflict
+
+Two claims conflict for sure (score 1) if one of these holds:
+
+- (a) They take the same function or gap, one takes a whole file and the other a part of it, or their
+  line ranges overlap. Two body claims on different functions of one file never conflict, because
+  `git apply -3` or `patch` merges them.
+- (b) One changes a boundary that the other's region depends on, by an edge the graph is sure of:
+  - a caller, by a MIR call (`calls-exact`), a call resolved by scope or path, or a function value;
+  - a function that names a changed type, trait or const from a module that uses the type's module;
+  - a method of a changed type, or an impl of a changed trait;
+  - BUILD files of two crates where one depends on the other.
+  - A contract change conflicts for sure only with a contract or signature claim on a caller, since
+    that agent is rewriting the proof that leans on it.
+
+They conflict perhaps (likely, score below 1) for what the graph only guesses. The score is the
+chance of a real collision, from the edge's measured precision where there is one:
+
+| Guess | Score |
+|---|---|
+| A call matched only by method name (46% precise against MIR) | 0.46, or 0.05 when the caller has MIR and MIR shows no such call (only a trait call is left) |
+| `Type::f` matched by type and name | 0.6 |
+| An unresolved call with the same name | 1 / (functions with that name), at most 0.5 |
+| The name in the other's text with no edge | 0.3 |
+| A contract change under a caller's body edit | 0.3 |
+| A changed macro, and an edit elsewhere in its crate | 0.3 |
+| A whole-file edit of an AnTT or C module, and a module that imports it | 0.3 |
+| A BUILD change, and an edit in that crate | 0.1 |
+
+A pair's score is 1 if any reason is sure, else 1 - Π(1 - s) over its distinct reasons. Each
+reason names the boundary, who changes it (the claim's task), the package that owns the boundary's
+file (`owns` edges), and who depends on it.
+
+Body-only claims on different functions never conflict, even in one crate.
+
+### The protocol
+
+1. **Planner.** Write the wave's tasks as a JSON list, `[{"task": "W6.1", "claims": [{"region": ...,
+   "kind": ..., "items": [...]}]}]`. Then run `claims.py check tasks.json`. It prints the pairs that
+   conflict and the lanes:
+   - **lanes**: connected parts of the sure-conflict graph. Each lane is done in order, and lanes need
+     no coordination with each other;
+   - **rounds**: a greedy colouring, so the tasks of a round can all start at once;
+   - **expected rework**: the likely pairs that still run at once, as score × the smaller task's
+     changed lines.
+
+   It also prints the same numbers for the conservative scheme (likely counts as sure), for file
+   level, and for what `frontier.py` does today (a shared file or crate merges two packages).
+2. **Agent, before editing.**
+   ```sh
+   claims.py claim --agent a1 --task W6.1 --kind body fn:compiler/backend/link/src/macho/symbols.rt::write_symbols
+   claims.py claim --agent a1 --task W6.1 --kind signature --with-callers fn:...::emit_pair
+   claims.py callers fn:...::emit_pair    # what a signature change has to edit
+   ```
+   - A sure conflict with another agent's claim refuses the claim (exit 3) and says what to agree on.
+     `--force` records it anyway, for a pair that has agreed.
+   - A likely conflict is only printed.
+   - `--with-callers` also claims the bodies of the sure callers, which a signature change edits.
+   - Claim more as the work grows. A body claim that starts calling something new is fine. If that
+     thing's signature is claimed by someone else, the call is your coordination.
+3. **Agent, before handing in.** Run `claims.py verify --agent a1 --worktree PATH...` (or
+   `--patch FILE`). It derives the claims from the real diff and lists every change outside your
+   claims, or of a stronger kind than you claimed (a header changed under a body claim). Then run
+   `claims.py release --agent a1 [--task W6.1]`.
+4. **Merge.** `claims.py merge A.diff B.diff ...` applies the patches in order on `--base` (HEAD by
+   default) in a temporary folder. Nothing in the repo or in git changes. A patch that does not apply
+   is a textual conflict: that task redoes its part on top of the others. Then the cheap boundary
+   check runs: for each signature change, it looks at the functions the other patches changed, and
+   flags a call with the old argument count or a name that a patch removed. It names the task to
+   redo. Last comes the real type check. `--typecheck CMD` runs CMD once per touched crate in the
+   merged tree, with `{crate}`, `{root}` and `{dir}` filled in, for example the native stage-1
+   `bootstrap interface` and `mir` steps (`tools/arm64-port/P2.4/test.sh` shows the arguments). The
+   cheap check takes under a second. The native `interface` step of core takes about 15 minutes, so it
+   is not run by default. First applied wins: the redo goes to the later patch.
+
+`claims.json` holds `{"claims": [{"id", "agent", "task", "region", "kind", "keys", "items", "path",
+"since", "head"}]}`. Write it only with `claim` and `release`. They take `claims.json.lock` (a folder,
+made atomically; a lock older than 60 s counts as stale), then write a temporary file and rename it.
+
+### The region model as a library (regions.py)
+
+The claims check and a build scheduler share one model. These are plain functions over graph.json.
+An `Index` holds the graph and the caches of one run, and there is no other state.
+
+```python
+import regions
+idx = regions.load()                                   # or regions.load(path), regions.load(graph)
+r = regions.resolve(idx, "fn:compiler/backend/codegen/baseline/src/target.rt::emit_pair", "signature")
+regions.region_nodes(idx, r)       # the graph nodes inside it
+regions.boundary(idx, r)           # {kind, items, exported, dependents: [(node, score, why)]}
+t = regions.task_from_worktree()   # or task_from_commit(c), task_from_patch(name, file), derive_file(path, old, new)
+regions.invalidated(idx, t["claims"], t["texts"])   # the crate build steps to rerun
+regions.conflicts(idx, task_a, task_b)              # (score, reasons)
+regions.independent_lanes(idx, tasks)               # {lanes, rounds, likely}
+```
+
+`invalidated` works at crate level, and only for interface versus object:
+
+- A crate reruns its three steps (interface, codegen-interface, object) when its own source changed,
+  or when a direct dependency's interface or codegen interface changed. Those are the files each step
+  reads.
+- Its interface output changes for any of these:
+  - a header or contract of an exported function (plain `pub`, or a trait method), or a new one;
+  - a gap item: a type, trait, const, `pub use` or macro;
+  - a BUILD change;
+  - a dependent's public header that names a changed type of a dependency, or a `pub use` of a changed
+    item. The interface copies what its public names reach.
+- Its codegen interface output also changes for these:
+  - the body of a `const fn`, whose MIR it carries;
+  - a dependent's private field or const that names a changed type.
+- A body edit of any other function changes only its own crate's object. The stage-1 build is the
+  baseline. Generic and `#[inline]` bodies reach other crates only in the optimizing build's `export`
+  step, and those are flagged as `export_changed`.
+- Where a crate's interface outputs stay the same, propagation stops. Its dependents do not rerun.
+
+How exact it is:
+- The decision is made from the text: the header before and after, and names matched as words.
+- It errs toward more in three places:
+  - a contract change of an exported function counts as an interface change;
+  - any type change counts as a layout change;
+  - a BUILD change counts as a change of the crate's interface.
+- Its dependents' interfaces are then cut off unless they name a changed item.
+- A runtime scheduler should still compare output hashes. The prediction says what to schedule, the
+  hash says what changed.
+
+### Measured on the past waves (2026-12-19)
+
+`claims.py history` treats each commit as a task, as if they had all started from the same parent.
+It derives the claims from the real patches and predicts the conflicts. Then it checks each pair
+against the patches themselves:
+- B's patch is applied to its parent with A's change reverted. A failure is a textual conflict.
+- Then the boundary check runs: B calls a signature that A changed, or B names an item that A
+  changed or added. The item counts as added when `git grep` does not find it at A's parent.
+
+| Set | Tasks (pairs) | Lanes: optimistic / conservative / file / frontier.py | Real redos | Missed by optimistic | Order needed (B used A's new item) |
+|---|---|---|---|---|---|
+| Wave 4 and 4b (W4.1-2, 4B.1-4, P3.6, P2.3, P2.4) | 7 (21) | 7 / 7 / 7 / 7 | 0 | 0 | 2 (4B.1 and 4B.3 use P3.6's `WRITES_A64`) |
+| The last 15 commits (11 that touch rattle/) | 11 (55) | 9 / 9 / 9 / 9 | 0 | 0 | 2 (the same) |
+| Wave 5 in progress (W5.C, W5.D, the rest of the work tree) | 3 (3) | 3 / 1 / 3 / 3 | 0 (the patches merge cleanly; the check finds no break) | 0 | 0 |
+
+- The past waves were planned file-disjoint by frontier.py, so function-level claims add no lanes
+  there.
+- The two real dependencies were new items, not changed signatures. That is a plan order, which a
+  planner gives before anyone claims.
+- In wave 5 the conservative scheme would serialize all three tasks, through two likely pairs
+  (scores 0.58 and 0.17). The cause is W5.D's contract changes on `open_frame`, `close_frame` and
+  `is_a64`, which functions in the other tasks name. The optimistic scheme runs them at once, and the
+  merge confirms that nothing breaks.
+
+The gain is in what frontier.py does not let start. `claims.py frontier-gain` counts it:
+- frontier.py makes a unit wait for every module it uses that has work left.
+- The boundary rule makes a unit wait only for plan dependencies and for modules whose boundary is
+  changing now (the work tree's signature changes).
+
+| Max milestone | Remaining components | Ready (frontier.py) | Ready (boundary rule) | Still blocked: plan dep / changing boundary |
+|---|---|---|---|---|
+| M4 (default) | 28 | 0 | 0 | 12 / 0 |
+| M7 | 173 | 5 | 138 | 13 / 6 |
+
+The boundary rule assumes that the work left below is body-only. In the past waves, 12 of about 475
+derived claims (2.5%) changed a signature. A unit started early redoes its part only when the module
+below changes a signature it uses, and the merge check names it.
+
+### How exact it is
+
+- The function parser is extract.py's, so the ids are the graph's. A header is everything from its
+  attributes and `pub`/`const`/`unsafe`/`extern` to the body's `{`. The contract is the clause part
+  of it, plus `#[total]`. A header change of any other kind counts as a signature change, including
+  `#[inline]`, generics and `where`.
+- Gap lines are sorted by their text. Comments, blank lines and private `use` lines count as body.
+  `ghost` lines count as contract. Anything else counts as a signature change of the item the line
+  names, or of the item above it (struct, enum, impl, ...).
+- Sure edges miss calls that the graph does not see: about a quarter of the exact calls in crates
+  without MIR, trait calls (MIR's `M.method` is not mapped), closures and macros. Those pairs show up
+  as likely or not at all. The merge check is the backstop.
+- The merge check knows names and argument counts, not types. A changed parameter type with the same
+  count passes it. Only the Rattle type check catches that.
 
 ## A periodic full run stays necessary
 
