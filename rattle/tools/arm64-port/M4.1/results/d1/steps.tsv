@@ -1,0 +1,6 @@
+tag	status	wall_s	user_s	sys_s	max_rss_kib
+logic-env	0	4.84	1.79	4.67	5616
+logic	0	12.34	71.72	67.12	2046192
+core.contracts	0	135.63	537.95	20.82	4830148
+core.theorem	0	383.20	2344.07	37.96	10839536
+core.typing	0	19.26	33.18	4.11	4091764

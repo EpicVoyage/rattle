@@ -1,0 +1,160 @@
+Linux modal 4.19.0-gvisor #1 SMP Sun Jan 10 15:06:54 PST 2016 x86_64 GNU/Linux
+8
+model name	: unknown
+MemTotal:       415729492 kB
+94eab04dea98b954ae70ff6ef045d3c500146c768eff7264323b5bdd5325187b  /opt/m41/rattle
+== logic-env: bash /opt/m41/scripts/logic-env.sh /src/rattle /tmp/out/work/env
+   status 0, wall 5.89s, user 2.01s, sys 5.39s, max RSS 5 MiB
+   err| 42 libraries
+
+== logic: /opt/m41/rattle logic --crate-name core --library-crates core --threads 8 --output /tmp/out/work/logic --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleIntegers=/src/rattle/logic/semant
+   status 0, wall 14.45s, user 70.10s, sys 30.55s, max RSS 1382 MiB
+
+CHECK ok: logic exits 0
+157M	/tmp/out/work/logic
+== low.interface: /opt/m41/rattle interface --crate-name low --output /tmp/out/work/low.interface --library-crates core,global /tmp/out/work/low.rt
+   status 0, wall 0.04s, user 0.03s, sys 0.01s, max RSS 113 MiB
+
+== low.contracts: /opt/m41/rattle contracts --crate-name low --output /tmp/out/work/low.contracts --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleInteger
+   status 0, wall 1.15s, user 1.15s, sys 1.43s, max RSS 423 MiB
+
+== low.theorem: /opt/m41/rattle theorem --crate-name low --output /tmp/out/work/low.theorem --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleIntegers=/src
+   status 0, wall 1.87s, user 2.81s, sys 2.86s, max RSS 635 MiB
+
+== low.typing: /opt/m41/rattle typing --crate-name low --output /tmp/out/work/low.typing --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleIntegers=/src/ra
+   status 0, wall 1.27s, user 1.40s, sys 2.04s, max RSS 409 MiB
+
+CHECK ok: low: contracts, theorem and typing
+== app.contracts: /opt/m41/rattle contracts --crate-name app --output /tmp/out/work/app.contracts --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleInteger
+   status 0, wall 1.13s, user 1.33s, sys 1.48s, max RSS 417 MiB
+
+== app.theorem: /opt/m41/rattle theorem --crate-name app --output /tmp/out/work/app.theorem --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleIntegers=/src
+   status 0, wall 2.01s, user 2.98s, sys 2.90s, max RSS 635 MiB
+
+== app.typing: /opt/m41/rattle typing --crate-name app --output /tmp/out/work/app.typing --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleIntegers=/src/ra
+   status 0, wall 1.36s, user 1.40s, sys 2.05s, max RSS 407 MiB
+
+== app.verdict: /opt/m41/rattle verdict --crate-name app --output /tmp/out/work/app --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleIntegers=/src/rattle/
+   status 0, wall 1.59s, user 1.81s, sys 2.15s, max RSS 585 MiB
+
+/tmp/out/work/app: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), static-pie linked, BuildID[xxHash]=ae31dc7d078ed064, not stripped
+   app exited with 42
+CHECK ok: the verdict holds and its program exits 42
+== bare.contracts: /opt/m41/rattle contracts --crate-name bare --output /tmp/out/work/bare.contracts --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleInte
+   status 0, wall 1.02s, user 1.00s, sys 1.17s, max RSS 419 MiB
+
+== bare.theorem: /opt/m41/rattle theorem --crate-name bare --output /tmp/out/work/bare.theorem --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleIntegers=/
+   status 1, wall 1.97s, user 2.83s, sys 2.83s, max RSS 638 MiB
+   err| error: `next` has goals that proofs/ doesn't answer
+   err|  --> /tmp/out/work/low.rt:1:11
+   err|   |
+   err| 1 | #![total] pub fn next(n: u8) -> u8 requires { n < 42 } ensures { result ≤ 42 } { n + 1 }
+   err|   |           ^
+   err|       this-call : ThisCall
+   err|       args : { n : ℕ; }
+   err|       requires : ⟦n < 42⟧ where n = args.n
+   err|       ranges : { n : args.n < (2 ^ 8); }
+   err|     goal overflow_add-result, line 1 : (args.n + 1) < (2 ^ 8)
+   err|     goal returns, line 1 : ⟦result ≤ 42⟧ where result = args.n + 1
+   err|     answer each goal in proofs/, like this:
+   err|       from RattleGenerated.Prelude use ThisTarget
+   err|       mod proofs ⦃this_target : ThisTarget⦄ where
+   err|       from Rattle.bare.crate.needs use next-overflow_add-result-goal
+   err|       pub next-overflow_add-result {𝓁} : next-overflow_add-result-goal {𝓁}
+   err|       -- A tactic sees inside an `unfoldable` spec only with the line `unfolding NAME` here.
+   err|       next-overflow_add-result known = grind_qf
+   err| 
+   err| found 1 error
+
+CHECK ok: without proofs/ the theorem is refused (exit 1, "has goals that proofs/ doesn't answer")
+== bad.contracts: /opt/m41/rattle contracts --crate-name bad --output /tmp/out/work/bad.contracts --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleInteger
+   status 0, wall 1.12s, user 1.15s, sys 1.72s, max RSS 433 MiB
+
+== bad.theorem: /opt/m41/rattle theorem --crate-name bad --output /tmp/out/work/bad.theorem --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleIntegers=/src
+   status 1, wall 2.26s, user 3.66s, sys 3.01s, max RSS 654 MiB
+   err| error: change the statement, or bring in a hypothesis that rules out the values shown — `grind_qf`: the goal does not follow.
+   err|  --> /tmp/out/work/bad.Lib.antt:5:28
+   err|   |
+   err| 5 | main-next-requires known = grind_qf
+   err|   |                            ^^^^^^^^
+   err|       The hypotheses hold, and the goal fails, where it asks for `next-requires-as-written {𝓁} record {} known.this-call 200`, at `known.this-call.lock_limit` = `4294967296`
+   err|       (to paste this, add: from Rattle.low.contracts use next-requires-as-written)
+   err| 
+   err| found 1 error
+
+CHECK ok: next(200) is refused (theorem exits 1: next-requires, the goal does not follow)
+== wrong.contracts: /opt/m41/rattle contracts --crate-name wrong --output /tmp/out/work/wrong.contracts --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleI
+   status 0, wall 1.19s, user 1.34s, sys 1.42s, max RSS 416 MiB
+
+== wrong.theorem: /opt/m41/rattle theorem --crate-name wrong --output /tmp/out/work/wrong.theorem --library-crates core,global --threads 8 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleInteger
+   status 1, wall 2.19s, user 3.25s, sys 3.01s, max RSS 659 MiB
+   err| error: change the statement, or bring in a hypothesis that rules out the values shown — `grind_qf`: the goal does not follow.
+   err|  --> /tmp/out/work/wrong.Lib.antt:8:22
+   err|   |
+   err| 8 | next-returns known = grind_qf
+   err|   |                      ^^^^^^^^
+   err|       The hypotheses hold, and the goal fails, where it asks for `next-ensures-as-written {𝓁} record {} known.this-call known.args.n (known.args.n + 1)`, at `known.args.n` = `4`
+   err|       (to paste this, add: from Rattle.wrong.contracts use next-ensures-as-written; from RattleGenerated.Prelude use ◌+◌)
+   err| 
+   err| found 1 error
+
+CHECK ok: a false ensures is refused (theorem exits 1: grind_qf, the goal does not follow)
+== upstream-advice: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/advice.sh /tmp/out/work/upstream-advice std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees /src/ratt
+   status 0, wall 357.36s, user 861.98s, sys 103.66s, max RSS 3937 MiB
+
+CHECK ok: tests/prover/advice.sh exits 0
+== upstream-assembly: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/assembly.sh /tmp/out/work/upstream-assembly std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees /sr
+   status 0, wall 143.70s, user 218.86s, sys 106.30s, max RSS 1249 MiB
+
+CHECK ok: tests/prover/assembly.sh exits 0
+== upstream-claims: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/claims.sh /tmp/out/work/upstream-claims std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees /src/ratt
+   status 0, wall 689.63s, user 1217.98s, sys 190.15s, max RSS 3905 MiB
+
+CHECK ok: tests/prover/claims.sh exits 0
+== upstream-collisions: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/collisions.sh /tmp/out/work/upstream-collisions std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTre
+   status 0, wall 364.95s, user 822.55s, sys 128.70s, max RSS 3940 MiB
+
+CHECK ok: tests/prover/collisions.sh exits 0
+== upstream-cutoff: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/cutoff.sh /tmp/out/work/upstream-cutoff std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees /src/ratt
+   status 0, wall 48.89s, user 112.69s, sys 69.81s, max RSS 1410 MiB
+
+CHECK ok: tests/prover/cutoff.sh exits 0
+== upstream-doubled: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/doubled.sh /tmp/out/work/upstream-doubled std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees /src/r
+   status 0, wall 49.64s, user 124.45s, sys 73.91s, max RSS 1409 MiB
+
+CHECK ok: tests/prover/doubled.sh exits 0
+== upstream-facts: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/facts.sh /tmp/out/work/upstream-facts std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees /src/rattle/
+   status 0, wall 36.36s, user 108.60s, sys 63.48s, max RSS 1425 MiB
+
+CHECK ok: tests/prover/facts.sh exits 0
+== upstream-futures: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/futures.sh /tmp/out/work/upstream-futures std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees /src/r
+   status 0, wall 276.35s, user 776.96s, sys 69.19s, max RSS 3813 MiB
+
+CHECK ok: tests/prover/futures.sh exits 0
+== upstream-hidden: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/hidden.sh /tmp/out/work/upstream-hidden std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees /src/ratt
+   status 0, wall 32.53s, user 90.67s, sys 55.90s, max RSS 1420 MiB
+
+CHECK ok: tests/prover/hidden.sh exits 0
+== upstream-hypotheses: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/hypotheses.sh /tmp/out/work/upstream-hypotheses std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTre
+   status 0, wall 22.15s, user 82.55s, sys 43.15s, max RSS 1449 MiB
+
+CHECK ok: tests/prover/hypotheses.sh exits 0
+== upstream-imports: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/imports.sh /tmp/out/work/upstream-imports std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees /src/r
+   status 0, wall 18.84s, user 48.97s, sys 19.45s, max RSS 1014 MiB
+
+CHECK ok: tests/prover/imports.sh exits 0
+== upstream-inherited: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/inherited.sh /tmp/out/work/upstream-inherited std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees 
+   status 0, wall 25.27s, user 85.62s, sys 44.32s, max RSS 1446 MiB
+
+CHECK ok: tests/prover/inherited.sh exits 0
+== upstream-large: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/large.sh /tmp/out/work/upstream-large std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees /src/rattle/
+   status 0, wall 150.81s, user 241.14s, sys 95.63s, max RSS 1762 MiB
+
+CHECK ok: tests/prover/large.sh exits 0
+== upstream-owed: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/owed.sh /tmp/out/work/upstream-owed std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees /src/rattle/log
+   status 0, wall 143.76s, user 211.89s, sys 184.55s, max RSS 1388 MiB
+
+CHECK ok: tests/prover/owed.sh exits 0
+== upstream-paths: env RATTLE=/opt/m41/rattle LOGIC_HASHES=/tmp/out/work/env/logic.hashes bash /src/rattle/tests/prover/paths.sh /tmp/out/work/upstream-paths std /src/rattle/antt/lib/src native /src/rattle/antt/lib/native/src collections /src/rattle/antt/port/collections/src seplogic /src/rattle/antt/port/seplogic/src RattleIntegers /src/rattle/logic/semantics/integers/src RattleTrees /src/rattle/
+
+--- stderr ---

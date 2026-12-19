@@ -1,0 +1,10 @@
+{
+ "status": 0,
+ "wall_s": 1.0,
+ "test": "a",
+ "size": "s",
+ "cpu": 2.0,
+ "memory_mib": 4096,
+ "local_wall_s": 9.5,
+ "estimate_dollars": 0.0021
+}

@@ -1,0 +1,84 @@
+Linux modal 4.19.0-gvisor #1 SMP Sun Jan 10 15:06:54 PST 2016 x86_64 GNU/Linux
+2
+model name	: unknown
+MemTotal:       415729516 kB
+94eab04dea98b954ae70ff6ef045d3c500146c768eff7264323b5bdd5325187b  /opt/m41/rattle
+/opt/m41/rattle: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), static-pie linked, BuildID[sha1]=4d0df10fee00fb1ca57ccf9d9fe1457d5841f9c9, not stripped
+== help: /opt/m41/rattle --help
+   status 0, wall 0.00s, user 0.00s, sys 0.01s, max RSS 108 MiB
+
+CHECK ok: --help exits 0
+CHECK ok: --help prints the usage of the full CLI (contracts, theorem, verdict)
+== no-arguments: /opt/m41/rattle
+   status 1, wall 0.00s, user 0.01s, sys 0.00s, max RSS 106 MiB
+   err| usage: rattle STEP --crate-name NAME --output FILE [OPTION]... INPUT...
+   err| 
+   err| steps:
+   err|   build NAME=ROOT[,DEPENDENCY]...
+   err|                           compile these crates and link them, with no proofs; for a crate that is
+   err|                           already built, ROOT is the .rti beside its other files
+   err|   interface ROOT          write what other crates are checked against
+   err|   codegen-interface ROOT  write the layouts that other crates' code needs
+   err|   shims ROOT              write the source that the crate's extern "Rust" blocks call
+   err|   mir ROOT                write the crate's MIR
+   err|   bodies ROOT             write the crate's MIR, for the next two steps
+   err|   export BODIES           write the generic and inline bodies that other crates may copy
+   err|   object BODIES EXPORT... write machine code that no theorem covers, given every crate below
+   err|   imports OBJECT...       write an ELF object that names their foreign functions, for an image
+   err|   link OBJECT...          write an executable that runs the crate's main
+   err|   interpret MIR...        interpret the crate's main, print its output and write how it ended
+   err|   expand ROOT             write what the crate's macros write outside its bodies, for a reader
+   err|   logic                   check the logic into a folder, for the steps below
+   err|   contracts ROOT          check the crate's specs/, and write what other crates' proofs rely on
+   err|   theorem ROOT            check the crate's proofs/ and any --spec, and write its theorem
+   err|   typing THEOREM          type check a theorem's MIR an
+== version: /opt/m41/rattle --version
+   status 1, wall 0.00s, user 0.00s, sys 0.01s, max RSS 106 MiB
+   err| usage: rattle STEP --crate-name NAME --output FILE [OPTION]... INPUT...
+   err| 
+   err| steps:
+   err|   build NAME=ROOT[,DEPENDENCY]...
+   err|                           compile these crates and link them, with no proofs; for a crate that is
+   err|                           already built, ROOT is the .rti beside its other files
+   err|   interface ROOT          write what other crates are checked against
+   err|   codegen-interface ROOT  write the layouts that other crates' code needs
+   err|   shims ROOT              write the source that the crate's extern "Rust" blocks call
+   err|   mir ROOT                write the crate's MIR
+   err|   bodies ROOT             write the crate's MIR, for the next two steps
+   err|   export BODIES           write the generic and inline bodies that other crates may copy
+   err|   object BODIES EXPORT... write machine code that no theorem covers, given every crate below
+   err|   imports OBJECT...       write an ELF object that names their foreign functions, for an image
+   err|   link OBJECT...          write an executable that runs the crate's main
+   err|   interpret MIR...        interpret the crate's main, print its output and write how it ended
+   err|   expand ROOT             write what the crate's macros write outside its bodies, for a reader
+   err|   logic                   check the logic into a folder, for the steps below
+   err|   contracts ROOT          check the crate's specs/, and write what other crates' proofs rely on
+   err|   theorem ROOT            check the crate's proofs/ and any --spec, and write its theorem
+   err|   typing THEOREM          type check a theorem's MIR an
+== unknown-step: /opt/m41/rattle frobnicate --crate-name x --output /tmp/out/work/x
+   status 1, wall 0.00s, user 0.00s, sys 0.00s, max RSS 107 MiB
+   err| usage: rattle STEP --crate-name NAME --output FILE [OPTION]... INPUT...
+   err| 
+   err| steps:
+   err|   build NAME=ROOT[,DEPENDENCY]...
+   err|                           compile these crates and link them, with no proofs; for a crate that is
+   err|                           already built, ROOT is the .rti beside its other files
+   err|   interface ROOT          write what other crates are checked against
+   err|   codegen-interface ROOT  write the layouts that other crates' code needs
+   err|   shims ROOT              write the source that the crate's extern "Rust" blocks call
+   err|   mir ROOT                write the crate's MIR
+   err|   bodies ROOT             write the crate's MIR, for the next two steps
+   err|   export BODIES           write the generic and inline bodies that other crates may copy
+   err|   object BODIES EXPORT... write machine code that no theorem covers, given every crate below
+   err|   imports OBJECT...       write an ELF object that names their foreign functions, for an image
+   err|   link OBJECT...          write an executable that runs the crate's main
+   err|   interpret MIR...        interpret the crate's main, print its output and write how it ended
+   err|   expand ROOT             write what the crate's macros write outside its bodies, for a reader
+   err|   logic                   check the logic into a folder, for the steps below
+   err|   contracts ROOT          check the crate's specs/, and write what other crates' proofs rely on
+   err|   theorem ROOT            check the crate's proofs/ and any --spec, and write its theorem
+   err|   typing THEOREM          type check a theorem's MIR an
+CHECK ok: no arguments, --version and an unknown step exit 1 with the usage on stderr
+failures: 0
+
+--- stderr ---

@@ -1,0 +1,28 @@
+Linux modal 4.19.0-gvisor #1 SMP Sun Jan 10 15:06:54 PST 2016 x86_64 GNU/Linux
+16
+model name	: unknown
+MemTotal:       415729460 kB
+94eab04dea98b954ae70ff6ef045d3c500146c768eff7264323b5bdd5325187b  /opt/m41/rattle
+== logic-env: bash /opt/m41/scripts/logic-env.sh /src/rattle /tmp/out/work/env
+   status 0, wall 4.84s, user 1.79s, sys 4.67s, max RSS 5 MiB
+   err| 42 libraries
+
+== logic: /opt/m41/rattle logic --crate-name core --library-crates core --threads 16 --output /tmp/out/work/logic --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleIntegers=/src/rattle/logic/seman
+   status 0, wall 12.34s, user 71.72s, sys 67.12s, max RSS 1998 MiB
+
+core: 656 spec words, 14 impl words, 1282 proof words
+== core.contracts: /opt/m41/rattle contracts --crate-name core --output /tmp/out/work/core.contracts --library-crates core --threads 16 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleIntegers=/
+   status 0, wall 135.63s, user 537.95s, sys 20.82s, max RSS 4716 MiB
+
+CHECK ok: core contracts
+== core.theorem: /opt/m41/rattle theorem --crate-name core --output /tmp/out/work/core.theorem --library-crates core --threads 16 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleIntegers=/src/ra
+   status 0, wall 383.20s, user 2344.07s, sys 37.96s, max RSS 10585 MiB
+
+CHECK ok: core theorem
+== core.typing: /opt/m41/rattle typing --crate-name core --output /tmp/out/work/core.typing --library-crates core --threads 16 --logic-hashes /tmp/out/work/env/logic.hashes --logic std=/src/rattle/antt/lib/src --logic native=/src/rattle/antt/lib/native/src --logic collections=/src/rattle/antt/port/collections/src --logic seplogic=/src/rattle/antt/port/seplogic/src --logic RattleIntegers=/src/rattl
+   status 0, wall 19.26s, user 33.18s, sys 4.11s, max RSS 3995 MiB
+
+CHECK ok: core typing
+failures: 0
+
+--- stderr ---

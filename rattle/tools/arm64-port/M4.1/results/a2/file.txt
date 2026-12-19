@@ -1,0 +1,1 @@
+/opt/m41/rattle: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), static-pie linked, BuildID[sha1]=4d0df10fee00fb1ca57ccf9d9fe1457d5841f9c9, not stripped

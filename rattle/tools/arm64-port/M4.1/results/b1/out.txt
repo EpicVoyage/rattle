@@ -1,0 +1,22 @@
+Linux modal 4.19.0-gvisor #1 SMP Sun Jan 10 15:06:54 PST 2016 x86_64 GNU/Linux
+8
+model name	: unknown
+MemTotal:       415729484 kB
+94eab04dea98b954ae70ff6ef045d3c500146c768eff7264323b5bdd5325187b  /opt/m41/rattle
+== build-baseline: /opt/m41/rattle build --unproved --baseline --threads 8 --crate-name app --output /tmp/out/work/app-baseline --library-crates core core=/src/rattle/library/core/src/lib.rt app=/tmp/out/work/main.rt,core
+   status 0, wall 9.56s, user 35.25s, sys 1.50s, max RSS 441 MiB
+   err| note: this build checks no proof, so no theorem covers it
+
+/tmp/out/work/app-baseline: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), static-pie linked, BuildID[xxHash]=9f451ad89d3ca8f9, not stripped
+   app-baseline exited with 42
+CHECK ok: build --unproved --baseline: app exits 42
+== build-dev: /opt/m41/rattle build --unproved --threads 8 --crate-name app --output /tmp/out/work/app-dev --library-crates core core=/src/rattle/library/core/src/lib.rt app=/tmp/out/work/main.rt,core
+   status 0, wall 9.18s, user 33.19s, sys 0.27s, max RSS 412 MiB
+   err| note: this build checks no proof, so no theorem covers it
+
+/tmp/out/work/app-dev: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), static-pie linked, BuildID[xxHash]=8c78073add83efd4, not stripped
+   app-dev exited with 42
+CHECK ok: build --unproved (dev): app exits 42
+failures: 0
+
+--- stderr ---
