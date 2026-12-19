@@ -164,6 +164,50 @@ one pass; Claude with a shared cached prefix in place of the open model; contrac
 part of `check.sh` once the native compiler has the step; and a per-function check, so that
 checking costs per body rather than per crate.
 
+### Result 2: better loops on the forked model, and a larger task (2026-12-19)
+
+Same open model and fork setup as arm D, on kvmap, each variant run 2-5 times (`scratch/exp1/arms/D2`):
+
+| loop | runs passing 61/61 | median wall |
+|---|---|---|
+| round 1's loop (draft, check, repair in the branch) | 0 of 3 | 39 s |
+| tree repair (4 forks from a failing branch) | 1 of 3 | 42 s |
+| 8 samples per function, majority vote | 2 of 3 | 92 s |
+| 8 samples, picked by tests the model wrote from the doc comments | 0 of 2 (60/61 once) | 99-220 s |
+| output constrained to ban `unwrap` and the like | 0 of 3 | 105 s |
+| Y-loop rules alone (section 10) | 0 of 3 | 20 s |
+| **combined: 8 samples, test selection, the Y-loop rules, native per-branch checks** | **5 of 5** | **32 s** |
+| the same without the Y-loop rules | 1 of 3 | 28 s |
+
+- **Generated behaviour tests are what fix wrong code.** Every failure came from three bodies
+  (an off-by-one, `insert` returning the new value, `merge` never filled). Selection alone cannot
+  fix a bug all samples share; the decreasing measure's middle term (failing generated tests)
+  drove repairs that did, and that is where the combined loop's gain over the same loop without
+  the rules comes from.
+- **The measure broke the 2-cycle.** `merge`'s swing between `unwrap()` and a borrow error ended
+  in 5 of 6 runs: the borrow error ranks worse than the kept `unwrap` body, so the round is
+  discarded and four branches fork from the better state. Cycle detection never fired on kvmap.
+- **Constraining the output moves the failure.** With `unwrap` banned, the model wrote
+  `unwrap_or(&0)`, which compiles and hides the case; decoding was also 10-40x slower.
+- **The checker, not the GPU, is the bottleneck.** The batch reached 3,887 tokens/s over 160
+  streams (225 for one). A body costs 2-3 ms of the native arm64 compile step; the rest of each
+  check is process start and loading std's interfaces, so a per-function check in a warm
+  compiler process would make a candidate cost milliseconds.
+
+**The larger task** (`cfg`: 6 modules, 87 functions, 189 hidden checks; `scratch/exp2`):
+
+| arm | wall | tokens | hidden checks |
+|---|---|---|---|
+| A: one Claude agent from the fixed concept | 6 min 20 s | 133 k | **189/189** |
+| the combined loop, open model, 435 branches (4 samples x 87) | 19 min (860 s of it checking) | 139 k prefilled, 108 k decoded | 0/189 (28/189 with two `unsafe` bodies removed) |
+
+One strong model with a good concept wrote 87 bodies in 6 minutes without a single compile error.
+The open model left 9 of 87 functions uncompiled, and its fast per-branch checker missed the
+crate's ban on `unsafe` (fixed after the run). So far, then: the fork mechanism and the Y-loop
+rules work and are measured, and the model's quality decides the outcome. The next step is the
+fork loop with a strong model (Claude with a shared cached prefix), and a per-function check in
+the compiler.
+
 ## 7. Parallel inside each loop
 
 Sections 1 to 6 run many agents side by side, but each agent still loops in series: write a body,
