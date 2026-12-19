@@ -1,0 +1,24 @@
+# Runs what the native stage-1 compiler (built on the Mac, P2.4) wrote for x86-64 Linux on a real
+# x86-64 Linux runner: the port's own machine may not run x86 code (no emulation).
+name: stage1-x86
+
+on:
+  push:
+    branches: [arm64-macos]
+    paths: ['rattle/tools/arm64-port/P2.4/fixtures/**', '.github/workflows/stage1-x86.yml']
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the stage-1 output
+        run: |
+          f=rattle/tools/arm64-port/P2.4/fixtures/app-exit42.x86_64.elf
+          uname -m; file "$f"
+          chmod +x "$f"
+          set +e; "$f"; status=$?; set -e
+          echo "exit $status"
+          test "$status" = 42
