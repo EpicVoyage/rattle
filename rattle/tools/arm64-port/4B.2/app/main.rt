@@ -1,0 +1,214 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! 4B.2's end-to-end test of the macOS runtime, with no compiler. For each program it does what
+//! `codegen::Program` does for `Format::MachObject` (compiler/backend/codegen/src/program.rt):
+//!
+//! 1. the crates' objects: here one hand-made object with `prog::main`, in A64 words that
+//!    tools/arm64-port/4B.2/mains.S has as assembly (run.sh checks them against clang);
+//! 2. the runtime: `runtime::unproved_object(main, Starter::MacosArm64, &Calls::all(), fills,
+//!    RuntimeConfig::new(reserve), reserve)`, as `Program::renew_runtime` makes it with
+//!    `Format::starter`, with no fills and the reserve of abi/tables (`stack_reserve()`, 4112);
+//! 3. `link::share`, then `whole_mach_object`: `link::unshare`, `link::link_macho_object` and
+//!    `Update::Whole`.
+//!
+//! `Program` also adds `tables::object(limits)` and `byte_routines()`. They are left out here: these
+//! mains call no table routine and no byte routine, and the link would fail with `Undefined` or
+//! `UnknownTarget` if anything referred to them. Their crates (abi/tables with its generated
+//! listings, and codegen/baseline) aren't in this test's crate list.
+//!
+//! The objects land in the current folder; run.sh links each as `cc X.o shim.o threads.o -o X`:
+//!
+//! - `t42.o`: `main` returns 42, so the start returns 42 to libSystem.
+//! - `thello.o`: `main` calls the runtime's `write` routine (into the shim's `rattle_linux_call`)
+//!   with a message in `__const`, and returns 42 if all of it was written.
+//! - `tmap.o`: `main` calls the `MapPages` routine (threads.c's mmap) for 16 KiB, writes 42 to the
+//!   page's last byte and returns what it reads back.
+//!
+//! The starter comes from program.rt itself: run.sh copies its `enum Format` and `impl Format` into
+//! `format.rt` next to this file (making both `pub`, nothing else), so the code under test is the
+//! match arm `Format::MachObject => Starter::MacosArm64`, type-checked against the real runtime.
+//!
+//! This program exits 0 if `Format::Elf` still starts as Linux and all three objects were written.
+
+mod format;
+
+use base::{ItemId, Name};
+use link::Update;
+use object::{
+    Code, Contents, Data, Declaration, Definition, Field, Object, Relocation, Runtime, Symbol,
+};
+use pool::Pool;
+use runtime::{Calls, Fills, RuntimeConfig, Starter};
+
+/// abi/tables' `stack_reserve()`, which `Program::renew_runtime` passes. The macOS runtime makes it
+/// at least `limits::DEFAULT_FOREIGN_STACK_BYTES` itself.
+const RESERVE: u32 = 4112;
+
+/// `mov x6, #42; ret` (mains.S `_ret42`).
+const RET42: [u32; 2] = [0xd2800546, 0xd65f03c0];
+
+/// mains.S `_hello`: `stp x29, x30, [sp, #-16]!; mov x29, sp; mov x0, #1; adrp x1, msg; add x1,
+/// x1, msg; mov x2, #22; bl write; sub x6, x6, #22; add x6, x6, #42; ldp x29, x30, [sp], #16; ret`
+const HELLO: [u32; 11] = [
+    0xa9bf7bfd, 0x910003fd, 0xd2800020, 0x90000001, 0x91000021, 0xd28002c2, 0x94000000,
+    0xd10058c6, 0x9100a8c6, 0xa8c17bfd, 0xd65f03c0,
+];
+const HELLO_ADRP: u32 = 12;
+const HELLO_BL: u32 = 24;
+
+/// mains.S `_mapper`: `stp; mov x29, sp; mov x0, #0x4000; bl map_pages; mov w9, #42; add x10, x6,
+/// #3, lsl #12; strb w9, [x10, #4095]; ldrb w6, [x10, #4095]; ldp; ret`
+const MAPPER: [u32; 10] = [
+    0xa9bf7bfd, 0x910003fd, 0xd2880000, 0x94000000, 0x52800549, 0x91400cca, 0x393ffd49,
+    0x397ffd46, 0xa8c17bfd, 0xd65f03c0,
+];
+const MAPPER_BL: u32 = 12;
+
+/// 22 bytes, as `_hello` checks.
+const MESSAGE: &[u8] = b"hello from macOS 4B.2\n";
+
+fn words(list: &[u32]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for index in 0..list.len() {
+        bytes.extend_from_slice(&list[index].to_le_bytes());
+    }
+    bytes
+}
+
+fn prog(name: &str) -> ItemId {
+    ItemId::root("prog").child(name)
+}
+
+/// `prog::main`, declared once: the runtime imports it and the object defines it, with the same
+/// interface, or the link would call it `Stale`.
+fn declare_main() -> Declaration {
+    Declaration::new(Symbol::Function(prog("main")), Name::new("prog::main"), Vec::new())
+}
+
+fn main_object(main: &Declaration, code: Code, mut more: Vec<Definition>) -> Object {
+    let mut definitions = vec![Definition::new(main.clone(), Contents::Code(code))];
+    definitions.append(&mut more);
+    Object::new(definitions, Vec::new())
+}
+
+fn returns_42(main: &Declaration) -> Object {
+    main_object(main, Code::new(words(&RET42), Vec::new()), Vec::new())
+}
+
+fn says_hello(main: &Declaration) -> Object {
+    let message = Symbol::Static(prog("MESSAGE"));
+    let write = Symbol::Runtime(Runtime::SystemCall(ItemId::root("write")));
+    let code = Code::new(
+        words(&HELLO),
+        vec![
+            Relocation::new(HELLO_ADRP, Field::AdrpAdd, message),
+            Relocation::new(HELLO_BL, Field::Branch26, write),
+        ],
+    );
+    let text = Definition::new(
+        Declaration::new(message, Name::new("prog::MESSAGE"), Vec::new()),
+        Contents::Constant(Data::new(MESSAGE.to_vec(), Vec::new(), 1)),
+    );
+    main_object(main, code, vec![text])
+}
+
+fn maps_a_page(main: &Declaration) -> Object {
+    let map = Symbol::Runtime(Runtime::MapPages);
+    let code = Code::new(
+        words(&MAPPER),
+        vec![Relocation::new(MAPPER_BL, Field::Branch26, map)],
+    );
+    main_object(main, code, Vec::new())
+}
+
+/// What `Program::renew_runtime` makes for `Format::MachObject`, less tables and byte routines.
+fn runtime_for(main: &Declaration) -> Object {
+    let fills = Fills::new();
+    let config = RuntimeConfig::new(RESERVE as u64);
+    runtime::unproved_object(
+        main.clone(),
+        format::Format::MachObject.starter(),
+        &Calls::all(),
+        &fills,
+        config,
+        RESERVE,
+    )
+}
+
+/// What `Program::link_shared` does for `Format::MachObject`: the crates' objects, then the
+/// runtime's, shared, then `whole_mach_object`.
+fn link_whole(program: Object, main: &Declaration, pool: &Pool) -> Result<Update, link::Error> {
+    let mut objects = link::share(vec![program]);
+    objects.append(&mut link::share(vec![runtime_for(main)]));
+    let all = link::unshare(&objects);
+    link::link_macho_object(&all, pool).map(|file| Update::Whole(file))
+}
+
+fn name_of(error: &link::Error) -> &'static str {
+    match error {
+        link::Error::Duplicate(_) => "Duplicate",
+        link::Error::Collision(_, _) => "Collision",
+        link::Error::Undefined(_) => "Undefined",
+        link::Error::Stale(_) => "Stale",
+        link::Error::UnknownTarget(_, _) => "UnknownTarget",
+        link::Error::BadAlignment(_) => "BadAlignment",
+        link::Error::Malformed(_) => "Malformed",
+        link::Error::NoStart => "NoStart",
+        link::Error::TooLarge => "TooLarge",
+        link::Error::TooFar(_) => "TooFar",
+        link::Error::NamesTooLong => "NamesTooLong",
+    }
+}
+
+fn write(path: &str, program: Object, main: &Declaration, pool: &Pool) -> bool {
+    match link_whole(program, main, pool) {
+        Ok(Update::Whole(file)) => {
+            let bytes = file.to_vec();
+            match std::fs::write(path, bytes.as_slice()) {
+                Ok(()) => {
+                    println!("{}: {} bytes", path, bytes.len());
+                    true
+                }
+                Err(_) => {
+                    println!("{}: can't write", path);
+                    false
+                }
+            }
+        }
+        Ok(Update::Patches(_)) => {
+            println!("{}: patches", path);
+            false
+        }
+        Err(error) => {
+            println!("{}: {}", path, name_of(&error));
+            false
+        }
+    }
+}
+
+fn main() -> u8 {
+    if !matches!(format::Format::Elf.starter(), Starter::Linux) {
+        println!("Format::Elf doesn't start as Linux");
+        return 4;
+    }
+    if !matches!(format::Format::MachObject.starter(), Starter::MacosArm64) {
+        println!("Format::MachObject doesn't start as MacosArm64");
+        return 5;
+    }
+    println!("starters: Elf -> Linux, MachObject -> MacosArm64");
+    let pool = Pool::new(1);
+    let main = declare_main();
+    if !write("t42.o", returns_42(&main), &main, &pool) {
+        return 1;
+    }
+    if !write("thello.o", says_hello(&main), &main, &pool) {
+        return 2;
+    }
+    if !write("tmap.o", maps_a_page(&main), &main, &pool) {
+        return 3;
+    }
+    // As the compiler does before it exits.
+    std::mem::forget(pool);
+    0
+}

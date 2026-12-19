@@ -6,6 +6,15 @@
 # which has to go wherever those go. It needs a network, but no build.
 
 set -euo pipefail
+# On macOS, bootstrap/mac-env.sh puts GNU's tools and a Bash of 4.4 or later first on the PATH.
+darwin=$([ "$(uname -s)" != Darwin ] || echo yes)
+if [ "$darwin" ]; then
+  source "$(dirname "$0")/mac-env.sh"
+  if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 404)); then
+    [ -z "${STAGE0_BASH:-}" ] || { echo "error: notices.sh needs Bash 4.4 or later" >&2; exit 2; }
+    STAGE0_BASH=1 exec bash "$0" "$@"
+  fi
+fi
 shopt -s inherit_errexit
 export LC_ALL=C
 
@@ -18,7 +27,19 @@ scratch=$work/fetch/Cargo.toml
 
 # antt's folder chooses the toolchain, and has the lock file.
 cd ../antt
-musl=x86_64-unknown-linux-musl
+if [ "$darwin" ]; then
+  # Homebrew's rustc, which mac-env.sh puts first, isn't the toolchain that antt's folder chooses. rustup's
+  # proxies choose by the folder, and Cargo runs the rustc that RUSTC names.
+  export RUSTC=${RUSTC:-${CARGO_HOME:-$HOME/.cargo}/bin/rustc}
+  rustup_cargo=${CARGO:-${CARGO_HOME:-$HOME/.cargo}/bin/cargo}
+  rustc() { "$RUSTC" "$@"; }
+  cargo() { "$rustup_cargo" "$@"; }
+  # The image is linked for the machine itself, with libSystem, and not for musl.
+  target=$(rustc -vV | sed -n 's/^host: //p')
+  [ -n "$target" ] || { echo "notices.sh: $RUSTC -vV names no host" >&2; exit 1; }
+else
+  target=x86_64-unknown-linux-musl
+fi
 toolchain=$(rustc --print sysroot)
 
 fail() {
@@ -43,13 +64,13 @@ locked_crates() {
   sed -En '1,/^\[dependencies\]/d; /^\[/q; s|"[^"]*antt/crates|"'"$PWD"'/crates|; p' "$rattle/bootstrap/image/Cargo.toml" | depend_on
   cargo fetch --quiet --locked
   install -m 644 Cargo.lock "$work/fetch"
-  cargo tree --quiet --offline --manifest-path "$scratch" --target $musl --edges normal,no-proc-macro --no-dedupe --prefix none |
+  cargo tree --quiet --offline --manifest-path "$scratch" --target $target --edges normal,no-proc-macro --no-dedupe --prefix none |
     sed -En 's/^(\S+) v(\S+)$/\1 \2/p' | grep .
 }
 
 # The same for the standard library, whose own notice leaves some out. Its files hold their paths.
 toolchain_crates() {
-  grep -ahoE '/rust/deps/[a-z0-9_-]+-[0-9.]+/' "$toolchain/lib/rustlib/$musl"/lib/*.r{lib,meta} |
+  grep -ahoE '/rust/deps/[a-z0-9_-]+-[0-9.]+/' "$toolchain/lib/rustlib/$target"/lib/*.r{lib,meta} |
     sed -E 's|.*/(.*)-(.*)/|\1 \2|' | grep -vE '^(getopts|rustc-literal-escaper) ' # Only tests and macros link these.
 
   # The toolchain has its own copy of this, without a license file. So we use a release's.
@@ -60,7 +81,7 @@ toolchain_crates() {
 copy_crate() {
   local manifest license files
   echo "$1 = { version = \"=$2\", default-features = false }" | depend_on
-  manifest=$(cargo metadata --quiet --format-version 1 --filter-platform $musl --manifest-path "$scratch" |
+  manifest=$(cargo metadata --quiet --format-version 1 --filter-platform $target --manifest-path "$scratch" |
     grep -o "[^\"]*/$1-$2/Cargo.toml")
 
   license=$(sed -En 's/^license = "(.*)"/\1/p' "$manifest")
@@ -88,9 +109,23 @@ copy ../x86-model x86-model $(notices_in ../x86-model)
 copy "$toolchain/share/doc/rust" toolchain COPYRIGHT-library.html \
   licenses/{Apache-2.0,BSD-2-Clause,LLVM-exception,MIT,NCSA,Unicode-3.0}.txt
 
+# for_target passes notices.md through, for Linux. On macOS the image has no musl, and its unwinder comes from
+# libSystem, which is part of macOS and isn't copied, so those rows go.
+for_target() {
+  [ "$darwin" ] || { cat; return; }
+  local text
+  text=$(sed -E "/^\| That toolchain's musl \|/d; /^musl's text is /,/^\$/d
+    s/^(\| Its )unwinder, start files and arithmetic routines(, from LLVM \|).*/\1arithmetic routines\2 \`compiler_builtins\` below |/
+    s/^(.rattle. is under the Apache License 2\.0\. It is linked statically),/\1, apart from macOS's libSystem,/")
+  ! grep -qiE 'musl|unwind' <<< "$text" && grep -q "apart from macOS's libSystem" <<< "$text" &&
+    grep -q '^| Its arithmetic routines, from LLVM |' <<< "$text" ||
+    fail "bootstrap/notices.md has changed, so check what for_target leaves out of it on macOS"
+  echo "$text"
+}
+
 crates=$(locked_crates; toolchain_crates)
 {
-  sed "s/TOOLCHAIN/$(rustc --version)/" "$rattle/bootstrap/notices.md"
+  sed "s/TOOLCHAIN/$(rustc --version)/" "$rattle/bootstrap/notices.md" | for_target
   sort -u <<< "$crates" | while read -r name version; do copy_crate "$name" "$version"; done
 } > "$work/notices/README.md"
 

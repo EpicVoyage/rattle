@@ -175,19 +175,21 @@ enum Format {
     /// A static ELF executable for x86-64 Linux. The next link may patch it.
     Elf,
     /// A Mach-O object for arm64 macOS (see [`link::link_macho_object`]), which a script links with
-    /// the C shim: `cc prog.o shim.o -o prog`. `ld` signs that executable, and a patch would break
-    /// the signature, so each link writes the whole object.
+    /// the C shim and the macOS runtime's C half (compiler/backend/runtime/darwin):
+    /// `cc prog.o shim.o threads.o -o prog`. `ld` signs that executable, and a patch would break the
+    /// signature, so each link writes the whole object.
     MachObject,
 }
 
 impl Format {
-    /// On macOS, `ld` makes the runtime's start, `_main`, the entry, so libc calls it as C's `main`.
-    /// That is libc's starter until the macOS runtime (P3.8) has a starter of its own.
+    /// On macOS, `ld` makes the runtime's start, `_main`, the entry, so libSystem calls it as C's
+    /// `main(argc, argv, envp)`, with envp in x2. `Starter::MacosArm64` is the start for that (the
+    /// runtime's `macos_arm64` module), which needs the A64 `assembler` crate.
     #[never_panics]
     fn starter(self) -> Starter {
         match self {
             Format::Elf => Starter::Linux,
-            Format::MachObject => Starter::Libc,
+            Format::MachObject => Starter::MacosArm64,
         }
     }
 }
