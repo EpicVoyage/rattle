@@ -5,4 +5,4 @@
 //!
 //! `specs/Convention.antt` is the ABI, and `lemmas/Theorem.antt` has the result.
 
-#![targets("x86_64-linux")]
+#![targets("x86_64-linux", "aarch64-macos")]

@@ -5,4 +5,4 @@
 //!
 //! This crate has only proofs.
 
-#![targets("x86_64-linux")]
+#![targets("x86_64-linux", "aarch64-macos")]

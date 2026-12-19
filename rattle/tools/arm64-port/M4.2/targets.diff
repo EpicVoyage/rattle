@@ -1,0 +1,1566 @@
+diff --git a/rattle/compiler/antt/src/lib.rt b/rattle/compiler/antt/src/lib.rt
+--- a/rattle/compiler/antt/src/lib.rt
++++ b/rattle/compiler/antt/src/lib.rt
+@@ -16,7 +16,7 @@
+ //! antt may abort, so a function that reaches it says `panics_only_if { AnttMayPanic }`. Only a call of antt
+ //! passes that on, so a panic of our own still needs a proof.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.antt.specs.Panics use AnttMayPanic };
+diff --git a/rattle/compiler/backend/abi/tables/linking/src/lib.rt b/rattle/compiler/backend/abi/tables/linking/src/lib.rt
+--- a/rattle/compiler/backend/abi/tables/linking/src/lib.rt
++++ b/rattle/compiler/backend/abi/tables/linking/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What a link has to hold for the runtime's tables. This crate has no code.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/build/assembled/src/lib.rt b/rattle/compiler/backend/build/assembled/src/lib.rt
+--- a/rattle/compiler/backend/build/assembled/src/lib.rt
++++ b/rattle/compiler/backend/build/assembled/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The theorem of a program that has an `asm fn`. `specs/Assembled.antt` states it.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/build/beside/src/lib.rt b/rattle/compiler/backend/build/beside/src/lib.rt
+--- a/rattle/compiler/backend/build/beside/src/lib.rt
++++ b/rattle/compiler/backend/build/beside/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! What a build needs in order to link code that has no MIR, such as an `asm fn`'s.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/build/lanes/src/lib.rt b/rattle/compiler/backend/build/lanes/src/lib.rt
+--- a/rattle/compiler/backend/build/lanes/src/lib.rt
++++ b/rattle/compiler/backend/build/lanes/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Compiles a program's items on several threads, with a backend that the caller supplies.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/build/objects/src/lib.rt b/rattle/compiler/backend/build/objects/src/lib.rt
+--- a/rattle/compiler/backend/build/objects/src/lib.rt
++++ b/rattle/compiler/backend/build/objects/src/lib.rt
+@@ -7,7 +7,7 @@
+ //! [`compile`] uses the optimizer and the generator that a `Config` picks, but none of its passes
+ //! over the whole program. The other functions specialize, as a dev build does.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/build/specializing/src/lib.rt b/rattle/compiler/backend/build/specializing/src/lib.rt
+--- a/rattle/compiler/backend/build/specializing/src/lib.rt
++++ b/rattle/compiler/backend/build/specializing/src/lib.rt
+@@ -6,7 +6,7 @@
+ //! Its steps are [`compile_crate`] for any of the crates, [`compile_rest`], [`link_parts`] and
+ //! [`executable_for`].
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/build/src/lib.rt b/rattle/compiler/backend/build/src/lib.rt
+--- a/rattle/compiler/backend/build/src/lib.rt
++++ b/rattle/compiler/backend/build/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! The backend's entry point. [`build`] takes a program's MIR to an executable, through the stages
+ //! that a [`Config`] picks.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![never_panics]
+ 
+ mod config;
+diff --git a/rattle/compiler/backend/build/theory/src/lib.rt b/rattle/compiler/backend/build/theory/src/lib.rt
+--- a/rattle/compiler/backend/build/theory/src/lib.rt
++++ b/rattle/compiler/backend/build/theory/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! From runs of the optimizer to the executable.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/baseline/refinement/src/lib.rt b/rattle/compiler/backend/codegen/baseline/refinement/src/lib.rt
+--- a/rattle/compiler/backend/codegen/baseline/refinement/src/lib.rt
++++ b/rattle/compiler/backend/codegen/baseline/refinement/src/lib.rt
+@@ -5,4 +5,4 @@
+ //!
+ //! `specs/Convention.antt` is the ABI, and `lemmas/Theorem.antt` has the result.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/common/assembly/src/lib.rt b/rattle/compiler/backend/codegen/common/assembly/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/assembly/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/assembly/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The definitions of a program's `asm fn`s, for the link. `specs/Assembly.antt` has the premise.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/codegen/common/graph/src/lib.rt b/rattle/compiler/backend/codegen/common/graph/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/graph/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/graph/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! What lowering gives the optimizer.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/codegen/common/interface/src/lib.rt b/rattle/compiler/backend/codegen/common/interface/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/interface/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/interface/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What O3 proves of one function, and what lowering and the back end each prove.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/common/lanes/src/lib.rt b/rattle/compiler/backend/codegen/common/lanes/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/lanes/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/lanes/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! MIR's vectors as the bits of their lanes.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/common/linking/src/lib.rt b/rattle/compiler/backend/codegen/common/linking/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/linking/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/linking/src/lib.rt
+@@ -5,4 +5,4 @@
+ //!
+ //! `specs/` says what the objects have to hold, and `lemmas/Theorem.antt` has the result.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/common/refinement/src/lib.rt b/rattle/compiler/backend/codegen/common/refinement/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/refinement/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/refinement/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! How the theorems of the passes add up.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/common/routines/src/lib.rt b/rattle/compiler/backend/codegen/common/routines/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/routines/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/routines/src/lib.rt
+@@ -5,4 +5,4 @@
+ //!
+ //! `specs/Obeys.antt` says what it needs of the processor, and `lemmas/Theorem.antt` has the result.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/common/rules/src/lib.rt b/rattle/compiler/backend/codegen/common/rules/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/rules/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/rules/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Rules for proving that a function of Mid follows its MIR. They don't depend on the lowering's code.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/common/tracking/src/lib.rt b/rattle/compiler/backend/codegen/common/tracking/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/tracking/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/tracking/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! The terms in which a lowering is proved. They do not depend on its code.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/common/words/src/lib.rt b/rattle/compiler/backend/codegen/common/words/src/lib.rt
+--- a/rattle/compiler/backend/codegen/common/words/src/lib.rt
++++ b/rattle/compiler/backend/codegen/common/words/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Integers in words, and the theory of the operators on them.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.machine.specs.Sizes use width as Number_width_ };
+diff --git a/rattle/compiler/backend/codegen/optimizing/assumed/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/assumed/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/assumed/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/assumed/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What the passes assume of memory.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/emission/bytes/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/emission/bytes/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/emission/bytes/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/emission/bytes/src/lib.rt
+@@ -5,4 +5,4 @@
+ //!
+ //! This crate has only specs and proofs.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/emission/given/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/emission/given/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/emission/given/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/emission/given/src/lib.rt
+@@ -5,4 +5,4 @@
+ //!
+ //! This crate has only proofs.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/emission/theory/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/emission/theory/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/emission/theory/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/emission/theory/src/lib.rt
+@@ -5,4 +5,4 @@
+ //!
+ //! This crate has only specs and proofs.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/emit/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/emit/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/emit/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/emit/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Lays out a function whose registers are allocated, and assembles it as relocatable code.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/codegen/optimizing/homes/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/homes/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/homes/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/homes/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! Proposes where each local of more than two words lives: in registers, or in memory that it may
+ //! share with others. Nothing is stated of a plan but its size, since `lowering` checks it.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/equation/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/equation/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/equation/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/equation/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! What a check says of a function's locations before a pass that moves its values, and after it.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ use wide_low::Loc;
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/equation_func/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/equation_func/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/equation_func/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/equation_func/src/lib.rt
+@@ -5,7 +5,7 @@
+ //! between the places of the two, after Rideau and Leroy, "Validating register allocation and
+ //! spilling".
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ pub mod backward;
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/ids/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/ids/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/ids/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/ids/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! What every language of the compiler shares: ids, which index tables, and how functions are
+ //! called.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ use machine::Width;
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/ids_func/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/ids_func/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/ids_func/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/ids_func/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! What is read off the table of signatures.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.ids.specs.Rows use rows };
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/image/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/image/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/image/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/image/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Where the functions that are written lie in the bytes.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.ids.specs.TheConstants use FNS };
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/low/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/low/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/low/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/low/src/lib.rt
+@@ -5,7 +5,7 @@
+ //! and after register allocation. A register whose number is past the processor's last is virtual,
+ //! and after allocation a spill slot.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ use ids::{Case, FnId, Label, Run};
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/low_func/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/low_func/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/low_func/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/low_func/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Building and reading a function of Low.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ pub mod build;
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/low_pairs/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/low_pairs/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/low_pairs/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/low_pairs/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! Two operations of Low side by side. Of two locations, `x` is the one before allocation and `l`
+ //! the one after.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.alloc_theory.specs.Names use reg, vreg, ◌⇒◌, ◌∈◌ };
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/mid/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/mid/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/mid/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/mid/src/lib.rt
+@@ -5,7 +5,7 @@
+ //! types: a register holds eight bytes, and an operation says how many of them it reads. An
+ //! operation's result is extended with zeros to the whole register.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ use ids::{Case, Class, FnId, Label, Run};
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/mid_flow/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/mid_flow/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/mid_flow/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/mid_flow/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! Analyses of a function's graph. Each table is made once and filled for each function: `graph`
+ //! first, then `dom` and `live` from it, and `loops` from `dom`. `live_check` checks `live`.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ pub mod dom;
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/mid_func/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/mid_func/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/mid_func/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/mid_func/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Building and reading a function of Mid.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ pub mod build;
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/mid_pairs/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/mid_pairs/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/mid_pairs/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/mid_pairs/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Comparing two instructions of Mid, for the checks that compare two forms of a function.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ pub mod insts;
+diff --git a/rattle/compiler/backend/codegen/optimizing/ir/refusal/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/ir/refusal/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/ir/refusal/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/ir/refusal/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Why the compiler gives no code.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ #[derive(Clone, Copy)]
+diff --git a/rattle/compiler/backend/codegen/optimizing/lowering/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/lowering/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/lowering/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/lowering/src/lib.rt
+@@ -8,7 +8,7 @@
+ //!
+ //! Its contract is `Lowers`, in `compiler/backend/codegen/common/graph`.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/alloc/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/alloc/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/alloc/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/alloc/src/lib.rt
+@@ -10,7 +10,7 @@
+ //! `clusters` of accesses to a spilled bundle ask for registers too. The search ends when `rewrite`
+ //! finds a register for each reload, and `sweep` then drops what repeats.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod accesses;
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/check_alloc/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/check_alloc/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/check_alloc/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/check_alloc/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Checks that a function after allocation does what it did before.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod arrival;
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/check_rename/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/check_rename/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/check_rename/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/check_rename/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! Checks that a function of Mid does what it did before its registers got other names, and moves
+ //! came and went.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod walk;
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/check_reshape/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/check_reshape/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/check_reshape/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/check_reshape/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! Checks that a function of Mid does what it did before its graph got another shape: blocks were
+ //! joined, copied, passed over or numbered anew.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod edges;
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/columns/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/columns/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/columns/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/columns/src/lib.rt
+@@ -5,7 +5,7 @@
+ //! register, from a column among the numbers at symbol 0 with a row for each key. The caller lays
+ //! the columns (`../../src/switches.rt`), and a search finds them again by what they hold.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod numbers;
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/expand/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/expand/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/expand/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/expand/src/lib.rt
+@@ -8,7 +8,7 @@
+ //! a register is spelled in pieces. The modules `ends`, `known`, `parted` and `small` are steps of
+ //! `simplify`, and `composed` comes before it.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ pub mod bulk;
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/loops/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/loops/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/loops/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/loops/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Steps that take a loop as a whole.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ pub mod counted;
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/order/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/order/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/order/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/order/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The order of a function's blocks, and where its jumps end up.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ pub mod counted;
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/select_base/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/select_base/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/select_base/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/select_base/src/lib.rt
+@@ -5,7 +5,7 @@
+ //! backwards, so that an instruction may absorb an earlier one, which is then dropped if nothing
+ //! else reads its result.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod calls;
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/share/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/share/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/share/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/share/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Checks an allocation, with its common tails written once.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.abi_theory.specs.Signed use places_at };
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/simplify/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/simplify/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/simplify/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/simplify/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! Optimizes Mid. `README.md` gives the order of the stages. Each works on SSA form (`ssa`) and is
+ //! cleaned up by value numbering (`walk`), dead code elimination and `tidy`.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod analyses;
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Runs the optimizer's passes on one lowered function, from Mid to Low with its registers allocated.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/tails/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/tails/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/tails/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/tails/src/lib.rt
+@@ -5,7 +5,7 @@
+ //! copy of those lines. `search` does that, and `apart` writes each block out whole again, for
+ //! `check_alloc` to hold against the function before allocation.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod alike;
+diff --git a/rattle/compiler/backend/codegen/optimizing/passes/vector/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/passes/vector/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/passes/vector/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/passes/vector/src/lib.rt
+@@ -5,7 +5,7 @@
+ //! counted loop first makes some tests, and goes through a wide loop where they hold. The old loop
+ //! takes the turns that are left. `README.md` has the stages.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod body;
+diff --git a/rattle/compiler/backend/codegen/optimizing/pipeline/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/pipeline/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/pipeline/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/pipeline/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Takes one lowered function from Mid to relocatable x86-64 code.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/codegen/optimizing/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The O3 backend: MIR to x86-64 machine code, through the optimizer.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/codegen/optimizing/support/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/support/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/support/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/support/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! What the passes share: sets of bits, runs of rows, sorting and wrapping arithmetic.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ pub mod bitset;
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/back/alloc/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/back/alloc/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/back/alloc/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/back/alloc/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What register allocation is held to, and why that keeps a function's meaning.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/back/selected/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/back/selected/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/back/selected/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/back/selected/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What selection is held to on any processor, and why that keeps a function's meaning.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/bits/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/bits/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/bits/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/bits/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! A crate of theory alone: sets as bits of words, and the arithmetic that `support` computes.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/lanes/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/lanes/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/lanes/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/lanes/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What each of Mid's operations on lanes leaves in one lane.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/lowering/building/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/lowering/building/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/lowering/building/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/lowering/building/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Only proofs live in this crate.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/lowering/kit/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/lowering/kit/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/lowering/kit/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/lowering/kit/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Only proofs live in this crate.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/lowering/ops/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/lowering/ops/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/lowering/ops/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/lowering/ops/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Lemmas about signed and wrapping arithmetic on words.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/lowering/rules/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/lowering/rules/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/lowering/rules/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/lowering/rules/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What a straight run of Mid's lines computes.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/lowering/wordwise/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/lowering/wordwise/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/lowering/wordwise/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/lowering/wordwise/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! The rules by which lowering computes whole words of an operation on vectors.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/columns/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/columns/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/columns/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/columns/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Loads from columns of numbers in place of a switch.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/counted/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/counted/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/counted/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/counted/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Why a loop with a counter ends.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/expand/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/expand/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/expand/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/expand/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What expansion is held to, and why that keeps a function's meaning.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/idle/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/idle/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/idle/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/idle/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Dropping a loop that does nothing and surely ends.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/packs/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/packs/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/packs/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/packs/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Why the lines of a block may change places.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/simplify/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/simplify/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/simplify/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/simplify/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What each step of simplification is held to, and why that keeps a function's meaning.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/vector/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/vector/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/vector/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/vector/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Why some turns of a loop may run as the lanes of words.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/versions/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/versions/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/versions/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/versions/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! A second version of a loop, which holds words of memory in registers.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/walk/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/walk/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/walk/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/walk/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What the walk of simplification is held to, and why that keeps a function's meaning.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/middle/walk_rules/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/middle/walk_rules/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/middle/walk_rules/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/middle/walk_rules/src/lib.rt
+@@ -4,4 +4,4 @@
+ //! What the rewrites of simplify's walk rest on: what a known range says of a word, and the
+ //! equations of the operations.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/pipeline/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/pipeline/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/pipeline/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/pipeline/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What each step on Mid keeps.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/theory/tables/abi/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/theory/tables/abi/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/theory/tables/abi/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/theory/tables/abi/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! A crate of theory alone: what the table of signatures says of each function's call.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/worker/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/worker/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/worker/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/worker/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! What one thread needs in order to run O3.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/asm/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/asm/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/asm/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/asm/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Asm: one function's code as a list, with labels in place of displacements.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ use ids::{FnId, Label};
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/assemble/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/assemble/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/assemble/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/assemble/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Asm to bytes.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ pub mod places;
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/convention/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/convention/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/convention/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/convention/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The callee-saved registers, which are System V's.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.x64.specs.Abi use callee_saved };
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/double/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/double/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/double/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/double/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! Joins two instructions on 128 bits into one on 256, where two registers can be the halves of
+ //! one.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.wide_low.specs.Grown use Sized };
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/halves/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/halves/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/halves/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/halves/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! What the pass `double` and its theory say of vector registers: where each sits, and names for
+ //! what it holds.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ use machine::{Reg, Vreg, Width};
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/layout/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/layout/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/layout/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/layout/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Low to Asm: the frame, and the jumps between the blocks.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ pub mod apart;
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/low/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/low/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/low/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/low/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Low at x86-64.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ use x64::{Cond, Op};
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/select/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/select/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/select/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/select/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! Instruction selection for x86-64: the rules that the walk of `select_base` calls, then a sweep
+ //! of the flags.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod calls;
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/target/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/target/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/target/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/target/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! What the passes over Low ask of x86-64.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod bit_ops;
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/theory/assemble/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/theory/assemble/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/theory/assemble/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/theory/assemble/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What assembling is.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/theory/double/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/theory/double/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/theory/double/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/theory/double/src/lib.rt
+@@ -4,4 +4,4 @@
+ //! What the pass that joins instructions on 128 bits is held to, and why that keeps a function's
+ //! meaning.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/theory/layout/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/theory/layout/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/theory/layout/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/theory/layout/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What layout is held to, and why code so laid out serves the function's account.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/optimizing/x86/theory/select/src/lib.rt b/rattle/compiler/backend/codegen/optimizing/x86/theory/select/src/lib.rt
+--- a/rattle/compiler/backend/codegen/optimizing/x86/theory/select/src/lib.rt
++++ b/rattle/compiler/backend/codegen/optimizing/x86/theory/select/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What selection is held to, and why that keeps a function's meaning.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/quick/emission/src/lib.rt b/rattle/compiler/backend/codegen/quick/emission/src/lib.rt
+--- a/rattle/compiler/backend/codegen/quick/emission/src/lib.rt
++++ b/rattle/compiler/backend/codegen/quick/emission/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Lines that are chosen well do what their program does.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/quick/ir/src/lib.rt b/rattle/compiler/backend/codegen/quick/ir/src/lib.rt
+--- a/rattle/compiler/backend/codegen/quick/ir/src/lib.rt
++++ b/rattle/compiler/backend/codegen/quick/ir/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The flat backend's language: operations on words.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.flat_ir.specs.Operators use is_width, width_of, words_test };
+diff --git a/rattle/compiler/backend/codegen/quick/machine/src/lib.rt b/rattle/compiler/backend/codegen/quick/machine/src/lib.rt
+--- a/rattle/compiler/backend/codegen/quick/machine/src/lib.rt
++++ b/rattle/compiler/backend/codegen/quick/machine/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! From operations with homes to machine code.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/quick/rules/src/lib.rt b/rattle/compiler/backend/codegen/quick/rules/src/lib.rt
+--- a/rattle/compiler/backend/codegen/quick/rules/src/lib.rt
++++ b/rattle/compiler/backend/codegen/quick/rules/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Rules about programs that don't depend on the code that writes them.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/quick/src/lib.rt b/rattle/compiler/backend/codegen/quick/src/lib.rt
+--- a/rattle/compiler/backend/codegen/quick/src/lib.rt
++++ b/rattle/compiler/backend/codegen/quick/src/lib.rt
+@@ -7,7 +7,7 @@
+ //! struct or enum is just some words. Some passes improve those, one backward finds what is live,
+ //! one forward gives out registers, and one writes the code.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/codegen/quick/stages/src/lib.rt b/rattle/compiler/backend/codegen/quick/stages/src/lib.rt
+--- a/rattle/compiler/backend/codegen/quick/stages/src/lib.rt
++++ b/rattle/compiler/backend/codegen/quick/stages/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What each stage of the flat backend ensures, and that the stages add up.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/codegen/quick/sweeping/src/lib.rt b/rattle/compiler/backend/codegen/quick/sweeping/src/lib.rt
+--- a/rattle/compiler/backend/codegen/quick/sweeping/src/lib.rt
++++ b/rattle/compiler/backend/codegen/quick/sweeping/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! The theory of the sweep: its steps keep an invariant, which gives what it ensures.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/fallback/src/lib.rt b/rattle/compiler/backend/fallback/src/lib.rt
+--- a/rattle/compiler/backend/fallback/src/lib.rt
++++ b/rattle/compiler/backend/fallback/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Names each function that an optimizer gave up on, for the build's notes.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/hooks/src/lib.rt b/rattle/compiler/backend/hooks/src/lib.rt
+--- a/rattle/compiler/backend/hooks/src/lib.rt
++++ b/rattle/compiler/backend/hooks/src/lib.rt
+@@ -6,7 +6,7 @@
+ //! These do nothing. `tools/frames` builds a second compiler with its own crate in this one's place.
+ //! They are generic only so that this crate needs none of the IRs.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ /// The MIR optimizer starts on a function, or starts over.
+diff --git a/rattle/compiler/backend/passes/atomics/executable/src/lib.rt b/rattle/compiler/backend/passes/atomics/executable/src/lib.rt
+--- a/rattle/compiler/backend/passes/atomics/executable/src/lib.rt
++++ b/rattle/compiler/backend/passes/atomics/executable/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! The compiler's theorem for a program whose atomics were made plain.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/passes/atomics/pass/src/lib.rt b/rattle/compiler/backend/passes/atomics/pass/src/lib.rt
+--- a/rattle/compiler/backend/passes/atomics/pass/src/lib.rt
++++ b/rattle/compiler/backend/passes/atomics/pass/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Makes atomic updates plain, in a whole program that never starts a thread.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod bodies;
+diff --git a/rattle/compiler/backend/passes/common/evidence/src/lib.rt b/rattle/compiler/backend/passes/common/evidence/src/lib.rt
+--- a/rattle/compiler/backend/passes/common/evidence/src/lib.rt
++++ b/rattle/compiler/backend/passes/common/evidence/src/lib.rt
+@@ -5,7 +5,7 @@
+ //!
+ //! A closure's contract has to be in `Type 0`, but an invariant can be larger.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ use std::marker::{Model, PhantomData};
+diff --git a/rattle/compiler/backend/passes/common/executable/src/lib.rt b/rattle/compiler/backend/passes/common/executable/src/lib.rt
+--- a/rattle/compiler/backend/passes/common/executable/src/lib.rt
++++ b/rattle/compiler/backend/passes/common/executable/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! The compiler's theorem for an inlined program.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/passes/common/resume/src/lib.rt b/rattle/compiler/backend/passes/common/resume/src/lib.rt
+--- a/rattle/compiler/backend/passes/common/resume/src/lib.rt
++++ b/rattle/compiler/backend/passes/common/resume/src/lib.rt
+@@ -23,7 +23,7 @@
+ //!
+ //! A coroutine's `drop` is written again too, so that its arms share the drops that they end in.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/passes/optimize/apply/src/lib.rt b/rattle/compiler/backend/passes/optimize/apply/src/lib.rt
+--- a/rattle/compiler/backend/passes/optimize/apply/src/lib.rt
++++ b/rattle/compiler/backend/passes/optimize/apply/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Puts the optimizer's functions in place of the crates' own, once it has checked that they fit.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/passes/optimize/rewrite/src/lib.rt b/rattle/compiler/backend/passes/optimize/rewrite/src/lib.rt
+--- a/rattle/compiler/backend/passes/optimize/rewrite/src/lib.rt
++++ b/rattle/compiler/backend/passes/optimize/rewrite/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! What one run of the MIR optimizer gives, with all that it read.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.rewrite.specs.Rewrite use Rewrite };
+diff --git a/rattle/compiler/backend/passes/optimize/src/lib.rt b/rattle/compiler/backend/passes/optimize/src/lib.rt
+--- a/rattle/compiler/backend/passes/optimize/src/lib.rt
++++ b/rattle/compiler/backend/passes/optimize/src/lib.rt
+@@ -7,7 +7,7 @@
+ //! function is optimized on its own, in parallel, after those that it may inline. Shared generic code is
+ //! left as it is, so any call can stay generic. `README.md` says what is proved.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/passes/prune/executable/src/lib.rt b/rattle/compiler/backend/passes/prune/executable/src/lib.rt
+--- a/rattle/compiler/backend/passes/prune/executable/src/lib.rt
++++ b/rattle/compiler/backend/passes/prune/executable/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! The compiler's theorem for a program without what `main` can't reach.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/passes/prune/pass/src/lib.rt b/rattle/compiler/backend/passes/prune/pass/src/lib.rt
+--- a/rattle/compiler/backend/passes/prune/pass/src/lib.rt
++++ b/rattle/compiler/backend/passes/prune/pass/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Drops the items that `main` can't reach.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod emptying;
+diff --git a/rattle/compiler/backend/passes/quick-specialize/executable/src/lib.rt b/rattle/compiler/backend/passes/quick-specialize/executable/src/lib.rt
+--- a/rattle/compiler/backend/passes/quick-specialize/executable/src/lib.rt
++++ b/rattle/compiler/backend/passes/quick-specialize/executable/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! The compiler's theorem for a specialized program.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/passes/quick-specialize/src/lib.rt b/rattle/compiler/backend/passes/quick-specialize/src/lib.rt
+--- a/rattle/compiler/backend/passes/quick-specialize/src/lib.rt
++++ b/rattle/compiler/backend/passes/quick-specialize/src/lib.rt
+@@ -7,7 +7,7 @@
+ //! Each function is decoded once, into flat code. An instance is one walk over that code, which
+ //! also inlines its callees' finished code and simplifies as it goes.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ 
+ ghost { from Rattle.layout.specs.Internal.Functions use StandsFor };
+diff --git a/rattle/compiler/backend/passes/recursion/executable/src/lib.rt b/rattle/compiler/backend/passes/recursion/executable/src/lib.rt
+--- a/rattle/compiler/backend/passes/recursion/executable/src/lib.rt
++++ b/rattle/compiler/backend/passes/recursion/executable/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Proves that an executable of the new program is an executable of the old.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/passes/recursion/outcome/src/lib.rt b/rattle/compiler/backend/passes/recursion/outcome/src/lib.rt
+--- a/rattle/compiler/backend/passes/recursion/outcome/src/lib.rt
++++ b/rattle/compiler/backend/passes/recursion/outcome/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! The pass's contract, which its users can cite before they link it.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/passes/recursion/pass/src/lib.rt b/rattle/compiler/backend/passes/recursion/pass/src/lib.rt
+--- a/rattle/compiler/backend/passes/recursion/pass/src/lib.rt
++++ b/rattle/compiler/backend/passes/recursion/pass/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Turns a function's last calls of itself into a loop.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/passes/statics/executable/src/lib.rt b/rattle/compiler/backend/passes/statics/executable/src/lib.rt
+--- a/rattle/compiler/backend/passes/statics/executable/src/lib.rt
++++ b/rattle/compiler/backend/passes/statics/executable/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! Proves that an executable of the new program is an executable of the old.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/passes/statics/pass/src/lib.rt b/rattle/compiler/backend/passes/statics/pass/src/lib.rt
+--- a/rattle/compiler/backend/passes/statics/pass/src/lib.rt
++++ b/rattle/compiler/backend/passes/statics/pass/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Replaces a load of a read-only scalar static by the static's value.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/profile/src/lib.rt b/rattle/compiler/backend/profile/src/lib.rt
+--- a/rattle/compiler/backend/profile/src/lib.rt
++++ b/rattle/compiler/backend/profile/src/lib.rt
+@@ -13,7 +13,7 @@
+ //!   functions have no name and no marks.
+ //! - `c CALLER CALLEE` is a call that ran often.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/backend/refinement/assembly/src/lib.rt b/rattle/compiler/backend/refinement/assembly/src/lib.rt
+--- a/rattle/compiler/backend/refinement/assembly/src/lib.rt
++++ b/rattle/compiler/backend/refinement/assembly/src/lib.rt
+@@ -4,4 +4,4 @@
+ //! The proof that x86-64 does what the machine in `logic/assembly` says, with the bytes that it
+ //! assembles. `specs/Follows.antt` has the statement.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/refinement/linux/src/lib.rt b/rattle/compiler/backend/refinement/linux/src/lib.rt
+--- a/rattle/compiler/backend/refinement/linux/src/lib.rt
++++ b/rattle/compiler/backend/refinement/linux/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! What the linker has to prove of an executable, on the model of x86-64 and Linux.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/refinement/x86/src/lib.rt b/rattle/compiler/backend/refinement/x86/src/lib.rt
+--- a/rattle/compiler/backend/refinement/x86/src/lib.rt
++++ b/rattle/compiler/backend/refinement/x86/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! x86-64 as a processor for the refinement statement. This crate has only specs and proofs.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/runtime/theory/src/lib.rt b/rattle/compiler/backend/runtime/theory/src/lib.rt
+--- a/rattle/compiler/backend/runtime/theory/src/lib.rt
++++ b/rattle/compiler/backend/runtime/theory/src/lib.rt
+@@ -4,4 +4,4 @@
+ //! The proof that the runtime and the linker give the theorem about executables what it needs.
+ //! Start with `lemmas/Theorem.antt`.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/x86/assembler/theory/src/lib.rt b/rattle/compiler/backend/x86/assembler/theory/src/lib.rt
+--- a/rattle/compiler/backend/x86/assembler/theory/src/lib.rt
++++ b/rattle/compiler/backend/x86/assembler/theory/src/lib.rt
+@@ -4,4 +4,4 @@
+ //! The proof that x86-64 does what the assembler's `specs/Machine.antt` says. It is a crate of its
+ //! own so that other proofs needn't load the x86 model.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/x86/encode/parts/src/lib.rt b/rattle/compiler/backend/x86/encode/parts/src/lib.rt
+--- a/rattle/compiler/backend/x86/encode/parts/src/lib.rt
++++ b/rattle/compiler/backend/x86/encode/parts/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! An instruction between its meaning and its bytes: what the manual's opcode tables say of it.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ use x64::Rm;
+diff --git a/rattle/compiler/backend/x86/encode/src/lib.rt b/rattle/compiler/backend/x86/encode/src/lib.rt
+--- a/rattle/compiler/backend/x86/encode/src/lib.rt
++++ b/rattle/compiler/backend/x86/encode/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! One instruction to its bytes, in two steps: `table` finds its parts and `emit` writes them.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod bits;
+diff --git a/rattle/compiler/backend/x86/inst/src/lib.rt b/rattle/compiler/backend/x86/inst/src/lib.rt
+--- a/rattle/compiler/backend/x86/inst/src/lib.rt
++++ b/rattle/compiler/backend/x86/inst/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! The x86-64 instructions that the compiler may emit, as data. `specs/` says what each one does
+ //! and which bytes spell it.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ use machine::{Float, FloatUn, Reg, Scale, Size, Vreg, Width};
+diff --git a/rattle/compiler/backend/x86/machine/src/lib.rt b/rattle/compiler/backend/x86/machine/src/lib.rt
+--- a/rattle/compiler/backend/x86/machine/src/lib.rt
++++ b/rattle/compiler/backend/x86/machine/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! What the instructions of every processor name, as data.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ /// A general register, in its processor's numbering. A number past the processor's last has a meaning and no encoding:
+diff --git a/rattle/compiler/backend/x86/support/src/lib.rt b/rattle/compiler/backend/x86/support/src/lib.rt
+--- a/rattle/compiler/backend/x86/support/src/lib.rt
++++ b/rattle/compiler/backend/x86/support/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Questions about the conditions and constants of x86-64.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ ghost { from Rattle.machine.specs.Sizes use width };
+diff --git a/rattle/compiler/backend/x86/theory/laws/src/lib.rt b/rattle/compiler/backend/x86/theory/laws/src/lib.rt
+--- a/rattle/compiler/backend/x86/theory/laws/src/lib.rt
++++ b/rattle/compiler/backend/x86/theory/laws/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! A crate of proofs alone: laws of the x86-64 model.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/backend/x86/theory/performs/src/lib.rt b/rattle/compiler/backend/x86/theory/performs/src/lib.rt
+--- a/rattle/compiler/backend/x86/theory/performs/src/lib.rt
++++ b/rattle/compiler/backend/x86/theory/performs/src/lib.rt
+@@ -3,4 +3,4 @@
+ 
+ //! A crate of proofs alone. They are in `lemmas/`.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+diff --git a/rattle/compiler/base/shallow/src/lib.rt b/rattle/compiler/base/shallow/src/lib.rt
+--- a/rattle/compiler/base/shallow/src/lib.rt
++++ b/rattle/compiler/base/shallow/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Recursion of a small, fixed depth, as loops that allocate nothing and always end.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ mod descent;
+diff --git a/rattle/compiler/cli/rattle/src/main.rt b/rattle/compiler/cli/rattle/src/main.rt
+--- a/rattle/compiler/cli/rattle/src/main.rt
++++ b/rattle/compiler/cli/rattle/src/main.rt
+@@ -3,7 +3,7 @@
+ 
+ //! The `rattle` command: `cli`'s steps that compile, and those that optimize, prove and interpret.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ 
+ ghost { from Rattle.antt.specs.Panics use AnttMayPanic };
+diff --git a/rattle/compiler/limits/optimizing/src/lib.rt b/rattle/compiler/limits/optimizing/src/lib.rt
+--- a/rattle/compiler/limits/optimizing/src/lib.rt
++++ b/rattle/compiler/limits/optimizing/src/lib.rt
+@@ -6,7 +6,7 @@
+ //!
+ //! The passes index by these sizes with `%`, so each is a power of two.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total]
+ 
+ // A larger function is left to the baseline generator, with a note.
+diff --git a/rattle/compiler/proving/derivation/src/lib.rt b/rattle/compiler/proving/derivation/src/lib.rt
+--- a/rattle/compiler/proving/derivation/src/lib.rt
++++ b/rattle/compiler/proving/derivation/src/lib.rt
+@@ -5,7 +5,7 @@
+ //!
+ //! `README.md` has the design, and `logic/checker` defines the rules.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/proving/descriptions/src/lib.rt b/rattle/compiler/proving/descriptions/src/lib.rt
+--- a/rattle/compiler/proving/descriptions/src/lib.rt
++++ b/rattle/compiler/proving/descriptions/src/lib.rt
+@@ -19,7 +19,7 @@
+ //!
+ //! A function that parses with antt says `panics_only_if { AnttMayPanic }`, since antt may abort.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![never_panics]
+ 
+ mod assembly;
+diff --git a/rattle/compiler/proving/drafts/src/lib.rt b/rattle/compiler/proving/drafts/src/lib.rt
+--- a/rattle/compiler/proving/drafts/src/lib.rt
++++ b/rattle/compiler/proving/drafts/src/lib.rt
+@@ -8,7 +8,7 @@
+ //!
+ //! [`Naming`] is the rule by which `statements` and `descriptions` both name a header's variables.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/proving/goals/src/lib.rt b/rattle/compiler/proving/goals/src/lib.rt
+--- a/rattle/compiler/proving/goals/src/lib.rt
++++ b/rattle/compiler/proving/goals/src/lib.rt
+@@ -7,7 +7,7 @@
+ //! A use that is missing leaves a goal unprovable, and one that doesn't hold stops the link. But a plan is
+ //! trusted to cite each function's own MIR, and to choose which of its statements a goal asks for.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/proving/known-logic/src/lib.rt b/rattle/compiler/proving/known-logic/src/lib.rt
+--- a/rattle/compiler/proving/known-logic/src/lib.rt
++++ b/rattle/compiler/proving/known-logic/src/lib.rt
+@@ -10,7 +10,7 @@
+ //!
+ //! A step adds the axioms that it accepts to its list, so a step that reads its files has to accept them too.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![never_panics]
+ #![total(derives)]
+ 
+diff --git a/rattle/compiler/proving/levels/src/lib.rt b/rattle/compiler/proving/levels/src/lib.rt
+--- a/rattle/compiler/proving/levels/src/lib.rt
++++ b/rattle/compiler/proving/levels/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! Infers the universe levels in a function's bodies. antt checks every term that cites them, so nothing
+ //! here is trusted. `README.md` has the rules.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/proving/proof-terms/src/lib.rt b/rattle/compiler/proving/proof-terms/src/lib.rt
+--- a/rattle/compiler/proving/proof-terms/src/lib.rt
++++ b/rattle/compiler/proving/proof-terms/src/lib.rt
+@@ -6,7 +6,7 @@
+ //! The term cites one lemma of `logic/typing` for each step of a derivation. antt checks it, so nothing
+ //! here is trusted. `README.md` has the design.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![never_panics]
+ 
+ mod builder;
+diff --git a/rattle/compiler/proving/prover/src/lib.rt b/rattle/compiler/proving/prover/src/lib.rt
+--- a/rattle/compiler/proving/prover/src/lib.rt
++++ b/rattle/compiler/proving/prover/src/lib.rt
+@@ -14,7 +14,7 @@
+ //! A theorem step that isn't given its crate's contracts checks them itself.
+ //! `statements::Library` and `goals::Library` list the antt libraries that a crate becomes.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![never_panics]
+ #![total(derives)]
+ 
+diff --git a/rattle/compiler/proving/quote/src/lib.rt b/rattle/compiler/proving/quote/src/lib.rt
+--- a/rattle/compiler/proving/quote/src/lib.rt
++++ b/rattle/compiler/proving/quote/src/lib.rt
+@@ -3,7 +3,7 @@
+ 
+ //! Writes MIR as antt terms, so that a program's proofs can be about the code that gets compiled.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 
+diff --git a/rattle/compiler/proving/statements/src/lib.rt b/rattle/compiler/proving/statements/src/lib.rt
+--- a/rattle/compiler/proving/statements/src/lib.rt
++++ b/rattle/compiler/proving/statements/src/lib.rt
+@@ -27,7 +27,7 @@
+ //! unconfined, or `main`'s contract allows that.
+ //! A method that an impl derives or inherits is unconfined if it names a function that is.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![never_panics]
+ 
+ mod callable;
+diff --git a/rattle/compiler/proving/validation/src/lib.rt b/rattle/compiler/proving/validation/src/lib.rt
+--- a/rattle/compiler/proving/validation/src/lib.rt
++++ b/rattle/compiler/proving/validation/src/lib.rt
+@@ -4,7 +4,7 @@
+ //! Proves that each statement is what its item's description means. antt checks the proofs, so this isn't
+ //! trusted.
+ 
+-#![targets("x86_64-linux")]
++#![targets("x86_64-linux", "aarch64-macos")]
+ #![total(derives)]
+ #![never_panics]
+ 

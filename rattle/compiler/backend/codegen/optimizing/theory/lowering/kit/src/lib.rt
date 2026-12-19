@@ -3,4 +3,4 @@
 
 //! Only proofs live in this crate.
 
-#![targets("x86_64-linux")]
+#![targets("x86_64-linux", "aarch64-macos")]

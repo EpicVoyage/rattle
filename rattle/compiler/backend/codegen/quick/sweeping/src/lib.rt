@@ -3,4 +3,4 @@
 
 //! The theory of the sweep: its steps keep an invariant, which gives what it ensures.
 
-#![targets("x86_64-linux")]
+#![targets("x86_64-linux", "aarch64-macos")]

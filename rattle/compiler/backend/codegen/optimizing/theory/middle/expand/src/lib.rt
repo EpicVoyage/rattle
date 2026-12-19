@@ -3,4 +3,4 @@
 
 //! What expansion is held to, and why that keeps a function's meaning.
 
-#![targets("x86_64-linux")]
+#![targets("x86_64-linux", "aarch64-macos")]

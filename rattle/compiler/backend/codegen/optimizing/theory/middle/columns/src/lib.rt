@@ -3,4 +3,4 @@
 
 //! Loads from columns of numbers in place of a switch.
 
-#![targets("x86_64-linux")]
+#![targets("x86_64-linux", "aarch64-macos")]

@@ -3,4 +3,4 @@
 
 //! What a straight run of Mid's lines computes.
 
-#![targets("x86_64-linux")]
+#![targets("x86_64-linux", "aarch64-macos")]
