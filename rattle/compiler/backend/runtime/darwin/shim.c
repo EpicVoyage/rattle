@@ -2276,11 +2276,13 @@ HANDLER(recvmsg) {
     int is_own = is_spare || l.iov_count == 0;
     d.msg_iov = is_own ? &one : list;
     d.msg_iovlen = is_own ? 1 : (int)l.iov_count;
-    unsigned char control[1024];
-    if (l.control && l.control_size) {
-        d.msg_control = control;
-        d.msg_controllen = (socklen_t)(l.control_size < sizeof control ? l.control_size : sizeof control);
-    }
+    // Darwin opens every descriptor it is sent here, even those that don't fit in the control buffer or
+    // come where there is none. So it always gets room for the 254 that one message can carry, and the
+    // loop below closes those that the caller has no room for.
+    unsigned char control[2048];
+    d.msg_control = control;
+    d.msg_controllen = sizeof control;
+    if (!l.control) l.control_size = 0;
     ssize_t got = recvmsg(INT(a0), &d, flags);
     if (got < 0) return fail();
     if (is_spare) {
@@ -2299,9 +2301,19 @@ HANDLER(recvmsg) {
             if (c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_RIGHTS) continue;
             size_t data = c->cmsg_len - CMSG_LEN(0);
             int *fds = (int *)(void *)CMSG_DATA(c);
+            // cmsg_len is the untruncated length, but on truncation the kernel writes only
+            // msg_controllen bytes and sets MSG_CTRUNC, so clamp to the descriptors actually in
+            // the buffer (whole ints). Otherwise the close loop and the copy below read past it.
+            unsigned char *end = control + d.msg_controllen;
+            size_t present = (unsigned char *)fds <= end ? (size_t)(end - (unsigned char *)fds) : 0;
+            if (data > present) data = present;
+            data = data / 4 * 4;
             size_t room = out + 16 <= l.control_size ? (size_t)l.control_size - out - 16 : 0;
             size_t fit = data <= room ? data : room / 4 * 4;
-            for (size_t i = fit / 4; i < data / 4; i++) close(fds[i]);
+            // A peek opens none and gives zeros in their place, so there is nothing to close.
+            if (!(flags & MSG_PEEK)) {
+                for (size_t i = fit / 4; i < data / 4; i++) close(fds[i]);
+            }
             if (fit < data) out_flags |= 8;  // MSG_CTRUNC
             if (!fit) continue;
             if (linux_flags & 0x40000000) {
