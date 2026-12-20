@@ -1,0 +1,16 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! tests/ffi/early plus one call to C (libc's `abs`), so that even the unfixed link takes the hosted
+//! path and defines `_too_soon`: C's constructor then calls it before `main`, and it panics (132).
+
+unsafe extern "C" {
+    safe fn abs(x: i32) -> i32;
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn too_soon() {}
+
+fn main() -> u8 {
+    abs(0) as u8
+}

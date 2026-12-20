@@ -1,0 +1,25 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! snprintf's value is a variadic argument. Apple's arm64 convention passes it on the stack, so an
+//! import that leaves out the `()` marker passes it in d0, where snprintf doesn't look. On x86-64 Linux
+//! both forms work. The exit status is 0 if the marked call formats "2.5"; the unmarked one is printed.
+
+use std::ffi::{c_char, c_int};
+
+unsafe extern "C" {
+    #[link_name = "snprintf"]
+    fn unmarked(to: &mut [u8], format: *const c_char, value: f64) -> c_int;
+    #[link_name = "snprintf"]
+    fn marked(to: &mut [u8], format: *const c_char, variadic: (), value: f64) -> c_int;
+}
+
+fn main() -> u8 {
+    let format = "%.1f\0".as_bytes().as_ptr() as *const c_char;
+    let (mut one, mut two) = ([0u8; 16], [0u8; 16]);
+    let a = unsafe { unmarked(&mut one, format, 2.5) };
+    let b = unsafe { marked(&mut two, format, (), 2.5) };
+    println!("without the marker: {a} bytes, {:?}", &one[..a.max(0).min(15) as usize]);
+    println!("with the marker: {b} bytes, {:?}", &two[..b.max(0).min(15) as usize]);
+    if b == 3 && two[0] == b'2' && two[1] == b'.' && two[2] == b'5' { 0 } else { 1 }
+}

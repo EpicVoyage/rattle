@@ -1,0 +1,68 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! Every float of an aggregate of floats crosses to and from C, on Apple's arm64 convention in v
+//! registers, one float each. The exit status is the number of checks that fail.
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct F2 { x: f32, y: f32 }
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct F3 { x: f32, y: f32, z: f32 }
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct F4 { x: f32, y: f32, z: f32, w: f32 }
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct D2 { x: f64, y: f64 }
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct D3 { x: f64, y: f64, z: f64 }
+
+unsafe extern "C" {
+    safe fn make_f2(x: f32, y: f32) -> F2;
+    safe fn make_f3(x: f32, y: f32, z: f32) -> F3;
+    safe fn make_f4(x: f32, y: f32, z: f32, w: f32) -> F4;
+    safe fn make_d2(x: f64, y: f64) -> D2;
+    safe fn make_d3(x: f64, y: f64, z: f64) -> D3;
+    safe fn add_f2(a: F2, b: F2) -> F2;
+    safe fn sum_f2(p: F2) -> f32;
+    safe fn sum_f3(p: F3) -> f32;
+    safe fn sum_f4(p: F4) -> f32;
+    safe fn call_back(make: extern "C" fn(f32, f32, f32) -> F3) -> F3;
+}
+
+extern "C" fn ours_f3(x: f32, y: f32, z: f32) -> F3 {
+    F3 { x, y, z }
+}
+
+fn main() -> u8 {
+    let f2 = make_f2(1.0, 2.0);
+    let f3 = make_f3(1.0, 2.0, 3.0);
+    let f4 = make_f4(1.0, 2.0, 3.0, 4.0);
+    let d2 = make_d2(1.0, 2.0);
+    let d3 = make_d3(1.0, 2.0, 3.0);
+    let added = add_f2(F2 { x: 1.0, y: 2.0 }, F2 { x: 1.0, y: 2.0 });
+    let back = call_back(ours_f3);
+    let checks = [
+        ("result f32x2", f2.x == 1.0 && f2.y == 2.0),
+        ("result f32x3", f3.x == 1.0 && f3.y == 2.0 && f3.z == 3.0),
+        ("result f32x4", f4.x == 1.0 && f4.y == 2.0 && f4.z == 3.0 && f4.w == 4.0),
+        ("result f64x2", d2.x == 1.0 && d2.y == 2.0),
+        ("result f64x3", d3.x == 1.0 && d3.y == 2.0 && d3.z == 3.0),
+        ("both f32x2", added.x == 2.0 && added.y == 4.0),
+        ("argument f32x2", sum_f2(F2 { x: 1.0, y: 2.0 }) == 21.0),
+        ("argument f32x3", sum_f3(F3 { x: 1.0, y: 2.0, z: 3.0 }) == 321.0),
+        ("argument f32x4", sum_f4(F4 { x: 1.0, y: 2.0, z: 3.0, w: 4.0 }) == 4321.0),
+        ("Rattle's result to C and back, f32x3", back.x == 1.0 && back.y == 2.0 && back.z == 3.0),
+    ];
+    let mut fails = 0u8;
+    for (name, ok) in checks {
+        println!("{} {}", if ok { "ok  " } else { "FAIL" }, name);
+        if !ok {
+            fails += 1;
+        }
+    }
+    fails
+}

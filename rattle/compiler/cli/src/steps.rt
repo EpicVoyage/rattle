@@ -215,8 +215,8 @@ pub fn check_versions(objects: &[Versions]) -> Result<(), String> {
 /// For `aarch64-macos` the output is a Mach-O object, which a script links with the C shim and
 /// signs: `cc prog.o shim.o threads.o -o prog`; with `--executable`, the link writes that executable
 /// itself, linking in each `--native-object`. Nothing is ever joined to it, so it takes no
-/// `--image`. A program that calls C is linked hosted with Apple's convention
-/// ([`link_hosted_mach_object`]), and `ld` links the C code with it too.
+/// `--image`. A program that calls C, or that exports a function for C to call, is linked hosted with
+/// Apple's convention ([`link_hosted_mach_object`]), and `ld` links the C code with it too.
 #[unconfined]
 pub fn link_inputs(
     arguments: &Arguments<'_>,
@@ -235,7 +235,13 @@ pub fn link_inputs(
     }
     {
         let crossings = stored::load_crossings(&inputs, pool)?;
-        if is_mach_object && adapters::needs_image(&crossings).is_some() {
+        // On x86-64 Linux a program whose C code only calls it still comes with an image, and the
+        // image's stubs define its exports. A Mach-O object has no image to say that C is there, so
+        // an export alone makes it hosted: only `hosted::mach_exports` defines `_NAME` for `ld`.
+        if is_mach_object
+            && (adapters::needs_image(&crossings).is_some()
+                || !adapters::exports(&crossings).is_empty())
+        {
             return link_hosted_mach_object(arguments, stored::load_whole(inputs, pool)?, pool);
         }
         check_needs_no_image(&crossings)?;
@@ -310,8 +316,8 @@ fn write_mach_executable(arguments: &Arguments<'_>, object: Rope, pool: &Pool) -
 
 /// A Mach-O program that calls C (or that C calls back): the hosted link, with no image and no join,
 /// and adapters for Apple's arm64 convention. `ld` binds each import to the undefined `_name` that
-/// the Mach-O writer gives a foreign function, and finds each export by its C name. As on x86-64
-/// Linux, exports alone don't make a program hosted.
+/// the Mach-O writer gives a foreign function, and finds each export by its C name. Unlike on x86-64
+/// Linux, where only an image makes a program hosted, exports alone do (see [`link_inputs`]).
 #[unconfined]
 fn link_hosted_mach_object(
     arguments: &Arguments<'_>,

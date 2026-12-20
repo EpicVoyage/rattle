@@ -940,6 +940,12 @@ mod apple {
                             self.emit(SignExtend(carrier, width(value.size)));
                         }
                     }
+                    // The word's bytes, not only the first piece's: an aggregate of f32s that C gives
+                    // back in s0 and s1 is one word of Rattle's.
+                    _ if !is_c => {
+                        let bytes = value.size.saturating_sub(piece.offset).min(8);
+                        self.emit(Load(carrier, width(bytes), place));
+                    }
                     _ => self.emit(Load(carrier, width(piece.bytes), place)),
                 }
             }

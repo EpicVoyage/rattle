@@ -220,8 +220,11 @@ def foreign_line(repo, package, label, seen):
         root = kw.get("crate_root") or (srcs[0] if len(srcs) == 1 else "lib.rs")
         ed = kw.get("edition", "2021")
         return "%s rust:%s edition=%s" % (kw.get("crate_name", name), os.path.join(package, root), ed)
+    # Bazel's default compilation mode, fastbuild, doesn't optimize, and tests rely on it: at build.sh's
+    # -O2, clang shrinks tests/ffi/probes' `volatile uint8_t page[4096]` to one byte, so its use_stack no
+    # longer reaches a thread's guard. The rule's own copts come after, and so win.
     # -mcmodel=medium is the x86-64 code model of objects over 2 GB; arm64 Mach-O has none.
-    flags = ["cflag=" + f for f in kw.get("copts", []) if not f.startswith("-mcmodel")]
+    flags = ["cflag=-O0"] + ["cflag=" + f for f in kw.get("copts", []) if not f.startswith("-mcmodel")]
     for d in kw.get("defines", []):
         flags.append("cflag=-D" + d)
     files = [os.path.join(package, s) for s in srcs]

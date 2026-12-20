@@ -1,0 +1,24 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! `stack PAGES [main]`: C recurses PAGES frames of 4 KiB on a spawned thread (or on main's stack). Past
+//! the stack's room it runs into the guard below it: on macOS that is SIGBUS (status 138), on Linux
+//! SIGSEGV (139).
+
+unsafe extern "C" {
+    safe fn measure(pages: u32) -> u32;
+}
+
+fn main() -> u8 {
+    let pages: u32 = match std::env::args().nth(1) {
+        Some(text) => text.parse().unwrap_or(0),
+        None => 0,
+    };
+    let got = if std::env::args().nth(2).is_some() {
+        measure(pages)
+    } else {
+        std::thread::spawn(move || measure(pages)).join()
+    };
+    println!("returned {got}");
+    0
+}

@@ -41,8 +41,10 @@ unsafe extern "C" {
     safe fn total(numbers: &[u32]) -> u32;
     safe fn find(is_there: bool) -> Option<Combine>;
 
+    /// snprintf is variadic: the `()` marks where its variadic arguments start, which Apple's arm64
+    /// convention passes on the stack and not in registers.
     #[link_name = "snprintf"]
-    fn format_float(to: &mut [u8], format: *const c_char, value: f64) -> c_int;
+    fn format_float(to: &mut [u8], format: *const c_char, variadic: (), value: f64) -> c_int;
 }
 
 /// Only a static points to it, and it needs tables of its own.
@@ -79,7 +81,7 @@ fn main() {
     assert!(total(&[1, 2, 3]) == 6 && sum::<Range<u32>>(total, &[4, 5]) == 9);
 
     let mut text = [0; 8];
-    let length = unsafe { format_float(&mut text, "%.1f\0".as_bytes().as_ptr() as *const c_char, 2.5) };
+    let length = unsafe { format_float(&mut text, "%.1f\0".as_bytes().as_ptr() as *const c_char, (), 2.5) };
     assert!(length == 3 && text[0] == b'2' && text[2] == b'5');
 
     assert!(find(false).is_none());

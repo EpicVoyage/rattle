@@ -754,7 +754,8 @@ def build(repo):
             "size": {"files": len(own), "lines": lines, "bytes": bytes_, "local_crate_lines": local_lines,
                      "crates": len(crates) + 1},
             "flags": {k: program_kwargs[k] for k in ("const_eval", "interpret", "optimize_too", "loopback", "processor",
-                                                     "o3", "baseline", "stack_size", "cc_deps", "rust_deps")
+                                                     "o3", "baseline", "stack_size", "foreign_stack", "cc_deps",
+                                                     "rust_deps")
                       if k in program_kwargs and program_kwargs[k] not in (None, [], False)},
             "runnable": runnable,
             "crates": remember(table, crates),
