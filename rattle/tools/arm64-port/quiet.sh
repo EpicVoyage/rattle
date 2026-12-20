@@ -15,7 +15,7 @@ rm -f "$stop"
 bg=" " fast=" " tick=0 hot=0
 power() { sudo -n /usr/bin/powermetrics --samplers cpu_power -i 500 -n 1 2>/dev/null | awk '/^CPU Power/{print $3}'; }
 while [ ! -e "$stop" ]; do
-  procs=$(ps -Ao pid=,pcpu=,command= | grep -E '/Volumes/StorSSD/rattle|/Volumes/StorSSD/rretl-lean|cargo-mac/release/antt|stage0|\.elan/toolchains' | grep -v -E 'grep|quiet.sh')
+  procs=$(ps -Ao pid=,pcpu=,command= | grep -E '/Volumes/StorSSD/rattle|/Volumes/StorSSD/rretl-lean|/Volumes/StorSSD/mpedb|cargo-mac/release/antt|stage0|\.elan/toolchains|/bin/rustc |/bin/cargo |rustup/toolchains' | grep -v -E 'grep|quiet.sh')
   alive=" $(echo "$procs" | awk '{print $1}' | tr '\n' ' ')"
   # keep the fast ones that still run
   keep=" "
