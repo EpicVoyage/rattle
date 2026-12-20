@@ -1,0 +1,127 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! workers: a pool of threads fed by a bounded channel, sending results back on another, and all of them
+//! updating one shared table under a Mutex, many times per job, to make the lock contended.
+//!
+//!     workers [THREADS] [JOBS]      (default 16 threads, 200000 jobs)
+//!
+//! It checks its own totals: every job is done once, the sum of the results is right, and the table under the
+//! mutex has the count that the jobs added. It prints `ok` and exits 0, or says what is wrong and exits 1.
+#![dialect(Rust)]
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc;
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread;
+use std::time::Instant;
+
+/// The work of one job: a little arithmetic, so that the lock, not the job, is the bottleneck.
+fn work(job: u64) -> u64 {
+    let mut x = job;
+    for _ in 0..8 {
+        x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+    }
+    x >> 40
+}
+
+fn main() {
+    let arguments: Vec<String> = std::env::args().collect();
+    let threads: usize = arguments.get(1).map(|t| t.parse().unwrap()).unwrap_or(16);
+    let jobs: u64 = arguments.get(2).map(|j| j.parse().unwrap()).unwrap_or(200_000);
+    let start = Instant::now();
+
+    let (job_sender, job_receiver) = mpsc::sync_channel::<u64>(64);
+    let job_receiver = Arc::new(Mutex::new(job_receiver));
+    let (result_sender, result_receiver) = mpsc::channel::<(usize, u64, u64)>();
+    let table: Arc<Mutex<HashMap<u64, u64>>> = Arc::new(Mutex::new(HashMap::new()));
+    let increments = Arc::new(AtomicU64::new(0));
+    // Workers wait here until all have started, so they hit the locks at once.
+    let gate = Arc::new((Mutex::new(0usize), Condvar::new()));
+
+    let mut pool = Vec::new();
+    for worker in 0..threads {
+        let (job_receiver, result_sender) = (job_receiver.clone(), result_sender.clone());
+        let (table, increments, gate) = (table.clone(), increments.clone(), gate.clone());
+        pool.push(thread::spawn(move || {
+            {
+                let (count, ready) = &*gate;
+                let mut started = count.lock().unwrap();
+                *started += 1;
+                ready.notify_all();
+                while *started < threads {
+                    started = ready.wait(started).unwrap();
+                }
+            }
+            let mut done = 0u64;
+            loop {
+                let job = job_receiver.lock().unwrap().recv();
+                let job = match job {
+                    Ok(job) => job,
+                    Err(_) => break,
+                };
+                let result = work(job);
+                // Four short, contended critical sections per job.
+                for k in 0..4u64 {
+                    let mut table = table.lock().unwrap();
+                    *table.entry((job + k) % 97).or_insert(0) += 1;
+                    increments.fetch_add(1, Ordering::Relaxed);
+                }
+                result_sender.send((worker, job, result)).unwrap();
+                done += 1;
+            }
+            done
+        }));
+    }
+    drop(result_sender);
+
+    let feeder = thread::spawn(move || {
+        for job in 0..jobs {
+            job_sender.send(job).unwrap();
+        }
+    });
+
+    let mut seen = vec![false; jobs as usize];
+    let mut sum = 0u64;
+    let mut per_worker = vec![0u64; threads];
+    let mut duplicates = 0u64;
+    for (worker, job, result) in result_receiver {
+        if seen[job as usize] {
+            duplicates += 1;
+        }
+        seen[job as usize] = true;
+        sum = sum.wrapping_add(result);
+        per_worker[worker] += 1;
+    }
+    feeder.join().unwrap();
+    let counted: u64 = pool.into_iter().map(|h| h.join().unwrap()).sum();
+
+    let expected_sum = (0..jobs).map(work).fold(0u64, |a, b| a.wrapping_add(b));
+    let table = table.lock().unwrap();
+    let table_total: u64 = table.values().sum();
+    let missing = seen.iter().filter(|s| !**s).count();
+    let busy = per_worker.iter().filter(|n| **n > 0).count();
+    let mut problems = Vec::new();
+    if missing != 0 || duplicates != 0 {
+        problems.push(format!("{} jobs missing, {} done twice", missing, duplicates));
+    }
+    if counted != jobs {
+        problems.push(format!("the workers say {} jobs, not {}", counted, jobs));
+    }
+    if sum != expected_sum {
+        problems.push(format!("sum {} instead of {}", sum, expected_sum));
+    }
+    if table_total != 4 * jobs || increments.load(Ordering::SeqCst) != 4 * jobs || table.len() != 97 {
+        problems.push(format!("table total {} in {} keys, increments {}", table_total, table.len(), increments.load(Ordering::SeqCst)));
+    }
+    eprintln!("workers: {} threads, {} jobs in {:?}; {} workers did some", threads, jobs, start.elapsed(), busy);
+    if problems.is_empty() {
+        println!("ok: {} jobs on {} threads, {} lock sections, sum {}", jobs, threads, 4 * jobs, sum);
+    } else {
+        for problem in problems {
+            println!("wrong: {}", problem);
+        }
+        std::process::exit(1);
+    }
+}

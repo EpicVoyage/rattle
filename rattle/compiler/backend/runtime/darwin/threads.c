@@ -178,9 +178,30 @@ struct rattle_darwin_stack rattle_darwin_start(int argc, char **argv, char **env
   return stack;
 }
 
+// A mapping of 2 MiB or more starts on a 2 MiB boundary. The heap's segments are 2 MiB, aligned:
+// it maps, and if the start isn't aligned, unmaps and maps `wanted + excess`, which Linux's top-down
+// mmap places ending where the first did, so aligned. Darwin maps bottom-up: that second mapping
+// starts where the first did, so the heap fell back on mapping twice the size, and its segments
+// weren't next to each other (M1PLUS, tests/library/pointers/heap:rebuild). Here such a mapping is
+// over-mapped by 2 MiB and trimmed at both ends; the next one then starts at the trimmed tail, which
+// is aligned, so the segments are mostly adjacent, as on Linux.
+#define RATTLE_DARWIN_LARGE_ALIGN (2ull << 20)
+
 uint64_t rattle_darwin_map_pages(uint64_t size) {
   if (size == 0) size = 1;
   if (size > rattle_address_space) return 0;
+  if (size >= RATTLE_DARWIN_LARGE_ALIGN) {
+    uint64_t page = (uint64_t)getpagesize();
+    uint64_t whole = (size + page - 1) / page * page;
+    void *over = mmap(NULL, whole + RATTLE_DARWIN_LARGE_ALIGN, PROT_READ | PROT_WRITE,
+                      RATTLE_DARWIN_MAP_ANON_PRIVATE, -1, 0);
+    if (over == MAP_FAILED) return 0;
+    uint64_t start = (uint64_t)(uintptr_t)over, end = start + whole + RATTLE_DARWIN_LARGE_ALIGN;
+    uint64_t aligned = (start + RATTLE_DARWIN_LARGE_ALIGN - 1) & ~(RATTLE_DARWIN_LARGE_ALIGN - 1);
+    if (aligned > start) munmap(over, aligned - start);
+    if (end > aligned + whole) munmap((void *)(uintptr_t)(aligned + whole), end - aligned - whole);
+    return aligned;
+  }
   void *pages =
       mmap(NULL, size, PROT_READ | PROT_WRITE, RATTLE_DARWIN_MAP_ANON_PRIVATE, -1, 0);
   return pages == MAP_FAILED ? 0 : (uint64_t)(uintptr_t)pages;

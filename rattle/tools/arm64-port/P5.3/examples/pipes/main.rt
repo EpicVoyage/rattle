@@ -1,0 +1,90 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! pipes: starts child processes and talks to them over pipes, with `std::os::darwin::process`.
+//!
+//!     pipes            the parent: runs the steps below
+//!     pipes --child    a child: reads lines from stdin, answers each with its length and the line upper-cased,
+//!                      and ends with the number of lines (and exit status 3, to see that it is passed on)
+#![dialect(Rust)]
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::darwin::process::{Command, Stdio};
+
+fn child() {
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout().lock();
+    let mut count = 0;
+    for line in stdin.lock().lines() {
+        let line = line.unwrap();
+        count += 1;
+        writeln!(out, "{} {}", line.len(), line.to_uppercase()).unwrap();
+        out.flush().unwrap();
+    }
+    eprintln!("child: {} lines", count);
+    writeln!(out, "done {}", count).unwrap();
+    out.flush().unwrap();
+    std::process::exit(3);
+}
+
+fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--child") {
+        return child();
+    }
+    let me = std::env::current_exe().unwrap();
+    let me = me.to_str().unwrap();
+
+    // 1. A conversation: one line out, one line back, in turn.
+    let mut talker = Command::new(me).arg("--child").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    println!("pipes: started child {}", talker.id() > 0);
+    {
+        let mut to_child = talker.stdin.take().unwrap();
+        let mut from_child = BufReader::new(talker.stdout.take().unwrap());
+        for word in ["alpha", "beta", "gamma delta"] {
+            writeln!(to_child, "{}", word).unwrap();
+            to_child.flush().unwrap();
+            let mut answer = String::new();
+            from_child.read_line(&mut answer).unwrap();
+            println!("pipes: sent {:?}, got {:?}", word, answer.trim_end());
+        }
+        drop(to_child);
+        let mut rest = String::new();
+        from_child.read_to_string(&mut rest).unwrap();
+        println!("pipes: after closing its input: {:?}", rest.trim_end());
+    }
+    let mut errors = String::new();
+    talker.stderr.take().unwrap().read_to_string(&mut errors).unwrap();
+    let status = talker.wait().unwrap();
+    println!("pipes: child said on stderr {:?}; exit code {:?}, success {}", errors.trim_end(), status.code(), status.success());
+
+    // 2. A lot of data through a system tool: 20000 lines into sort, which reads all before it writes.
+    let mut sorter = Command::new("sort").arg("-n").arg("-r").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let mut input = sorter.stdin.take().unwrap();
+    let writer = std::thread::spawn(move || {
+        for i in 0..20000u32 {
+            writeln!(input, "{}", (i * 7919) % 20000).unwrap();
+        }
+    });
+    let output = sorter.wait_with_output().unwrap();
+    writer.join().unwrap();
+    let text = String::from_utf8(output.stdout).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    println!("pipes: sort gave {} lines, first {}, last {}, status {:?}", lines.len(), lines[0], lines[lines.len() - 1], output.status.code());
+
+    // 3. output(): arguments, environment and working directory.
+    let output = Command::new("/bin/sh").args(&["-c", "echo \"$P53_WORD in $(pwd)\"; echo oops >&2; exit 5"]).env("P53_WORD", "hello").current_dir("/").output().unwrap();
+    println!("pipes: sh said {:?}, stderr {:?}, code {:?}", String::from_utf8_lossy(&output.stdout).trim_end(), String::from_utf8_lossy(&output.stderr).trim_end(), output.status.code());
+
+    // 4. A program that doesn't exist, and one that is killed.
+    match Command::new("/no/such/program").spawn() {
+        Ok(_) => println!("pipes: started a missing program?"),
+        Err(error) => println!("pipes: missing program: {:?}", error.kind()),
+    }
+    let mut sleeper = Command::new("sleep").arg("30").spawn().unwrap();
+    println!("pipes: sleeper still running: {}", sleeper.try_wait().unwrap().is_none());
+    sleeper.kill().unwrap();
+    let status = sleeper.wait().unwrap();
+    println!("pipes: killed sleeper: code {:?}, signal {:?}", status.code(), status.signal());
+    let status = Command::new("true").stdout(Stdio::null()).status().unwrap();
+    println!("pipes: true: {}", status.success());
+}

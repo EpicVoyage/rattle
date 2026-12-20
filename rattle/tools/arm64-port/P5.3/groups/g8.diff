@@ -1,0 +1,179 @@
+diff --git a/rattle/library/std/src/env/strings.rt b/rattle/library/std/src/env/strings.rt
+index 4d6cc2a..88af59e 100644
+--- a/rattle/library/std/src/env/strings.rt
++++ b/rattle/library/std/src/env/strings.rt
+@@ -9,9 +9,9 @@ use crate::error::Error;
+ use crate::ffi::{AsOsStr, IntoOsStr, OsString, RefOsStr};
+ use crate::fmt::{self, Debug, Display, Formatter};
+ use crate::fs;
+-use crate::os::linux;
+ use crate::path::{PathBuf, split_at_first};
+ use crate::string::String;
++use crate::sys;
+ 
+ pub fn args_os() -> ArgsOs
+     ensures { result ≡ specs.env.arguments this-call.ends }
+@@ -169,7 +169,7 @@ pub fn home_dir() -> Option<PathBuf> {
+     if let Some(path) = var_os("HOME") && !path.is_empty() {
+         return Some(PathBuf::from(path));
+     }
+-    let user = u32::try_from(linux::getuid()).ok()?;
++    let user = u32::try_from(sys::getuid()).ok()?;
+     let accounts = fs::read("/etc/passwd").ok()?;
+     for line in accounts.as_slice().split(|byte| *byte == b'\n') {
+         if let Some(path) = listed_home(line, user) {
+diff --git a/rattle/library/std/src/fs/working.rt b/rattle/library/std/src/fs/working.rt
+index ee75c17..ddeba6d 100644
+--- a/rattle/library/std/src/fs/working.rt
++++ b/rattle/library/std/src/fs/working.rt
+@@ -8,8 +8,8 @@ use crate::fs::system::{PATH_BYTES, USUAL_PATH_BYTES, start_of, to_string, to_un
+ use crate::fs::{AsPath, read_link};
+ use crate::io::{self, Error};
+ use crate::os::fd::checked;
+-use crate::os::linux;
+ use crate::path::PathBuf;
++use crate::sys;
+ 
+ const NOT_FOUND: i32 = 2;
+ const TOO_LONG: isize = 34;
+@@ -19,12 +19,12 @@ const TOO_LONG: isize = 34;
+ #[unconfined]
+ pub fn current_dir() -> io::Result<PathBuf> {
+     let mut usual = [0; USUAL_PATH_BYTES as usize];
+-    let answer = linux::getcwd(&mut usual);
++    let answer = sys::getcwd(&mut usual);
+     if answer != -TOO_LONG {
+         return absolute(&usual, answer);
+     }
+     let mut longest = [0; PATH_BYTES as usize];
+-    let answer = linux::getcwd(&mut longest);
++    let answer = sys::getcwd(&mut longest);
+     absolute(&longest, answer)
+ }
+ 
+@@ -41,7 +41,7 @@ fn absolute(buffer: &[u8], answer: isize) -> io::Result<PathBuf> {
+ #[unconfined]
+ pub fn set_current_dir<P: AsPath + Drop>(path: P) -> io::Result<()> {
+     let path = to_string(path)?;
+-    to_unit(linux::chdir(path.as_slice()))
++    to_unit(sys::chdir(path.as_slice()))
+ }
+ 
+ #[partial]
+diff --git a/rattle/library/std/src/sys/linux.rt b/rattle/library/std/src/sys/linux.rt
+index 529a13c..9a46bc8 100644
+--- a/rattle/library/std/src/sys/linux.rt
++++ b/rattle/library/std/src/sys/linux.rt
+@@ -34,3 +34,6 @@ pub(crate) use crate::os::linux::{
+ 
+ // g7: pipes
+ pub(crate) use crate::os::linux::pipe2;
++
++// g8: the process and its place
++pub(crate) use crate::os::linux::{chdir, getcwd, getpid, getuid};
+diff --git a/rattle/library/std/src/sys/macos/identity.rt b/rattle/library/std/src/sys/macos/identity.rt
+new file mode 100644
+index 0000000..89902bb
+--- /dev/null
++++ b/rattle/library/std/src/sys/macos/identity.rt
+@@ -0,0 +1,67 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! aarch64-macos, the process and its place: its id, its user and the working directory (the executable's path,
++//! `/proc/self/exe` on Linux, is `files.rt`'s `readlink`). The arguments and the environment need no call: the runtime's start (`threads.c`) copies argv and
++//! envp, as libSystem gave them to `main`, into the region that `env` reads, as on Linux.
++
++use super::{L_EFAULT, answer, failed};
++
++const L_ERANGE: isize = 34;
++
++unsafe extern "C" {
++    #[partial]
++    #[link_name = "getpid"]
++    fn darwin_getpid() -> i32;
++
++    #[partial]
++    #[link_name = "getuid"]
++    fn darwin_getuid() -> u32;
++
++    #[partial]
++    #[link_name = "getcwd"]
++    fn darwin_getcwd(buffer: *mut u8, size: usize) -> *mut u8;
++
++    #[partial]
++    #[link_name = "chdir"]
++    fn darwin_chdir(path: *const u8) -> i32;
++}
++
++#[partial]
++pub(crate) fn getpid() -> isize {
++    unsafe { darwin_getpid() as isize }
++}
++
++#[partial]
++pub(crate) fn getuid() -> isize {
++    unsafe { darwin_getuid() as isize }
++}
++
++/// Linux's `getcwd` answers the path's length with its zero; ERANGE if it doesn't fit.
++#[partial]
++pub(crate) fn getcwd(buffer: &mut [u8]) -> isize {
++    let size = buffer.len();
++    if size == 0 {
++        return -L_ERANGE;
++    }
++    if unsafe { darwin_getcwd(buffer.as_mut_ptr(), size) }.is_null() {
++        return failed();
++    }
++    let mut length = 0;
++    while length < size && buffer[length] != 0 {
++        length += 1;
++    }
++    if length == size {
++        return -L_ERANGE;
++    }
++    (length + 1) as isize
++}
++
++/// `path` ends with its zero, as for Linux.
++#[partial]
++pub(crate) fn chdir(path: &[u8]) -> isize {
++    if path.is_empty() || path[path.len() - 1] != 0 {
++        return -L_EFAULT;
++    }
++    answer(unsafe { darwin_chdir(path.as_ptr()) } as isize)
++}
+diff --git a/rattle/library/std/src/sys/macos.rt b/rattle/library/std/src/sys/macos.rt
+index a666a5f..808c580 100644
+--- a/rattle/library/std/src/sys/macos.rt
++++ b/rattle/library/std/src/sys/macos.rt
+@@ -454,3 +454,7 @@ pub(crate) use net::*;
+ // g7: processes and pipes (std::os::darwin::process is the rest)
+ mod pipes;
+ pub(crate) use pipes::*;
++
++// g8: env and args
++mod identity;
++pub(crate) use identity::*;
+diff --git a/rattle/library/third_party/rust/std/src/process.rt b/rattle/library/third_party/rust/std/src/process.rt
+index 0a8f813..b54531f 100644
+--- a/rattle/library/third_party/rust/std/src/process.rt
++++ b/rattle/library/third_party/rust/std/src/process.rt
+@@ -5,7 +5,6 @@
+ pub use core::process::abort;
+ use crate::fmt::{self, Debug, Formatter};
+ use crate::io::shared_stream::OUTPUT;
+-use crate::os::linux;
+ use crate::sys;
+ use core::marker::Model;
+ 
+@@ -25,7 +24,7 @@ pub fn exit(code: i32) -> !
+ pub fn id() -> u32
+     panics_only_if { ⊥ }
+ {
+-    (linux::getpid().cast_unsigned() % 0x8000_0000) as u32
++    (sys::getpid().cast_unsigned() % 0x8000_0000) as u32
+ }
+ 
+ /// The status that a program exits with. A contract sees that number.

@@ -1,0 +1,38 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.3 probe (io): stdin by lines, vectored writes, positioned reads and writes, seeking, terminals.
+#![dialect(Rust)]
+
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufRead, IoSlice, IsTerminal, Read, Seek, SeekFrom, Write};
+use std::os::unix::fs::FileExt;
+
+fn main() {
+    let stdin = io::stdin();
+    let lines: Vec<String> = stdin.lock().lines().map(|l| l.unwrap()).collect();
+    println!("io: {} lines from stdin, last {:?}", lines.len(), lines.last());
+    println!("io: stdin is a terminal: {}", io::stdin().is_terminal());
+    let path = "p53-io.bin";
+    let mut file = OpenOptions::new().read(true).write(true).create(true).truncate(true).open(path).unwrap();
+    let parts = [IoSlice::new(b"vec"), IoSlice::new(b"tored "), IoSlice::new(b"write")];
+    let n = file.write_vectored(&parts).unwrap();
+    println!("io: write_vectored wrote {}", n);
+    file.write_all_at(b"VEC", 0).unwrap();
+    let mut three = [0u8; 3];
+    file.read_exact_at(&mut three, 9).unwrap();
+    println!("io: read_at 9: {:?}", std::str::from_utf8(&three).unwrap());
+    println!("io: seek to end: {}", file.seek(SeekFrom::End(0)).unwrap());
+    file.seek(SeekFrom::Start(0)).unwrap();
+    let mut all = String::new();
+    file.read_to_string(&mut all).unwrap();
+    println!("io: content {:?}", all);
+    file.set_len(5).unwrap();
+    file.sync_all().unwrap();
+    println!("io: after set_len: {}", fs::metadata(path).unwrap().len());
+    drop(file);
+    let mut out = io::stdout().lock();
+    out.write_vectored(&[IoSlice::new(b"io: stdout "), IoSlice::new(b"vectored\n")]).unwrap();
+    fs::remove_file(path).unwrap();
+    let _ = File::open(path).map_err(|e| println!("io: removed: {:?}", e.kind()));
+}

@@ -1,0 +1,3999 @@
+diff --git a/rattle/compiler/backend/runtime/darwin/shim.c b/rattle/compiler/backend/runtime/darwin/shim.c
+index 481ded7..11fde0d 100644
+--- a/rattle/compiler/backend/runtime/darwin/shim.c
++++ b/rattle/compiler/backend/runtime/darwin/shim.c
+@@ -77,7 +77,8 @@
+ //              sched_rr_get_interval getcpu ioprio_get
+ //  Limits      E getrlimit prlimit64 (own process) sysinfo
+ //  Random      E getrandom (getentropy, 256 bytes at a time)
+-//  Signals     P rt_sigaction (SIG_DFL and SIG_IGN only)  E rt_sigprocmask  N signalfd4
++//  Signals     P rt_sigaction (SIG_DFL and SIG_IGN only)  E rt_sigprocmask  N signalfd4 (std::signal
++//              uses sys/macos/signals.rt, a kqueue, instead)
+ //  Process     E exit_group  P exit (pthread_exit)  P prctl (SET_NAME, GET_NAME,
+ //              GET_DUMPABLE)  N clone (threads come from P3.8's pthread spawn)
+ //  Sockets     E socket socketpair bind connect listen accept accept4 shutdown getsockname
+@@ -561,23 +562,30 @@ static int vector_count(long count) {
+     return count < 0 || count > IOV_MAX ? -1 : (int)count;
+ }
+ 
++// Linux answers a list of no buffers with 0 (EBADF for a closed descriptor); Darwin says EINVAL.
++static long empty_list(int fd) { return fcntl(fd, F_GETFD) < 0 ? fail() : 0; }
++
+ HANDLER(readv) {
+     int n = vector_count(a2);
++    if (n == 0) return empty_list(INT(a0));
+     return n < 0 ? -L_EINVAL : answer(readv(INT(a0), PTR(a1), n));
+ }
+ 
+ HANDLER(writev) {
+     int n = vector_count(a2);
++    if (n == 0) return empty_list(INT(a0));
+     return n < 0 ? -L_EINVAL : answer(writev(INT(a0), PTR(a1), n));
+ }
+ 
+ HANDLER(preadv) {
+     int n = vector_count(a2);
++    if (n == 0) return empty_list(INT(a0));
+     return n < 0 ? -L_EINVAL : answer(preadv(INT(a0), PTR(a1), n, (off_t)a3));
+ }
+ 
+ HANDLER(pwritev) {
+     int n = vector_count(a2);
++    if (n == 0) return empty_list(INT(a0));
+     return n < 0 ? -L_EINVAL : answer(pwritev(INT(a0), PTR(a1), n, (off_t)a3));
+ }
+ 
+@@ -588,6 +596,7 @@ HANDLER(preadv2) {
+     int n = vector_count(a2);
+     if (n < 0) return -L_EINVAL;
+     if (INT(a5) & ~RWF_HIPRI) return refuse(L_EOPNOTSUPP, "preadv2 flags");
++    if (n == 0) return empty_list(INT(a0));
+     return answer(a3 == -1 ? readv(INT(a0), PTR(a1), n) : preadv(INT(a0), PTR(a1), n, a3));
+ }
+ 
+@@ -595,9 +604,22 @@ HANDLER(pwritev2) {
+     int n = vector_count(a2);
+     if (n < 0) return -L_EINVAL;
+     int flags = INT(a5);
+-    if (flags & ~(RWF_HIPRI | RWF_DSYNC | RWF_SYNC)) return refuse(L_EOPNOTSUPP, "pwritev2 flags");
+-    long result = answer(a3 == -1 ? writev(INT(a0), PTR(a1), n)
+-                                  : pwritev(INT(a0), PTR(a1), n, a3));
++    if (flags & ~(RWF_HIPRI | RWF_DSYNC | RWF_SYNC | RWF_APPEND)) return refuse(L_EOPNOTSUPP, "pwritev2 flags");
++    if (n == 0) return empty_list(INT(a0));
++    long offset = a3;
++    if (flags & RWF_APPEND) {
++        // As O_APPEND for this call: from the position, moved to the end, for offset -1; else at the
++        // end's offset, and the position stays, as on Linux. Not atomic against another writer.
++        if (offset == -1) {
++            if (lseek(INT(a0), 0, SEEK_END) < 0) return fail();
++        } else {
++            struct stat st;
++            if (fstat(INT(a0), &st) < 0) return fail();
++            offset = st.st_size;
++        }
++    }
++    long result = answer(offset == -1 ? writev(INT(a0), PTR(a1), n)
++                                      : pwritev(INT(a0), PTR(a1), n, offset));
+     if (result >= 0 && flags & RWF_SYNC) fsync(INT(a0));
+     else if (result >= 0 && flags & RWF_DSYNC) fdatasync(INT(a0));
+     return result;
+@@ -1411,6 +1433,7 @@ HANDLER(sched_yield) {
+ 
+ HANDLER(nanosleep) {
+     struct timespec t, left;
++    if (!a0) return -L_EFAULT;  // Linux's answer; Darwin's nanosleep would fault
+     memcpy(&t, PTR(a0), sizeof t);
+     if (t.tv_sec < 0 || t.tv_nsec < 0 || t.tv_nsec >= 1000000000) return -L_EINVAL;
+     if (nanosleep(&t, &left) < 0) {
+@@ -1476,6 +1499,7 @@ HANDLER(clock_nanosleep) {
+     int id = INT(a0);
+     if (id == 2 || id == 3 || clock_from_lx(id, &d)) return -L_EINVAL;
+     struct timespec t;
++    if (!a2) return -L_EFAULT;
+     memcpy(&t, PTR(a2), sizeof t);
+     if (t.tv_sec < 0 || t.tv_nsec < 0 || t.tv_nsec >= 1000000000) return -L_EINVAL;
+     if (!(INT(a1) & 1)) {
+@@ -2189,8 +2213,10 @@ HANDLER(sendmsg) {
+         d.msg_name = &address;
+         d.msg_namelen = size;
+     }
+-    d.msg_iov = PTR(l.iov);
+-    d.msg_iovlen = (int)l.iov_count;
++    // Linux takes a list of no buffers; Darwin says EMSGSIZE, so it gets one empty buffer instead.
++    struct iovec none = {NULL, 0};
++    d.msg_iov = l.iov_count ? PTR(l.iov) : &none;
++    d.msg_iovlen = l.iov_count ? (int)l.iov_count : 1;
+     unsigned char control[1024];
+     size_t out = 0;
+     for (size_t in = 0; l.control && in + 16 <= l.control_size;) {
+@@ -2234,8 +2260,22 @@ HANDLER(recvmsg) {
+         d.msg_name = &address;
+         d.msg_namelen = sizeof address;
+     }
+-    d.msg_iov = PTR(l.iov);
+-    d.msg_iovlen = (int)l.iov_count;
++    // Linux takes a list of no buffers; Darwin says EMSGSIZE. And where the buffers hold no bytes, Darwin's
++    // recvmsg of a datagram socket answers 0 at once, where Linux waits for a datagram (or says EAGAIN) and
++    // takes it, cut (MSG_TRUNC). So such a receive gets one byte of room here, which it then doesn't count.
++    struct iovec *list = l.iov_count ? PTR(l.iov) : NULL;
++    size_t room = 0;
++    for (uint64_t i = 0; i < l.iov_count; i++) room += list[i].iov_len;
++    unsigned char spare[1];
++    struct iovec one = {spare, 0};
++    int type = 0;
++    socklen_t type_size = sizeof type;
++    int is_spare = room == 0 && !(getsockopt(INT(a0), SOL_SOCKET, SO_TYPE, &type, &type_size) == 0 &&
++                                  type == SOCK_STREAM);
++    if (is_spare) one.iov_len = 1;
++    int is_own = is_spare || l.iov_count == 0;
++    d.msg_iov = is_own ? &one : list;
++    d.msg_iovlen = is_own ? 1 : (int)l.iov_count;
+     unsigned char control[1024];
+     if (l.control && l.control_size) {
+         d.msg_control = control;
+@@ -2243,6 +2283,10 @@ HANDLER(recvmsg) {
+     }
+     ssize_t got = recvmsg(INT(a0), &d, flags);
+     if (got < 0) return fail();
++    if (is_spare) {
++        if (got > 0) d.msg_flags |= MSG_TRUNC;
++        got = 0;
++    }
+     if (l.name) {
+         uint32_t size = l.name_size;
+         address_to_lx(&address, d.msg_namelen, (long)l.name, (long)&size);
+@@ -2281,24 +2325,24 @@ HANDLER(recvmsg) {
+ }
+ 
+ // Socket options. Each Linux (level, option) and how its value crosses.
+-enum { VALUE_INT, VALUE_U8, VALUE_TIME, VALUE_LINGER, VALUE_ERROR, VALUE_RAW, VALUE_CREDENTIALS };
++enum { VALUE_INT, VALUE_BOOL, VALUE_U8, VALUE_TIME, VALUE_LINGER, VALUE_ERROR, VALUE_RAW, VALUE_CREDENTIALS };
+ 
+ struct socket_option { int linux_level, linux_option, level, option, value; };
+ 
+ static const struct socket_option sockopts[] = {
+-    {1, 2, SOL_SOCKET, SO_REUSEADDR, VALUE_INT},
++    {1, 2, SOL_SOCKET, SO_REUSEADDR, VALUE_BOOL},
+     {1, 3, SOL_SOCKET, SO_TYPE, VALUE_INT},
+     {1, 4, SOL_SOCKET, SO_ERROR, VALUE_ERROR},
+-    {1, 6, SOL_SOCKET, SO_BROADCAST, VALUE_INT},
++    {1, 6, SOL_SOCKET, SO_BROADCAST, VALUE_BOOL},
+     {1, 7, SOL_SOCKET, SO_SNDBUF, VALUE_INT},
+     {1, 8, SOL_SOCKET, SO_RCVBUF, VALUE_INT},
+-    {1, 9, SOL_SOCKET, SO_KEEPALIVE, VALUE_INT},
++    {1, 9, SOL_SOCKET, SO_KEEPALIVE, VALUE_BOOL},
+     {1, 13, SOL_SOCKET, SO_LINGER_SEC, VALUE_LINGER},
+-    {1, 15, SOL_SOCKET, SO_REUSEPORT, VALUE_INT},
++    {1, 15, SOL_SOCKET, SO_REUSEPORT, VALUE_BOOL},
+     {1, 17, SOL_LOCAL, LOCAL_PEERPID, VALUE_CREDENTIALS},
+     {1, 20, SOL_SOCKET, SO_RCVTIMEO, VALUE_TIME},
+     {1, 21, SOL_SOCKET, SO_SNDTIMEO, VALUE_TIME},
+-    {6, 1, IPPROTO_TCP, TCP_NODELAY, VALUE_INT},
++    {6, 1, IPPROTO_TCP, TCP_NODELAY, VALUE_BOOL},
+     {6, 4, IPPROTO_TCP, TCP_KEEPALIVE, VALUE_INT},
+     {6, 5, IPPROTO_TCP, TCP_KEEPINTVL, VALUE_INT},
+     {6, 6, IPPROTO_TCP, TCP_KEEPCNT, VALUE_INT},
+@@ -2309,10 +2353,10 @@ static const struct socket_option sockopts[] = {
+     {0, 36, IPPROTO_IP, IP_DROP_MEMBERSHIP, VALUE_RAW},
+     {41, 16, IPPROTO_IPV6, IPV6_UNICAST_HOPS, VALUE_INT},
+     {41, 18, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, VALUE_INT},
+-    {41, 19, IPPROTO_IPV6, IPV6_MULTICAST_LOOP, VALUE_INT},
++    {41, 19, IPPROTO_IPV6, IPV6_MULTICAST_LOOP, VALUE_BOOL},
+     {41, 20, IPPROTO_IPV6, IPV6_JOIN_GROUP, VALUE_RAW},  // `struct ipv6_mreq` is the same.
+     {41, 21, IPPROTO_IPV6, IPV6_LEAVE_GROUP, VALUE_RAW},
+-    {41, 26, IPPROTO_IPV6, IPV6_V6ONLY, VALUE_INT},
++    {41, 26, IPPROTO_IPV6, IPV6_V6ONLY, VALUE_BOOL},
+ };
+ 
+ static const struct socket_option *find_option(int level, int option) {
+@@ -2331,6 +2375,7 @@ HANDLER(setsockopt) {
+     const void *value = PTR(a3);
+     switch (o->value) {
+     case VALUE_INT:
++    case VALUE_BOOL:
+     case VALUE_U8: {
+         int v;
+         if (size >= 4) memcpy(&v, value, 4);
+@@ -2367,6 +2412,7 @@ HANDLER(getsockopt) {
+     uint32_t size = 0;
+     switch (o->value) {
+     case VALUE_INT:
++    case VALUE_BOOL:
+     case VALUE_U8:
+     case VALUE_ERROR: {
+         int v = 0;
+@@ -2374,6 +2420,8 @@ HANDLER(getsockopt) {
+         if (getsockopt(fd, o->level, o->option, &v, &got) < 0) return fail();
+         if (got == 1) v = *(unsigned char *)&v;
+         if (o->value == VALUE_ERROR) v = rattle_linux_errno(v);
++        // Darwin may answer an on/off option with its flag bit (SO_REUSEPORT's 0x200); Linux with 1.
++        if (o->value == VALUE_BOOL) v = v != 0;
+         memcpy(out, &v, 4);
+         size = 4;
+         break;
+diff --git a/rattle/compiler/backend/runtime/darwin/threads.c b/rattle/compiler/backend/runtime/darwin/threads.c
+index e0a037f..75fd896 100644
+--- a/rattle/compiler/backend/runtime/darwin/threads.c
++++ b/rattle/compiler/backend/runtime/darwin/threads.c
+@@ -178,9 +178,30 @@ struct rattle_darwin_stack rattle_darwin_start(int argc, char **argv, char **env
+   return stack;
+ }
+ 
++// A mapping of 2 MiB or more starts on a 2 MiB boundary. The heap's segments are 2 MiB, aligned:
++// it maps, and if the start isn't aligned, unmaps and maps `wanted + excess`, which Linux's top-down
++// mmap places ending where the first did, so aligned. Darwin maps bottom-up: that second mapping
++// starts where the first did, so the heap fell back on mapping twice the size, and its segments
++// weren't next to each other (M1PLUS, tests/library/pointers/heap:rebuild). Here such a mapping is
++// over-mapped by 2 MiB and trimmed at both ends; the next one then starts at the trimmed tail, which
++// is aligned, so the segments are mostly adjacent, as on Linux.
++#define RATTLE_DARWIN_LARGE_ALIGN (2ull << 20)
++
+ uint64_t rattle_darwin_map_pages(uint64_t size) {
+   if (size == 0) size = 1;
+   if (size > rattle_address_space) return 0;
++  if (size >= RATTLE_DARWIN_LARGE_ALIGN) {
++    uint64_t page = (uint64_t)getpagesize();
++    uint64_t whole = (size + page - 1) / page * page;
++    void *over = mmap(NULL, whole + RATTLE_DARWIN_LARGE_ALIGN, PROT_READ | PROT_WRITE,
++                      RATTLE_DARWIN_MAP_ANON_PRIVATE, -1, 0);
++    if (over == MAP_FAILED) return 0;
++    uint64_t start = (uint64_t)(uintptr_t)over, end = start + whole + RATTLE_DARWIN_LARGE_ALIGN;
++    uint64_t aligned = (start + RATTLE_DARWIN_LARGE_ALIGN - 1) & ~(RATTLE_DARWIN_LARGE_ALIGN - 1);
++    if (aligned > start) munmap(over, aligned - start);
++    if (end > aligned + whole) munmap((void *)(uintptr_t)(aligned + whole), end - aligned - whole);
++    return aligned;
++  }
+   void *pages =
+       mmap(NULL, size, PROT_READ | PROT_WRITE, RATTLE_DARWIN_MAP_ANON_PRIVATE, -1, 0);
+   return pages == MAP_FAILED ? 0 : (uint64_t)(uintptr_t)pages;
+diff --git a/rattle/library/std/src/collections/hash_map/random_state.rt b/rattle/library/std/src/collections/hash_map/random_state.rt
+index 04e5ea4..ad76396 100644
+--- a/rattle/library/std/src/collections/hash_map/random_state.rt
++++ b/rattle/library/std/src/collections/hash_map/random_state.rt
+@@ -4,8 +4,8 @@
+ //! A builder of hashers that has random keys.
+ 
+ use crate::fmt::{self, Debug, Formatter};
+-use crate::os::linux;
+ use core::hash::{BuildHasher, BuildHasherDefault, DefaultHasher, FoldState};
++use crate::sys;
+ 
+ const INTERRUPTED: isize = -4;
+ 
+@@ -31,7 +31,7 @@ impl RandomState {
+ fn random_key() -> u64 {
+     loop {
+         let mut bytes = [0; 8];
+-        match linux::getrandom(&mut bytes, 0) {
++        match sys::getrandom(&mut bytes, 0) {
+             8 => return u64::from_le_bytes(bytes),
+             INTERRUPTED => {}
+             _ => abort(),
+diff --git a/rattle/library/std/src/env/consts.rs b/rattle/library/std/src/env/consts.rs
+new file mode 100644
+index 0000000..c02bc1c
+--- /dev/null
++++ b/rattle/library/std/src/env/consts.rs
+@@ -0,0 +1,27 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++// The target's names, Rust's std's values. This is a `.rs` file only so that it can say `cfg(target_os)`, which a
++// `.rt` file can't: it was a module of fixed x86_64-linux names in env.rt, which were wrong on macOS (M4.3 found
++// it). On x86_64-linux the items are as they were, so std's outputs are too.
++
++#[cfg(target_os = "linux")]
++pub const ARCH: &str = "x86_64";
++#[cfg(target_os = "macos")]
++pub const ARCH: &str = "aarch64";
++pub const FAMILY: &str = "unix";
++#[cfg(target_os = "linux")]
++pub const OS: &str = "linux";
++#[cfg(target_os = "macos")]
++pub const OS: &str = "macos";
++#[cfg(target_os = "linux")]
++pub const DLL_EXTENSION: &str = "so";
++#[cfg(target_os = "macos")]
++pub const DLL_EXTENSION: &str = "dylib";
++pub const DLL_PREFIX: &str = "lib";
++#[cfg(target_os = "linux")]
++pub const DLL_SUFFIX: &str = ".so";
++#[cfg(target_os = "macos")]
++pub const DLL_SUFFIX: &str = ".dylib";
++pub const EXE_EXTENSION: &str = "";
++pub const EXE_SUFFIX: &str = "";
+diff --git a/rattle/library/std/src/env/strings.rt b/rattle/library/std/src/env/strings.rt
+index 4d6cc2a..88af59e 100644
+--- a/rattle/library/std/src/env/strings.rt
++++ b/rattle/library/std/src/env/strings.rt
+@@ -9,9 +9,9 @@ use crate::error::Error;
+ use crate::ffi::{AsOsStr, IntoOsStr, OsString, RefOsStr};
+ use crate::fmt::{self, Debug, Display, Formatter};
+ use crate::fs;
+-use crate::os::linux;
+ use crate::path::{PathBuf, split_at_first};
+ use crate::string::String;
++use crate::sys;
+ 
+ pub fn args_os() -> ArgsOs
+     ensures { result ≡ specs.env.arguments this-call.ends }
+@@ -169,7 +169,7 @@ pub fn home_dir() -> Option<PathBuf> {
+     if let Some(path) = var_os("HOME") && !path.is_empty() {
+         return Some(PathBuf::from(path));
+     }
+-    let user = u32::try_from(linux::getuid()).ok()?;
++    let user = u32::try_from(sys::getuid()).ok()?;
+     let accounts = fs::read("/etc/passwd").ok()?;
+     for line in accounts.as_slice().split(|byte| *byte == b'\n') {
+         if let Some(path) = listed_home(line, user) {
+diff --git a/rattle/library/std/src/env.rt b/rattle/library/std/src/env.rt
+index 1e358d5..05cf00e 100644
+--- a/rattle/library/std/src/env.rt
++++ b/rattle/library/std/src/env.rt
+@@ -25,17 +25,8 @@ pub use strings::{
+     var_os, vars, vars_os,
+ };
+ 
+-/// What is the same for every program, since Linux on x86-64 is the only host.
+-pub mod consts {
+-    pub const ARCH: &str = "x86_64";
+-    pub const FAMILY: &str = "unix";
+-    pub const OS: &str = "linux";
+-    pub const DLL_EXTENSION: &str = "so";
+-    pub const DLL_PREFIX: &str = "lib";
+-    pub const DLL_SUFFIX: &str = ".so";
+-    pub const EXE_EXTENSION: &str = "";
+-    pub const EXE_SUFFIX: &str = "";
+-}
++/// What is the same for every program of the target it was built for.
++pub mod consts;
+ 
+ /// The first is usually the program's path.
+ pub fn args() -> Args
+diff --git a/rattle/library/std/src/fs/create.rt b/rattle/library/std/src/fs/create.rt
+index ebcbcf9..03f2f0e 100644
+--- a/rattle/library/std/src/fs/create.rt
++++ b/rattle/library/std/src/fs/create.rt
+@@ -6,6 +6,7 @@ use crate::fs::path::{Terminated, done};
+ use crate::fs::{AsPath, File};
+ use crate::intrinsics;
+ use crate::io;
++use crate::sys;
+ 
+ impl File {
+     /// Unlike `fs::create_dir`, this keeps a claim.
+@@ -44,6 +45,6 @@ impl File {
+     {
+         let len = path.len();
+         let start = path.as_ptr();
+-        unsafe { intrinsics::mkdirat(AT_FDCWD, start, 0o777, len) }
++        unsafe { sys::raw::mkdirat(AT_FDCWD, start, 0o777, len) }
+     }
+ }
+diff --git a/rattle/library/std/src/fs/file/other_calls.rt b/rattle/library/std/src/fs/file/other_calls.rt
+index b62f058..7449352 100644
+--- a/rattle/library/std/src/fs/file/other_calls.rt
++++ b/rattle/library/std/src/fs/file/other_calls.rt
+@@ -26,7 +26,7 @@ impl File {
+         }
+         panics_only_if { ⊥ }
+     {
+-        unsafe { intrinsics::fsync(self.descriptor) }
++        unsafe { sys::raw::fsync(self.descriptor) }
+     }
+ 
+     #[partial]
+@@ -40,7 +40,7 @@ impl File {
+         }
+         panics_only_if { ⊥ }
+     {
+-        unsafe { intrinsics::fdatasync(self.descriptor) }
++        unsafe { sys::raw::fdatasync(self.descriptor) }
+     }
+ 
+     #[partial]
+@@ -54,7 +54,7 @@ impl File {
+         }
+         panics_only_if { ⊥ }
+     {
+-        unsafe { intrinsics::ftruncate(self.descriptor, size) }
++        unsafe { sys::raw::ftruncate(self.descriptor, size) }
+     }
+ 
+     #[partial]
+@@ -68,7 +68,7 @@ impl File {
+         }
+         panics_only_if { ⊥ }
+     {
+-        unsafe { intrinsics::lseek(self.descriptor, offset, origin) }
++        unsafe { sys::raw::lseek(self.descriptor, offset, origin) }
+     }
+ 
+     #[partial]
+@@ -86,7 +86,7 @@ impl File {
+         let start = buffer.as_mut_ptr();
+         let len = buffer.len();
+         let start: *mut u8 = io::start_for(start, len);
+-        unsafe { intrinsics::pread64(self.descriptor, start, len, offset) }
++        unsafe { sys::raw::pread64(self.descriptor, start, len, offset) }
+     }
+ 
+     #[partial]
+@@ -104,7 +104,7 @@ impl File {
+         let start = bytes.as_ptr();
+         let len = bytes.len();
+         let start: *const u8 = io::start_for(start, len);
+-        unsafe { intrinsics::pwrite64(self.descriptor, start, len, offset) }
++        unsafe { sys::raw::pwrite64(self.descriptor, start, len, offset) }
+     }
+ 
+     #[partial]
+diff --git a/rattle/library/std/src/fs/ownership.rt b/rattle/library/std/src/fs/ownership.rt
+index 3f09b2e..4162d84 100644
+--- a/rattle/library/std/src/fs/ownership.rt
++++ b/rattle/library/std/src/fs/ownership.rt
+@@ -7,7 +7,7 @@ use crate::fs::AsPath;
+ use crate::fs::system::{to_string, to_unit};
+ use crate::io;
+ use crate::os::fd::{AsFd, AsRawFd};
+-use crate::os::linux;
++use crate::sys;
+ 
+ const UNCHANGED: u32 = 0xffff_ffff;
+ 
+@@ -16,7 +16,7 @@ const UNCHANGED: u32 = 0xffff_ffff;
+ #[unconfined]
+ pub fn chown<P: AsPath + Drop>(path: P, owner: Option<u32>, group: Option<u32>) -> io::Result<()> {
+     let path = to_string(path)?;
+-    to_unit(linux::chown(path.as_slice(), owner.unwrap_or(UNCHANGED), group.unwrap_or(UNCHANGED)))
++    to_unit(sys::chown(path.as_slice(), owner.unwrap_or(UNCHANGED), group.unwrap_or(UNCHANGED)))
+ }
+ 
+ #[partial]
+@@ -24,7 +24,7 @@ pub fn chown<P: AsPath + Drop>(path: P, owner: Option<u32>, group: Option<u32>)
+ #[unconfined]
+ pub fn fchown<F: AsFd + Drop>(file: F, owner: Option<u32>, group: Option<u32>) -> io::Result<()> {
+     let descriptor = file.as_fd().as_raw_fd().cast_unsigned();
+-    to_unit(linux::fchown(descriptor, owner.unwrap_or(UNCHANGED), group.unwrap_or(UNCHANGED)))
++    to_unit(sys::fchown(descriptor, owner.unwrap_or(UNCHANGED), group.unwrap_or(UNCHANGED)))
+ }
+ 
+ /// Like `chown`, but it changes a symbolic link itself.
+@@ -33,5 +33,5 @@ pub fn fchown<F: AsFd + Drop>(file: F, owner: Option<u32>, group: Option<u32>) -
+ #[unconfined]
+ pub fn lchown<P: AsPath + Drop>(path: P, owner: Option<u32>, group: Option<u32>) -> io::Result<()> {
+     let path = to_string(path)?;
+-    to_unit(linux::lchown(path.as_slice(), owner.unwrap_or(UNCHANGED), group.unwrap_or(UNCHANGED)))
++    to_unit(sys::lchown(path.as_slice(), owner.unwrap_or(UNCHANGED), group.unwrap_or(UNCHANGED)))
+ }
+diff --git a/rattle/library/std/src/fs/remove.rt b/rattle/library/std/src/fs/remove.rt
+index adba635..4e2b85c 100644
+--- a/rattle/library/std/src/fs/remove.rt
++++ b/rattle/library/std/src/fs/remove.rt
+@@ -6,6 +6,7 @@ use crate::fs::path::{Terminated, done};
+ use crate::fs::{AsPath, File};
+ use crate::intrinsics;
+ use crate::io;
++use crate::sys;
+ 
+ pub(super) const AT_REMOVEDIR: u32 = 0x200;
+ 
+@@ -83,6 +84,6 @@ impl File {
+     {
+         let len = path.len();
+         let start = path.as_ptr();
+-        unsafe { intrinsics::unlinkat(AT_FDCWD, start, flags, len) }
++        unsafe { sys::raw::unlinkat(AT_FDCWD, start, flags, len) }
+     }
+ }
+diff --git a/rattle/library/std/src/fs/rename.rt b/rattle/library/std/src/fs/rename.rt
+index e71ef76..8e24bb6 100644
+--- a/rattle/library/std/src/fs/rename.rt
++++ b/rattle/library/std/src/fs/rename.rt
+@@ -6,6 +6,7 @@ use crate::fs::path::{self, Terminated};
+ use crate::fs::{AsPath, File};
+ use crate::intrinsics;
+ use crate::io;
++use crate::sys;
+ 
+ #[partial]
+ #[unconfined]
+@@ -66,7 +67,7 @@ impl File {
+         let to_len = to.len();
+         let to_start = to.as_ptr();
+         unsafe {
+-            intrinsics::renameat2(
++            sys::raw::renameat2(
+                 AT_FDCWD, from_start, AT_FDCWD, to_start, 0, from_len, to_len,
+             )
+         }
+diff --git a/rattle/library/std/src/fs/times.rt b/rattle/library/std/src/fs/times.rt
+index 1d1eda2..e9dfb0c 100644
+--- a/rattle/library/std/src/fs/times.rt
++++ b/rattle/library/std/src/fs/times.rt
+@@ -8,8 +8,8 @@ use crate::fs::File;
+ use crate::fs::extended::AT_EMPTY_PATH;
+ use crate::fs::system::to_unit;
+ use crate::io;
+-use crate::os::linux;
+ use crate::time::SystemTime;
++use crate::sys;
+ 
+ /// In place of the nanoseconds, this leaves a time as it is.
+ const UTIME_OMIT: u32 = 0x3fff_fffe;
+@@ -62,7 +62,7 @@ impl File {
+         let (accessed, modified) = whole.split_at_mut(16);
+         accessed.copy_from_slice(&encode(times.accessed));
+         modified.copy_from_slice(&encode(times.modified));
+-        to_unit(linux::utimensat(self.descriptor(), &[0], Some(&bytes), AT_EMPTY_PATH))
++        to_unit(sys::utimensat(self.descriptor(), &[0], Some(&bytes), AT_EMPTY_PATH))
+     }
+ 
+     #[partial]
+diff --git a/rattle/library/std/src/fs/working.rt b/rattle/library/std/src/fs/working.rt
+index ee75c17..ddeba6d 100644
+--- a/rattle/library/std/src/fs/working.rt
++++ b/rattle/library/std/src/fs/working.rt
+@@ -8,8 +8,8 @@ use crate::fs::system::{PATH_BYTES, USUAL_PATH_BYTES, start_of, to_string, to_un
+ use crate::fs::{AsPath, read_link};
+ use crate::io::{self, Error};
+ use crate::os::fd::checked;
+-use crate::os::linux;
+ use crate::path::PathBuf;
++use crate::sys;
+ 
+ const NOT_FOUND: i32 = 2;
+ const TOO_LONG: isize = 34;
+@@ -19,12 +19,12 @@ const TOO_LONG: isize = 34;
+ #[unconfined]
+ pub fn current_dir() -> io::Result<PathBuf> {
+     let mut usual = [0; USUAL_PATH_BYTES as usize];
+-    let answer = linux::getcwd(&mut usual);
++    let answer = sys::getcwd(&mut usual);
+     if answer != -TOO_LONG {
+         return absolute(&usual, answer);
+     }
+     let mut longest = [0; PATH_BYTES as usize];
+-    let answer = linux::getcwd(&mut longest);
++    let answer = sys::getcwd(&mut longest);
+     absolute(&longest, answer)
+ }
+ 
+@@ -41,7 +41,7 @@ fn absolute(buffer: &[u8], answer: isize) -> io::Result<PathBuf> {
+ #[unconfined]
+ pub fn set_current_dir<P: AsPath + Drop>(path: P) -> io::Result<()> {
+     let path = to_string(path)?;
+-    to_unit(linux::chdir(path.as_slice()))
++    to_unit(sys::chdir(path.as_slice()))
+ }
+ 
+ #[partial]
+diff --git a/rattle/library/std/src/io/pipe.rt b/rattle/library/std/src/io/pipe.rt
+index 2a62dfc..83a049e 100644
+--- a/rattle/library/std/src/io/pipe.rt
++++ b/rattle/library/std/src/io/pipe.rt
+@@ -8,9 +8,9 @@ use crate::io::{self, IoSlice, IoSliceMut, Read, Result, Write};
+ use crate::os::fd::{
+     AsFd, AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, OwnedFd, RawFd, checked, descriptor_impls,
+ };
+-use crate::os::linux;
+ use crate::string::String;
+ use crate::vec::Vec;
++use crate::sys;
+ 
+ const O_CLOEXEC: u32 = 0x8_0000;
+ 
+@@ -21,7 +21,7 @@ const O_CLOEXEC: u32 = 0x8_0000;
+ #[unconfined]
+ pub fn pipe() -> Result<(PipeReader, PipeWriter)> {
+     let mut both = [0; 8];
+-    checked(linux::pipe2(&mut both, O_CLOEXEC))?;
++    checked(sys::pipe2(&mut both, O_CLOEXEC))?;
+ 
+     let [a, b, c, d, e, f, g, h] = both;
+     let reader = OwnedFd { descriptor: u32::from_le_bytes([a, b, c, d]) };
+diff --git a/rattle/library/std/src/io/terminal.rt b/rattle/library/std/src/io/terminal.rt
+index f74f335..8fbbfe6 100644
+--- a/rattle/library/std/src/io/terminal.rt
++++ b/rattle/library/std/src/io/terminal.rt
+@@ -2,7 +2,7 @@
+ // SPDX-License-Identifier: Apache-2.0
+ 
+ use crate::os::fd::{AsFd, AsRawFd};
+-use crate::os::linux;
++use crate::sys;
+ 
+ const TCGETS: u32 = 0x5401;
+ 
+@@ -19,6 +19,6 @@ impl<T: AsFd> IsTerminal for T {
+     #[unconfined]
+     fn is_terminal(&self) -> bool {
+         let descriptor = self.as_fd().as_raw_fd().cast_unsigned();
+-        descriptor <= 0x7fff_ffff && linux::ioctl_tcgets(descriptor, TCGETS, &mut [0; SETTINGS_BYTES]) == 0
++        descriptor <= 0x7fff_ffff && sys::ioctl_tcgets(descriptor, TCGETS, &mut [0; SETTINGS_BYTES]) == 0
+     }
+ }
+diff --git a/rattle/library/std/src/io/vectored.rt b/rattle/library/std/src/io/vectored.rt
+index 7d975c8..5eaf082 100644
+--- a/rattle/library/std/src/io/vectored.rt
++++ b/rattle/library/std/src/io/vectored.rt
+@@ -10,6 +10,7 @@ use core::marker::{Owns, PhantomData};
+ use core::result;
+ use crate::intrinsics;
+ use crate::io::{Errno, decode};
++use crate::sys;
+ 
+ /// Linux refuses a longer list.
+ const MAX_BUFFERS: usize = 1024;
+@@ -122,7 +123,7 @@ pub fn read_vectored(file: u32, buffers: &mut [IoSliceMut<'_>]) -> result::Resul
+     }
+ {
+     let count = usable(buffers.len());
+-    decode(unsafe { intrinsics::readv(file, buffers.as_mut_ptr(), count) })
++    decode(unsafe { sys::raw::readv(file, buffers.as_mut_ptr(), count) })
+ }
+ 
+ /// Writes the start of the buffers' bytes, in order, and returns how many that was. It makes one call, which
+@@ -140,7 +141,7 @@ pub fn write_vectored(file: u32, buffers: &[IoSlice<'_>]) -> result::Result<usiz
+     }
+ {
+     let count = usable(buffers.len());
+-    decode(unsafe { intrinsics::writev(file, buffers.as_ptr(), count) })
++    decode(unsafe { sys::raw::writev(file, buffers.as_ptr(), count) })
+ }
+ 
+ /// `read_vectored`, from this offset. It doesn't move the file's cursor.
+@@ -163,7 +164,7 @@ pub fn read_vectored_at(
+     }
+ {
+     let count = usable(buffers.len());
+-    decode(unsafe { intrinsics::preadv(file, buffers.as_mut_ptr(), count, offset) })
++    decode(unsafe { sys::raw::preadv(file, buffers.as_mut_ptr(), count, offset) })
+ }
+ 
+ /// `write_vectored`, with an offset. The contract says only what was asked: Linux ignores the offset if the
+@@ -185,7 +186,7 @@ pub fn write_vectored_at(
+     }
+ {
+     let count = usable(buffers.len());
+-    decode(unsafe { intrinsics::pwritev(file, buffers.as_ptr(), count, offset) })
++    decode(unsafe { sys::raw::pwritev(file, buffers.as_ptr(), count, offset) })
+ }
+ 
+ /// `read_vectored_at`, with Linux's `RWF_` flags. An offset of `usize::MAX` uses the cursor, and moves it.
+@@ -210,7 +211,7 @@ pub fn read_vectored_with(
+     }
+ {
+     let count = usable(buffers.len());
+-    decode(unsafe { intrinsics::preadv2(file, buffers.as_mut_ptr(), count, offset, 0, flags) })
++    decode(unsafe { sys::raw::preadv2(file, buffers.as_mut_ptr(), count, offset, 0, flags) })
+ }
+ 
+ /// `write_vectored_at`, with Linux's `RWF_` flags. An offset of `usize::MAX` uses the cursor, and `RWF_APPEND`
+@@ -259,7 +260,7 @@ fn write_with_options(
+     }
+ {
+     let count = usable(buffers.len());
+-    decode(unsafe { intrinsics::pwritev2(file, buffers.as_ptr(), count, offset, 0, flags) })
++    decode(unsafe { sys::raw::pwritev2(file, buffers.as_ptr(), count, offset, 0, flags) })
+ }
+ 
+ pub(crate) fn usable(count: usize) -> usize
+diff --git a/rattle/library/std/src/net/dns/exchange.rt b/rattle/library/std/src/net/dns/exchange.rt
+index 5ec59df..46a1975 100644
+--- a/rattle/library/std/src/net/dns/exchange.rt
++++ b/rattle/library/std/src/net/dns/exchange.rt
+@@ -9,11 +9,11 @@ use crate::net::dns::Resolver;
+ use crate::net::dns::message::{Answer, IPV4, IPV6, Name, answer_to};
+ use crate::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, UdpSocket};
+ use crate::os::fd::checked;
+-use crate::os::linux;
+ use crate::slice::ToVec;
+ use crate::time::Instant;
+ use crate::vec;
+ use crate::vec::Vec;
++use crate::sys;
+ 
+ /// A server sends no more in a datagram unless it is asked to.
+ const DATAGRAM_BYTES: usize = 512;
+@@ -98,7 +98,7 @@ fn outcome(mut first: Question, mut second: Question) -> Outcome {
+ fn random_bytes() -> io::Result<[u8; 4]> {
+     let mut bytes = [0; 4];
+     loop {
+-        match checked(linux::getrandom(&mut bytes, 0)) {
++        match checked(sys::getrandom(&mut bytes, 0)) {
+             Ok(4) => return Ok(bytes),
+             Ok(_) => {}
+             Err(error) => error.unless_interrupted()?,
+diff --git a/rattle/library/std/src/os/darwin/process.rt b/rattle/library/std/src/os/darwin/process.rt
+new file mode 100644
+index 0000000..f0978db
+--- /dev/null
++++ b/rattle/library/std/src/os/darwin/process.rt
+@@ -0,0 +1,543 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! Starting other programs on macOS, with `posix_spawn`, and waiting for them: a subset of Rust's
++//! `std::process::Command`, `Child`, `Stdio`, `ExitStatus` and `Output`, with the same names and meanings.
++//!
++//! Linux's std has none of this yet (it has no libc, so it would need clone and execve), which is why it is
++//! here, in `std::os::darwin`, and not in `std::process`.
++//!
++//! How a child starts, as Rust's std does it on macOS:
++//! - `posix_spawnp`, which searches `PATH` for a program name without a `/`;
++//! - POSIX_SPAWN_CLOEXEC_DEFAULT: the child gets only its three standard descriptors, whatever else is open;
++//! - SIGPIPE back to its default (the runtime ignores it in this process), and an empty signal mask (a
++//!   `std::signal::Signals` blocks some here);
++//! - a working directory with `posix_spawn_file_actions_addchdir_np` (macOS 10.15 and later).
++
++use core::lang::rust::native::{Eq, PartialEq};
++use crate::ffi::OsString;
++use crate::fmt::Debug;
++use crate::io::{self, Error, PipeReader, PipeWriter, Read, message};
++use crate::os::fd::OwnedFd;
++use crate::slice::ToVec;
++use crate::sys::darwin;
++use crate::vec::Vec;
++
++/// A child's standard input, which this process writes.
++pub type ChildStdin = PipeWriter;
++/// A child's standard output, which this process reads.
++pub type ChildStdout = PipeReader;
++/// A child's standard error, which this process reads.
++pub type ChildStderr = PipeReader;
++
++const O_RDONLY: i32 = 0;
++const O_WRONLY: i32 = 1;
++const F_SETFD: i32 = 2;
++const FD_CLOEXEC: i32 = 1;
++const SIGPIPE: u32 = 13;
++const SIGKILL: i32 = 9;
++const WNOHANG: i32 = 1;
++const POSIX_SPAWN_SETSIGDEF: i16 = 0x4;
++const POSIX_SPAWN_SETSIGMASK: i16 = 0x8;
++const POSIX_SPAWN_CLOEXEC_DEFAULT: i16 = 0x4000;
++
++unsafe extern "C" {
++    #[partial]
++    fn posix_spawnp(child: *mut i32, file: *const u8, actions: *const usize, attributes: *const usize, arguments: *const *const u8, environment: *const *const u8) -> i32;
++
++    #[partial]
++    fn posix_spawn_file_actions_init(actions: *mut usize) -> i32;
++
++    #[partial]
++    fn posix_spawn_file_actions_destroy(actions: *mut usize) -> i32;
++
++    #[partial]
++    fn posix_spawn_file_actions_adddup2(actions: *mut usize, file: i32, to: i32) -> i32;
++
++    #[partial]
++    fn posix_spawn_file_actions_addinherit_np(actions: *mut usize, file: i32) -> i32;
++
++    #[partial]
++    fn posix_spawn_file_actions_addopen(actions: *mut usize, file: i32, path: *const u8, flags: i32, mode: u32) -> i32;
++
++    #[partial]
++    fn posix_spawn_file_actions_addchdir_np(actions: *mut usize, path: *const u8) -> i32;
++
++    #[partial]
++    fn posix_spawnattr_init(attributes: *mut usize) -> i32;
++
++    #[partial]
++    fn posix_spawnattr_destroy(attributes: *mut usize) -> i32;
++
++    #[partial]
++    fn posix_spawnattr_setflags(attributes: *mut usize, flags: i16) -> i32;
++
++    #[partial]
++    fn posix_spawnattr_setsigdefault(attributes: *mut usize, set: *const u32) -> i32;
++
++    #[partial]
++    fn posix_spawnattr_setsigmask(attributes: *mut usize, set: *const u32) -> i32;
++
++    #[partial]
++    fn waitpid(child: i32, status: *mut i32, options: i32) -> i32;
++
++    #[partial]
++    fn kill(process: i32, signal: i32) -> i32;
++
++    #[partial]
++    fn pipe(both: *mut i32) -> i32;
++}
++
++/// What a child's standard descriptor is.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++enum Kind {
++    Inherit,
++    Piped,
++    Null,
++}
++
++/// What to give a child as one of its standard descriptors.
++#[derive(Debug, Drop)]
++pub struct Stdio(Kind);
++
++impl Stdio {
++    /// This process's own.
++    pub fn inherit() -> Stdio {
++        Stdio(Kind::Inherit)
++    }
++
++    /// A new pipe, whose other end the `Child` holds.
++    pub fn piped() -> Stdio {
++        Stdio(Kind::Piped)
++    }
++
++    /// `/dev/null`.
++    pub fn null() -> Stdio {
++        Stdio(Kind::Null)
++    }
++}
++
++/// How a child ended: `waitpid`'s status.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct ExitStatus(i32);
++
++impl ExitStatus {
++    /// It exited with 0.
++    pub fn success(&self) -> bool {
++        self.0 == 0
++    }
++
++    /// The status it exited with, unless a signal ended it.
++    pub fn code(&self) -> Option<i32> {
++        if self.0 & 0x7f == 0 { Some((self.0 >> 8) & 0xff) } else { None }
++    }
++
++    /// The signal that ended it, as Darwin numbers it.
++    pub fn signal(&self) -> Option<i32> {
++        let number = self.0 & 0x7f;
++        if number != 0 && number != 0x7f { Some(number) } else { None }
++    }
++
++    /// `waitpid`'s own number.
++    pub fn into_raw(self) -> i32 {
++        self.0
++    }
++}
++
++/// What `Command::output` and `Child::wait_with_output` collect.
++#[derive(Debug, Drop)]
++pub struct Output {
++    pub status: ExitStatus,
++    pub stdout: Vec<u8>,
++    pub stderr: Vec<u8>,
++}
++
++/// A program to start, with its arguments, its environment, its working directory and its standard
++/// descriptors.
++pub struct Command {
++    /// Each with its zero: the program, then the arguments after it.
++    arguments: Vec<Vec<u8>>,
++    /// Changes to this process's environment, in order: a name and a value, or `None` to remove it.
++    changes: Vec<(Vec<u8>, Option<Vec<u8>>)>,
++    is_cleared: bool,
++    directory: Option<Vec<u8>>,
++    stdin: Option<Kind>,
++    stdout: Option<Kind>,
++    stderr: Option<Kind>,
++}
++
++impl Drop for Command {
++    #[partial]
++    #[never_panics]
++    fn drop(&mut self);
++}
++
++/// The text and its zero.
++#[partial]
++fn terminated(text: &[u8]) -> Vec<u8> {
++    let mut bytes = Vec::with_capacity(text.len() + 1);
++    bytes.extend_from_slice(text);
++    bytes.push(0);
++    bytes
++}
++
++/// A started child, and this process's ends of its pipes.
++pub struct Child {
++    id: i32,
++    status: Option<ExitStatus>,
++    pub stdin: Option<ChildStdin>,
++    pub stdout: Option<ChildStdout>,
++    pub stderr: Option<ChildStderr>,
++}
++
++impl Drop for Child {
++    #[partial]
++    #[never_panics]
++    #[unconfined]
++    fn drop(&mut self);
++}
++
++impl Command {
++    /// `program` is a path, or a name to look for in `PATH`.
++    #[partial]
++    pub fn new(program: &str) -> Command {
++        let mut arguments = Vec::new();
++        arguments.push(terminated(program.as_bytes()));
++        Command { arguments, changes: Vec::new(), is_cleared: false, directory: None, stdin: None, stdout: None, stderr: None }
++    }
++
++    #[partial]
++    pub fn arg(&mut self, argument: &str) -> &mut Command {
++        self.arguments.push(terminated(argument.as_bytes()));
++        self
++    }
++
++    #[partial]
++    pub fn args(&mut self, arguments: &[&str]) -> &mut Command {
++        for argument in arguments {
++            self.arguments.push(terminated(argument.as_bytes()));
++        }
++        self
++    }
++
++    #[partial]
++    pub fn env(&mut self, name: &str, value: &str) -> &mut Command {
++        self.changes.push((name.as_bytes().to_vec(), Some(value.as_bytes().to_vec())));
++        self
++    }
++
++    #[partial]
++    pub fn env_remove(&mut self, name: &str) -> &mut Command {
++        self.changes.push((name.as_bytes().to_vec(), None));
++        self
++    }
++
++    /// The child starts with no environment but what `env` adds.
++    #[partial]
++    pub fn env_clear(&mut self) -> &mut Command {
++        self.is_cleared = true;
++        self.changes = Vec::new();
++        self
++    }
++
++    #[partial]
++    pub fn current_dir(&mut self, directory: &str) -> &mut Command {
++        self.directory = Some(terminated(directory.as_bytes()));
++        self
++    }
++
++    pub fn stdin(&mut self, how: Stdio) -> &mut Command {
++        self.stdin = Some(how.0);
++        self
++    }
++
++    pub fn stdout(&mut self, how: Stdio) -> &mut Command {
++        self.stdout = Some(how.0);
++        self
++    }
++
++    pub fn stderr(&mut self, how: Stdio) -> &mut Command {
++        self.stderr = Some(how.0);
++        self
++    }
++
++    /// Starts it. Each descriptor that wasn't set is this process's own.
++    #[partial]
++    #[unconfined]
++    pub fn spawn(&mut self) -> io::Result<Child> {
++        let kinds = [
++            self.stdin.unwrap_or(Kind::Inherit),
++            self.stdout.unwrap_or(Kind::Inherit),
++            self.stderr.unwrap_or(Kind::Inherit),
++        ];
++        self.start(kinds)
++    }
++
++    /// Starts it with piped output and error (and, unless set, a null input), and collects both.
++    #[partial]
++    #[unconfined]
++    pub fn output(&mut self) -> io::Result<Output> {
++        let kinds = [self.stdin.unwrap_or(Kind::Null), Kind::Piped, Kind::Piped];
++        self.start(kinds)?.wait_with_output()
++    }
++
++    /// Starts it and waits for it to end.
++    #[partial]
++    #[unconfined]
++    pub fn status(&mut self) -> io::Result<ExitStatus> {
++        let kinds = [
++            self.stdin.unwrap_or(Kind::Inherit),
++            self.stdout.unwrap_or(Kind::Inherit),
++            self.stderr.unwrap_or(Kind::Inherit),
++        ];
++        let mut child = self.start(kinds)?;
++        child.stdin = None;
++        child.wait()
++    }
++
++    /// The environment strings, each `NAME=value` with its zero.
++    #[partial]
++    #[unconfined]
++    fn environment(&self) -> Vec<Vec<u8>> {
++        let mut all: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
++        if !self.is_cleared {
++            for (name, value) in crate::env::vars_os() {
++                all.push((OsString::into_encoded_bytes(name), OsString::into_encoded_bytes(value)));
++            }
++        }
++        for (name, value) in self.changes.iter() {
++            let mut index = 0;
++            while index < all.len() {
++                if all[index].0 == *name {
++                    all.remove(index);
++                } else {
++                    index += 1;
++                }
++            }
++            if let Some(value) = value {
++                all.push((name.clone(), value.clone()));
++            }
++        }
++        let mut strings = Vec::with_capacity(all.len());
++        for (name, value) in all {
++            let mut text = name;
++            text.push(b'=');
++            text.extend_from_slice(&value);
++            text.push(0);
++            strings.push(text);
++        }
++        strings
++    }
++
++    #[partial]
++    #[unconfined]
++    fn start(&mut self, kinds: [Kind; 3]) -> io::Result<Child> {
++        // This process's ends (to keep) and the child's (to close here once it has started), per descriptor.
++        let mut ours: [i32; 3] = [-1, -1, -1];
++        let mut theirs: [i32; 3] = [-1, -1, -1];
++        let mut index = 0;
++        while index < 3 {
++            if kinds[index] == Kind::Piped {
++                let mut both: [i32; 2] = [-1, -1];
++                if unsafe { pipe(both.as_mut_ptr()) } < 0 {
++                    let error = last_error();
++                    close_all(&ours, &theirs);
++                    return Err(error);
++                }
++                unsafe { darwin::fcntl_set(both[0], F_SETFD, (), FD_CLOEXEC) };
++                unsafe { darwin::fcntl_set(both[1], F_SETFD, (), FD_CLOEXEC) };
++                // The child reads its input from the read end, and writes the others to the write end.
++                if index == 0 {
++                    theirs[0] = both[0];
++                    ours[0] = both[1];
++                } else {
++                    theirs[index] = both[1];
++                    ours[index] = both[0];
++                }
++            }
++            index += 1;
++        }
++
++        let mut arguments: Vec<*const u8> = Vec::with_capacity(self.arguments.len() + 1);
++        for argument in self.arguments.iter() {
++            arguments.push(argument.as_ptr());
++        }
++        arguments.push(core::ptr::null());
++        let strings = self.environment();
++        let mut environment: Vec<*const u8> = Vec::with_capacity(strings.len() + 1);
++        for text in strings.iter() {
++            environment.push(text.as_ptr());
++        }
++        environment.push(core::ptr::null());
++
++        let mut actions: usize = 0;
++        let mut attributes: usize = 0;
++        let mut failure = unsafe { posix_spawn_file_actions_init(&raw mut actions) };
++        if failure == 0 {
++            failure = unsafe { posix_spawnattr_init(&raw mut attributes) };
++            if failure != 0 {
++                unsafe { posix_spawn_file_actions_destroy(&raw mut actions) };
++            }
++        }
++        if failure != 0 {
++            close_all(&ours, &theirs);
++            return Err(Error::from_raw_os_error(darwin::linux_errno(failure) as i32));
++        }
++
++        let null = b"/dev/null\0";
++        let mut index = 0;
++        while index < 3 && failure == 0 {
++            let to = index as i32;
++            failure = match kinds[index] {
++                Kind::Inherit => unsafe { posix_spawn_file_actions_addinherit_np(&raw mut actions, to) },
++                Kind::Piped => unsafe { posix_spawn_file_actions_adddup2(&raw mut actions, theirs[index], to) },
++                Kind::Null => {
++                    let flags = if index == 0 { O_RDONLY } else { O_WRONLY };
++                    unsafe { posix_spawn_file_actions_addopen(&raw mut actions, to, null.as_ptr(), flags, 0) }
++                }
++            };
++            index += 1;
++        }
++        if failure == 0 {
++            if let Some(directory) = &self.directory {
++                failure = unsafe { posix_spawn_file_actions_addchdir_np(&raw mut actions, directory.as_ptr()) };
++            }
++        }
++        let pipe_signal: u32 = 1 << (SIGPIPE - 1);
++        let no_signals: u32 = 0;
++        if failure == 0 {
++            failure = unsafe { posix_spawnattr_setsigdefault(&raw mut attributes, &raw const pipe_signal) };
++        }
++        if failure == 0 {
++            failure = unsafe { posix_spawnattr_setsigmask(&raw mut attributes, &raw const no_signals) };
++        }
++        if failure == 0 {
++            let flags = POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK;
++            failure = unsafe { posix_spawnattr_setflags(&raw mut attributes, flags) };
++        }
++        let mut id: i32 = 0;
++        if failure == 0 {
++            failure = unsafe {
++                posix_spawnp(&raw mut id, self.arguments[0].as_ptr(), &raw const actions, &raw const attributes, arguments.as_ptr(), environment.as_ptr())
++            };
++        }
++        unsafe { posix_spawn_file_actions_destroy(&raw mut actions) };
++        unsafe { posix_spawnattr_destroy(&raw mut attributes) };
++
++        // The child's ends are its own now, or of no one.
++        let mut index = 0;
++        while index < 3 {
++            if theirs[index] >= 0 {
++                unsafe { darwin::close(theirs[index]) };
++            }
++            index += 1;
++        }
++        if failure != 0 {
++            close_all(&ours, &[-1, -1, -1]);
++            return Err(Error::from_raw_os_error(darwin::linux_errno(failure) as i32));
++        }
++        let stdin = if ours[0] >= 0 { Some(PipeWriter::from(OwnedFd { descriptor: ours[0] as u32 })) } else { None };
++        let stdout = if ours[1] >= 0 { Some(PipeReader::from(OwnedFd { descriptor: ours[1] as u32 })) } else { None };
++        let stderr = if ours[2] >= 0 { Some(PipeReader::from(OwnedFd { descriptor: ours[2] as u32 })) } else { None };
++        Ok(Child { id, status: None, stdin, stdout, stderr })
++    }
++}
++
++#[partial]
++fn close_all(ours: &[i32; 3], theirs: &[i32; 3]) {
++    let mut index = 0;
++    while index < 3 {
++        if ours[index] >= 0 {
++            unsafe { darwin::close(ours[index]) };
++        }
++        if theirs[index] >= 0 {
++            unsafe { darwin::close(theirs[index]) };
++        }
++        index += 1;
++    }
++}
++
++/// This thread's errno as an error, with Linux's number, as std's errors have.
++#[partial]
++fn last_error() -> Error {
++    Error::from_raw_os_error(darwin::linux_errno(darwin::errno()) as i32)
++}
++
++impl Child {
++    /// Its process id.
++    pub fn id(&self) -> u32 {
++        self.id as u32
++    }
++
++    /// Waits for it to end. Its input is closed first, so that a child that reads to the end can end.
++    #[partial]
++    #[unconfined]
++    pub fn wait(&mut self) -> io::Result<ExitStatus> {
++        self.stdin = None;
++        if let Some(status) = self.status {
++            return Ok(status);
++        }
++        let mut status: i32 = 0;
++        loop {
++            if unsafe { waitpid(self.id, &raw mut status, 0) } >= 0 {
++                break;
++            }
++            if darwin::errno() != darwin::EINTR {
++                return Err(last_error());
++            }
++        }
++        self.status = Some(ExitStatus(status));
++        Ok(ExitStatus(status))
++    }
++
++    /// How it ended, if it has.
++    #[partial]
++    #[unconfined]
++    pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
++        if let Some(status) = self.status {
++            return Ok(Some(status));
++        }
++        let mut status: i32 = 0;
++        let got = unsafe { waitpid(self.id, &raw mut status, WNOHANG) };
++        if got < 0 {
++            return Err(last_error());
++        }
++        if got == 0 {
++            return Ok(None);
++        }
++        self.status = Some(ExitStatus(status));
++        Ok(Some(ExitStatus(status)))
++    }
++
++    /// Ends it with SIGKILL, unless it has been waited for.
++    #[partial]
++    #[unconfined]
++    pub fn kill(&mut self) -> io::Result<()> {
++        if self.status.is_some() {
++            return Err(Error::with_message(message!(InvalidInput, "invalid argument: can't kill an exited process")));
++        }
++        if unsafe { kill(self.id, SIGKILL) } < 0 {
++            return Err(last_error());
++        }
++        Ok(())
++    }
++
++    /// Closes its input, reads its output and its error to their ends, and waits for it. The two are read one
++    /// after the other: a child that fills the error pipe while this reads its output waits until the output
++    /// ends.
++    #[partial]
++    #[unconfined]
++    pub fn wait_with_output(mut self) -> io::Result<Output> {
++        self.stdin = None;
++        let mut stdout = Vec::new();
++        let mut stderr = Vec::new();
++        if let Some(mut out) = self.stdout.take() {
++            out.read_to_end(&mut stdout)?;
++        }
++        if let Some(mut error) = self.stderr.take() {
++            error.read_to_end(&mut stderr)?;
++        }
++        let status = self.wait()?;
++        Ok(Output { status, stdout, stderr })
++    }
++}
+diff --git a/rattle/library/std/src/os/darwin.rt b/rattle/library/std/src/os/darwin.rt
+new file mode 100644
+index 0000000..501fc8b
+--- /dev/null
++++ b/rattle/library/std/src/os/darwin.rt
+@@ -0,0 +1,6 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! What is particular to macOS (Darwin), on aarch64-macos only.
++
++pub mod process;
+diff --git a/rattle/library/std/src/os.rs b/rattle/library/std/src/os.rs
+new file mode 100644
+index 0000000..0d0a8e5
+--- /dev/null
++++ b/rattle/library/std/src/os.rs
+@@ -0,0 +1,15 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! What is particular to an operating system.
++
++// This is a `.rs` file (it was os.rt) only so that it can say `cfg(target_os)`, which a `.rt` file can't:
++// `darwin` is there only on macOS. Every other module is the same on each target, and so are its `.rt` files.
++
++pub mod fd;
++pub mod linux;
++pub mod raw;
++pub mod unix;
++
++#[cfg(target_os = "macos")]
++pub mod darwin;
+diff --git a/rattle/library/std/src/os.rt b/rattle/library/std/src/os.rt
+deleted file mode 100644
+index 9df3882..0000000
+--- a/rattle/library/std/src/os.rt
++++ /dev/null
+@@ -1,9 +0,0 @@
+-// Copyright 2026 Anthropic PBC
+-// SPDX-License-Identifier: Apache-2.0
+-
+-//! What is particular to an operating system.
+-
+-pub mod fd;
+-pub mod linux;
+-pub mod raw;
+-pub mod unix;
+diff --git a/rattle/library/std/src/signal.rt b/rattle/library/std/src/signal.rt
+index 1edd403..67f9a5d 100644
+--- a/rattle/library/std/src/signal.rt
++++ b/rattle/library/std/src/signal.rt
+@@ -12,7 +12,6 @@ use core::mem::ManuallyDrop;
+ use crate::fmt::Debug;
+ use crate::io::{self, Error, ErrorKind, message};
+ use crate::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd};
+-use crate::os::linux;
+ use crate::sys;
+ use crate::thread;
+ 
+@@ -99,8 +98,8 @@ impl Signals {
+         }
+ 
+         let set = set_of(signals);
+-        let descriptor = io::described(io::decode(linux::signalfd4(NEW_DESCRIPTOR, &set, 8, SFD_CLOEXEC)))? as u32;
+-        if let Err(error) = io::described(io::decode(linux::rt_sigprocmask_block(SIG_BLOCK, &set, 0, 8))) {
++        let descriptor = io::described(io::decode(sys::signalfd4(NEW_DESCRIPTOR, &set, 8, SFD_CLOEXEC)))? as u32;
++        if let Err(error) = io::described(io::decode(sys::rt_sigprocmask_block(SIG_BLOCK, &set, 0, 8))) {
+             unsafe { sys::close(descriptor) };
+             return Err(error);
+         }
+@@ -118,7 +117,7 @@ impl Signals {
+         // A `signalfd_siginfo`, which starts with the number.
+         let mut details: [u8; 128] = [0; 128];
+         loop {
+-            match io::read(self.0.descriptor, &mut details) {
++            match sys::read_signal(self.0.descriptor, &mut details) {
+                 Ok(0) => return Err(Error::from(ErrorKind::InvalidData)),
+                 Ok(_) => return Signal::from_number(details[0] as u32).ok_or(Error::from(ErrorKind::InvalidData)),
+                 Err(errno) => Error::from_errno(errno).unless_interrupted()?,
+diff --git a/rattle/library/std/src/sys/darwin.rt b/rattle/library/std/src/sys/darwin.rt
+index 2e4ecaf..4f25a2d 100644
+--- a/rattle/library/std/src/sys/darwin.rt
++++ b/rattle/library/std/src/sys/darwin.rt
+@@ -28,6 +28,12 @@ unsafe extern "C" {
+     #[partial]
+     pub(crate) fn clock_gettime(clock: u32, time: *mut Timespec) -> i32;
+ 
++    // g5: the clock read without a copy
++    /// The same, into 16 bytes that std holds: a `timespec` is Linux's 16 bytes too.
++    #[partial]
++    #[link_name = "clock_gettime"]
++    pub(crate) fn clock_gettime_into(clock: u32, time: *mut u8) -> i32;
++
+     /// `mode` is a variadic argument, which C promotes to an int.
+     #[partial]
+     pub(crate) fn openat(directory: i32, path: *const u8, flags: i32, variadic: (), mode: u32) -> i32;
+diff --git a/rattle/library/std/src/sys/linux.rt b/rattle/library/std/src/sys/linux.rt
+index 1423667..fa87594 100644
+--- a/rattle/library/std/src/sys/linux.rt
++++ b/rattle/library/std/src/sys/linux.rt
+@@ -7,6 +7,11 @@
+ /// The calls of `intrinsics`, which take raw pointers and sizes.
+ pub(crate) mod raw {
+     pub(crate) use crate::intrinsics::{close, fstat, getdents64, newfstatat, openat, read, write};
++    // g11: the rest of fs and io
++    pub(crate) use crate::intrinsics::{
++        fdatasync, fsync, ftruncate, lseek, mkdirat, preadv, preadv2, pread64, pwritev, pwritev2, pwrite64, readv,
++        renameat2, unlinkat, writev,
++    };
+ }
+ 
+ pub(crate) use crate::os::linux::{
+@@ -16,3 +21,38 @@ pub(crate) use crate::os::linux::{
+ /// Linux's clocks, which `clock_gettime` takes.
+ pub(crate) const CLOCK_REALTIME: u32 = 0;
+ pub(crate) const CLOCK_MONOTONIC: u32 = 1;
++
++// ---- P5.3: the same items as before, which sys/macos/ makes over libSystem, a block for each group
++
++// g5: threads
++pub(crate) use crate::os::linux::{nanosleep, sched_getaffinity};
++
++// g6: sockets
++pub(crate) use crate::os::linux::{
++    accept4, bind, connect, getpeername, getsockname, getsockopt_broadcast, getsockopt_error,
++    getsockopt_ip_multicast_loop, getsockopt_ip_multicast_ttl, getsockopt_ip_ttl, getsockopt_ipv6_multicast_loop,
++    getsockopt_nodelay, getsockopt_rcvtimeo, getsockopt_sndtimeo, ioctl_fionbio, listen, poll, recvfrom,
++    recvfrom_no_address, sendto, setsockopt_broadcast, setsockopt_ip_add_membership, setsockopt_ip_drop_membership,
++    setsockopt_ip_multicast_loop, setsockopt_ip_multicast_ttl, setsockopt_ip_ttl, setsockopt_ipv6_add_membership,
++    setsockopt_ipv6_drop_membership, setsockopt_ipv6_multicast_loop, setsockopt_nodelay, setsockopt_rcvtimeo,
++    setsockopt_reuseaddr, setsockopt_sndtimeo, shutdown, socket, socketpair,
++};
++
++// g7: pipes
++pub(crate) use crate::os::linux::pipe2;
++
++// g8: the process and its place
++pub(crate) use crate::os::linux::{chdir, getcwd, getpid, getuid};
++
++// g9: signals, from a signalfd that `io::read` reads
++pub(crate) use crate::io::read as read_signal;
++pub(crate) use crate::os::linux::{rt_sigprocmask_block, signalfd4};
++
++// g10: random bytes
++pub(crate) use crate::os::linux::getrandom;
++
++// g11: the rest of fs and io
++pub(crate) use crate::os::linux::{
++    chmod, chown, copy_file_range, fchmod, fchown, fcntl_dupfd_cloexec, fdatasync, flock, fsync, ftruncate,
++    ioctl_tcgets, lchown, linkat, lseek, mkdir, pread64, pwrite64, readlink, rmdir, symlink, unlinkat, utimensat,
++};
+diff --git a/rattle/library/std/src/sys/macos/files.rt b/rattle/library/std/src/sys/macos/files.rt
+new file mode 100644
+index 0000000..e56d741
+--- /dev/null
++++ b/rattle/library/std/src/sys/macos/files.rt
+@@ -0,0 +1,559 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! aarch64-macos, the rest of `fs` and `io`: the file calls after P5.2's (open, stat, directories),
++//! vectored and positioned IO, seeking, syncing, locks, links, permissions, owners, times, renames, terminals
++//! and descriptor copies, made with libSystem. Where Linux's and Darwin's numbers differ (AT_ flags,
++//! SEEK_DATA/SEEK_HOLE, UTIME_NOW/UTIME_OMIT, F_DUPFD_CLOEXEC, renameat2's flags), they are converted here,
++//! as the shim converted them.
++
++use super::{L_EFAULT, L_EINVAL, answer, at};
++use crate::sys::darwin;
++
++const L_ENOSYS: isize = 38;
++const L_ENAMETOOLONG: isize = 36;
++const L_EOPNOTSUPP: isize = 95;
++
++const L_AT_SYMLINK_NOFOLLOW: u32 = 0x100;
++const L_AT_REMOVEDIR: u32 = 0x200;
++const L_AT_SYMLINK_FOLLOW: u32 = 0x400;
++const L_AT_EMPTY_PATH: u32 = 0x1000;
++const L_F_DUPFD_CLOEXEC: u32 = 1030;
++const L_UTIME_NOW: u64 = 0x3fff_ffff;
++const L_UTIME_OMIT: u64 = 0x3fff_fffe;
++const L_RENAME_NOREPLACE: u32 = 1;
++const L_RENAME_EXCHANGE: u32 = 2;
++const L_RWF_HIPRI: u32 = 1;
++const L_RWF_DSYNC: u32 = 2;
++const L_RWF_SYNC: u32 = 4;
++const L_RWF_APPEND: u32 = 0x10;
++
++const AT_REMOVEDIR: i32 = 0x80;
++const AT_SYMLINK_FOLLOW: i32 = 0x40;
++const F_DUPFD_CLOEXEC: i32 = 67;
++const F_FULLFSYNC: i32 = 51;
++const SEEK_HOLE: u32 = 3;
++const SEEK_DATA: u32 = 4;
++const UTIME_NOW: i64 = -1;
++const UTIME_OMIT: i64 = -2;
++const RENAME_SWAP: u32 = 0x2;
++const RENAME_EXCL: u32 = 0x4;
++const IOV_MAX: usize = 1024;
++/// `struct termios` on arm64: four `tcflag_t`s (u64), 20 control characters, two speeds.
++const TERMIOS_BYTES: usize = 72;
++
++unsafe extern "C" {
++    #[partial]
++    fn readv(file: i32, buffers: *const u8, count: i32) -> isize;
++    #[partial]
++    fn writev(file: i32, buffers: *const u8, count: i32) -> isize;
++    #[partial]
++    fn preadv(file: i32, buffers: *const u8, count: i32, offset: i64) -> isize;
++    #[partial]
++    fn pwritev(file: i32, buffers: *const u8, count: i32, offset: i64) -> isize;
++    #[partial]
++    fn pread(file: i32, buffer: *mut u8, size: usize, offset: i64) -> isize;
++    #[partial]
++    fn pwrite(file: i32, bytes: *const u8, size: usize, offset: i64) -> isize;
++    #[partial]
++    #[link_name = "fsync"]
++    fn darwin_fsync(file: i32) -> i32;
++    #[partial]
++    #[link_name = "ftruncate"]
++    fn darwin_ftruncate(file: i32, size: i64) -> i32;
++    #[partial]
++    #[link_name = "mkdirat"]
++    fn darwin_mkdirat(directory: i32, path: *const u8, mode: u32) -> i32;
++    #[partial]
++    #[link_name = "unlinkat"]
++    fn darwin_unlinkat(directory: i32, path: *const u8, flags: i32) -> i32;
++    #[partial]
++    fn renameat(from_directory: i32, from: *const u8, to_directory: i32, to: *const u8) -> i32;
++    #[partial]
++    fn renameatx_np(from_directory: i32, from: *const u8, to_directory: i32, to: *const u8, flags: u32) -> i32;
++    #[partial]
++    #[link_name = "mkdir"]
++    fn darwin_mkdir(path: *const u8, mode: u32) -> i32;
++    #[partial]
++    #[link_name = "rmdir"]
++    fn darwin_rmdir(path: *const u8) -> i32;
++    #[partial]
++    #[link_name = "symlink"]
++    fn darwin_symlink(target: *const u8, path: *const u8) -> i32;
++    #[partial]
++    #[link_name = "linkat"]
++    fn darwin_linkat(from_directory: i32, from: *const u8, to_directory: i32, to: *const u8, flags: i32) -> i32;
++    #[partial]
++    #[link_name = "readlink"]
++    fn darwin_readlink(path: *const u8, buffer: *mut u8, size: usize) -> isize;
++
++    /// The executable's path as the process was started with it (dyld's), which may be relative or a link.
++    #[partial]
++    #[link_name = "_NSGetExecutablePath"]
++    fn executable_path(buffer: *mut u8, size: *mut u32) -> i32;
++
++    #[partial]
++    #[link_name = "realpath"]
++    fn darwin_realpath(path: *const u8, resolved: *mut u8) -> *mut u8;
++    #[partial]
++    #[link_name = "chmod"]
++    fn darwin_chmod(path: *const u8, mode: u32) -> i32;
++    #[partial]
++    #[link_name = "fchmod"]
++    fn darwin_fchmod(file: i32, mode: u32) -> i32;
++    #[partial]
++    #[link_name = "chown"]
++    fn darwin_chown(path: *const u8, user: u32, group: u32) -> i32;
++    #[partial]
++    #[link_name = "lchown"]
++    fn darwin_lchown(path: *const u8, user: u32, group: u32) -> i32;
++    #[partial]
++    #[link_name = "fchown"]
++    fn darwin_fchown(file: i32, user: u32, group: u32) -> i32;
++    #[partial]
++    #[link_name = "utimensat"]
++    fn darwin_utimensat(directory: i32, path: *const u8, times: *const darwin::Timespec, flags: i32) -> i32;
++    #[partial]
++    fn futimens(file: i32, times: *const darwin::Timespec) -> i32;
++    #[partial]
++    #[link_name = "flock"]
++    fn darwin_flock(file: i32, operation: i32) -> i32;
++    #[partial]
++    fn tcgetattr(file: i32, settings: *mut u8) -> i32;
++}
++
++/// Linux's `lseek` origin: 0 to 2 are the same, DATA (3) and HOLE (4) are the other way round.
++fn origin(linux: u32) -> Option<i32> {
++    match linux {
++        0 | 1 | 2 => Some(linux as i32),
++        3 => Some(SEEK_DATA as i32),
++        4 => Some(SEEK_HOLE as i32),
++        _ => None,
++    }
++}
++
++/// Linux's AT_SYMLINK_NOFOLLOW as Darwin's.
++fn nofollow(linux: u32) -> i32 {
++    if linux & L_AT_SYMLINK_NOFOLLOW != 0 { darwin::AT_SYMLINK_NOFOLLOW } else { 0 }
++}
++
++/// Both a full sync, as Rust's std does it on macOS: F_FULLFSYNC asks the drive to write its cache too, which
++/// a plain fsync on Darwin doesn't. A file system that refuses it gets fsync.
++#[partial]
++fn full_sync(file: i32) -> isize {
++    if unsafe { darwin::fcntl_set(file, F_FULLFSYNC, (), 0) } == 0 {
++        return 0;
++    }
++    answer(unsafe { darwin_fsync(file) } as isize)
++}
++
++/// The calls of `intrinsics`, with raw pointers and sizes. A path ends with its zero.
++pub(crate) mod raw {
++    use super::{IOV_MAX, L_EINVAL, L_EOPNOTSUPP, L_RENAME_EXCHANGE, L_RENAME_NOREPLACE, L_RWF_APPEND, L_RWF_DSYNC, L_RWF_HIPRI, L_RWF_SYNC};
++    use super::{AT_REMOVEDIR, L_AT_REMOVEDIR, RENAME_EXCL, RENAME_SWAP};
++    use super::{answer, at, full_sync, origin};
++
++    const SEEK_END: i32 = 2;
++    use crate::io::{IoSlice, IoSliceMut};
++    use crate::sys::darwin;
++
++    /// An `IoSlice` is a `struct iovec` on both, so the list passes as it is.
++    #[partial]
++    fn count(count: usize) -> Option<i32> {
++        if count > IOV_MAX { None } else { Some(count as i32) }
++    }
++
++    /// Linux answers an empty list with 0 (EBADF for a closed descriptor); Darwin says EINVAL.
++    #[partial]
++    fn empty(file: u32) -> isize {
++        let flags = unsafe { darwin::fcntl_get(file as i32, darwin::F_GETFD) };
++        if flags < 0 { answer(flags as isize) } else { 0 }
++    }
++
++    #[partial]
++    pub(crate) unsafe fn readv(file: u32, buffers: *mut IoSliceMut<'_>, count: usize) -> isize {
++        if count == 0 {
++            return empty(file);
++        }
++        match self::count(count) {
++            Some(n) => answer(unsafe { super::readv(file as i32, buffers as *const u8, n) }),
++            None => -L_EINVAL,
++        }
++    }
++
++    #[partial]
++    pub(crate) unsafe fn writev(file: u32, buffers: *const IoSlice<'_>, count: usize) -> isize {
++        if count == 0 {
++            return empty(file);
++        }
++        match self::count(count) {
++            Some(n) => answer(unsafe { super::writev(file as i32, buffers as *const u8, n) }),
++            None => -L_EINVAL,
++        }
++    }
++
++    #[partial]
++    pub(crate) unsafe fn preadv(file: u32, buffers: *mut IoSliceMut<'_>, count: usize, offset: usize) -> isize {
++        if count == 0 {
++            return empty(file);
++        }
++        match self::count(count) {
++            Some(n) => answer(unsafe { super::preadv(file as i32, buffers as *const u8, n, offset as i64) }),
++            None => -L_EINVAL,
++        }
++    }
++
++    #[partial]
++    pub(crate) unsafe fn pwritev(file: u32, buffers: *const IoSlice<'_>, count: usize, offset: usize) -> isize {
++        if count == 0 {
++            return empty(file);
++        }
++        match self::count(count) {
++            Some(n) => answer(unsafe { super::pwritev(file as i32, buffers as *const u8, n, offset as i64) }),
++            None => -L_EINVAL,
++        }
++    }
++
++    /// Offset -1 means the file's position: readv. Of the flags, only HIPRI, a hint.
++    #[partial]
++    pub(crate) unsafe fn preadv2(file: u32, buffers: *mut IoSliceMut<'_>, count: usize, offset: usize, zero: usize, flags: u32) -> isize {
++        let _ = zero;
++        if flags & !L_RWF_HIPRI != 0 {
++            return -L_EOPNOTSUPP;
++        }
++        if offset as isize == -1 {
++            unsafe { readv(file, buffers, count) }
++        } else {
++            unsafe { preadv(file, buffers, count, offset) }
++        }
++    }
++
++    /// Offset -1 means the file's position: writev. DSYNC and SYNC sync after the write. APPEND writes at the end,
++    /// as O_APPEND would for this one call: from the position (which moves to the end) if the offset is -1,
++    /// else at the end's offset, leaving the position, as Linux does.
++    #[partial]
++    pub(crate) unsafe fn pwritev2(file: u32, buffers: *const IoSlice<'_>, count: usize, offset: usize, zero: usize, flags: u32) -> isize {
++        let _ = zero;
++        if flags & !(L_RWF_HIPRI | L_RWF_DSYNC | L_RWF_SYNC | L_RWF_APPEND) != 0 {
++            return -L_EOPNOTSUPP;
++        }
++        let mut offset = offset;
++        if flags & L_RWF_APPEND != 0 {
++            if offset as isize == -1 {
++                let end = unsafe { darwin::lseek(file as i32, 0, SEEK_END) };
++                if end < 0 {
++                    return answer(end as isize);
++                }
++            } else {
++                let mut found = darwin::NO_STAT;
++                let result = unsafe { darwin::fstat(file as i32, &raw mut found) };
++                if result < 0 {
++                    return answer(result as isize);
++                }
++                offset = found.size as usize;
++            }
++        }
++        let result = if offset as isize == -1 {
++            unsafe { writev(file, buffers, count) }
++        } else {
++            unsafe { pwritev(file, buffers, count, offset) }
++        };
++        if result >= 0 && flags & (L_RWF_DSYNC | L_RWF_SYNC) != 0 {
++            full_sync(file as i32);
++        }
++        result
++    }
++
++    #[partial]
++    pub(crate) unsafe fn fsync(file: u32) -> isize {
++        full_sync(file as i32)
++    }
++
++    #[partial]
++    pub(crate) unsafe fn fdatasync(file: u32) -> isize {
++        full_sync(file as i32)
++    }
++
++    #[partial]
++    pub(crate) unsafe fn ftruncate(file: u32, size: usize) -> isize {
++        answer(unsafe { super::darwin_ftruncate(file as i32, size as i64) } as isize)
++    }
++
++    #[partial]
++    pub(crate) unsafe fn lseek(file: u32, offset: usize, from: u32) -> isize {
++        match origin(from) {
++            Some(it) => answer(unsafe { darwin::lseek(file as i32, offset as i64, it) } as isize),
++            None => -L_EINVAL,
++        }
++    }
++
++    #[partial]
++    pub(crate) unsafe fn pread64(file: u32, buffer: *mut u8, size: usize, offset: usize) -> isize {
++        answer(unsafe { super::pread(file as i32, buffer, size, offset as i64) })
++    }
++
++    #[partial]
++    pub(crate) unsafe fn pwrite64(file: u32, bytes: *const u8, size: usize, offset: usize) -> isize {
++        answer(unsafe { super::pwrite(file as i32, bytes, size, offset as i64) })
++    }
++
++    #[partial]
++    pub(crate) unsafe fn mkdirat(directory: u32, path: *const u8, mode: u32, path_size: usize) -> isize {
++        let _ = path_size;
++        answer(unsafe { super::darwin_mkdirat(at(directory), path, mode & 0o7777) } as isize)
++    }
++
++    #[partial]
++    pub(crate) unsafe fn unlinkat(directory: u32, path: *const u8, flags: u32, path_size: usize) -> isize {
++        let _ = path_size;
++        if flags & !L_AT_REMOVEDIR != 0 {
++            return -L_EINVAL;
++        }
++        let darwin_flags = if flags & L_AT_REMOVEDIR != 0 { AT_REMOVEDIR } else { 0 };
++        answer(unsafe { super::darwin_unlinkat(at(directory), path, darwin_flags) } as isize)
++    }
++
++    /// NOREPLACE is renameatx_np's RENAME_EXCL, EXCHANGE its RENAME_SWAP; WHITEOUT has no equivalent.
++    #[partial]
++    pub(crate) unsafe fn renameat2(from_directory: u32, from: *const u8, to_directory: u32, to: *const u8, flags: u32, from_size: usize, to_size: usize) -> isize {
++        let _ = (from_size, to_size);
++        if flags & !(L_RENAME_NOREPLACE | L_RENAME_EXCHANGE) != 0 || flags == L_RENAME_NOREPLACE | L_RENAME_EXCHANGE {
++            return -L_EINVAL;
++        }
++        if flags == 0 {
++            return answer(unsafe { super::renameat(at(from_directory), from, at(to_directory), to) } as isize);
++        }
++        let darwin_flags = if flags == L_RENAME_NOREPLACE { RENAME_EXCL } else { RENAME_SWAP };
++        answer(unsafe { super::renameatx_np(at(from_directory), from, at(to_directory), to, darwin_flags) } as isize)
++    }
++}
++
++// ---- the calls of `os::linux`, with slices. A path ends with its zero.
++
++#[partial]
++fn path(text: &[u8]) -> Option<*const u8> {
++    if text.is_empty() || text[text.len() - 1] != 0 { None } else { Some(text.as_ptr()) }
++}
++
++#[partial]
++pub(crate) fn fsync(file: u32) -> isize {
++    full_sync(file as i32)
++}
++
++#[partial]
++pub(crate) fn fdatasync(file: u32) -> isize {
++    full_sync(file as i32)
++}
++
++#[partial]
++pub(crate) fn ftruncate(file: u32, size: usize) -> isize {
++    unsafe { raw::ftruncate(file, size) }
++}
++
++#[partial]
++pub(crate) fn lseek(file: u32, offset: usize, from: u32) -> isize {
++    unsafe { raw::lseek(file, offset, from) }
++}
++
++#[partial]
++pub(crate) fn pread64(file: u32, buffer: &mut [u8], offset: usize) -> isize {
++    let size = buffer.len();
++    let start: *mut u8 = crate::io::start_for(buffer.as_mut_ptr(), size);
++    unsafe { raw::pread64(file, start, size, offset) }
++}
++
++#[partial]
++pub(crate) fn pwrite64(file: u32, bytes: &[u8], offset: usize) -> isize {
++    let size = bytes.len();
++    let start: *const u8 = crate::io::start_for(bytes.as_ptr(), size);
++    unsafe { raw::pwrite64(file, start, size, offset) }
++}
++
++#[partial]
++pub(crate) fn mkdir(path_text: &[u8], mode: u32) -> isize {
++    match path(path_text) {
++        Some(it) => answer(unsafe { darwin_mkdir(it, mode & 0o7777) } as isize),
++        None => -L_EFAULT,
++    }
++}
++
++#[partial]
++pub(crate) fn rmdir(path_text: &[u8]) -> isize {
++    match path(path_text) {
++        Some(it) => answer(unsafe { darwin_rmdir(it) } as isize),
++        None => -L_EFAULT,
++    }
++}
++
++#[partial]
++pub(crate) fn unlinkat(directory: u32, path_text: &[u8], flags: u32) -> isize {
++    match path(path_text) {
++        Some(it) => unsafe { raw::unlinkat(directory, it, flags, path_text.len()) },
++        None => -L_EFAULT,
++    }
++}
++
++#[partial]
++pub(crate) fn symlink(target: &[u8], link: &[u8]) -> isize {
++    match (path(target), path(link)) {
++        (Some(from), Some(to)) => answer(unsafe { darwin_symlink(from, to) } as isize),
++        _ => -L_EFAULT,
++    }
++}
++
++/// AT_SYMLINK_FOLLOW is Darwin's too; AT_EMPTY_PATH (linking a descriptor) has no equivalent.
++#[partial]
++pub(crate) fn linkat(from_directory: u32, from: &[u8], to_directory: u32, to: &[u8], flags: u32) -> isize {
++    if flags & !L_AT_SYMLINK_FOLLOW != 0 {
++        return if flags & L_AT_EMPTY_PATH != 0 { -L_EOPNOTSUPP } else { -L_EINVAL };
++    }
++    let darwin_flags = if flags & L_AT_SYMLINK_FOLLOW != 0 { AT_SYMLINK_FOLLOW } else { 0 };
++    match (path(from), path(to)) {
++        (Some(a), Some(b)) => answer(unsafe { darwin_linkat(at(from_directory), a, at(to_directory), b, darwin_flags) } as isize),
++        _ => -L_EFAULT,
++    }
++}
++
++/// The link's text, without a zero; its length.
++#[partial]
++pub(crate) fn readlink(path_text: &[u8], buffer: &mut [u8], size: u32) -> isize {
++    let size = if (size as usize) < buffer.len() { size as usize } else { buffer.len() };
++    if path_text == "/proc/self/exe\0".as_bytes() {
++        return executable(buffer, size);
++    }
++    match path(path_text) {
++        Some(it) => answer(unsafe { darwin_readlink(it, buffer.as_mut_ptr(), size) }),
++        None => -L_EFAULT,
++    }
++}
++
++/// Darwin's MAXPATHLEN.
++const PATH_MAX: usize = 1024;
++
++/// Linux's `/proc/self/exe`, a link to the executable, which `env::current_exe` reads (std does so on both).
++/// Darwin has no /proc: this is dyld's path, made absolute and without links, as Rust's std does it on macOS,
++/// cut to `size` bytes, with no zero, as `readlink` answers.
++#[partial]
++fn executable(buffer: &mut [u8], size: usize) -> isize {
++    let mut started = [0u8; PATH_MAX + 1];
++    let mut room: u32 = PATH_MAX as u32;
++    if unsafe { executable_path(started.as_mut_ptr(), &raw mut room) } != 0 {
++        return -L_ENAMETOOLONG;
++    }
++    let mut resolved = [0u8; PATH_MAX + 1];
++    if unsafe { darwin_realpath(started.as_ptr(), resolved.as_mut_ptr()) }.is_null() {
++        return -(darwin::linux_errno(darwin::errno()) as isize);
++    }
++    let mut length = 0;
++    while length < PATH_MAX && resolved[length] != 0 {
++        length += 1;
++    }
++    let mut index = 0;
++    while index < length && index < size {
++        buffer[index] = resolved[index];
++        index += 1;
++    }
++    index as isize
++}
++
++#[partial]
++pub(crate) fn chmod(path_text: &[u8], mode: u32) -> isize {
++    match path(path_text) {
++        Some(it) => answer(unsafe { darwin_chmod(it, mode & 0o7777) } as isize),
++        None => -L_EFAULT,
++    }
++}
++
++#[partial]
++pub(crate) fn fchmod(file: u32, mode: u32) -> isize {
++    answer(unsafe { darwin_fchmod(file as i32, mode & 0o7777) } as isize)
++}
++
++/// An id of -1 (u32::MAX) leaves it as it is, on both.
++#[partial]
++pub(crate) fn chown(path_text: &[u8], user: u32, group: u32) -> isize {
++    match path(path_text) {
++        Some(it) => answer(unsafe { darwin_chown(it, user, group) } as isize),
++        None => -L_EFAULT,
++    }
++}
++
++#[partial]
++pub(crate) fn lchown(path_text: &[u8], user: u32, group: u32) -> isize {
++    match path(path_text) {
++        Some(it) => answer(unsafe { darwin_lchown(it, user, group) } as isize),
++        None => -L_EFAULT,
++    }
++}
++
++#[partial]
++pub(crate) fn fchown(file: u32, user: u32, group: u32) -> isize {
++    answer(unsafe { darwin_fchown(file as i32, user, group) } as isize)
++}
++
++/// Linux's two `timespec`s (32 bytes), with its UTIME_NOW and UTIME_OMIT, as Darwin's. AT_EMPTY_PATH with an
++/// empty path (how std sets a file's times) is `futimens` on the descriptor.
++#[partial]
++pub(crate) fn utimensat(directory: u32, path_text: &[u8], times: Option<&[u8]>, flags: u32) -> isize {
++    if flags & !(L_AT_SYMLINK_NOFOLLOW | L_AT_EMPTY_PATH) != 0 {
++        return -L_EINVAL;
++    }
++    let mut both = [darwin::Timespec { seconds: 0, nanoseconds: UTIME_NOW }, darwin::Timespec { seconds: 0, nanoseconds: UTIME_NOW }];
++    if let Some(bytes) = times {
++        if bytes.len() < 32 {
++            return -L_EFAULT;
++        }
++        let mut index = 0;
++        while index < 2 {
++            let seconds = super::get8(bytes, index * 16);
++            let nanoseconds = super::get8(bytes, index * 16 + 8);
++            both[index].seconds = seconds as i64;
++            both[index].nanoseconds = if nanoseconds == L_UTIME_NOW {
++                UTIME_NOW
++            } else if nanoseconds == L_UTIME_OMIT {
++                UTIME_OMIT
++            } else {
++                nanoseconds as i64
++            };
++            index += 1;
++        }
++    }
++    if flags & L_AT_EMPTY_PATH != 0 && !path_text.is_empty() && path_text[0] == 0 {
++        return answer(unsafe { futimens(directory as i32, both.as_ptr()) } as isize);
++    }
++    match path(path_text) {
++        Some(it) => answer(unsafe { darwin_utimensat(at(directory), it, both.as_ptr(), nofollow(flags)) } as isize),
++        None => -L_EFAULT,
++    }
++}
++
++/// LOCK_SH 1, LOCK_EX 2, LOCK_NB 4 and LOCK_UN 8 are the same.
++#[partial]
++pub(crate) fn flock(file: u32, operation: u32) -> isize {
++    answer(unsafe { darwin_flock(file as i32, operation as i32) } as isize)
++}
++
++/// Darwin's kernel can't copy between files by itself here: Linux's ENOSYS, as from an old kernel, makes std
++/// copy with reads and writes.
++pub(crate) fn copy_file_range(from: u32, from_offset: Option<&mut [u8]>, to: u32, to_offset: Option<&mut [u8]>, size: usize, flags: u32) -> isize {
++    let _ = (from, from_offset, to, to_offset, size, flags);
++    -L_ENOSYS
++}
++
++/// F_DUPFD_CLOEXEC is 1030 on Linux and 67 on Darwin.
++#[partial]
++pub(crate) fn fcntl_dupfd_cloexec(file: u32, command: u32, lowest: u32) -> isize {
++    if command != L_F_DUPFD_CLOEXEC {
++        return -L_EINVAL;
++    }
++    answer(unsafe { darwin::fcntl_set(file as i32, F_DUPFD_CLOEXEC, (), lowest as i32) } as isize)
++}
++
++/// Linux's TCGETS, which std only uses to ask whether the descriptor is a terminal: `tcgetattr`. Darwin's
++/// `struct termios` differs from Linux's, so `settings` is left as it is.
++#[partial]
++pub(crate) fn ioctl_tcgets(file: u32, request: u32, settings: &mut [u8]) -> isize {
++    let _ = (request, settings);
++    let mut darwin_settings = [0u8; TERMIOS_BYTES];
++    answer(unsafe { tcgetattr(file as i32, darwin_settings.as_mut_ptr()) } as isize)
++}
+diff --git a/rattle/library/std/src/sys/macos/identity.rt b/rattle/library/std/src/sys/macos/identity.rt
+new file mode 100644
+index 0000000..89902bb
+--- /dev/null
++++ b/rattle/library/std/src/sys/macos/identity.rt
+@@ -0,0 +1,67 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! aarch64-macos, the process and its place: its id, its user and the working directory (the executable's path,
++//! `/proc/self/exe` on Linux, is `files.rt`'s `readlink`). The arguments and the environment need no call: the runtime's start (`threads.c`) copies argv and
++//! envp, as libSystem gave them to `main`, into the region that `env` reads, as on Linux.
++
++use super::{L_EFAULT, answer, failed};
++
++const L_ERANGE: isize = 34;
++
++unsafe extern "C" {
++    #[partial]
++    #[link_name = "getpid"]
++    fn darwin_getpid() -> i32;
++
++    #[partial]
++    #[link_name = "getuid"]
++    fn darwin_getuid() -> u32;
++
++    #[partial]
++    #[link_name = "getcwd"]
++    fn darwin_getcwd(buffer: *mut u8, size: usize) -> *mut u8;
++
++    #[partial]
++    #[link_name = "chdir"]
++    fn darwin_chdir(path: *const u8) -> i32;
++}
++
++#[partial]
++pub(crate) fn getpid() -> isize {
++    unsafe { darwin_getpid() as isize }
++}
++
++#[partial]
++pub(crate) fn getuid() -> isize {
++    unsafe { darwin_getuid() as isize }
++}
++
++/// Linux's `getcwd` answers the path's length with its zero; ERANGE if it doesn't fit.
++#[partial]
++pub(crate) fn getcwd(buffer: &mut [u8]) -> isize {
++    let size = buffer.len();
++    if size == 0 {
++        return -L_ERANGE;
++    }
++    if unsafe { darwin_getcwd(buffer.as_mut_ptr(), size) }.is_null() {
++        return failed();
++    }
++    let mut length = 0;
++    while length < size && buffer[length] != 0 {
++        length += 1;
++    }
++    if length == size {
++        return -L_ERANGE;
++    }
++    (length + 1) as isize
++}
++
++/// `path` ends with its zero, as for Linux.
++#[partial]
++pub(crate) fn chdir(path: &[u8]) -> isize {
++    if path.is_empty() || path[path.len() - 1] != 0 {
++        return -L_EFAULT;
++    }
++    answer(unsafe { darwin_chdir(path.as_ptr()) } as isize)
++}
+diff --git a/rattle/library/std/src/sys/macos/net.rt b/rattle/library/std/src/sys/macos/net.rt
+new file mode 100644
+index 0000000..8ab8d9e
+--- /dev/null
++++ b/rattle/library/std/src/sys/macos/net.rt
+@@ -0,0 +1,743 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! aarch64-macos, sockets: the calls of `os::linux` that `net` makes, with the same names and signatures,
++//! made with libSystem's BSD sockets. std still passes and reads Linux's forms, which are converted here:
++//!
++//! - addresses: Linux's start with a u16 family (AF_INET6 is 10); BSD's with a length byte (`sin_len`) and a
++//!   family byte (AF_INET6 is 30), and a Unix socket's path has 104 bytes, not 108;
++//! - socket types: Linux puts CLOEXEC and NONBLOCK into the type, BSD sets them with `fcntl`;
++//! - `MSG_` flags, socket option levels and numbers, which differ;
++//! - errno, through `darwin::linux_errno`, also for SO_ERROR's value.
++//!
++//! The mappings are the shim's (`runtime/darwin/shim.c`, its sockets section), ported to Rattle, with
++//! Darwin's numbers from the SDK's `sys/socket.h`, `netinet/in.h`, `netinet/tcp.h` and `netinet6/in6.h`
++//! (P5.3's `tests/darwin/check-net.c` prints them).
++
++use super::{L_EFAULT, L_EINVAL, answer, failed};
++use crate::sys::darwin;
++
++const L_EAFNOSUPPORT: isize = 97;
++const L_ENAMETOOLONG: isize = 36;
++const L_EOPNOTSUPP: isize = 95;
++
++// Linux's families, type flags and message flags.
++const L_AF_UNSPEC: u32 = 0;
++const L_AF_UNIX: u32 = 1;
++const L_AF_INET: u32 = 2;
++const L_AF_INET6: u32 = 10;
++const L_SOCK_NONBLOCK: u32 = 0o4000;
++const L_SOCK_CLOEXEC: u32 = 0o2000000;
++
++// Darwin's.
++const AF_UNSPEC: u8 = 0;
++const AF_UNIX: u8 = 1;
++const AF_INET: u8 = 2;
++const AF_INET6: u8 = 30;
++const SOCKADDR_IN_BYTES: usize = 16;
++const SOCKADDR_IN6_BYTES: usize = 28;
++/// `struct sockaddr_un`: the length, the family and 104 bytes of path.
++const SOCKADDR_UN_PATH: usize = 104;
++const SOCKADDR_STORAGE_BYTES: usize = 128;
++const SOMAXCONN: u32 = 128;
++
++const F_SETFD: i32 = 2;
++const F_GETFL: i32 = 3;
++const F_SETFL: i32 = 4;
++const FD_CLOEXEC: i32 = 1;
++
++const MSG_OOB: i32 = 0x1;
++const MSG_PEEK: i32 = 0x2;
++const MSG_DONTROUTE: i32 = 0x4;
++const MSG_EOR: i32 = 0x8;
++const MSG_TRUNC: i32 = 0x10;
++const MSG_WAITALL: i32 = 0x40;
++const MSG_DONTWAIT: i32 = 0x80;
++const MSG_NOSIGNAL: i32 = 0x8_0000;
++
++const SOL_SOCKET: i32 = 0xffff;
++const SO_REUSEADDR: i32 = 0x4;
++const SO_BROADCAST: i32 = 0x20;
++const SO_SNDTIMEO: i32 = 0x1005;
++const SO_RCVTIMEO: i32 = 0x1006;
++const SO_ERROR: i32 = 0x1007;
++const IPPROTO_IP: i32 = 0;
++const IP_TTL: i32 = 4;
++const IP_MULTICAST_TTL: i32 = 10;
++const IP_MULTICAST_LOOP: i32 = 11;
++const IP_ADD_MEMBERSHIP: i32 = 12;
++const IP_DROP_MEMBERSHIP: i32 = 13;
++const IPPROTO_TCP: i32 = 6;
++const TCP_NODELAY: i32 = 1;
++const IPPROTO_IPV6: i32 = 41;
++const IPV6_MULTICAST_LOOP: i32 = 11;
++const IPV6_JOIN_GROUP: i32 = 12;
++const IPV6_LEAVE_GROUP: i32 = 13;
++
++unsafe extern "C" {
++    #[partial]
++    #[link_name = "socket"]
++    fn darwin_socket(family: i32, kind: i32, protocol: i32) -> i32;
++
++    #[partial]
++    #[link_name = "socketpair"]
++    fn darwin_socketpair(family: i32, kind: i32, protocol: i32, both: *mut i32) -> i32;
++
++    #[partial]
++    #[link_name = "bind"]
++    fn darwin_bind(socket: i32, address: *const u8, size: u32) -> i32;
++
++    #[partial]
++    #[link_name = "connect"]
++    fn darwin_connect(socket: i32, address: *const u8, size: u32) -> i32;
++
++    #[partial]
++    #[link_name = "listen"]
++    fn darwin_listen(socket: i32, backlog: i32) -> i32;
++
++    #[partial]
++    #[link_name = "accept"]
++    fn darwin_accept(socket: i32, address: *mut u8, size: *mut u32) -> i32;
++
++    #[partial]
++    #[link_name = "shutdown"]
++    fn darwin_shutdown(socket: i32, how: i32) -> i32;
++
++    #[partial]
++    #[link_name = "getsockname"]
++    fn darwin_getsockname(socket: i32, address: *mut u8, size: *mut u32) -> i32;
++
++    #[partial]
++    #[link_name = "getpeername"]
++    fn darwin_getpeername(socket: i32, address: *mut u8, size: *mut u32) -> i32;
++
++    #[partial]
++    #[link_name = "sendto"]
++    fn darwin_sendto(socket: i32, bytes: *const u8, size: usize, flags: i32, address: *const u8, address_size: u32) -> isize;
++
++    #[partial]
++    #[link_name = "recvfrom"]
++    fn darwin_recvfrom(socket: i32, buffer: *mut u8, size: usize, flags: i32, address: *mut u8, address_size: *mut u32) -> isize;
++
++    #[partial]
++    #[link_name = "setsockopt"]
++    fn darwin_setsockopt(socket: i32, level: i32, option: i32, value: *const u8, size: u32) -> i32;
++
++    #[partial]
++    #[link_name = "getsockopt"]
++    fn darwin_getsockopt(socket: i32, level: i32, option: i32, value: *mut u8, size: *mut u32) -> i32;
++
++    #[partial]
++    #[link_name = "poll"]
++    fn darwin_poll(entries: *mut u8, count: u32, timeout: i32) -> i32;
++}
++
++// ---- descriptors
++
++/// CLOEXEC and NONBLOCK, which Linux takes in a socket's type.
++#[partial]
++fn set_flags(file: i32, linux: u32) -> bool {
++    if linux & L_SOCK_CLOEXEC != 0 && unsafe { darwin::fcntl_set(file, F_SETFD, (), FD_CLOEXEC) } < 0 {
++        return false;
++    }
++    if linux & L_SOCK_NONBLOCK != 0 {
++        let flags = unsafe { darwin::fcntl_get(file, F_GETFL) };
++        if flags < 0 || unsafe { darwin::fcntl_set(file, F_SETFL, (), flags | darwin::O_NONBLOCK) } < 0 {
++            return false;
++        }
++    }
++    true
++}
++
++/// O_NONBLOCK on or off: Linux's `ioctl(FIONBIO)`, which std uses, is this.
++#[partial]
++fn set_nonblocking(file: i32, is_on: bool) -> isize {
++    let flags = unsafe { darwin::fcntl_get(file, F_GETFL) };
++    if flags < 0 {
++        return failed();
++    }
++    let wanted = if is_on { flags | darwin::O_NONBLOCK } else { flags & !darwin::O_NONBLOCK };
++    if wanted != flags && unsafe { darwin::fcntl_set(file, F_SETFL, (), wanted) } < 0 {
++        return failed();
++    }
++    0
++}
++
++/// Closes a descriptor that a failed call made, keeping the call's errno.
++#[partial]
++fn failed_closing(file: i32) -> isize {
++    let result = failed();
++    unsafe { darwin::close(file) };
++    result
++}
++
++fn family(linux: u32) -> Option<i32> {
++    match linux {
++        L_AF_UNIX => Some(AF_UNIX as i32),
++        L_AF_INET => Some(AF_INET as i32),
++        L_AF_INET6 => Some(AF_INET6 as i32),
++        _ => None,
++    }
++}
++
++/// Darwin's type for Linux's, whose flags are only CLOEXEC and NONBLOCK; 1 stream, 2 datagrams, 3 raw and 5
++/// sequenced packets are the same numbers.
++fn kind(linux: u32) -> Option<i32> {
++    if linux & !0xf & !(L_SOCK_NONBLOCK | L_SOCK_CLOEXEC) != 0 {
++        return None;
++    }
++    match linux & 0xf {
++        1 | 2 | 3 | 5 => Some((linux & 0xf) as i32),
++        _ => None,
++    }
++}
++
++#[partial]
++pub(crate) fn socket(family_number: u32, kind_number: u32, protocol: u32) -> isize {
++    let family = match family(family_number) {
++        Some(it) => it,
++        None => return -L_EAFNOSUPPORT,
++    };
++    let kind = match kind(kind_number) {
++        Some(it) => it,
++        None => return -L_EINVAL,
++    };
++    let file = unsafe { darwin_socket(family, kind, protocol as i32) };
++    if file < 0 {
++        return failed();
++    }
++    if !set_flags(file, kind_number) {
++        return failed_closing(file);
++    }
++    file as isize
++}
++
++/// The two descriptors go to `both` as two little-endian u32s.
++#[partial]
++pub(crate) fn socketpair(family_number: u32, kind_number: u32, protocol: u32, both: &mut [u8]) -> isize {
++    let family = match family(family_number) {
++        Some(it) => it,
++        None => return -L_EAFNOSUPPORT,
++    };
++    let kind = match kind(kind_number) {
++        Some(it) => it,
++        None => return -L_EINVAL,
++    };
++    if both.len() < 8 {
++        return -L_EFAULT;
++    }
++    let mut files: [i32; 2] = [-1, -1];
++    if unsafe { darwin_socketpair(family, kind, protocol as i32, files.as_mut_ptr()) } < 0 {
++        return failed();
++    }
++    if !set_flags(files[0], kind_number) || !set_flags(files[1], kind_number) {
++        let result = failed();
++        unsafe { darwin::close(files[0]) };
++        unsafe { darwin::close(files[1]) };
++        return result;
++    }
++    let (first, second) = ((files[0] as u32).to_le_bytes(), (files[1] as u32).to_le_bytes());
++    both[..4].copy_from_slice(&first);
++    both[4..8].copy_from_slice(&second);
++    0
++}
++
++// ---- addresses
++
++/// Darwin's form of a Linux address (its first `size` bytes), into `to`; its size, or minus Linux's errno.
++fn address_from_linux(linux: &[u8], size: usize, to: &mut [u8; 128]) -> isize {
++    if size < 2 || size > 128 || linux.len() < size {
++        return -L_EINVAL;
++    }
++    let family = linux[0] as u32 | (linux[1] as u32) << 8;
++    if family == L_AF_UNSPEC {
++        to[0] = SOCKADDR_IN_BYTES as u8;
++        to[1] = AF_UNSPEC;
++        return SOCKADDR_IN_BYTES as isize;
++    }
++    if family == L_AF_INET {
++        if size < 16 {
++            return -L_EINVAL;
++        }
++        to[0] = SOCKADDR_IN_BYTES as u8;
++        to[1] = AF_INET;
++        // The port and the address, in network order; then 8 zeros.
++        to[2..8].copy_from_slice(&linux[2..8]);
++        return SOCKADDR_IN_BYTES as isize;
++    }
++    if family == L_AF_INET6 {
++        if size < 24 {
++            return -L_EINVAL;
++        }
++        to[0] = SOCKADDR_IN6_BYTES as u8;
++        to[1] = AF_INET6;
++        // The port, the flow label and the address; then the scope, which an old, 24-byte form lacks.
++        to[2..24].copy_from_slice(&linux[2..24]);
++        if size >= 28 {
++            to[24..28].copy_from_slice(&linux[24..28]);
++        }
++        return SOCKADDR_IN6_BYTES as isize;
++    }
++    if family == L_AF_UNIX {
++        // An abstract name (a first zero) or no name at all: Darwin has neither.
++        if size == 2 || linux[2] == 0 {
++            return -L_EINVAL;
++        }
++        let mut length = 0;
++        while 2 + length < size && linux[2 + length] != 0 {
++            length += 1;
++        }
++        if length >= SOCKADDR_UN_PATH {
++            return -L_ENAMETOOLONG;
++        }
++        to[1] = AF_UNIX;
++        to[2..2 + length].copy_from_slice(&linux[2..2 + length]);
++        to[2 + length] = 0;
++        to[0] = (2 + length + 1) as u8;
++        return (2 + length + 1) as isize;
++    }
++    -L_EAFNOSUPPORT
++}
++
++/// Puts Darwin's address (`size` bytes of `from`) into `to` in Linux's form, at most as many bytes as the u32
++/// in `room` says, and puts the whole Linux size there, as Linux does.
++fn address_to_linux(from: &[u8; 128], size: u32, to: &mut [u8], room: &mut [u8]) {
++    if room.len() < 4 {
++        return;
++    }
++    let mut linux = [0u8; 128];
++    let mut length: usize = 2;
++    let family = if size >= 2 { from[1] } else { AF_UNSPEC };
++    if family == AF_INET {
++        linux[0] = L_AF_INET as u8;
++        linux[2..8].copy_from_slice(&from[2..8]);
++        length = 16;
++    } else if family == AF_INET6 {
++        linux[0] = L_AF_INET6 as u8;
++        linux[2..28].copy_from_slice(&from[2..28]);
++        length = 28;
++    } else if family == AF_UNIX {
++        linux[0] = L_AF_UNIX as u8;
++        let end = if (size as usize) < 2 + SOCKADDR_UN_PATH { size as usize } else { 2 + SOCKADDR_UN_PATH };
++        let mut path = 0;
++        while 2 + path < end && from[2 + path] != 0 {
++            path += 1;
++        }
++        linux[2..2 + path].copy_from_slice(&from[2..2 + path]);
++        length = if path > 0 { 2 + path + 1 } else { 2 };
++    }
++    let available = u32::from_le_bytes([room[0], room[1], room[2], room[3]]) as usize;
++    let mut copied = if available < length { available } else { length };
++    if copied > to.len() {
++        copied = to.len();
++    }
++    to[..copied].copy_from_slice(&linux[..copied]);
++    room[..4].copy_from_slice(&(length as u32).to_le_bytes());
++}
++
++#[partial]
++pub(crate) fn bind(file: u32, address: Option<&[u8]>, size: u32) -> isize {
++    let mut darwin_address = [0u8; 128];
++    let darwin_size = match address {
++        Some(it) => address_from_linux(it, size as usize, &mut darwin_address),
++        None => return -L_EFAULT,
++    };
++    if darwin_size < 0 {
++        return darwin_size;
++    }
++    answer(unsafe { darwin_bind(file as i32, darwin_address.as_ptr(), darwin_size as u32) } as isize)
++}
++
++#[partial]
++pub(crate) fn connect(file: u32, address: Option<&[u8]>, size: u32) -> isize {
++    let mut darwin_address = [0u8; 128];
++    let darwin_size = match address {
++        Some(it) => address_from_linux(it, size as usize, &mut darwin_address),
++        None => return -L_EFAULT,
++    };
++    if darwin_size < 0 {
++        return darwin_size;
++    }
++    answer(unsafe { darwin_connect(file as i32, darwin_address.as_ptr(), darwin_size as u32) } as isize)
++}
++
++/// Linux takes a backlog above its limit as its limit, and so does this, with Darwin's.
++#[partial]
++pub(crate) fn listen(file: u32, backlog: u32) -> isize {
++    let backlog = if backlog > SOMAXCONN { SOMAXCONN } else { backlog };
++    answer(unsafe { darwin_listen(file as i32, backlog as i32) } as isize)
++}
++
++/// `accept`, then the flags with `fcntl`. Between the two, a fork in another thread could inherit the
++/// descriptor; std's own programs start no processes that way.
++#[partial]
++pub(crate) fn accept4(file: u32, address: &mut [u8], size: &mut [u8], flags: u32) -> isize {
++    if flags & !(L_SOCK_NONBLOCK | L_SOCK_CLOEXEC) != 0 {
++        return -L_EINVAL;
++    }
++    let mut darwin_address = [0u8; 128];
++    let mut darwin_size: u32 = SOCKADDR_STORAGE_BYTES as u32;
++    let got = unsafe { darwin_accept(file as i32, darwin_address.as_mut_ptr(), &raw mut darwin_size) };
++    if got < 0 {
++        return failed();
++    }
++    if !set_flags(got, flags) {
++        return failed_closing(got);
++    }
++    address_to_linux(&darwin_address, darwin_size, address, size);
++    got as isize
++}
++
++/// SHUT_RD, SHUT_WR and SHUT_RDWR are 0, 1 and 2 on both.
++#[partial]
++pub(crate) fn shutdown(file: u32, how: u32) -> isize {
++    answer(unsafe { darwin_shutdown(file as i32, how as i32) } as isize)
++}
++
++#[partial]
++pub(crate) fn getsockname(file: u32, address: &mut [u8], size: &mut [u8]) -> isize {
++    let mut darwin_address = [0u8; 128];
++    let mut darwin_size: u32 = SOCKADDR_STORAGE_BYTES as u32;
++    if unsafe { darwin_getsockname(file as i32, darwin_address.as_mut_ptr(), &raw mut darwin_size) } < 0 {
++        return failed();
++    }
++    address_to_linux(&darwin_address, darwin_size, address, size);
++    0
++}
++
++#[partial]
++pub(crate) fn getpeername(file: u32, address: &mut [u8], size: &mut [u8]) -> isize {
++    let mut darwin_address = [0u8; 128];
++    let mut darwin_size: u32 = SOCKADDR_STORAGE_BYTES as u32;
++    if unsafe { darwin_getpeername(file as i32, darwin_address.as_mut_ptr(), &raw mut darwin_size) } < 0 {
++        return failed();
++    }
++    address_to_linux(&darwin_address, darwin_size, address, size);
++    0
++}
++
++// ---- data
++
++/// Darwin's MSG_ flags for Linux's, or `None` for one that Darwin lacks (MORE and CMSG_CLOEXEC are hints).
++fn message_flags(linux: u32) -> Option<i32> {
++    let known: u32 = 0x1 | 0x2 | 0x4 | 0x8 | 0x20 | 0x40 | 0x80 | 0x100 | 0x4000 | 0x8000 | 0x4000_0000;
++    if linux & !known != 0 {
++        return None;
++    }
++    let mut flags = 0;
++    if linux & 0x1 != 0 {
++        flags |= MSG_OOB;
++    }
++    if linux & 0x2 != 0 {
++        flags |= MSG_PEEK;
++    }
++    if linux & 0x4 != 0 {
++        flags |= MSG_DONTROUTE;
++    }
++    if linux & 0x20 != 0 {
++        flags |= MSG_TRUNC;
++    }
++    if linux & 0x40 != 0 {
++        flags |= MSG_DONTWAIT;
++    }
++    if linux & 0x80 != 0 {
++        flags |= MSG_EOR;
++    }
++    if linux & 0x100 != 0 {
++        flags |= MSG_WAITALL;
++    }
++    if linux & 0x4000 != 0 {
++        flags |= MSG_NOSIGNAL;
++    }
++    Some(flags)
++}
++
++#[partial]
++pub(crate) fn sendto(file: u32, bytes: &[u8], flags: u32, address: Option<&[u8]>, size: u32) -> isize {
++    let flags = match message_flags(flags) {
++        Some(it) => it,
++        None => return -L_EOPNOTSUPP,
++    };
++    let length = bytes.len();
++    let start: *const u8 = crate::io::start_for(bytes.as_ptr(), length);
++    let mut darwin_address = [0u8; 128];
++    let darwin_size = match address {
++        Some(it) => address_from_linux(it, size as usize, &mut darwin_address),
++        None => 0,
++    };
++    if darwin_size < 0 {
++        return darwin_size;
++    }
++    let to: *const u8 = if darwin_size == 0 { core::ptr::null() } else { darwin_address.as_ptr() };
++    answer(unsafe { darwin_sendto(file as i32, start, length, flags, to, darwin_size as u32) })
++}
++
++#[partial]
++pub(crate) fn recvfrom(file: u32, buffer: &mut [u8], flags: u32, address: &mut [u8], size: &mut [u8]) -> isize {
++    let flags = match message_flags(flags) {
++        Some(it) => it,
++        None => return -L_EOPNOTSUPP,
++    };
++    let length = buffer.len();
++    let start: *mut u8 = crate::io::start_for(buffer.as_mut_ptr(), length);
++    let mut darwin_address = [0u8; 128];
++    let mut darwin_size: u32 = SOCKADDR_STORAGE_BYTES as u32;
++    let got = unsafe { darwin_recvfrom(file as i32, start, length, flags, darwin_address.as_mut_ptr(), &raw mut darwin_size) };
++    if got < 0 {
++        return failed();
++    }
++    address_to_linux(&darwin_address, darwin_size, address, size);
++    got
++}
++
++#[partial]
++pub(crate) fn recvfrom_no_address(file: u32, buffer: &mut [u8], flags: u32, nothing: usize) -> isize {
++    let _ = nothing;
++    let flags = match message_flags(flags) {
++        Some(it) => it,
++        None => return -L_EOPNOTSUPP,
++    };
++    let length = buffer.len();
++    let start: *mut u8 = crate::io::start_for(buffer.as_mut_ptr(), length);
++    answer(unsafe { darwin_recvfrom(file as i32, start, length, flags, core::ptr::null_mut(), core::ptr::null_mut()) })
++}
++
++/// `struct pollfd` (an int descriptor, then the asked and the given events as two i16s) and the POLL bits that
++/// std uses (IN 1, PRI 2, OUT 4, ERR 8, HUP 0x10, NVAL 0x20) are the same; Linux's RDHUP (0x2000) is dropped.
++#[partial]
++pub(crate) fn poll(entries: &mut [u8], count: u32, timeout: u32) -> isize {
++    if (count as usize) * 8 > entries.len() {
++        return -L_EFAULT;
++    }
++    let mut index = 0;
++    while index < count as usize {
++        entries[index * 8 + 5] &= !0x20;
++        index += 1;
++    }
++    answer(unsafe { darwin_poll(entries.as_mut_ptr(), count, timeout as i32) } as isize)
++}
++
++/// Linux's FIONBIO: the u32 at `value` says whether to block.
++#[partial]
++pub(crate) fn ioctl_fionbio(file: u32, request: u32, value: Option<&[u8]>) -> isize {
++    let _ = request;
++    match value {
++        Some(it) if it.len() >= 4 => set_nonblocking(file as i32, it[0] != 0 || it[1] != 0 || it[2] != 0 || it[3] != 0),
++        _ => -L_EFAULT,
++    }
++}
++
++// ---- options
++
++/// How an option's value crosses: an int on both; a byte on Darwin but an int on Linux; or the same bytes.
++#[derive(Clone, Copy, PartialEq)]
++enum Value {
++    Int,
++    /// An int that is on or off: Darwin may read back the option's flag bit (SO_REUSEPORT's 0x200, say), Linux 1.
++    Flag,
++    Byte,
++    Same,
++}
++
++#[partial]
++fn set_option(file: u32, level: i32, option: i32, value: Value, bytes: Option<&[u8]>, size: u32) -> isize {
++    let bytes = match bytes {
++        Some(it) => it,
++        None => return -L_EFAULT,
++    };
++    let size = size as usize;
++    if size > bytes.len() || size == 0 {
++        return -L_EINVAL;
++    }
++    let result = if value == Value::Byte {
++        // Linux takes an int or a byte here; Darwin only a byte.
++        let byte = [bytes[0]];
++        unsafe { darwin_setsockopt(file as i32, level, option, byte.as_ptr(), 1) }
++    } else {
++        unsafe { darwin_setsockopt(file as i32, level, option, bytes.as_ptr(), size as u32) }
++    };
++    answer(result as isize)
++}
++
++/// Writes the value as Linux gives it: at most `room`'s u32 of bytes, and its size there.
++#[partial]
++fn get_option(file: u32, level: i32, option: i32, value: Value, buffer: &mut [u8], room: &mut [u8]) -> isize {
++    if room.len() < 4 {
++        return -L_EFAULT;
++    }
++    let mut got = [0u8; 32];
++    let mut size: u32 = 32;
++    if unsafe { darwin_getsockopt(file as i32, level, option, got.as_mut_ptr(), &raw mut size) } < 0 {
++        return failed();
++    }
++    if value == Value::Byte || (value == Value::Int && size == 1) {
++        got[1] = 0;
++        got[2] = 0;
++        got[3] = 0;
++        size = 4;
++    }
++    if value == Value::Flag {
++        let on: u32 = if (got[0] | got[1] | got[2] | got[3]) != 0 { 1 } else { 0 };
++        got[..4].copy_from_slice(&on.to_le_bytes());
++        size = 4;
++    }
++    if level == SOL_SOCKET && option == SO_ERROR {
++        let code = i32::from_le_bytes([got[0], got[1], got[2], got[3]]);
++        got[..4].copy_from_slice(&(darwin::linux_errno(code) as u32).to_le_bytes());
++    }
++    if level == SOL_SOCKET && (option == SO_RCVTIMEO || option == SO_SNDTIMEO) {
++        // A `timeval` is 16 bytes on both, but Darwin's microseconds are an int, then padding.
++        got[12] = 0;
++        got[13] = 0;
++        got[14] = 0;
++        got[15] = 0;
++        size = 16;
++    }
++    let available = u32::from_le_bytes([room[0], room[1], room[2], room[3]]) as usize;
++    let mut copied = if available < size as usize { available } else { size as usize };
++    if copied > buffer.len() {
++        copied = buffer.len();
++    }
++    buffer[..copied].copy_from_slice(&got[..copied]);
++    room[..4].copy_from_slice(&size.to_le_bytes());
++    0
++}
++
++// Each of std's options, by the name of `os::linux`'s wrapper. The Linux level and number that std passes
++// name the same option, so they are not read again.
++
++#[partial]
++pub(crate) fn setsockopt_reuseaddr(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, SOL_SOCKET, SO_REUSEADDR, Value::Int, value, size)
++}
++
++#[partial]
++pub(crate) fn setsockopt_broadcast(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, SOL_SOCKET, SO_BROADCAST, Value::Int, value, size)
++}
++
++#[partial]
++pub(crate) fn getsockopt_broadcast(file: u32, level: u32, option: u32, buffer: &mut [u8], room: &mut [u8]) -> isize {
++    let _ = (level, option);
++    get_option(file, SOL_SOCKET, SO_BROADCAST, Value::Flag, buffer, room)
++}
++
++#[partial]
++pub(crate) fn getsockopt_error(file: u32, level: u32, option: u32, buffer: &mut [u8], room: &mut [u8]) -> isize {
++    let _ = (level, option);
++    get_option(file, SOL_SOCKET, SO_ERROR, Value::Int, buffer, room)
++}
++
++/// Linux's 16-byte `timeval` (i64 seconds, i64 microseconds) is read by Darwin as its own (i64, then an int
++/// and padding), which is the same while the microseconds are below 2^31, as they are.
++#[partial]
++pub(crate) fn setsockopt_rcvtimeo(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, SOL_SOCKET, SO_RCVTIMEO, Value::Same, value, size)
++}
++
++#[partial]
++pub(crate) fn getsockopt_rcvtimeo(file: u32, level: u32, option: u32, buffer: &mut [u8], room: &mut [u8]) -> isize {
++    let _ = (level, option);
++    get_option(file, SOL_SOCKET, SO_RCVTIMEO, Value::Same, buffer, room)
++}
++
++#[partial]
++pub(crate) fn setsockopt_sndtimeo(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, SOL_SOCKET, SO_SNDTIMEO, Value::Same, value, size)
++}
++
++#[partial]
++pub(crate) fn getsockopt_sndtimeo(file: u32, level: u32, option: u32, buffer: &mut [u8], room: &mut [u8]) -> isize {
++    let _ = (level, option);
++    get_option(file, SOL_SOCKET, SO_SNDTIMEO, Value::Same, buffer, room)
++}
++
++#[partial]
++pub(crate) fn setsockopt_nodelay(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, IPPROTO_TCP, TCP_NODELAY, Value::Int, value, size)
++}
++
++#[partial]
++pub(crate) fn getsockopt_nodelay(file: u32, level: u32, option: u32, buffer: &mut [u8], room: &mut [u8]) -> isize {
++    let _ = (level, option);
++    get_option(file, IPPROTO_TCP, TCP_NODELAY, Value::Flag, buffer, room)
++}
++
++#[partial]
++pub(crate) fn setsockopt_ip_ttl(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, IPPROTO_IP, IP_TTL, Value::Int, value, size)
++}
++
++#[partial]
++pub(crate) fn getsockopt_ip_ttl(file: u32, level: u32, option: u32, buffer: &mut [u8], room: &mut [u8]) -> isize {
++    let _ = (level, option);
++    get_option(file, IPPROTO_IP, IP_TTL, Value::Int, buffer, room)
++}
++
++#[partial]
++pub(crate) fn setsockopt_ip_multicast_ttl(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, IPPROTO_IP, IP_MULTICAST_TTL, Value::Byte, value, size)
++}
++
++#[partial]
++pub(crate) fn getsockopt_ip_multicast_ttl(file: u32, level: u32, option: u32, buffer: &mut [u8], room: &mut [u8]) -> isize {
++    let _ = (level, option);
++    get_option(file, IPPROTO_IP, IP_MULTICAST_TTL, Value::Byte, buffer, room)
++}
++
++#[partial]
++pub(crate) fn setsockopt_ip_multicast_loop(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, IPPROTO_IP, IP_MULTICAST_LOOP, Value::Byte, value, size)
++}
++
++#[partial]
++pub(crate) fn getsockopt_ip_multicast_loop(file: u32, level: u32, option: u32, buffer: &mut [u8], room: &mut [u8]) -> isize {
++    let _ = (level, option);
++    get_option(file, IPPROTO_IP, IP_MULTICAST_LOOP, Value::Byte, buffer, room)
++}
++
++#[partial]
++pub(crate) fn setsockopt_ipv6_multicast_loop(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, IPPROTO_IPV6, IPV6_MULTICAST_LOOP, Value::Int, value, size)
++}
++
++#[partial]
++pub(crate) fn getsockopt_ipv6_multicast_loop(file: u32, level: u32, option: u32, buffer: &mut [u8], room: &mut [u8]) -> isize {
++    let _ = (level, option);
++    get_option(file, IPPROTO_IPV6, IPV6_MULTICAST_LOOP, Value::Flag, buffer, room)
++}
++
++/// `struct ip_mreq` (two IPv4 addresses) is the same on both.
++#[partial]
++pub(crate) fn setsockopt_ip_add_membership(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, IPPROTO_IP, IP_ADD_MEMBERSHIP, Value::Same, value, size)
++}
++
++#[partial]
++pub(crate) fn setsockopt_ip_drop_membership(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, IPPROTO_IP, IP_DROP_MEMBERSHIP, Value::Same, value, size)
++}
++
++/// `struct ipv6_mreq` (an IPv6 address and an interface index) is the same on both.
++#[partial]
++pub(crate) fn setsockopt_ipv6_add_membership(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, IPPROTO_IPV6, IPV6_JOIN_GROUP, Value::Same, value, size)
++}
++
++#[partial]
++pub(crate) fn setsockopt_ipv6_drop_membership(file: u32, level: u32, option: u32, value: Option<&[u8]>, size: u32) -> isize {
++    let _ = (level, option);
++    set_option(file, IPPROTO_IPV6, IPV6_LEAVE_GROUP, Value::Same, value, size)
++}
+diff --git a/rattle/library/std/src/sys/macos/pipes.rt b/rattle/library/std/src/sys/macos/pipes.rt
+new file mode 100644
+index 0000000..2b84148
+--- /dev/null
++++ b/rattle/library/std/src/sys/macos/pipes.rt
+@@ -0,0 +1,50 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! aarch64-macos, pipes: Linux's `pipe2` over `pipe` and `fcntl`. Darwin has no `pipe2`, so the flags are set
++//! after the pipe is made, not at once (the shim did the same).
++
++use super::{L_EFAULT, L_EINVAL, failed};
++use crate::sys::darwin;
++
++const L_O_NONBLOCK: u32 = 0o4000;
++const L_O_CLOEXEC: u32 = 0o2000000;
++const F_SETFD: i32 = 2;
++const F_GETFL: i32 = 3;
++const F_SETFL: i32 = 4;
++const FD_CLOEXEC: i32 = 1;
++
++unsafe extern "C" {
++    #[partial]
++    #[link_name = "pipe"]
++    fn darwin_pipe(both: *mut i32) -> i32;
++}
++
++/// The read end, then the write end, go to `both` as two little-endian u32s.
++#[partial]
++pub(crate) fn pipe2(both: &mut [u8], flags: u32) -> isize {
++    if flags & !(L_O_NONBLOCK | L_O_CLOEXEC) != 0 {
++        return -L_EINVAL;
++    }
++    if both.len() < 8 {
++        return -L_EFAULT;
++    }
++    let mut files: [i32; 2] = [-1, -1];
++    if unsafe { darwin_pipe(files.as_mut_ptr()) } < 0 {
++        return failed();
++    }
++    let mut index = 0;
++    while index < 2 {
++        if flags & L_O_CLOEXEC != 0 {
++            unsafe { darwin::fcntl_set(files[index], F_SETFD, (), FD_CLOEXEC) };
++        }
++        if flags & L_O_NONBLOCK != 0 {
++            let now = unsafe { darwin::fcntl_get(files[index], F_GETFL) };
++            unsafe { darwin::fcntl_set(files[index], F_SETFL, (), now | darwin::O_NONBLOCK) };
++        }
++        index += 1;
++    }
++    both[..4].copy_from_slice(&(files[0] as u32).to_le_bytes());
++    both[4..8].copy_from_slice(&(files[1] as u32).to_le_bytes());
++    0
++}
+diff --git a/rattle/library/std/src/sys/macos/random.rt b/rattle/library/std/src/sys/macos/random.rt
+new file mode 100644
+index 0000000..32e523f
+--- /dev/null
++++ b/rattle/library/std/src/sys/macos/random.rt
+@@ -0,0 +1,35 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! aarch64-macos, random bytes: Linux's `getrandom` over libSystem's `getentropy`, which gives at most 256
++//! bytes a call and never blocks once the system is up (Rust's std on macOS uses it too, or `CCRandomGenerateBytes`).
++
++use super::{L_EINVAL, failed};
++
++const MOST: usize = 256;
++
++/// GRND_NONBLOCK (1), GRND_RANDOM (2) and GRND_INSECURE (4) ask nothing that getentropy doesn't give.
++const L_GRND_ALL: u32 = 7;
++
++unsafe extern "C" {
++    #[partial]
++    fn getentropy(buffer: *mut u8, size: usize) -> i32;
++}
++
++/// Fills all of `buffer`, 256 bytes at a time, and answers its length.
++#[partial]
++pub(crate) fn getrandom(buffer: &mut [u8], flags: u32) -> isize {
++    if flags & !L_GRND_ALL != 0 {
++        return -L_EINVAL;
++    }
++    let size = buffer.len();
++    let mut done = 0;
++    while done < size {
++        let part = if size - done < MOST { size - done } else { MOST };
++        if unsafe { getentropy(buffer[done..].as_mut_ptr(), part) } < 0 {
++            return failed();
++        }
++        done += part;
++    }
++    size as isize
++}
+diff --git a/rattle/library/std/src/sys/macos/signals.rt b/rattle/library/std/src/sys/macos/signals.rt
+new file mode 100644
+index 0000000..249bc85
+--- /dev/null
++++ b/rattle/library/std/src/sys/macos/signals.rt
+@@ -0,0 +1,215 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! aarch64-macos, signals: Linux's `signalfd` and `rt_sigprocmask` over a kqueue and `pthread_sigmask`.
++//!
++//! `std::signal::Signals` blocks its signals and reads them from a descriptor. Darwin has no signalfd, so
++//! that descriptor is a kqueue with an EVFILT_SIGNAL filter for each signal. Such a filter sees every attempt
++//! to deliver its signal to the process, even a blocked or an ignored one (kqueue(2)), and the kqueue is ready
++//! to read (by poll or kevent) while one is waiting, as a signalfd is. Reading one takes it: `read_signal`
++//! waits in kevent, then takes the signal off the pending set with sigwait, if it is pending there.
++//!
++//! std passes Linux's numbers and its 64-bit sets, in which signal n is bit n - 1. Darwin's numbers differ
++//! (USR1 is 30, USR2 31, CHLD 20, ...) and its `sigset_t` is 32 bits; `darwin_number` is the shim's
++//! `signal_from_lx`.
++
++use super::{L_EFAULT, L_EINVAL, failed};
++use crate::io;
++use crate::sys::darwin;
++
++const L_SIG_BLOCK: u32 = 0;
++const L_SFD_CLOEXEC: u32 = 0o2000000;
++const L_SFD_NONBLOCK: u32 = 0o4000;
++const L_NEW_DESCRIPTOR: u32 = 0xffff_ffff;
++
++const SIG_BLOCK: i32 = 1;
++const EVFILT_SIGNAL: i16 = -6;
++const EV_ADD: u16 = 0x1;
++const F_SETFD: i32 = 2;
++const F_GETFL: i32 = 3;
++const F_SETFL: i32 = 4;
++const FD_CLOEXEC: i32 = 1;
++
++/// `struct kevent`, 32 bytes on arm64.
++#[derive(Clone, Copy)]
++#[repr(C)]
++struct Event {
++    ident: u64,
++    filter: i16,
++    flags: u16,
++    fflags: u32,
++    data: i64,
++    udata: u64,
++}
++
++const NO_EVENT: Event = Event { ident: 0, filter: 0, flags: 0, fflags: 0, data: 0, udata: 0 };
++
++unsafe extern "C" {
++    #[partial]
++    fn kqueue() -> i32;
++
++    #[partial]
++    fn kevent(queue: i32, changes: *const Event, change_count: i32, events: *mut Event, event_count: i32, timeout: *const darwin::Timespec) -> i32;
++
++    #[partial]
++    fn pthread_sigmask(how: i32, set: *const u32, old: *mut u32) -> i32;
++
++    #[partial]
++    fn sigpending(set: *mut u32) -> i32;
++
++    #[partial]
++    fn sigwait(set: *const u32, signal: *mut i32) -> i32;
++}
++
++/// Darwin's number for Linux's signal, or 0 for one that Darwin lacks (STKFLT, PWR, the real-time ones).
++fn darwin_number(linux: u32) -> u32 {
++    match linux {
++        1 => 1,
++        2 => 2,
++        3 => 3,
++        4 => 4,
++        5 => 5,
++        6 => 6,
++        7 => 10,
++        8 => 8,
++        9 => 9,
++        10 => 30,
++        11 => 11,
++        12 => 31,
++        13 => 13,
++        14 => 14,
++        15 => 15,
++        17 => 20,
++        18 => 19,
++        19 => 17,
++        20 => 18,
++        21 => 21,
++        22 => 22,
++        23 => 16,
++        24 => 24,
++        25 => 25,
++        26 => 26,
++        27 => 27,
++        28 => 28,
++        29 => 23,
++        31 => 12,
++        _ => 0,
++    }
++}
++
++/// Linux's number for Darwin's signal, or 0.
++fn linux_number(darwin: u32) -> u32 {
++    let mut linux = 1;
++    while linux < 32 {
++        if darwin_number(linux) == darwin {
++            return linux;
++        }
++        linux += 1;
++    }
++    0
++}
++
++/// Darwin's set for Linux's 8 bytes.
++fn darwin_set(linux: &[u8]) -> u32 {
++    let mut set: u32 = 0;
++    let mut linux_number = 1;
++    while linux_number < 32 {
++        let index = (linux_number - 1) as usize;
++        if linux[index / 8] & (1 << (index % 8)) != 0 {
++            let number = darwin_number(linux_number);
++            if number != 0 {
++                set |= 1 << (number - 1);
++            }
++        }
++        linux_number += 1;
++    }
++    set
++}
++
++/// Linux's `signalfd4` for a new descriptor: a kqueue that watches each signal of the set.
++#[partial]
++pub(crate) fn signalfd4(descriptor: u32, set: &[u8], size: usize, flags: u32) -> isize {
++    if descriptor != L_NEW_DESCRIPTOR || size != 8 || flags & !(L_SFD_CLOEXEC | L_SFD_NONBLOCK) != 0 {
++        return -L_EINVAL;
++    }
++    if set.len() < 8 {
++        return -L_EFAULT;
++    }
++    let signals = darwin_set(set);
++    let queue = unsafe { kqueue() };
++    if queue < 0 {
++        return failed();
++    }
++    let mut number = 1;
++    while number < 32 {
++        if signals & (1 << (number - 1)) != 0 {
++            let mut change = NO_EVENT;
++            change.ident = number as u64;
++            change.filter = EVFILT_SIGNAL;
++            change.flags = EV_ADD;
++            if unsafe { kevent(queue, &raw const change, 1, core::ptr::null_mut(), 0, core::ptr::null()) } < 0 {
++                let result = failed();
++                unsafe { darwin::close(queue) };
++                return result;
++            }
++        }
++        number += 1;
++    }
++    if flags & L_SFD_CLOEXEC != 0 {
++        unsafe { darwin::fcntl_set(queue, F_SETFD, (), FD_CLOEXEC) };
++    }
++    if flags & L_SFD_NONBLOCK != 0 {
++        let now = unsafe { darwin::fcntl_get(queue, F_GETFL) };
++        unsafe { darwin::fcntl_set(queue, F_SETFL, (), now | darwin::O_NONBLOCK) };
++    }
++    queue as isize
++}
++
++/// Linux's `rt_sigprocmask(SIG_BLOCK, set, NULL, 8)`, for this thread (which, before any other starts, is
++/// the process's mask that new threads copy).
++#[partial]
++pub(crate) fn rt_sigprocmask_block(how: u32, set: &[u8], old: usize, size: usize) -> isize {
++    if how != L_SIG_BLOCK || old != 0 || size != 8 {
++        return -L_EINVAL;
++    }
++    if set.len() < 8 {
++        return -L_EFAULT;
++    }
++    let signals = darwin_set(set);
++    let error = unsafe { pthread_sigmask(SIG_BLOCK, &raw const signals, core::ptr::null_mut()) };
++    if error != 0 {
++        return -(darwin::linux_errno(error) as isize);
++    }
++    0
++}
++
++/// What `io::read` gives from a signalfd, from the kqueue: it waits for one of its signals and puts the
++/// start of Linux's `signalfd_siginfo`, the signal's Linux number as a u32, into `details`, answering 128.
++#[partial]
++pub(crate) fn read_signal(queue: u32, details: &mut [u8]) -> Result<usize, io::Errno> {
++    if details.len() < 128 {
++        return Err(io::Errno(L_EINVAL as u16));
++    }
++    let mut event = NO_EVENT;
++    let got = unsafe { kevent(queue as i32, core::ptr::null(), 0, &raw mut event, 1, core::ptr::null()) };
++    if got < 0 {
++        return Err(io::Errno((-failed()) as u16));
++    }
++    if got == 0 {
++        return Err(io::Errno(11));
++    }
++    let number = event.ident as u32;
++    let mut pending: u32 = 0;
++    if unsafe { sigpending(&raw mut pending) } == 0 && pending & (1 << (number - 1)) != 0 {
++        let only: u32 = 1 << (number - 1);
++        let mut taken: i32 = 0;
++        unsafe { sigwait(&raw const only, &raw mut taken) };
++    }
++    let mut index = 0;
++    while index < 128 {
++        details[index] = 0;
++        index += 1;
++    }
++    details[..4].copy_from_slice(&linux_number(number).to_le_bytes());
++    Ok(128)
++}
+diff --git a/rattle/library/std/src/sys/macos/threads.rt b/rattle/library/std/src/sys/macos/threads.rt
+new file mode 100644
+index 0000000..ba539a5
+--- /dev/null
++++ b/rattle/library/std/src/sys/macos/threads.rt
+@@ -0,0 +1,90 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! aarch64-macos, threads: sleeping and the number of CPUs, made with libSystem.
++//!
++//! Waiting and waking (std's futex words) and starting a thread are the runtime's, not std's: the
++//! runtime's `wait`, `wake` and `spawn` routines go to `threads.c`, which uses `__ulock_wait2` and
++//! `__ulock_wake` (Darwin has no futex) and `pthread_create`. See P5.3's README for why.
++
++use super::{L_EFAULT, L_EINVAL, get8, put8};
++use crate::sys::darwin;
++
++const L_ESRCH: isize = 3;
++
++unsafe extern "C" {
++    #[partial]
++    #[link_name = "nanosleep"]
++    fn darwin_nanosleep(asked: *const darwin::Timespec, left: *mut darwin::Timespec) -> i32;
++
++    #[partial]
++    fn sysctlbyname(name: *const u8, value: *mut i32, size: *mut usize, new_value: *const u8, new_size: usize) -> i32;
++
++    #[partial]
++    #[link_name = "getpid"]
++    fn darwin_getpid() -> i32;
++}
++
++/// Linux's `nanosleep`: the 16 bytes of a `timespec` to sleep, and where to put what is left if a
++/// signal cuts it short (Darwin's `timespec` is Linux's).
++#[partial]
++pub(crate) fn nanosleep(asked: Option<&[u8]>, left: Option<&mut [u8]>) -> isize {
++    let asked = match asked {
++        Some(it) => it,
++        None => return -L_EFAULT,
++    };
++    if asked.len() < 16 {
++        return -L_EFAULT;
++    }
++    let wanted = darwin::Timespec { seconds: get8(asked, 0) as i64, nanoseconds: get8(asked, 8) as i64 };
++    let mut rest = darwin::Timespec { seconds: 0, nanoseconds: 0 };
++    if unsafe { darwin_nanosleep(&raw const wanted, &raw mut rest) } < 0 {
++        let error = darwin::errno();
++        if error == darwin::EINTR {
++            if let Some(left) = left {
++                if left.len() >= 16 {
++                    put8(left, 0, rest.seconds as u64);
++                    put8(left, 8, rest.nanoseconds as u64);
++                }
++            }
++        }
++        return -(darwin::linux_errno(error) as isize);
++    }
++    0
++}
++
++/// The CPUs that may run threads: `hw.activecpu`, as Rust's std reads it on macOS. Darwin has no
++/// affinity, so every one of them is in the mask.
++#[partial]
++fn active_cpus() -> usize {
++    let mut count: i32 = 0;
++    let mut size: usize = 4;
++    let name = b"hw.activecpu\0";
++    let result = unsafe { sysctlbyname(name.as_ptr(), &raw mut count, &raw mut size, core::ptr::null(), 0) };
++    if result < 0 || count < 1 { 1 } else { count as usize }
++}
++
++/// Linux's `sched_getaffinity` for this process (`process` 0 or its own id): a bit for each active
++/// CPU, in a mask of whole 8-byte words, whose size it answers, as the shim did.
++#[partial]
++pub(crate) fn sched_getaffinity(process: u32, size: u32, mask: &mut [u8]) -> isize {
++    if process != 0 && process as i32 != unsafe { darwin_getpid() } {
++        return -L_ESRCH;
++    }
++    let cpus = active_cpus();
++    let bytes = (cpus + 63) / 64 * 8;
++    if (size as usize) < bytes || size % 8 != 0 || mask.len() < bytes {
++        return -L_EINVAL;
++    }
++    let mut index = 0;
++    while index < bytes {
++        mask[index] = 0;
++        index += 1;
++    }
++    let mut cpu = 0;
++    while cpu < cpus {
++        mask[cpu / 8] |= 1 << (cpu % 8);
++        cpu += 1;
++    }
++    bytes as isize
++}
+diff --git a/rattle/library/std/src/sys/macos.rt b/rattle/library/std/src/sys/macos.rt
+index 8ae9b56..825909d 100644
+--- a/rattle/library/std/src/sys/macos.rt
++++ b/rattle/library/std/src/sys/macos.rt
+@@ -26,6 +26,12 @@ pub(crate) mod raw {
+     use super::{answer, failed};
+     use crate::sys::darwin;
+ 
++    // g11: P5.3's vectored and positioned IO, seeking, syncing, and the path calls of `fs`.
++    pub(crate) use super::files::raw::{
++        fdatasync, fsync, ftruncate, lseek, mkdirat, preadv, preadv2, pread64, pwritev, pwritev2, pwrite64, readv,
++        renameat2, unlinkat, writev,
++    };
++
+     #[partial]
+     pub(crate) unsafe fn read(file: u32, buffer: *mut u8, size: usize) -> isize {
+         answer(unsafe { darwin::read(file as i32, buffer, size) })
+@@ -134,14 +140,17 @@ pub(crate) const CLOCK_MONOTONIC: u32 = darwin::CLOCK_UPTIME_RAW;
+ 
+ /// `clock` is one of Darwin's clocks, such as `CLOCK_MONOTONIC` here. The 16 bytes are Linux's `timespec`,
+ /// which is Darwin's too.
++///
++/// libSystem writes the reading straight into `buffer`, with no copy: P5.2's byte-at-a-time copy made a read
++/// cost about 2 µs (P5.3's `clock` probe measures it).
+ #[partial]
+ pub(crate) fn clock_gettime(clock: u32, buffer: &mut [u8]) -> isize {
+-    let mut time = darwin::Timespec { seconds: 0, nanoseconds: 0 };
+-    if unsafe { darwin::clock_gettime(clock, &raw mut time) } < 0 {
++    if buffer.len() < 16 {
++        return -L_EFAULT;
++    }
++    if unsafe { darwin::clock_gettime_into(clock, buffer.as_mut_ptr()) } < 0 {
+         return failed();
+     }
+-    put8(buffer, 0, time.seconds as u64);
+-    put8(buffer, 8, time.nanoseconds as u64);
+     0
+ }
+ 
+@@ -437,3 +446,36 @@ fn get8(bytes: &[u8], at: usize) -> u64 {
+ fn get2(bytes: &[u8], at: usize) -> usize {
+     bytes[at] as usize | (bytes[at + 1] as usize) << 8
+ }
++
++// ---- P5.3: the other calls, a file for each group (sys/macos/NAME.rt)
++
++// g5: threads and time
++mod threads;
++pub(crate) use threads::*;
++
++// g6: sockets
++mod net;
++pub(crate) use net::*;
++
++// g7: processes and pipes (std::os::darwin::process is the rest)
++mod pipes;
++pub(crate) use pipes::*;
++
++// g8: env and args
++mod identity;
++pub(crate) use identity::*;
++
++// g9: signals
++mod signals;
++pub(crate) use signals::*;
++
++// g10: random bytes
++mod random;
++pub(crate) use random::*;
++
++// g11: the rest of fs and io
++mod files;
++pub(crate) use files::{
++    chmod, chown, copy_file_range, fchmod, fchown, fcntl_dupfd_cloexec, fdatasync, flock, fsync, ftruncate,
++    ioctl_tcgets, lchown, linkat, lseek, mkdir, pread64, pwrite64, readlink, rmdir, symlink, unlinkat, utimensat,
++};
+diff --git a/rattle/library/std/src/thread/parallelism.rt b/rattle/library/std/src/thread/parallelism.rt
+index 9cb8cf7..4219cfd 100644
+--- a/rattle/library/std/src/thread/parallelism.rt
++++ b/rattle/library/std/src/thread/parallelism.rt
+@@ -3,7 +3,7 @@
+ 
+ use core::num::NonZero;
+ use crate::io::{self, Error, ErrorKind};
+-use crate::os::linux;
++use crate::sys;
+ 
+ /// How many processors this thread may run on. It doesn't look at a control group's quota.
+ #[partial]
+@@ -14,7 +14,7 @@ pub fn available_parallelism() -> io::Result<NonZero<usize>>
+     ensures io { specs.linux.Appends (specs.linux.request "sched_getaffinity" [ 0, 1024 ] []) io.old io.new }
+ {
+     let mut mask: [u8; 1024] = [0; 1024];
+-    let answer = linux::sched_getaffinity(0, 1024, &mut mask);
++    let answer = sys::sched_getaffinity(0, 1024, &mut mask);
+     if answer >= -4095 && answer < 0 {
+         return Err(Error::from_raw_os_error(-answer as i32));
+     }
+diff --git a/rattle/library/std/src/thread/sleeping.rt b/rattle/library/std/src/thread/sleeping.rt
+index 1cb4786..f088267 100644
+--- a/rattle/library/std/src/thread/sleeping.rt
++++ b/rattle/library/std/src/thread/sleeping.rt
+@@ -4,8 +4,8 @@
+ use core::time::Duration;
+ use crate::io;
+ use crate::os::fd::checked;
+-use crate::os::linux;
+ use crate::time::encoded;
++use crate::sys;
+ 
+ const INTERRUPTED: isize = -4;
+ 
+@@ -26,7 +26,7 @@ pub fn try_sleep(duration: Duration) -> io::Result<()> {
+     let mut left = encoded(duration.as_secs(), duration.subsec_nanos());
+     loop {
+         let asked = left;
+-        let answer = linux::nanosleep(Some(&asked), Some(&mut left));
++        let answer = sys::nanosleep(Some(&asked), Some(&mut left));
+         if answer != INTERRUPTED {
+             checked(answer)?;
+             return Ok(());
+diff --git a/rattle/library/third_party/rust/std/src/fs/attributes.rt b/rattle/library/third_party/rust/std/src/fs/attributes.rt
+index 2d7d8f1..03e60d0 100644
+--- a/rattle/library/third_party/rust/std/src/fs/attributes.rt
++++ b/rattle/library/third_party/rust/std/src/fs/attributes.rt
+@@ -7,7 +7,7 @@ use crate::fs::AsPath;
+ use crate::fs::status::{DIRECTORY, REGULAR};
+ use crate::fs::system::{to_string, to_unit};
+ use crate::io;
+-use crate::os::linux;
++use crate::sys;
+ 
+ const FIFO: u32 = 1;
+ const CHARACTER_DEVICE: u32 = 2;
+@@ -115,5 +115,5 @@ impl PermissionsExt for Permissions {
+ #[unconfined]
+ pub fn set_permissions<P: AsPath + Drop>(path: P, permissions: Permissions) -> io::Result<()> {
+     let path = to_string(path)?;
+-    to_unit(linux::chmod(path.as_slice(), permissions.mode))
++    to_unit(sys::chmod(path.as_slice(), permissions.mode))
+ }
+diff --git a/rattle/library/third_party/rust/std/src/fs/control.rt b/rattle/library/third_party/rust/std/src/fs/control.rt
+index e9cba1f..8ab534b 100644
+--- a/rattle/library/third_party/rust/std/src/fs/control.rt
++++ b/rattle/library/third_party/rust/std/src/fs/control.rt
+@@ -9,7 +9,6 @@ use crate::fs::system::to_unit;
+ use crate::fs::{AsPath, File, Metadata, OpenOptions, Permissions};
+ use crate::io::{self, Error, ErrorKind, message};
+ use crate::os::fd::checked;
+-use crate::os::linux;
+ use crate::sys;
+ use crate::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+ 
+@@ -33,21 +32,21 @@ impl File {
+     #[never_panics]
+     #[unconfined]
+     pub fn set_len(&self, size: u64) -> io::Result<()> {
+-        to_unit(linux::ftruncate(self.descriptor(), to_offset(size)?))
++        to_unit(sys::ftruncate(self.descriptor(), to_offset(size)?))
+     }
+ 
+     #[partial]
+     #[never_panics]
+     #[unconfined]
+     pub fn set_permissions(&self, permissions: Permissions) -> io::Result<()> {
+-        to_unit(linux::fchmod(self.descriptor(), permissions.mode()))
++        to_unit(sys::fchmod(self.descriptor(), permissions.mode()))
+     }
+ 
+     #[partial]
+     #[never_panics]
+     #[unconfined]
+     pub fn sync_all(&self) -> io::Result<()> {
+-        to_unit(linux::fsync(self.descriptor()))
++        to_unit(sys::fsync(self.descriptor()))
+     }
+ 
+     /// Like `sync_all`, less the metadata that reading doesn't need.
+@@ -55,7 +54,7 @@ impl File {
+     #[never_panics]
+     #[unconfined]
+     pub fn sync_data(&self) -> io::Result<()> {
+-        to_unit(linux::fdatasync(self.descriptor()))
++        to_unit(sys::fdatasync(self.descriptor()))
+     }
+ 
+     #[partial]
+@@ -73,35 +72,35 @@ impl File {
+     #[never_panics]
+     #[unconfined]
+     pub fn lock(&self) -> io::Result<()> {
+-        to_unit(linux::flock(self.descriptor(), LOCK_EX))
++        to_unit(sys::flock(self.descriptor(), LOCK_EX))
+     }
+ 
+     #[partial]
+     #[never_panics]
+     #[unconfined]
+     pub fn lock_shared(&self) -> io::Result<()> {
+-        to_unit(linux::flock(self.descriptor(), LOCK_SH))
++        to_unit(sys::flock(self.descriptor(), LOCK_SH))
+     }
+ 
+     #[partial]
+     #[never_panics]
+     #[unconfined]
+     pub fn try_lock(&self) -> Result<(), TryLockError> {
+-        to_attempt(linux::flock(self.descriptor(), LOCK_EX + LOCK_NB))
++        to_attempt(sys::flock(self.descriptor(), LOCK_EX + LOCK_NB))
+     }
+ 
+     #[partial]
+     #[never_panics]
+     #[unconfined]
+     pub fn try_lock_shared(&self) -> Result<(), TryLockError> {
+-        to_attempt(linux::flock(self.descriptor(), LOCK_SH + LOCK_NB))
++        to_attempt(sys::flock(self.descriptor(), LOCK_SH + LOCK_NB))
+     }
+ 
+     #[partial]
+     #[never_panics]
+     #[unconfined]
+     pub fn unlock(&self) -> io::Result<()> {
+-        to_unit(linux::flock(self.descriptor(), LOCK_UN))
++        to_unit(sys::flock(self.descriptor(), LOCK_UN))
+     }
+ }
+ 
+@@ -144,7 +143,7 @@ pub fn copy<P: AsPath + Drop, Q: AsPath + Drop>(from: P, to: Q) -> io::Result<u6
+ fn copy_in_kernel(source: u32, target: u32) -> io::Result<u64> {
+     let mut total: u64 = 0;
+     loop {
+-        match checked(linux::copy_file_range(source, None, target, None, STEP_BYTES, 0)) {
++        match checked(sys::copy_file_range(source, None, target, None, STEP_BYTES, 0)) {
+             Ok(0) => return Ok(total),
+             Ok(count) => total = total.saturating_add(count as u64),
+             Err(error) if total == 0 && is_refusal(&error) => return Ok(0),
+diff --git a/rattle/library/third_party/rust/std/src/fs/file/offsets.rt b/rattle/library/third_party/rust/std/src/fs/file/offsets.rt
+index 2f150ab..d60970f 100644
+--- a/rattle/library/third_party/rust/std/src/fs/file/offsets.rt
++++ b/rattle/library/third_party/rust/std/src/fs/file/offsets.rt
+@@ -3,7 +3,7 @@
+ use crate::fs::File;
+ use crate::fs::control::to_offset;
+ use crate::io::{self, Errno, Error, message};
+-use crate::os::linux;
++use crate::sys;
+ 
+ const INTERRUPTED: u16 = 4;
+ const INVALID_ARGUMENT: Errno = Errno(22);
+@@ -107,7 +107,7 @@ fn read_at(file: u32, buffer: &mut [u8], offset: u64) -> io::Result<usize>
+     ensures same_length { length buffer.new ≡ length buffer.old }
+     ensures at_most { (count : ℕ) → result ≡ Ok count → count ≤ length buffer.old }
+ {
+-    io::described(io::decode(linux::pread64(file, buffer, to_offset(offset)?)))
++    io::described(io::decode(sys::pread64(file, buffer, to_offset(offset)?)))
+ }
+ 
+ /// Writes the start of the bytes, and returns how many that was.
+@@ -120,5 +120,5 @@ fn write_at(file: u32, bytes: &[u8], offset: u64) -> Result<usize, Errno>
+     let Ok(offset) = usize::try_from(offset) else {
+         return Err(INVALID_ARGUMENT);
+     };
+-    io::decode(linux::pwrite64(file, bytes, offset))
++    io::decode(sys::pwrite64(file, bytes, offset))
+ }
+diff --git a/rattle/library/third_party/rust/std/src/fs/links.rt b/rattle/library/third_party/rust/std/src/fs/links.rt
+index c9a9b06..5ec3733 100644
+--- a/rattle/library/third_party/rust/std/src/fs/links.rt
++++ b/rattle/library/third_party/rust/std/src/fs/links.rt
+@@ -18,7 +18,6 @@ use crate::fs::{AsPath, Metadata, metadata};
+ use crate::ffi::{OsString, RefOsStr};
+ use crate::io::{self, Error, ErrorKind};
+ use crate::os::fd::checked;
+-use crate::os::linux;
+ use crate::sys;
+ use crate::path::{PathBuf, RefPath};
+ use crate::vec::Vec;
+@@ -32,7 +31,7 @@ const TOO_MANY_LINKS: i32 = 40;
+ #[unconfined]
+ pub fn hard_link<P: AsPath + Drop, Q: AsPath + Drop>(original: P, link: Q) -> io::Result<()> {
+     let (original, link) = (to_string(original)?, to_string(link)?);
+-    to_unit(linux::linkat(AT_FDCWD, original.as_slice(), AT_FDCWD, link.as_slice(), 0))
++    to_unit(sys::linkat(AT_FDCWD, original.as_slice(), AT_FDCWD, link.as_slice(), 0))
+ }
+ 
+ #[partial]
+@@ -40,7 +39,7 @@ pub fn hard_link<P: AsPath + Drop, Q: AsPath + Drop>(original: P, link: Q) -> io
+ #[unconfined]
+ pub fn symlink<P: AsPath + Drop, Q: AsPath + Drop>(original: P, link: Q) -> io::Result<()> {
+     let (original, link) = (to_string(original)?, to_string(link)?);
+-    to_unit(linux::symlink(original.as_slice(), link.as_slice()))
++    to_unit(sys::symlink(original.as_slice(), link.as_slice()))
+ }
+ 
+ #[partial]
+@@ -48,14 +47,14 @@ pub fn symlink<P: AsPath + Drop, Q: AsPath + Drop>(original: P, link: Q) -> io::
+ #[unconfined]
+ pub fn read_link<P: AsPath + Drop>(path: P) -> io::Result<PathBuf> {
+     let (path, mut usual) = (to_string(path)?, [0; USUAL_PATH_BYTES as usize]);
+-    let count = checked(linux::readlink(path.as_slice(), &mut usual, USUAL_PATH_BYTES))?;
++    let count = checked(sys::readlink(path.as_slice(), &mut usual, USUAL_PATH_BYTES))?;
+     if count < usual.len() {
+         return Ok(PathBuf::from(RefOsStr::from_bytes(usual.split_at(count).0)));
+     }
+ 
+     // Linux cuts a target that doesn't fit.
+     let mut longest = [0; PATH_BYTES as usize];
+-    let count = checked(linux::readlink(path.as_slice(), &mut longest, PATH_BYTES))?;
++    let count = checked(sys::readlink(path.as_slice(), &mut longest, PATH_BYTES))?;
+     Ok(PathBuf::from(RefOsStr::from_bytes(start_of(&longest, count))))
+ }
+ 
+diff --git a/rattle/library/third_party/rust/std/src/fs/tree.rt b/rattle/library/third_party/rust/std/src/fs/tree.rt
+index a8f32c3..b02870c 100644
+--- a/rattle/library/third_party/rust/std/src/fs/tree.rt
++++ b/rattle/library/third_party/rust/std/src/fs/tree.rt
+@@ -11,7 +11,6 @@ use crate::fs::system::{to_string, to_unit};
+ use crate::fs::{AsPath, ReadDir, remove_file, symlink_metadata};
+ use crate::io::{self, ErrorKind};
+ use crate::os::fd::checked;
+-use crate::os::linux;
+ use crate::sys;
+ use crate::path::RefPath;
+ use crate::vec::Vec;
+@@ -85,7 +84,7 @@ impl DirBuilder {
+     #[unconfined]
+     fn create_one(&self, path: RefPath<'_>) -> io::Result<()> {
+         let string = to_string(path)?;
+-        let outcome = to_unit(linux::mkdir(string.as_slice(), self.mode));
++        let outcome = to_unit(sys::mkdir(string.as_slice(), self.mode));
+         if outcome.is_err() && self.recursive && path.is_dir() { Ok(()) } else { outcome }
+     }
+ }
+@@ -108,7 +107,7 @@ impl DirBuilderExt for DirBuilder {
+ #[unconfined]
+ pub fn remove_dir<P: AsPath + Drop>(path: P) -> io::Result<()> {
+     let path = to_string(path)?;
+-    to_unit(linux::rmdir(path.as_slice()))
++    to_unit(sys::rmdir(path.as_slice()))
+ }
+ 
+ /// It follows no symbolic link below the path, even one that is made meanwhile, since it names each
+@@ -176,7 +175,7 @@ impl Drop for Emptied {
+ #[unconfined]
+ fn remove_in(parent: u32, name: &OsString, flags: u32) -> io::Result<()> {
+     let string = to_string(name)?;
+-    match to_unit(linux::unlinkat(parent, string.as_slice(), flags)) {
++    match to_unit(sys::unlinkat(parent, string.as_slice(), flags)) {
+         Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
+         _ => Ok(()),
+     }
+diff --git a/rattle/library/third_party/rust/std/src/io/seek.rt b/rattle/library/third_party/rust/std/src/io/seek.rt
+index fd140c9..dc06282 100644
+--- a/rattle/library/third_party/rust/std/src/io/seek.rt
++++ b/rattle/library/third_party/rust/std/src/io/seek.rt
+@@ -6,7 +6,7 @@ use crate::io::adapters::widen;
+ use crate::io::{ErrorKind, Result};
+ use crate::object::MutDyn;
+ use crate::os::fd::checked;
+-use crate::os::linux;
++use crate::sys;
+ 
+ const SEEK_SET: u32 = 0;
+ 
+@@ -69,7 +69,7 @@ pub(crate) fn seek_descriptor(file: u32, position: SeekFrom) -> Result<u64> {
+     let Ok(offset) = isize::try_from(offset) else {
+         return Err(ErrorKind::InvalidInput.into())
+     };
+-    Ok(widen(checked(linux::lseek(file, offset.cast_unsigned(), origin))?))
++    Ok(widen(checked(sys::lseek(file, offset.cast_unsigned(), origin))?))
+ }
+ 
+ // ---- Pointers
+diff --git a/rattle/library/third_party/rust/std/src/net/socket/options.rt b/rattle/library/third_party/rust/std/src/net/socket/options.rt
+index 7f14000..71dcfd2 100644
+--- a/rattle/library/third_party/rust/std/src/net/socket/options.rt
++++ b/rattle/library/third_party/rust/std/src/net/socket/options.rt
+@@ -5,8 +5,8 @@
+ use core::time::Duration;
+ use crate::io::{self, Error};
+ use crate::net::socket::{Socket, done, zero_timeout};
+-use crate::os::linux;
+ use crate::time::encoded;
++use crate::sys;
+ 
+ const BAD_DESCRIPTOR: i32 = 9;
+ 
+@@ -43,14 +43,14 @@ impl Socket {
+         if descriptor > 0x7fff_ffff {
+             return Err(Error::from_raw_os_error(BAD_DESCRIPTOR));
+         }
+-        done(linux::ioctl_fionbio(descriptor, FIONBIO, Some(&flag(is_on))))
++        done(sys::ioctl_fionbio(descriptor, FIONBIO, Some(&flag(is_on))))
+     }
+ 
+     #[partial]
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn reuse_address(&self) -> io::Result<()> {
+-        done(linux::setsockopt_reuseaddr(self.0.descriptor, SOL_SOCKET, SO_REUSEADDR, Some(&flag(true)), 4))
++        done(sys::setsockopt_reuseaddr(self.0.descriptor, SOL_SOCKET, SO_REUSEADDR, Some(&flag(true)), 4))
+     }
+ 
+     #[partial]
+@@ -59,7 +59,7 @@ impl Socket {
+     pub(crate) fn nodelay(&self) -> io::Result<bool> {
+         let mut value = [0; 128];
+         let mut size = [128, 0, 0, 0];
+-        done(linux::getsockopt_nodelay(self.0.descriptor, SOL_TCP, TCP_NODELAY, &mut value, &mut size))?;
++        done(sys::getsockopt_nodelay(self.0.descriptor, SOL_TCP, TCP_NODELAY, &mut value, &mut size))?;
+         Ok(value[0] != 0)
+     }
+ 
+@@ -67,7 +67,7 @@ impl Socket {
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn set_nodelay(&self, is_on: bool) -> io::Result<()> {
+-        done(linux::setsockopt_nodelay(self.0.descriptor, SOL_TCP, TCP_NODELAY, Some(&flag(is_on)), 4))
++        done(sys::setsockopt_nodelay(self.0.descriptor, SOL_TCP, TCP_NODELAY, Some(&flag(is_on)), 4))
+     }
+ 
+     #[partial]
+@@ -76,7 +76,7 @@ impl Socket {
+     pub(crate) fn broadcast(&self) -> io::Result<bool> {
+         let mut value = [0; 128];
+         let mut size = [128, 0, 0, 0];
+-        done(linux::getsockopt_broadcast(self.0.descriptor, SOL_SOCKET, SO_BROADCAST, &mut value, &mut size))?;
++        done(sys::getsockopt_broadcast(self.0.descriptor, SOL_SOCKET, SO_BROADCAST, &mut value, &mut size))?;
+         Ok(value[0] != 0)
+     }
+ 
+@@ -84,7 +84,7 @@ impl Socket {
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn set_broadcast(&self, is_on: bool) -> io::Result<()> {
+-        done(linux::setsockopt_broadcast(self.0.descriptor, SOL_SOCKET, SO_BROADCAST, Some(&flag(is_on)), 4))
++        done(sys::setsockopt_broadcast(self.0.descriptor, SOL_SOCKET, SO_BROADCAST, Some(&flag(is_on)), 4))
+     }
+ 
+     #[partial]
+@@ -93,7 +93,7 @@ impl Socket {
+     pub(crate) fn read_timeout(&self) -> io::Result<Option<Duration>> {
+         let mut value = [0; 128];
+         let mut size = [128, 0, 0, 0];
+-        done(linux::getsockopt_rcvtimeo(self.0.descriptor, SOL_SOCKET, SO_RCVTIMEO, &mut value, &mut size))?;
++        done(sys::getsockopt_rcvtimeo(self.0.descriptor, SOL_SOCKET, SO_RCVTIMEO, &mut value, &mut size))?;
+         Ok(decode_timeout(value))
+     }
+ 
+@@ -101,7 +101,7 @@ impl Socket {
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
+-        done(linux::setsockopt_rcvtimeo(self.0.descriptor, SOL_SOCKET, SO_RCVTIMEO, Some(&encode_timeout(timeout)?), 16))
++        done(sys::setsockopt_rcvtimeo(self.0.descriptor, SOL_SOCKET, SO_RCVTIMEO, Some(&encode_timeout(timeout)?), 16))
+     }
+ 
+     #[partial]
+@@ -110,7 +110,7 @@ impl Socket {
+     pub(crate) fn write_timeout(&self) -> io::Result<Option<Duration>> {
+         let mut value = [0; 128];
+         let mut size = [128, 0, 0, 0];
+-        done(linux::getsockopt_sndtimeo(self.0.descriptor, SOL_SOCKET, SO_SNDTIMEO, &mut value, &mut size))?;
++        done(sys::getsockopt_sndtimeo(self.0.descriptor, SOL_SOCKET, SO_SNDTIMEO, &mut value, &mut size))?;
+         Ok(decode_timeout(value))
+     }
+ 
+@@ -118,7 +118,7 @@ impl Socket {
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn set_write_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
+-        done(linux::setsockopt_sndtimeo(self.0.descriptor, SOL_SOCKET, SO_SNDTIMEO, Some(&encode_timeout(timeout)?), 16))
++        done(sys::setsockopt_sndtimeo(self.0.descriptor, SOL_SOCKET, SO_SNDTIMEO, Some(&encode_timeout(timeout)?), 16))
+     }
+ 
+     #[partial]
+@@ -127,7 +127,7 @@ impl Socket {
+     pub(crate) fn ttl(&self) -> io::Result<u32> {
+         let mut value = [0; 128];
+         let mut size = [128, 0, 0, 0];
+-        done(linux::getsockopt_ip_ttl(self.0.descriptor, SOL_IP, IP_TTL, &mut value, &mut size))?;
++        done(sys::getsockopt_ip_ttl(self.0.descriptor, SOL_IP, IP_TTL, &mut value, &mut size))?;
+         Ok(u32::from_le_bytes([value[0], value[1], value[2], value[3]]))
+     }
+ 
+@@ -135,7 +135,7 @@ impl Socket {
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn set_ttl(&self, ttl: u32) -> io::Result<()> {
+-        done(linux::setsockopt_ip_ttl(self.0.descriptor, SOL_IP, IP_TTL, Some(&ttl.to_le_bytes()), 4))
++        done(sys::setsockopt_ip_ttl(self.0.descriptor, SOL_IP, IP_TTL, Some(&ttl.to_le_bytes()), 4))
+     }
+ 
+     #[partial]
+@@ -144,7 +144,7 @@ impl Socket {
+     pub(crate) fn multicast_ttl_v4(&self) -> io::Result<u32> {
+         let mut value = [0; 128];
+         let mut size = [128, 0, 0, 0];
+-        done(linux::getsockopt_ip_multicast_ttl(self.0.descriptor, SOL_IP, IP_MULTICAST_TTL, &mut value, &mut size))?;
++        done(sys::getsockopt_ip_multicast_ttl(self.0.descriptor, SOL_IP, IP_MULTICAST_TTL, &mut value, &mut size))?;
+         Ok(u32::from_le_bytes([value[0], value[1], value[2], value[3]]))
+     }
+ 
+@@ -152,7 +152,7 @@ impl Socket {
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn set_multicast_ttl_v4(&self, ttl: u32) -> io::Result<()> {
+-        done(linux::setsockopt_ip_multicast_ttl(self.0.descriptor, SOL_IP, IP_MULTICAST_TTL, Some(&ttl.to_le_bytes()), 4))
++        done(sys::setsockopt_ip_multicast_ttl(self.0.descriptor, SOL_IP, IP_MULTICAST_TTL, Some(&ttl.to_le_bytes()), 4))
+     }
+ 
+     #[partial]
+@@ -161,7 +161,7 @@ impl Socket {
+     pub(crate) fn multicast_loop_v4(&self) -> io::Result<bool> {
+         let mut value = [0; 128];
+         let mut size = [128, 0, 0, 0];
+-        done(linux::getsockopt_ip_multicast_loop(self.0.descriptor, SOL_IP, IP_MULTICAST_LOOP, &mut value, &mut size))?;
++        done(sys::getsockopt_ip_multicast_loop(self.0.descriptor, SOL_IP, IP_MULTICAST_LOOP, &mut value, &mut size))?;
+         Ok(value[0] != 0)
+     }
+ 
+@@ -169,7 +169,7 @@ impl Socket {
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn set_multicast_loop_v4(&self, is_on: bool) -> io::Result<()> {
+-        done(linux::setsockopt_ip_multicast_loop(self.0.descriptor, SOL_IP, IP_MULTICAST_LOOP, Some(&flag(is_on)), 4))
++        done(sys::setsockopt_ip_multicast_loop(self.0.descriptor, SOL_IP, IP_MULTICAST_LOOP, Some(&flag(is_on)), 4))
+     }
+ 
+     #[partial]
+@@ -178,7 +178,7 @@ impl Socket {
+     pub(crate) fn multicast_loop_v6(&self) -> io::Result<bool> {
+         let mut value = [0; 128];
+         let mut size = [128, 0, 0, 0];
+-        done(linux::getsockopt_ipv6_multicast_loop(self.0.descriptor, SOL_IPV6, IPV6_MULTICAST_LOOP, &mut value, &mut size))?;
++        done(sys::getsockopt_ipv6_multicast_loop(self.0.descriptor, SOL_IPV6, IPV6_MULTICAST_LOOP, &mut value, &mut size))?;
+         Ok(value[0] != 0)
+     }
+ 
+@@ -186,35 +186,35 @@ impl Socket {
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn set_multicast_loop_v6(&self, is_on: bool) -> io::Result<()> {
+-        done(linux::setsockopt_ipv6_multicast_loop(self.0.descriptor, SOL_IPV6, IPV6_MULTICAST_LOOP, Some(&flag(is_on)), 4))
++        done(sys::setsockopt_ipv6_multicast_loop(self.0.descriptor, SOL_IPV6, IPV6_MULTICAST_LOOP, Some(&flag(is_on)), 4))
+     }
+ 
+     #[partial]
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn join_v4(&self, membership: [u8; 8]) -> io::Result<()> {
+-        done(linux::setsockopt_ip_add_membership(self.0.descriptor, SOL_IP, IP_ADD_MEMBERSHIP, Some(&membership), 8))
++        done(sys::setsockopt_ip_add_membership(self.0.descriptor, SOL_IP, IP_ADD_MEMBERSHIP, Some(&membership), 8))
+     }
+ 
+     #[partial]
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn leave_v4(&self, membership: [u8; 8]) -> io::Result<()> {
+-        done(linux::setsockopt_ip_drop_membership(self.0.descriptor, SOL_IP, IP_DROP_MEMBERSHIP, Some(&membership), 8))
++        done(sys::setsockopt_ip_drop_membership(self.0.descriptor, SOL_IP, IP_DROP_MEMBERSHIP, Some(&membership), 8))
+     }
+ 
+     #[partial]
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn join_v6(&self, membership: [u8; 20]) -> io::Result<()> {
+-        done(linux::setsockopt_ipv6_add_membership(self.0.descriptor, SOL_IPV6, IPV6_ADD_MEMBERSHIP, Some(&membership), 20))
++        done(sys::setsockopt_ipv6_add_membership(self.0.descriptor, SOL_IPV6, IPV6_ADD_MEMBERSHIP, Some(&membership), 20))
+     }
+ 
+     #[partial]
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn leave_v6(&self, membership: [u8; 20]) -> io::Result<()> {
+-        done(linux::setsockopt_ipv6_drop_membership(self.0.descriptor, SOL_IPV6, IPV6_DROP_MEMBERSHIP, Some(&membership), 20))
++        done(sys::setsockopt_ipv6_drop_membership(self.0.descriptor, SOL_IPV6, IPV6_DROP_MEMBERSHIP, Some(&membership), 20))
+     }
+ 
+     #[partial]
+@@ -223,7 +223,7 @@ impl Socket {
+     pub(crate) fn take_error(&self) -> io::Result<Option<Error>> {
+         let mut value = [0; 128];
+         let mut size = [128, 0, 0, 0];
+-        done(linux::getsockopt_error(self.0.descriptor, SOL_SOCKET, SO_ERROR, &mut value, &mut size))?;
++        done(sys::getsockopt_error(self.0.descriptor, SOL_SOCKET, SO_ERROR, &mut value, &mut size))?;
+         match i32::from_le_bytes([value[0], value[1], value[2], value[3]]) {
+             0 => Ok(None),
+             code => Ok(Some(Error::from_raw_os_error(code))),
+diff --git a/rattle/library/third_party/rust/std/src/net/socket.rt b/rattle/library/third_party/rust/std/src/net/socket.rt
+index b4187c7..4ec647a 100644
+--- a/rattle/library/third_party/rust/std/src/net/socket.rt
++++ b/rattle/library/third_party/rust/std/src/net/socket.rt
+@@ -20,9 +20,9 @@ use core::time::Duration;
+ use crate::io::{self, Error, ErrorKind, IoSlice, Write, message};
+ use crate::net::Shutdown;
+ use crate::os::fd::{OwnedFd, checked};
+-use crate::os::linux;
+ use crate::time::Instant;
+ use crate::vec::Vec;
++use crate::sys;
+ 
+ pub(crate) const AF_UNIX: u8 = 1;
+ pub(crate) const AF_INET: u8 = 2;
+@@ -74,12 +74,12 @@ impl Socket {
+     #[unconfined]
+     pub(crate) fn new(family: Family, kind: Kind) -> io::Result<Socket> {
+         Socket::from_answer(match (family, kind) {
+-            (Family::Unix, Kind::Stream) => linux::socket(AF_UNIX as u32, STREAM, 0),
+-            (Family::Unix, Kind::Datagrams) => linux::socket(AF_UNIX as u32, DATAGRAMS, 0),
+-            (Family::V4, Kind::Stream) => linux::socket(AF_INET as u32, STREAM, 0),
+-            (Family::V4, Kind::Datagrams) => linux::socket(AF_INET as u32, DATAGRAMS, 0),
+-            (Family::V6, Kind::Stream) => linux::socket(AF_INET6 as u32, STREAM, 0),
+-            (Family::V6, Kind::Datagrams) => linux::socket(AF_INET6 as u32, DATAGRAMS, 0),
++            (Family::Unix, Kind::Stream) => sys::socket(AF_UNIX as u32, STREAM, 0),
++            (Family::Unix, Kind::Datagrams) => sys::socket(AF_UNIX as u32, DATAGRAMS, 0),
++            (Family::V4, Kind::Stream) => sys::socket(AF_INET as u32, STREAM, 0),
++            (Family::V4, Kind::Datagrams) => sys::socket(AF_INET as u32, DATAGRAMS, 0),
++            (Family::V6, Kind::Stream) => sys::socket(AF_INET6 as u32, STREAM, 0),
++            (Family::V6, Kind::Datagrams) => sys::socket(AF_INET6 as u32, DATAGRAMS, 0),
+         })
+     }
+ 
+@@ -94,8 +94,8 @@ impl Socket {
+     pub(crate) fn pair(kind: Kind) -> io::Result<(Socket, Socket)> {
+         let mut both = [0; 8];
+         checked(match kind {
+-            Kind::Stream => linux::socketpair(AF_UNIX as u32, STREAM, 0, &mut both),
+-            Kind::Datagrams => linux::socketpair(AF_UNIX as u32, DATAGRAMS, 0, &mut both),
++            Kind::Stream => sys::socketpair(AF_UNIX as u32, STREAM, 0, &mut both),
++            Kind::Datagrams => sys::socketpair(AF_UNIX as u32, DATAGRAMS, 0, &mut both),
+         })?;
+ 
+         let [a, b, c, d, e, f, g, h] = both;
+@@ -121,14 +121,14 @@ impl Socket {
+         if size == 0 || size > 128 {
+             return Err(Error::from(ErrorKind::InvalidInput));
+         }
+-        done(linux::bind(self.0.descriptor, Some(address), size as u32))
++        done(sys::bind(self.0.descriptor, Some(address), size as u32))
+     }
+ 
+     #[partial]
+     #[never_panics]
+     #[unconfined]
+     pub(crate) fn listen(&self, backlog: u32) -> io::Result<()> {
+-        done(linux::listen(self.0.descriptor, backlog))
++        done(sys::listen(self.0.descriptor, backlog))
+     }
+ 
+     #[partial]
+@@ -138,7 +138,7 @@ impl Socket {
+         loop {
+             let mut address = [0; 128];
+             let mut size = [128, 0, 0, 0];
+-            let answer = linux::accept4(self.0.descriptor, &mut address, &mut size, SOCK_CLOEXEC);
++            let answer = sys::accept4(self.0.descriptor, &mut address, &mut size, SOCK_CLOEXEC);
+             if answer != INTERRUPTED {
+                 return Ok((Socket::from_answer(answer)?, RawAddress::filled(address, size)));
+             }
+@@ -164,7 +164,7 @@ impl Socket {
+         if size == 0 || size > 128 {
+             return Err(Error::from(ErrorKind::InvalidInput));
+         }
+-        Ok(linux::connect(self.0.descriptor, Some(address), size as u32))
++        Ok(sys::connect(self.0.descriptor, Some(address), size as u32))
+     }
+ 
+     #[partial]
+@@ -203,7 +203,7 @@ impl Socket {
+ 
+         let [a, b, c, d] = self.0.descriptor.to_le_bytes();
+         let mut entry = [a, b, c, d, POLLOUT, 0, 0, 0];
+-        let answer = linux::poll(&mut entry, 1, millis);
++        let answer = sys::poll(&mut entry, 1, millis);
+         Ok(answer != INTERRUPTED && checked(answer)? > 0)
+     }
+ 
+@@ -216,7 +216,7 @@ impl Socket {
+             Shutdown::Write => 1,
+             Shutdown::Both => 2,
+         };
+-        done(linux::shutdown(self.0.descriptor, how))
++        done(sys::shutdown(self.0.descriptor, how))
+     }
+ 
+     #[partial]
+@@ -225,7 +225,7 @@ impl Socket {
+     pub(crate) fn local_address(&self) -> io::Result<RawAddress> {
+         let mut address = [0; 128];
+         let mut size = [128, 0, 0, 0];
+-        done(linux::getsockname(self.0.descriptor, &mut address, &mut size))?;
++        done(sys::getsockname(self.0.descriptor, &mut address, &mut size))?;
+         Ok(RawAddress::filled(address, size))
+     }
+ 
+@@ -235,7 +235,7 @@ impl Socket {
+     pub(crate) fn peer_address(&self) -> io::Result<RawAddress> {
+         let mut address = [0; 128];
+         let mut size = [128, 0, 0, 0];
+-        done(linux::getpeername(self.0.descriptor, &mut address, &mut size))?;
++        done(sys::getpeername(self.0.descriptor, &mut address, &mut size))?;
+         Ok(RawAddress::filled(address, size))
+     }
+ 
+@@ -266,7 +266,7 @@ impl Socket {
+     pub(crate) fn write(&self, bytes: &[u8]) -> io::Result<usize>
+         ensures { specs.streams.AtMost bytes.now result }
+     {
+-        let answer = linux::sendto(self.0.descriptor, bytes, MSG_NOSIGNAL, None, 0);
++        let answer = sys::sendto(self.0.descriptor, bytes, MSG_NOSIGNAL, None, 0);
+         io::described(io::decode(answer))
+     }
+ 
+@@ -290,9 +290,9 @@ impl Socket {
+     #[unconfined]
+     pub(crate) fn receive_data(&self, buffer: &mut [u8], peeks: bool) -> io::Result<usize> {
+         checked(if peeks {
+-            linux::recvfrom_no_address(self.0.descriptor, buffer, MSG_PEEK, 0)
++            sys::recvfrom_no_address(self.0.descriptor, buffer, MSG_PEEK, 0)
+         } else {
+-            linux::recvfrom_no_address(self.0.descriptor, buffer, 0, 0)
++            sys::recvfrom_no_address(self.0.descriptor, buffer, 0, 0)
+         })
+     }
+ 
+@@ -304,9 +304,9 @@ impl Socket {
+         let mut sender = [0; 128];
+         let mut size = [128, 0, 0, 0];
+         let answer = if peeks {
+-            linux::recvfrom(self.0.descriptor, buffer, MSG_PEEK, &mut sender, &mut size)
++            sys::recvfrom(self.0.descriptor, buffer, MSG_PEEK, &mut sender, &mut size)
+         } else {
+-            linux::recvfrom(self.0.descriptor, buffer, 0, &mut sender, &mut size)
++            sys::recvfrom(self.0.descriptor, buffer, 0, &mut sender, &mut size)
+         };
+         Ok((checked(answer)?, RawAddress::filled(sender, size)))
+     }
+@@ -319,7 +319,7 @@ impl Socket {
+         if size == 0 || size > 128 {
+             return Err(Error::from(ErrorKind::InvalidInput));
+         }
+-        checked(linux::sendto(self.0.descriptor, bytes, MSG_NOSIGNAL, Some(address), size as u32))
++        checked(sys::sendto(self.0.descriptor, bytes, MSG_NOSIGNAL, Some(address), size as u32))
+     }
+ }
+ 
+diff --git a/rattle/library/third_party/rust/std/src/os/fd/owned.rt b/rattle/library/third_party/rust/std/src/os/fd/owned.rt
+index fd234e0..486a5ac 100644
+--- a/rattle/library/third_party/rust/std/src/os/fd/owned.rt
++++ b/rattle/library/third_party/rust/std/src/os/fd/owned.rt
+@@ -4,7 +4,6 @@ use core::mem::ManuallyDrop;
+ use crate::fmt::{self, Debug, Formatter};
+ use crate::io::{self, Error};
+ use crate::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, RawFd};
+-use crate::os::linux;
+ use crate::sys;
+ 
+ const F_DUPFD_CLOEXEC: u32 = 1030;
+@@ -37,7 +36,7 @@ impl OwnedFd {
+     #[never_panics]
+     #[unconfined]
+     pub(super) fn copy_of(descriptor: u32) -> io::Result<OwnedFd> {
+-        OwnedFd::from_answer(linux::fcntl_dupfd_cloexec(descriptor, F_DUPFD_CLOEXEC, FIRST_COPY))
++        OwnedFd::from_answer(sys::fcntl_dupfd_cloexec(descriptor, F_DUPFD_CLOEXEC, FIRST_COPY))
+     }
+ 
+     #[partial]
+diff --git a/rattle/library/third_party/rust/std/src/process.rt b/rattle/library/third_party/rust/std/src/process.rt
+index 0a8f813..b54531f 100644
+--- a/rattle/library/third_party/rust/std/src/process.rt
++++ b/rattle/library/third_party/rust/std/src/process.rt
+@@ -5,7 +5,6 @@
+ pub use core::process::abort;
+ use crate::fmt::{self, Debug, Formatter};
+ use crate::io::shared_stream::OUTPUT;
+-use crate::os::linux;
+ use crate::sys;
+ use core::marker::Model;
+ 
+@@ -25,7 +24,7 @@ pub fn exit(code: i32) -> !
+ pub fn id() -> u32
+     panics_only_if { ⊥ }
+ {
+-    (linux::getpid().cast_unsigned() % 0x8000_0000) as u32
++    (sys::getpid().cast_unsigned() % 0x8000_0000) as u32
+ }
+ 
+ /// The status that a program exits with. A contract sees that number.

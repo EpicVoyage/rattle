@@ -1,0 +1,215 @@
+diff --git a/rattle/library/std/src/sys/darwin.rt b/rattle/library/std/src/sys/darwin.rt
+index 2e4ecaf..4f25a2d 100644
+--- a/rattle/library/std/src/sys/darwin.rt
++++ b/rattle/library/std/src/sys/darwin.rt
+@@ -28,6 +28,12 @@ unsafe extern "C" {
+     #[partial]
+     pub(crate) fn clock_gettime(clock: u32, time: *mut Timespec) -> i32;
+ 
++    // g5: the clock read without a copy
++    /// The same, into 16 bytes that std holds: a `timespec` is Linux's 16 bytes too.
++    #[partial]
++    #[link_name = "clock_gettime"]
++    pub(crate) fn clock_gettime_into(clock: u32, time: *mut u8) -> i32;
++
+     /// `mode` is a variadic argument, which C promotes to an int.
+     #[partial]
+     pub(crate) fn openat(directory: i32, path: *const u8, flags: i32, variadic: (), mode: u32) -> i32;
+diff --git a/rattle/library/std/src/sys/linux.rt b/rattle/library/std/src/sys/linux.rt
+index 1423667..a6ed894 100644
+--- a/rattle/library/std/src/sys/linux.rt
++++ b/rattle/library/std/src/sys/linux.rt
+@@ -7,7 +7,6 @@
+ /// The calls of `intrinsics`, which take raw pointers and sizes.
+ pub(crate) mod raw {
+     pub(crate) use crate::intrinsics::{close, fstat, getdents64, newfstatat, openat, read, write};
+-}
+ 
+ pub(crate) use crate::os::linux::{
+     clock_gettime, close, exit_group, fstat, getdents64, lstat, newfstatat, openat, read, statx, write,
+@@ -16,3 +15,8 @@ pub(crate) use crate::os::linux::{
+ /// Linux's clocks, which `clock_gettime` takes.
+ pub(crate) const CLOCK_REALTIME: u32 = 0;
+ pub(crate) const CLOCK_MONOTONIC: u32 = 1;
++
++// ---- P5.3: the same items as before, which sys/macos/ makes over libSystem, a block for each group
++
++// g5: threads
++pub(crate) use crate::os::linux::{nanosleep, sched_getaffinity};
+diff --git a/rattle/library/std/src/sys/macos/threads.rt b/rattle/library/std/src/sys/macos/threads.rt
+new file mode 100644
+index 0000000..ba539a5
+--- /dev/null
++++ b/rattle/library/std/src/sys/macos/threads.rt
+@@ -0,0 +1,90 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! aarch64-macos, threads: sleeping and the number of CPUs, made with libSystem.
++//!
++//! Waiting and waking (std's futex words) and starting a thread are the runtime's, not std's: the
++//! runtime's `wait`, `wake` and `spawn` routines go to `threads.c`, which uses `__ulock_wait2` and
++//! `__ulock_wake` (Darwin has no futex) and `pthread_create`. See P5.3's README for why.
++
++use super::{L_EFAULT, L_EINVAL, get8, put8};
++use crate::sys::darwin;
++
++const L_ESRCH: isize = 3;
++
++unsafe extern "C" {
++    #[partial]
++    #[link_name = "nanosleep"]
++    fn darwin_nanosleep(asked: *const darwin::Timespec, left: *mut darwin::Timespec) -> i32;
++
++    #[partial]
++    fn sysctlbyname(name: *const u8, value: *mut i32, size: *mut usize, new_value: *const u8, new_size: usize) -> i32;
++
++    #[partial]
++    #[link_name = "getpid"]
++    fn darwin_getpid() -> i32;
++}
++
++/// Linux's `nanosleep`: the 16 bytes of a `timespec` to sleep, and where to put what is left if a
++/// signal cuts it short (Darwin's `timespec` is Linux's).
++#[partial]
++pub(crate) fn nanosleep(asked: Option<&[u8]>, left: Option<&mut [u8]>) -> isize {
++    let asked = match asked {
++        Some(it) => it,
++        None => return -L_EFAULT,
++    };
++    if asked.len() < 16 {
++        return -L_EFAULT;
++    }
++    let wanted = darwin::Timespec { seconds: get8(asked, 0) as i64, nanoseconds: get8(asked, 8) as i64 };
++    let mut rest = darwin::Timespec { seconds: 0, nanoseconds: 0 };
++    if unsafe { darwin_nanosleep(&raw const wanted, &raw mut rest) } < 0 {
++        let error = darwin::errno();
++        if error == darwin::EINTR {
++            if let Some(left) = left {
++                if left.len() >= 16 {
++                    put8(left, 0, rest.seconds as u64);
++                    put8(left, 8, rest.nanoseconds as u64);
++                }
++            }
++        }
++        return -(darwin::linux_errno(error) as isize);
++    }
++    0
++}
++
++/// The CPUs that may run threads: `hw.activecpu`, as Rust's std reads it on macOS. Darwin has no
++/// affinity, so every one of them is in the mask.
++#[partial]
++fn active_cpus() -> usize {
++    let mut count: i32 = 0;
++    let mut size: usize = 4;
++    let name = b"hw.activecpu\0";
++    let result = unsafe { sysctlbyname(name.as_ptr(), &raw mut count, &raw mut size, core::ptr::null(), 0) };
++    if result < 0 || count < 1 { 1 } else { count as usize }
++}
++
++/// Linux's `sched_getaffinity` for this process (`process` 0 or its own id): a bit for each active
++/// CPU, in a mask of whole 8-byte words, whose size it answers, as the shim did.
++#[partial]
++pub(crate) fn sched_getaffinity(process: u32, size: u32, mask: &mut [u8]) -> isize {
++    if process != 0 && process as i32 != unsafe { darwin_getpid() } {
++        return -L_ESRCH;
++    }
++    let cpus = active_cpus();
++    let bytes = (cpus + 63) / 64 * 8;
++    if (size as usize) < bytes || size % 8 != 0 || mask.len() < bytes {
++        return -L_EINVAL;
++    }
++    let mut index = 0;
++    while index < bytes {
++        mask[index] = 0;
++        index += 1;
++    }
++    let mut cpu = 0;
++    while cpu < cpus {
++        mask[cpu / 8] |= 1 << (cpu % 8);
++        cpu += 1;
++    }
++    bytes as isize
++}
+diff --git a/rattle/library/std/src/sys/macos.rt b/rattle/library/std/src/sys/macos.rt
+index 8ae9b56..d9d29a6 100644
+--- a/rattle/library/std/src/sys/macos.rt
++++ b/rattle/library/std/src/sys/macos.rt
+@@ -134,14 +134,17 @@ pub(crate) const CLOCK_MONOTONIC: u32 = darwin::CLOCK_UPTIME_RAW;
+ 
+ /// `clock` is one of Darwin's clocks, such as `CLOCK_MONOTONIC` here. The 16 bytes are Linux's `timespec`,
+ /// which is Darwin's too.
++///
++/// libSystem writes the reading straight into `buffer`, with no copy: P5.2's byte-at-a-time copy made a read
++/// cost about 2 µs (P5.3's `clock` probe measures it).
+ #[partial]
+ pub(crate) fn clock_gettime(clock: u32, buffer: &mut [u8]) -> isize {
+-    let mut time = darwin::Timespec { seconds: 0, nanoseconds: 0 };
+-    if unsafe { darwin::clock_gettime(clock, &raw mut time) } < 0 {
++    if buffer.len() < 16 {
++        return -L_EFAULT;
++    }
++    if unsafe { darwin::clock_gettime_into(clock, buffer.as_mut_ptr()) } < 0 {
+         return failed();
+     }
+-    put8(buffer, 0, time.seconds as u64);
+-    put8(buffer, 8, time.nanoseconds as u64);
+     0
+ }
+ 
+@@ -437,3 +440,9 @@ fn get8(bytes: &[u8], at: usize) -> u64 {
+ fn get2(bytes: &[u8], at: usize) -> usize {
+     bytes[at] as usize | (bytes[at + 1] as usize) << 8
+ }
++
++// ---- P5.3: the other calls, a file for each group (sys/macos/NAME.rt)
++
++// g5: threads and time
++mod threads;
++pub(crate) use threads::*;
+diff --git a/rattle/library/std/src/thread/parallelism.rt b/rattle/library/std/src/thread/parallelism.rt
+index 9cb8cf7..4219cfd 100644
+--- a/rattle/library/std/src/thread/parallelism.rt
++++ b/rattle/library/std/src/thread/parallelism.rt
+@@ -3,7 +3,7 @@
+ 
+ use core::num::NonZero;
+ use crate::io::{self, Error, ErrorKind};
+-use crate::os::linux;
++use crate::sys;
+ 
+ /// How many processors this thread may run on. It doesn't look at a control group's quota.
+ #[partial]
+@@ -14,7 +14,7 @@ pub fn available_parallelism() -> io::Result<NonZero<usize>>
+     ensures io { specs.linux.Appends (specs.linux.request "sched_getaffinity" [ 0, 1024 ] []) io.old io.new }
+ {
+     let mut mask: [u8; 1024] = [0; 1024];
+-    let answer = linux::sched_getaffinity(0, 1024, &mut mask);
++    let answer = sys::sched_getaffinity(0, 1024, &mut mask);
+     if answer >= -4095 && answer < 0 {
+         return Err(Error::from_raw_os_error(-answer as i32));
+     }
+diff --git a/rattle/library/std/src/thread/sleeping.rt b/rattle/library/std/src/thread/sleeping.rt
+index 1cb4786..f088267 100644
+--- a/rattle/library/std/src/thread/sleeping.rt
++++ b/rattle/library/std/src/thread/sleeping.rt
+@@ -4,8 +4,8 @@
+ use core::time::Duration;
+ use crate::io;
+ use crate::os::fd::checked;
+-use crate::os::linux;
+ use crate::time::encoded;
++use crate::sys;
+ 
+ const INTERRUPTED: isize = -4;
+ 
+@@ -26,7 +26,7 @@ pub fn try_sleep(duration: Duration) -> io::Result<()> {
+     let mut left = encoded(duration.as_secs(), duration.subsec_nanos());
+     loop {
+         let asked = left;
+-        let answer = linux::nanosleep(Some(&asked), Some(&mut left));
++        let answer = sys::nanosleep(Some(&asked), Some(&mut left));
+         if answer != INTERRUPTED {
+             checked(answer)?;
+             return Ok(());

@@ -1,0 +1,68 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.3 probe (net, TCP): IPv4 and IPv6 loopback, accept, echo, options, timeouts, shutdown, non-blocking.
+#![dialect(Rust)]
+
+use std::io::{ErrorKind, Read, Write};
+use std::net::{Shutdown, TcpListener, TcpStream};
+use std::thread;
+use std::time::Duration;
+
+fn round(host: &str) {
+    let listener = TcpListener::bind((host, 0)).unwrap();
+    let address = listener.local_addr().unwrap();
+    println!("tcp {}: bound, port above 0: {}", host, address.port() > 0);
+    let server = thread::spawn(move || {
+        let (mut stream, peer) = listener.accept().unwrap();
+        let mut buffer = [0u8; 64];
+        let mut got = Vec::new();
+        loop {
+            let n = stream.read(&mut buffer).unwrap();
+            if n == 0 {
+                break;
+            }
+            got.extend_from_slice(&buffer[..n]);
+        }
+        stream.write_all(&got).unwrap();
+        peer.ip().is_loopback()
+    });
+    let mut client = TcpStream::connect(address).unwrap();
+    println!("tcp {}: peer is the listener: {}", host, client.peer_addr().unwrap() == address);
+    client.set_nodelay(true).unwrap();
+    println!("tcp {}: nodelay {:?}", host, client.nodelay());
+    client.set_read_timeout(Some(Duration::from_millis(1500))).unwrap();
+    println!("tcp {}: read timeout {:?}", host, client.read_timeout());
+    // IP_TTL on an IPv6 socket: Linux takes it, Darwin says EINVAL (Rust's std on macOS too).
+    println!("tcp {}: set_ttl {:?}", host, client.set_ttl(17).map_err(|e| e.kind()));
+    println!("tcp {}: ttl {:?}", host, client.ttl().map_err(|e| e.kind()));
+    client.write_all(b"hello over tcp").unwrap();
+    client.shutdown(Shutdown::Write).unwrap();
+    let mut back = String::new();
+    client.read_to_string(&mut back).unwrap();
+    println!("tcp {}: echoed {:?}", host, back);
+    println!("tcp {}: server saw a loopback peer: {}", host, server.join().unwrap());
+    println!("tcp {}: take_error {:?}", host, client.take_error().map(|e| e.is_none()));
+}
+
+fn main() {
+    round("127.0.0.1");
+    round("::1");
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    println!("tcp: nonblocking accept: {:?}", listener.accept().err().map(|e| e.kind() == ErrorKind::WouldBlock));
+    let address = listener.local_addr().unwrap();
+    println!("tcp: bind the same port again: {:?}", TcpListener::bind(address).err().map(|e| e.kind()));
+    drop(listener);
+    println!("tcp: connect to a closed port: {:?}", TcpStream::connect(address).err().map(|e| e.kind()));
+    let mut client = {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let _server = listener.accept().unwrap();
+        client
+    };
+    client.set_read_timeout(Some(Duration::from_millis(30))).unwrap();
+    let mut byte = [0u8; 1];
+    let r = client.read(&mut byte);
+    println!("tcp: read after the peer closed: {:?}", r.map_err(|e| e.kind()));
+}

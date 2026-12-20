@@ -1,0 +1,33 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.3 probe (net, DNS): names from /etc/hosts and numeric hosts through ToSocketAddrs; a name that
+// can't exist; and, if P53_DNS_NAME is set, a real lookup of that name.
+#![dialect(Rust)]
+
+use std::net::{SocketAddr, ToSocketAddrs};
+
+fn show(what: &str) {
+    match what.to_socket_addrs() {
+        Ok(found) => {
+            let mut all: Vec<SocketAddr> = found.collect();
+            all.sort();
+            println!("dns: {} -> {:?}", what, all);
+        }
+        Err(error) => println!("dns: {} -> error {:?}", what, error.kind()),
+    }
+}
+
+fn main() {
+    show("localhost:80");
+    show("127.0.0.1:443");
+    show("[::1]:22");
+    show("no-such-host.invalid:80");
+    if let Some(name) = std::env::var_os("P53_DNS_NAME") {
+        let name = name.into_string().unwrap();
+        match (name.as_str(), 443).to_socket_addrs() {
+            Ok(found) => println!("dns: {} has addresses: {}", name, found.count() > 0),
+            Err(error) => println!("dns: {} failed: {}", name, error),
+        }
+    }
+}

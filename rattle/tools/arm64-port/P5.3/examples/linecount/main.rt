@@ -1,0 +1,126 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! linecount: counts the lines of the files under a directory and writes a report.
+//!
+//!     linecount DIR [--ext EXT]... [--out REPORT] [--top N]
+//!
+//! It walks DIR (not following links), counts the lines of each file whose extension is one of the EXTs (all
+//! files if none is given), writes REPORT (default `report.txt`) with one `LINES PATH` line per file, the
+//! largest first, and prints a summary.
+#![dialect(Rust)]
+
+use std::env;
+use std::fs;
+use std::io::{self, BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process;
+
+struct Options {
+    root: PathBuf,
+    extensions: Vec<String>,
+    out: PathBuf,
+    top: usize,
+}
+
+fn usage(why: &str) -> ! {
+    eprintln!("linecount: {}", why);
+    eprintln!("usage: linecount DIR [--ext EXT]... [--out REPORT] [--top N]");
+    process::exit(2);
+}
+
+fn parse(mut arguments: impl Iterator<Item = String>) -> Options {
+    let mut root = None;
+    let mut extensions = Vec::new();
+    let mut out = PathBuf::from("report.txt");
+    let mut top = 5;
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--ext" => extensions.push(arguments.next().unwrap_or_else(|| usage("--ext needs a value"))),
+            "--out" => out = PathBuf::from(arguments.next().unwrap_or_else(|| usage("--out needs a value"))),
+            "--top" => {
+                let text = arguments.next().unwrap_or_else(|| usage("--top needs a value"));
+                top = text.parse().unwrap_or_else(|_| usage("--top needs a number"));
+            }
+            "-h" | "--help" => usage("help"),
+            _ if argument.starts_with("--") => usage(&format!("unknown option {}", argument)),
+            _ if root.is_none() => root = Some(PathBuf::from(argument)),
+            _ => usage("only one DIR"),
+        }
+    }
+    Options { root: root.unwrap_or_else(|| usage("no DIR")), extensions, out, top }
+}
+
+fn wanted(options: &Options, path: &Path) -> bool {
+    if options.extensions.is_empty() {
+        return true;
+    }
+    match path.extension().and_then(|e| e.to_str()) {
+        Some(extension) => options.extensions.iter().any(|w| w == extension),
+        None => false,
+    }
+}
+
+/// Every file under `directory`, depth first, in name order so that the report is stable.
+fn walk(directory: &Path, found: &mut Vec<PathBuf>, skipped: &mut usize) -> io::Result<()> {
+    let mut entries: Vec<fs::DirEntry> = fs::read_dir(directory)?.collect::<io::Result<Vec<_>>>()?;
+    entries.sort_by_key(|entry| entry.file_name());
+    for entry in entries {
+        let kind = entry.file_type()?;
+        let path = entry.path();
+        if kind.is_dir() {
+            walk(&path, found, skipped)?;
+        } else if kind.is_file() {
+            found.push(path);
+        } else {
+            *skipped += 1;
+        }
+    }
+    Ok(())
+}
+
+fn count_lines(path: &Path) -> io::Result<usize> {
+    let reader = BufReader::new(fs::File::open(path)?);
+    let mut lines = 0;
+    for line in reader.split(b'\n') {
+        line?;
+        lines += 1;
+    }
+    Ok(lines)
+}
+
+fn main() {
+    let options = parse(env::args().skip(1));
+    let mut files = Vec::new();
+    let mut skipped = 0;
+    if let Err(error) = walk(&options.root, &mut files, &mut skipped) {
+        eprintln!("linecount: {}: {}", options.root.display(), error);
+        process::exit(1);
+    }
+    let mut counted: Vec<(usize, PathBuf)> = Vec::new();
+    let mut unreadable = 0;
+    for path in files.iter().filter(|p| wanted(&options, p)) {
+        match count_lines(path) {
+            Ok(lines) => counted.push((lines, path.strip_prefix(&options.root).unwrap_or(path).to_path_buf())),
+            Err(_) => unreadable += 1,
+        }
+    }
+    counted.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    let total: usize = counted.iter().map(|(lines, _)| lines).sum();
+
+    let mut report = io::BufWriter::new(fs::File::create(&options.out).unwrap_or_else(|error| {
+        eprintln!("linecount: {}: {}", options.out.display(), error);
+        process::exit(1)
+    }));
+    for (lines, path) in &counted {
+        writeln!(report, "{:8} {}", lines, path.display()).unwrap();
+    }
+    writeln!(report, "{:8} total", total).unwrap();
+    report.flush().unwrap();
+
+    println!("{} files, {} lines, {} skipped, {} unreadable", counted.len(), total, skipped, unreadable);
+    for (lines, path) in counted.iter().take(options.top) {
+        println!("{:8} {}", lines, path.display());
+    }
+    println!("report: {}", options.out.display());
+}

@@ -1,0 +1,21 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.3 probe (signal): subscribe to SIGUSR1, SIGHUP and SIGTERM, then report each one sent from outside
+// (run.sh's signal step sends USR1, HUP and TERM, in that order, after "ready").
+#![dialect(Rust)]
+
+use std::signal::{Signal, Signals};
+
+fn main() {
+    let signals = Signals::new(&[Signal::User1, Signal::Hangup, Signal::Terminate]).unwrap();
+    println!("signal: ready {}", std::process::id());
+    loop {
+        let got = signals.wait().unwrap();
+        println!("signal: got {:?} (number {})", got, got.number());
+        if got == Signal::Terminate {
+            break;
+        }
+    }
+    println!("signal: close {:?}", signals.close().is_ok());
+}

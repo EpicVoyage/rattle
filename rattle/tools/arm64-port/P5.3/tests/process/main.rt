@@ -1,0 +1,19 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.3 probe (process): the process id, an anonymous pipe, and exit with a status.
+#![dialect(Rust)]
+
+use std::io::{Read, Write};
+
+fn main() {
+    let id = std::process::id();
+    println!("process: id above 1: {}", id > 1);
+    let (mut reader, mut writer) = std::io::pipe().unwrap();
+    writer.write_all(b"through a pipe").unwrap();
+    drop(writer);
+    let mut text = String::new();
+    reader.read_to_string(&mut text).unwrap();
+    println!("process: pipe gave {:?}", text);
+    std::process::exit(3);
+}

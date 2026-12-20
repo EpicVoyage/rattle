@@ -12,7 +12,6 @@ use core::mem::ManuallyDrop;
 use crate::fmt::Debug;
 use crate::io::{self, Error, ErrorKind, message};
 use crate::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd};
-use crate::os::linux;
 use crate::sys;
 use crate::thread;
 
@@ -99,8 +98,8 @@ impl Signals {
         }
 
         let set = set_of(signals);
-        let descriptor = io::described(io::decode(linux::signalfd4(NEW_DESCRIPTOR, &set, 8, SFD_CLOEXEC)))? as u32;
-        if let Err(error) = io::described(io::decode(linux::rt_sigprocmask_block(SIG_BLOCK, &set, 0, 8))) {
+        let descriptor = io::described(io::decode(sys::signalfd4(NEW_DESCRIPTOR, &set, 8, SFD_CLOEXEC)))? as u32;
+        if let Err(error) = io::described(io::decode(sys::rt_sigprocmask_block(SIG_BLOCK, &set, 0, 8))) {
             unsafe { sys::close(descriptor) };
             return Err(error);
         }
@@ -118,7 +117,7 @@ impl Signals {
         // A `signalfd_siginfo`, which starts with the number.
         let mut details: [u8; 128] = [0; 128];
         loop {
-            match io::read(self.0.descriptor, &mut details) {
+            match sys::read_signal(self.0.descriptor, &mut details) {
                 Ok(0) => return Err(Error::from(ErrorKind::InvalidData)),
                 Ok(_) => return Signal::from_number(details[0] as u32).ok_or(Error::from(ErrorKind::InvalidData)),
                 Err(errno) => Error::from_errno(errno).unless_interrupted()?,

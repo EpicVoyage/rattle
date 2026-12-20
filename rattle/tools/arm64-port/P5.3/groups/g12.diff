@@ -1,0 +1,57 @@
+diff --git a/rattle/library/std/src/env/consts.rs b/rattle/library/std/src/env/consts.rs
+new file mode 100644
+index 0000000..c02bc1c
+--- /dev/null
++++ b/rattle/library/std/src/env/consts.rs
+@@ -0,0 +1,27 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++// The target's names, Rust's std's values. This is a `.rs` file only so that it can say `cfg(target_os)`, which a
++// `.rt` file can't: it was a module of fixed x86_64-linux names in env.rt, which were wrong on macOS (M4.3 found
++// it). On x86_64-linux the items are as they were, so std's outputs are too.
++
++#[cfg(target_os = "linux")]
++pub const ARCH: &str = "x86_64";
++#[cfg(target_os = "macos")]
++pub const ARCH: &str = "aarch64";
++pub const FAMILY: &str = "unix";
++#[cfg(target_os = "linux")]
++pub const OS: &str = "linux";
++#[cfg(target_os = "macos")]
++pub const OS: &str = "macos";
++#[cfg(target_os = "linux")]
++pub const DLL_EXTENSION: &str = "so";
++#[cfg(target_os = "macos")]
++pub const DLL_EXTENSION: &str = "dylib";
++pub const DLL_PREFIX: &str = "lib";
++#[cfg(target_os = "linux")]
++pub const DLL_SUFFIX: &str = ".so";
++#[cfg(target_os = "macos")]
++pub const DLL_SUFFIX: &str = ".dylib";
++pub const EXE_EXTENSION: &str = "";
++pub const EXE_SUFFIX: &str = "";
+diff --git a/rattle/library/std/src/env.rt b/rattle/library/std/src/env.rt
+index 1e358d5..05cf00e 100644
+--- a/rattle/library/std/src/env.rt
++++ b/rattle/library/std/src/env.rt
+@@ -25,17 +25,8 @@ pub use strings::{
+     var_os, vars, vars_os,
+ };
+ 
+-/// What is the same for every program, since Linux on x86-64 is the only host.
+-pub mod consts {
+-    pub const ARCH: &str = "x86_64";
+-    pub const FAMILY: &str = "unix";
+-    pub const OS: &str = "linux";
+-    pub const DLL_EXTENSION: &str = "so";
+-    pub const DLL_PREFIX: &str = "lib";
+-    pub const DLL_SUFFIX: &str = ".so";
+-    pub const EXE_EXTENSION: &str = "";
+-    pub const EXE_SUFFIX: &str = "";
+-}
++/// What is the same for every program of the target it was built for.
++pub mod consts;
+ 
+ /// The first is usually the program's path.
+ pub fn args() -> Args

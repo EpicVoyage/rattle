@@ -1,0 +1,79 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.3 probe (thread): spawn and join, sleep, parking, scoped threads, thread locals, the CPU count.
+#![dialect(Rust)]
+
+use std::cell::Cell;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+thread_local! {
+    static MINE: Cell<u32> = Cell::new(0);
+}
+
+fn main() {
+    let mut handles = Vec::new();
+    for i in 0..16u64 {
+        handles.push(thread::spawn(move || {
+            MINE.with(|m| m.set(i as u32));
+            let mut sum = 0u64;
+            for k in 0..100_000u64 {
+                sum = sum.wrapping_add(k * i);
+            }
+            (sum, MINE.with(|m| m.get()))
+        }));
+    }
+    let mut total = 0u64;
+    let mut locals_ok = true;
+    for (i, h) in handles.into_iter().enumerate() {
+        let (sum, mine) = h.join().unwrap();
+        total = total.wrapping_add(sum);
+        locals_ok = locals_ok && mine == i as u32;
+    }
+    println!("thread: 16 joined, total {}, thread locals kept apart: {}", total, locals_ok);
+
+    let start = Instant::now();
+    thread::sleep(Duration::from_millis(50));
+    let slept = start.elapsed();
+    println!("thread: slept 50 ms: {}", slept >= Duration::from_millis(50) && slept < Duration::from_secs(5));
+
+    let flag = Arc::new(AtomicBool::new(false));
+    let seen = flag.clone();
+    let parked = thread::spawn(move || {
+        while !seen.load(Ordering::SeqCst) {
+            thread::park();
+        }
+        7u32
+    });
+    thread::sleep(Duration::from_millis(10));
+    flag.store(true, Ordering::SeqCst);
+    parked.thread().unpark();
+    println!("thread: parked thread gave {}", parked.join().unwrap());
+
+    let start = Instant::now();
+    thread::park_timeout(Duration::from_millis(20));
+    println!("thread: park_timeout returned: {}", start.elapsed() < Duration::from_secs(5));
+
+    let counter = AtomicUsize::new(0);
+    let mut data = vec![1u32; 1000];
+    thread::scope(|s| {
+        for chunk in data.chunks_mut(100) {
+            let counter = &counter;
+            s.spawn(move || {
+                for x in chunk.iter_mut() {
+                    *x *= 3;
+                }
+                counter.fetch_add(1, Ordering::SeqCst);
+            });
+        }
+    });
+    println!("thread: scope: {} chunks, sum {}", counter.load(Ordering::SeqCst), data.iter().sum::<u32>());
+
+    let cpus = thread::available_parallelism().map(|n| n.get());
+    println!("thread: available_parallelism ok: {}", matches!(cpus, Ok(n) if n >= 1 && n <= 1024));
+    let named = thread::Builder::new().name("worker".to_string()).spawn(|| 5u8).unwrap();
+    println!("thread: builder gave {}", named.join().unwrap());
+}

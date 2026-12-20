@@ -1,0 +1,165 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! httpd: a tiny HTTP/1.1 server on 127.0.0.1 with a pool of worker threads.
+//!
+//!     httpd [PORT] [WORKERS]
+//!
+//! PORT 0 (the default) takes a free port. It prints `listening on 127.0.0.1:PORT` once it accepts. The
+//! accepting thread hands each connection to the pool through a channel; a worker reads one request and
+//! answers it, with keep-alive until the client says `Connection: close`. Routes:
+//!
+//!     GET /            a greeting
+//!     GET /hello/NAME  hello, NAME
+//!     GET /count       how many requests the server has answered so far
+//!     GET /slow        waits 200 ms first (to show that requests run at once)
+//!     POST /echo       the body back
+//!     GET /stop        answers, then stops the server
+//!     anything else    404
+#![dialect(Rust)]
+
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+
+struct Shared {
+    answered: AtomicUsize,
+    stopping: AtomicBool,
+}
+
+struct Request {
+    method: String,
+    path: String,
+    keep_alive: bool,
+    body: Vec<u8>,
+}
+
+/// One request, or `None` at the end of the connection.
+fn read_request(reader: &mut BufReader<TcpStream>) -> io::Result<Option<Request>> {
+    let mut line = String::new();
+    if reader.read_line(&mut line)? == 0 {
+        return Ok(None);
+    }
+    let mut words = line.trim_end().split(' ');
+    let method = words.next().unwrap_or("").to_string();
+    let path = words.next().unwrap_or("/").to_string();
+    let version = words.next().unwrap_or("HTTP/1.0").to_string();
+    let mut keep_alive = version == "HTTP/1.1";
+    let mut length = 0usize;
+    loop {
+        let mut header = String::new();
+        if reader.read_line(&mut header)? == 0 {
+            return Ok(None);
+        }
+        let header = header.trim_end();
+        if header.is_empty() {
+            break;
+        }
+        if let Some((name, value)) = header.split_once(':') {
+            let (name, value) = (name.trim().to_ascii_lowercase(), value.trim());
+            if name == "content-length" {
+                length = value.parse().unwrap_or(0);
+            } else if name == "connection" {
+                keep_alive = !value.eq_ignore_ascii_case("close");
+            }
+        }
+    }
+    let mut body = vec![0u8; length];
+    reader.read_exact(&mut body)?;
+    Ok(Some(Request { method, path, keep_alive, body }))
+}
+
+fn respond(stream: &mut TcpStream, status: &str, body: &[u8], keep_alive: bool) -> io::Result<()> {
+    let head = format!(
+        "HTTP/1.1 {}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: {}\r\n\r\n",
+        status,
+        body.len(),
+        if keep_alive { "keep-alive" } else { "close" }
+    );
+    stream.write_all(head.as_bytes())?;
+    stream.write_all(body)?;
+    stream.flush()
+}
+
+fn serve(stream: TcpStream, shared: &Shared, worker: usize) -> io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(10)))?;
+    let mut writer = stream.try_clone()?;
+    let mut reader = BufReader::new(stream);
+    while let Some(request) = read_request(&mut reader)? {
+        let number = shared.answered.fetch_add(1, Ordering::SeqCst) + 1;
+        let (status, body) = match (request.method.as_str(), request.path.as_str()) {
+            ("GET", "/") => ("200 OK", b"hello from rattle on macOS\n".to_vec()),
+            ("GET", "/count") => ("200 OK", format!("{}\n", number).into_bytes()),
+            ("GET", "/slow") => {
+                thread::sleep(Duration::from_millis(200));
+                ("200 OK", format!("slow done by worker {}\n", worker).into_bytes())
+            }
+            ("GET", "/stop") => {
+                shared.stopping.store(true, Ordering::SeqCst);
+                ("200 OK", b"stopping\n".to_vec())
+            }
+            ("POST", "/echo") => ("200 OK", request.body.clone()),
+            ("GET", path) if path.starts_with("/hello/") => ("200 OK", format!("hello, {}\n", &path[7..]).into_bytes()),
+            _ => ("404 Not Found", b"not found\n".to_vec()),
+        };
+        let keep_alive = request.keep_alive && !shared.stopping.load(Ordering::SeqCst);
+        respond(&mut writer, status, &body, keep_alive)?;
+        if !keep_alive {
+            break;
+        }
+    }
+    Ok(())
+}
+
+fn main() {
+    let arguments: Vec<String> = std::env::args().collect();
+    let port: u16 = arguments.get(1).map(|p| p.parse().expect("PORT is a number")).unwrap_or(0);
+    let workers: usize = arguments.get(2).map(|w| w.parse().expect("WORKERS is a number")).unwrap_or(4);
+    let listener = TcpListener::bind(("127.0.0.1", port)).expect("bind");
+    let address = listener.local_addr().unwrap();
+    let shared = Arc::new(Shared { answered: AtomicUsize::new(0), stopping: AtomicBool::new(false) });
+
+    let (sender, receiver) = mpsc::channel::<TcpStream>();
+    let receiver = Arc::new(Mutex::new(receiver));
+    let mut pool = Vec::new();
+    for worker in 0..workers {
+        let (receiver, shared) = (receiver.clone(), shared.clone());
+        pool.push(thread::spawn(move || {
+            loop {
+                let next = receiver.lock().unwrap().recv();
+                match next {
+                    Ok(stream) => {
+                        if let Err(error) = serve(stream, &shared, worker) {
+                            eprintln!("httpd: worker {}: {}", worker, error);
+                        }
+                    }
+                    Err(_) => break,
+                }
+            }
+        }));
+    }
+
+    println!("listening on {} with {} workers", address, workers);
+    io::stdout().flush().unwrap();
+    // Non-blocking, so that the loop sees `stopping` soon after /stop.
+    listener.set_nonblocking(true).unwrap();
+    while !shared.stopping.load(Ordering::SeqCst) {
+        match listener.accept() {
+            Ok((stream, _)) => {
+                stream.set_nonblocking(false).unwrap();
+                sender.send(stream).unwrap();
+            }
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(5)),
+            Err(error) => eprintln!("httpd: accept: {}", error),
+        }
+    }
+    drop(sender);
+    for worker in pool {
+        worker.join().unwrap();
+    }
+    println!("stopped after {} requests", shared.answered.load(Ordering::SeqCst));
+}

@@ -1,0 +1,116 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.3 probe (sync): Mutex, Condvar, RwLock, Barrier, Once and channels under contention.
+#![dialect(Rust)]
+
+use std::sync::mpsc;
+use std::sync::{Arc, Barrier, Condvar, Mutex, Once, RwLock};
+use std::thread;
+use std::time::Duration;
+
+static INIT: Once = Once::new();
+
+fn main() {
+    let counter = Arc::new(Mutex::new(0u64));
+    let mut handles = Vec::new();
+    for _ in 0..8 {
+        let c = counter.clone();
+        handles.push(thread::spawn(move || {
+            for _ in 0..20_000 {
+                *c.lock().unwrap() += 1;
+            }
+        }));
+    }
+    for h in handles {
+        h.join().unwrap();
+    }
+    println!("sync: mutex counter {}", *counter.lock().unwrap());
+
+    let pair = Arc::new((Mutex::new(0u32), Condvar::new()));
+    let other = pair.clone();
+    let pong = thread::spawn(move || {
+        let (lock, wake) = &*other;
+        for round in 0..1000u32 {
+            let mut turn = lock.lock().unwrap();
+            while *turn != round * 2 + 1 {
+                turn = wake.wait(turn).unwrap();
+            }
+            *turn += 1;
+            wake.notify_all();
+        }
+    });
+    {
+        let (lock, wake) = &*pair;
+        for round in 0..1000u32 {
+            let mut turn = lock.lock().unwrap();
+            while *turn != round * 2 {
+                turn = wake.wait(turn).unwrap();
+            }
+            *turn += 1;
+            wake.notify_all();
+        }
+    }
+    pong.join().unwrap();
+    println!("sync: condvar ping-pong reached {}", *pair.0.lock().unwrap());
+
+    let (lock, wake) = &*pair;
+    let guard = lock.lock().unwrap();
+    let (_guard, result) = wake.wait_timeout(guard, Duration::from_millis(20)).unwrap();
+    println!("sync: wait_timeout timed out: {}", result.timed_out());
+
+    let table = Arc::new(RwLock::new(vec![0u32; 16]));
+    let mut handles = Vec::new();
+    for i in 0..8usize {
+        let t = table.clone();
+        handles.push(thread::spawn(move || {
+            let mut seen = 0u64;
+            for k in 0..2000usize {
+                if k % 10 == 0 {
+                    t.write().unwrap()[(i + k) % 16] += 1;
+                } else {
+                    seen += t.read().unwrap()[k % 16] as u64;
+                }
+            }
+            seen
+        }));
+    }
+    for h in handles {
+        h.join().unwrap();
+    }
+    println!("sync: rwlock writes {}", table.read().unwrap().iter().sum::<u32>());
+
+    let barrier = Arc::new(Barrier::new(6));
+    let mut handles = Vec::new();
+    for _ in 0..6 {
+        let b = barrier.clone();
+        handles.push(thread::spawn(move || {
+            INIT.call_once(|| println!("sync: once ran"));
+            b.wait().is_leader()
+        }));
+    }
+    let leaders = handles.into_iter().map(|h| h.join().unwrap()).filter(|x| *x).count();
+    println!("sync: barrier leaders {}", leaders);
+
+    let (sender, receiver) = mpsc::channel();
+    let mut handles = Vec::new();
+    for p in 0..4u64 {
+        let s = sender.clone();
+        handles.push(thread::spawn(move || {
+            for k in 0..5000u64 {
+                s.send(p * 1_000_000 + k).unwrap();
+            }
+        }));
+    }
+    drop(sender);
+    let mut count = 0u64;
+    let mut sum = 0u64;
+    for value in receiver {
+        count += 1;
+        sum += value;
+    }
+    for h in handles {
+        h.join().unwrap();
+    }
+    println!("sync: channel got {} messages, sum {}", count, sum);
+}

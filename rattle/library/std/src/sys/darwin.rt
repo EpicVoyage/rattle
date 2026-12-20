@@ -28,6 +28,12 @@ unsafe extern "C" {
     #[partial]
     pub(crate) fn clock_gettime(clock: u32, time: *mut Timespec) -> i32;
 
+    // g5: the clock read without a copy
+    /// The same, into 16 bytes that std holds: a `timespec` is Linux's 16 bytes too.
+    #[partial]
+    #[link_name = "clock_gettime"]
+    pub(crate) fn clock_gettime_into(clock: u32, time: *mut u8) -> i32;
+
     /// `mode` is a variadic argument, which C promotes to an int.
     #[partial]
     pub(crate) fn openat(directory: i32, path: *const u8, flags: i32, variadic: (), mode: u32) -> i32;

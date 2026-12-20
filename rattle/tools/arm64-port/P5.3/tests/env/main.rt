@@ -1,0 +1,31 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.3 probe (env, args): the arguments, the environment, the working directory and the executable's path.
+#![dialect(Rust)]
+
+use std::env;
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    println!("env: {} arguments: {:?}", args.len() - 1, &args[1..]);
+    println!("env: P53_PROBE = {:?}", env::var("P53_PROBE"));
+    println!("env: missing = {:?}", env::var("P53_SURELY_MISSING").is_err());
+    let count = env::vars().filter(|(name, _)| name.starts_with("P53_")).count();
+    println!("env: {} variables start with P53_", count);
+    println!("env: HOME is set: {}", env::var_os("HOME").is_some());
+    println!("env: home_dir = HOME: {}", env::home_dir().map(|p| p.into_os_string()) == env::var_os("HOME"));
+    let start = env::current_dir().unwrap();
+    println!("env: current_dir is absolute: {}", start.is_absolute());
+    env::set_current_dir("/").unwrap();
+    println!("env: after set_current_dir: {:?}", env::current_dir().unwrap());
+    env::set_current_dir(&start).unwrap();
+    println!("env: back: {}", env::current_dir().unwrap() == start);
+    println!("env: temp_dir: {}", env::temp_dir().is_absolute());
+    match env::current_exe() {
+        Ok(path) => println!("env: current_exe ends with p53_env: {}", path.ends_with("p53_env")),
+        Err(error) => println!("env: current_exe failed: {:?}", error.kind()),
+    }
+    // The target's names (M4.3 found them fixed to x86_64-linux).
+    println!("env: consts {} {} {} {} {}{}", env::consts::ARCH, env::consts::OS, env::consts::FAMILY, env::consts::DLL_EXTENSION, env::consts::DLL_PREFIX, env::consts::DLL_SUFFIX);
+}

@@ -26,6 +26,12 @@ pub(crate) mod raw {
     use super::{answer, failed};
     use crate::sys::darwin;
 
+    // g11: P5.3's vectored and positioned IO, seeking, syncing, and the path calls of `fs`.
+    pub(crate) use super::files::raw::{
+        fdatasync, fsync, ftruncate, lseek, mkdirat, preadv, preadv2, pread64, pwritev, pwritev2, pwrite64, readv,
+        renameat2, unlinkat, writev,
+    };
+
     #[partial]
     pub(crate) unsafe fn read(file: u32, buffer: *mut u8, size: usize) -> isize {
         answer(unsafe { darwin::read(file as i32, buffer, size) })
@@ -134,14 +140,17 @@ pub(crate) const CLOCK_MONOTONIC: u32 = darwin::CLOCK_UPTIME_RAW;
 
 /// `clock` is one of Darwin's clocks, such as `CLOCK_MONOTONIC` here. The 16 bytes are Linux's `timespec`,
 /// which is Darwin's too.
+///
+/// libSystem writes the reading straight into `buffer`, with no copy: P5.2's byte-at-a-time copy made a read
+/// cost about 2 µs (P5.3's `clock` probe measures it).
 #[partial]
 pub(crate) fn clock_gettime(clock: u32, buffer: &mut [u8]) -> isize {
-    let mut time = darwin::Timespec { seconds: 0, nanoseconds: 0 };
-    if unsafe { darwin::clock_gettime(clock, &raw mut time) } < 0 {
+    if buffer.len() < 16 {
+        return -L_EFAULT;
+    }
+    if unsafe { darwin::clock_gettime_into(clock, buffer.as_mut_ptr()) } < 0 {
         return failed();
     }
-    put8(buffer, 0, time.seconds as u64);
-    put8(buffer, 8, time.nanoseconds as u64);
     0
 }
 
@@ -437,3 +446,36 @@ fn get8(bytes: &[u8], at: usize) -> u64 {
 fn get2(bytes: &[u8], at: usize) -> usize {
     bytes[at] as usize | (bytes[at + 1] as usize) << 8
 }
+
+// ---- P5.3: the other calls, a file for each group (sys/macos/NAME.rt)
+
+// g5: threads and time
+mod threads;
+pub(crate) use threads::*;
+
+// g6: sockets
+mod net;
+pub(crate) use net::*;
+
+// g7: processes and pipes (std::os::darwin::process is the rest)
+mod pipes;
+pub(crate) use pipes::*;
+
+// g8: env and args
+mod identity;
+pub(crate) use identity::*;
+
+// g9: signals
+mod signals;
+pub(crate) use signals::*;
+
+// g10: random bytes
+mod random;
+pub(crate) use random::*;
+
+// g11: the rest of fs and io
+mod files;
+pub(crate) use files::{
+    chmod, chown, copy_file_range, fchmod, fchown, fcntl_dupfd_cloexec, fdatasync, flock, fsync, ftruncate,
+    ioctl_tcgets, lchown, linkat, lseek, mkdir, pread64, pwrite64, readlink, rmdir, symlink, unlinkat, utimensat,
+};

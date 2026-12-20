@@ -1,0 +1,45 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.3 probe (net, UDP): send_to/recv_from, peek, connect, options, IPv6.
+#![dialect(Rust)]
+
+use std::net::UdpSocket;
+use std::time::Duration;
+
+fn round(host: &str) {
+    let a = UdpSocket::bind((host, 0)).unwrap();
+    let b = UdpSocket::bind((host, 0)).unwrap();
+    let (from, to) = (a.local_addr().unwrap(), b.local_addr().unwrap());
+    a.send_to(b"datagram one", to).unwrap();
+    let mut buffer = [0u8; 64];
+    let (n, sender) = b.peek_from(&mut buffer).unwrap();
+    println!("udp {}: peeked {} bytes from a: {}", host, n, sender == from);
+    let (n, sender) = b.recv_from(&mut buffer).unwrap();
+    println!("udp {}: got {:?} from a: {}", host, std::str::from_utf8(&buffer[..n]).unwrap(), sender == from);
+    a.connect(to).unwrap();
+    println!("udp {}: peer {}", host, a.peer_addr().unwrap() == to);
+    a.send(b"two").unwrap();
+    let n = b.recv(&mut buffer).unwrap();
+    println!("udp {}: got {:?}", host, std::str::from_utf8(&buffer[..n]).unwrap());
+    b.set_read_timeout(Some(Duration::from_millis(30))).unwrap();
+    println!("udp {}: timed out: {:?}", host, b.recv(&mut buffer).err().map(|e| e.kind()));
+    // IP_TTL on an IPv6 socket: Linux takes it, Darwin says EINVAL (Rust's std on macOS too).
+    println!("udp {}: set_ttl {:?}", host, a.set_ttl(9).map_err(|e| e.kind()));
+    println!("udp {}: ttl {:?}", host, a.ttl().map_err(|e| e.kind()));
+}
+
+fn main() {
+    round("127.0.0.1");
+    round("::1");
+    let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+    s.set_broadcast(true).unwrap();
+    println!("udp: broadcast {:?}", s.broadcast());
+    s.set_multicast_ttl_v4(4).unwrap();
+    println!("udp: multicast ttl {:?}", s.multicast_ttl_v4());
+    s.set_multicast_loop_v4(false).unwrap();
+    println!("udp: multicast loop {:?}", s.multicast_loop_v4());
+    s.set_nonblocking(true).unwrap();
+    let mut buffer = [0u8; 4];
+    println!("udp: nonblocking recv: {:?}", s.recv(&mut buffer).err().map(|e| e.kind()));
+}

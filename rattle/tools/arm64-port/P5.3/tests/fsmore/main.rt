@@ -1,0 +1,36 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.3 probe (fs beyond P5.2's): directories, rename, copy, links, permissions, times, removal.
+#![dialect(Rust)]
+
+use std::fs;
+use std::os::unix::fs::{symlink, PermissionsExt};
+use std::time::{Duration, SystemTime};
+
+fn main() {
+    let root = "p53-fs";
+    let _ = fs::remove_dir_all(root);
+    fs::create_dir_all("p53-fs/a/b/c").unwrap();
+    fs::write("p53-fs/a/b/c/file.txt", "some text\n").unwrap();
+    fs::rename("p53-fs/a/b/c/file.txt", "p53-fs/a/moved.txt").unwrap();
+    println!("fs: renamed: {}", fs::metadata("p53-fs/a/moved.txt").is_ok());
+    println!("fs: copy gave {:?}", fs::copy("p53-fs/a/moved.txt", "p53-fs/copy.txt").ok());
+    fs::hard_link("p53-fs/copy.txt", "p53-fs/hard.txt").unwrap();
+    symlink("copy.txt", "p53-fs/soft.txt").unwrap();
+    println!("fs: read_link {:?}", fs::read_link("p53-fs/soft.txt").unwrap());
+    println!("fs: through the link: {:?}", fs::read_to_string("p53-fs/soft.txt").unwrap());
+    println!("fs: canonicalize ends right: {}", fs::canonicalize("p53-fs/soft.txt").unwrap().ends_with("p53-fs/copy.txt"));
+    let mut permissions = fs::metadata("p53-fs/copy.txt").unwrap().permissions();
+    permissions.set_mode(0o600);
+    fs::set_permissions("p53-fs/copy.txt", permissions).unwrap();
+    println!("fs: mode {:o}", fs::metadata("p53-fs/copy.txt").unwrap().permissions().mode() & 0o777);
+    let file = fs::File::options().write(true).open("p53-fs/copy.txt").unwrap();
+    let past = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+    file.set_modified(past).unwrap();
+    println!("fs: set_modified: {}", fs::metadata("p53-fs/copy.txt").unwrap().modified().unwrap() == past);
+    drop(file);
+    println!("fs: remove_dir on a full one: {:?}", fs::remove_dir("p53-fs/a").err().map(|e| e.kind()));
+    fs::remove_dir_all(root).unwrap();
+    println!("fs: removed all: {}", fs::metadata(root).is_err());
+}

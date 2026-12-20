@@ -26,7 +26,7 @@ impl File {
         }
         panics_only_if { ⊥ }
     {
-        unsafe { intrinsics::fsync(self.descriptor) }
+        unsafe { sys::raw::fsync(self.descriptor) }
     }
 
     #[partial]
@@ -40,7 +40,7 @@ impl File {
         }
         panics_only_if { ⊥ }
     {
-        unsafe { intrinsics::fdatasync(self.descriptor) }
+        unsafe { sys::raw::fdatasync(self.descriptor) }
     }
 
     #[partial]
@@ -54,7 +54,7 @@ impl File {
         }
         panics_only_if { ⊥ }
     {
-        unsafe { intrinsics::ftruncate(self.descriptor, size) }
+        unsafe { sys::raw::ftruncate(self.descriptor, size) }
     }
 
     #[partial]
@@ -68,7 +68,7 @@ impl File {
         }
         panics_only_if { ⊥ }
     {
-        unsafe { intrinsics::lseek(self.descriptor, offset, origin) }
+        unsafe { sys::raw::lseek(self.descriptor, offset, origin) }
     }
 
     #[partial]
@@ -86,7 +86,7 @@ impl File {
         let start = buffer.as_mut_ptr();
         let len = buffer.len();
         let start: *mut u8 = io::start_for(start, len);
-        unsafe { intrinsics::pread64(self.descriptor, start, len, offset) }
+        unsafe { sys::raw::pread64(self.descriptor, start, len, offset) }
     }
 
     #[partial]
@@ -104,7 +104,7 @@ impl File {
         let start = bytes.as_ptr();
         let len = bytes.len();
         let start: *const u8 = io::start_for(start, len);
-        unsafe { intrinsics::pwrite64(self.descriptor, start, len, offset) }
+        unsafe { sys::raw::pwrite64(self.descriptor, start, len, offset) }
     }
 
     #[partial]

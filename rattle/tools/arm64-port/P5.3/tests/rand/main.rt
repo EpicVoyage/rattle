@@ -1,0 +1,22 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+// P5.3 probe (rand, hash): RandomState's keys come from the OS (getrandom on Linux); two states hash
+// the same key apart, and a HashMap works. It prints the hash so that two runs can be compared.
+#![dialect(Rust)]
+
+use std::collections::HashMap;
+use std::hash::{BuildHasher, RandomState};
+
+fn main() {
+    let (one, two) = (RandomState::new(), RandomState::new());
+    let (a, b) = (one.hash_one("key"), two.hash_one("key"));
+    println!("rand: same state, same hash: {}", one.hash_one("key") == a);
+    println!("rand: two states differ: {}", a != b);
+    let mut map = HashMap::new();
+    for i in 0..1000u32 {
+        map.insert(i, i * i);
+    }
+    println!("rand: map has {} entries, 31 -> {:?}", map.len(), map.get(&31));
+    println!("rand: hash {:x}", a);
+}
