@@ -4,7 +4,7 @@
 > **Rattle builds itself natively on Apple Silicon, byte for byte.** This is a fork of
 > [anthropics/rattle](https://github.com/anthropics/rattle) that ports Rattle to arm64 macOS
 > (Mach-O), with no Docker, no Rosetta and no VM. The work is on the `arm64-macos` branch (the
-> default here); `main` is upstream unchanged. Status on 2026-12-19:
+> default here); `main` is upstream unchanged. Status on 2026-12-20:
 >
 > - **Self-hosting, at a fixpoint.** The arm64-emitting bootstrap compiler, compiled by Rattle's
 >   own arm64 backend, rebuilds all 58 of its crates natively on an M3 Pro in 13-16 minutes, and the
@@ -20,8 +20,16 @@
 > - **The full `rattle` runs natively.** The whole command (210 crates: the prover, the O3 and quick
 >   generators) is built on the Mac by the native compiler and linked into an arm64 executable. Its
 >   output for `library/core` is byte-identical to the bootstrap compiler's. Download: release
->   [`rattle-native-aarch64-macos-2026-12-19`](https://github.com/punnerud/rattle/releases/tag/rattle-native-aarch64-macos-2026-12-19)
->   (one binary for M1 and newer; it uses only `libSystem` and `libiconv`).
+>   [`rattle-native-aarch64-macos-2026-12-20`](https://github.com/punnerud/rattle/releases/tag/rattle-native-aarch64-macos-2026-12-20)
+>   (one binary for M1 and newer, M1 instructions only; it uses only `libSystem` and `libiconv`), with a
+>   prebuilt standard library and an installer.
+> - **Proved builds on the Mac.** `tools/prove/rattle-prove` proves a program and the library natively,
+>   without Bazel, and `tools/rattle-mac/build.sh --prove` ships the executable built from what was
+>   proved. `library/core` and `std` are proved on aarch64-macos.
+> - **std on macOS.** Unproved programs call Darwin's libSystem directly for files, IO, time, threads,
+>   sockets, processes and signals ([docs/MACOS-STD.md](rattle/docs/MACOS-STD.md)).
+> - **Rust as a fallback.** `build.sh` links Rust crates and C files with Rattle code, and
+>   `tools/cargo/rattle-build` puts Rattle crates inside an ordinary Cargo project.
 > - **The prover works, publicly checked.** The same CLI, built on the Mac for x86-64 Linux, passes
 >   upstream's prover tests on GitHub's runner (`stage2-x86.yml`): the proof steps, the verdicts,
 >   and the refusal of wrong contracts with counterexamples. `library/core` is proved in full.
@@ -30,21 +38,23 @@
 > - **Fast to work with.** Natively, a test program builds in 7-9 s where stage0 took minutes, and
 >   a full type check of a 1,700-line crate takes about 2 s.
 >
-> Try it:
+> Try it, from a checkout of this branch:
 >
 > ```sh
-> gh release download rattle-native-aarch64-macos-2026-12-19 --repo punnerud/rattle
-> shasum -a 256 -c SHA256SUMS && chmod +x rattle-aarch64-macos
-> ./rattle-aarch64-macos --help
+> rattle/tools/release/install.sh --tag rattle-native-aarch64-macos-2026-12-20 --prefix ~/.local
 > ```
 >
-> (Downloaded with a browser instead? Run `xattr -d com.apple.quarantine rattle-aarch64-macos` first.)
+> It downloads the binary and the library bundle, checks their sha256 and removes the quarantine
+> attribute. Then follow **[GETTING-STARTED.md](rattle/tools/release/GETTING-STARTED.md)**: hello, a
+> Rust crate, a proved build, and Rattle inside a Cargo project.
 >
 > Not done yet, plainly: the arm64 backend is not formally verified (Rattle's backend proofs are
-> about x86-64; milestone M7). The proof steps are not yet checked natively on the Mac, and there is
-> no one-command proved build without Bazel (both M4.3, in progress). `object` and `build` need
-> `--baseline` on the Mac, because the O3 and quick generators still emit x86-64. Programs reach
-> Darwin through a small shim that maps Rattle's Linux system calls (P5.2 replaces it). See
+> about x86-64; milestone M7), so on the Mac the proof covers the program's MIR and the executable
+> comes from the tested, unproved baseline generator. `object` and `build` need `--baseline` on the
+> Mac, because the O3 and quick generators still emit x86-64. A proved macOS build reaches Darwin
+> through the runtime's Linux-call shim, which is trusted, not proved. Rattle code that calls Rust or C
+> can't be proved on the Mac yet, and there is no library mode for aarch64-macos. The release notes
+> list every known limit. See
 > **[ARM64-MACOS.md](ARM64-MACOS.md)** for the measured results, the plan, the status of each part and how to try it.
 >
 > A design for **live hot swap** between versions of a running Rattle program, with the state
