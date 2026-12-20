@@ -12,15 +12,20 @@
 //!   goes through `os::linux`'s `#[system_call]` and the runtime's Linux-over-libSystem shim.
 //!
 //! Each answer is Linux's: the result, or minus a Linux errno, which `io::decode` reads.
+//!
+//! A proved build of std for `aarch64-macos` has the feature `linux-calls` (`rattle-prove` gives it), and
+//! so the `linux` layer, as before P5.2: std's proofs and contracts are about Linux's system calls, and a
+//! C call adds nothing to the log that they speak of. So `darwin`'s libSystem functions have no contracts,
+//! and only an unproved build calls them. The runtime's C shim makes a proved build's system calls.
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", feature = "linux-calls"))]
 mod linux;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", feature = "linux-calls"))]
 pub(crate) use linux::*;
 
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "linux-calls")))]
 pub(crate) mod darwin;
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "linux-calls")))]
 mod macos;
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "linux-calls")))]
 pub(crate) use macos::*;

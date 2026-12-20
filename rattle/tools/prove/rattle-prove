@@ -31,6 +31,9 @@ options:
   --key-cache DIR           compute the cache's keys as if it were at DIR (default: $RATTLE_PROVE_KEY_CACHE,
                             else the cache itself), so that a copy of a cache (cp -Rc) hits where the
                             original would; the steps still read and write the cache given
+  --key-source DIR          compute the keys as if the source's rattle/ folder were at DIR (default:
+                            $RATTLE_PROVE_KEY_SOURCE, else the source itself), so that a cache made with
+                            another checkout of the same library hits; the steps still read the source given
   --threads COUNT           threads for each step (default: one per processor)
   --target NAME             x86_64-linux or aarch64-macos, for every step (default: the host's)
   --max-type-depth COUNT    the build's limit; a crate's needs_type_depth still holds for its proofs
@@ -98,6 +101,7 @@ rattle=${RATTLE:-}
 source_dir=${RATTLE_SOURCE:-}
 cache=${RATTLE_PROVE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/rattle-prove}
 key_cache=${RATTLE_PROVE_KEY_CACHE:-}
+key_source=${RATTLE_PROVE_KEY_SOURCE:-}
 output='' work='' threads='' target='' max_type_depth='' library_override='' untracked=0
 prove_only=0 verbose=0
 verdict_options=() processor=() crates=() explicit_files=()
@@ -105,7 +109,7 @@ verdict_options=() processor=() crates=() explicit_files=()
 while [ $# -gt 0 ]; do
   case $1 in
     --help | -h) usage; exit 0 ;;
-    --output | --rattle | --source | --cache | --key-cache | --work | --threads | --target | --max-type-depth | \
+    --output | --rattle | --source | --cache | --key-cache | --key-source | --work | --threads | --target | --max-type-depth | \
       --library-crates | --proof | --spec | --fuel | --stack-size | --table-space | --processor)
       [ $# -ge 2 ] || usage_error "$1 needs a value"
       case $1 in
@@ -114,6 +118,7 @@ while [ $# -gt 0 ]; do
         --source) source_dir=$2 ;;
         --cache) cache=$2 ;;
         --key-cache) key_cache=$2 ;;
+        --key-source) key_source=$2 ;;
         --work) work=$2 ;;
         --threads) threads=$2 ;;
         --target) target=$2 ;;
@@ -269,7 +274,7 @@ prepare_logic() {
     # shellcheck disable=SC2046
     hash_library "$name" "$abs/src" $(antt_files "$abs/src") >> "$fresh/logic.hashes" || die "can't hash $name"
   done < "$fresh/sets"
-  key=$({ echo "rattle-prove logic 1"; echo "$rattle_sum"; echo "$source_dir"; cat "$fresh/logic.hashes"; } | sha256_stdin)
+  key=$({ echo "rattle-prove logic 1"; echo "$rattle_sum"; echo "${key_source:-$source_dir}"; cat "$fresh/logic.hashes"; } | sha256_stdin)
   logic_dir=$cache/logic-${key:0:20}
   if [ -f "$logic_dir/done" ]; then
     rm -rf "$fresh"
@@ -465,12 +470,17 @@ crate_key() {
     # The thread counts don't change what a step writes.
     # The cache's own path is in the words (the checked logic, the library's outputs); --key-cache names
     # the path to hash in its place.
-    printf '%s\n' "$@" | awk -v from="$cache" -v to="${key_cache:-$cache}" '
+    # --key-source does the same for the source's path.
+    printf '%s\n' "$@" | awk -v from="$cache" -v to="${key_cache:-$cache}" \
+      -v source="$source_dir" -v key_source="${key_source:-$source_dir}" '
+      function swap(text, from, to,   out, i) {
+        if (from == to) return text
+        out = ""
+        while ((i = index(text, from)) > 0) { out = out substr(text, 1, i - 1) to; text = substr(text, i + length(from)) }
+        return out text
+      }
       $0 == "--threads" { getline; next }
-      from == to { print; next }
-      { out = ""; rest = $0
-        while ((i = index(rest, from)) > 0) { out = out substr(rest, 1, i - 1) to; rest = substr(rest, i + length(from)) }
-        print out rest }'
+      { print swap(swap($0, from, to), source, key_source) }'
     if [ -n "$folder" ]; then
       (cd "$folder" && find -L . -type f \( -path './src/*' -o -path './specs/*' -o -path './lemmas/*' -o -path './proofs/*' -o -name BUILD.bazel \) | sort |
         tr '\n' '\0' | xargs -0 sh -c "$sha256_command" sum)
@@ -486,11 +496,20 @@ crate_key() {
   } | sha256_stdin
 }
 
+# feature_words CRATE: its --feature words. On aarch64-macos a proved std makes Linux's system calls, through the
+# runtime's shim, as before P5.2: std's contracts are about those, and its libSystem layer has none
+# (library/std/src/sys.rs). The object step gets the same words, so the executable is what was proved.
+feature_words() {
+  if [ "$1" = std ] && [ "$(get std library)" = 1 ] && [ "$target" = aarch64-macos ]; then
+    printf -- '--feature\nstd/linux-calls\n'
+  fi
+}
+
 # prove CRATE: its interface, contracts, theorem and typing, into its folder, unless they are there already.
 prove() {
   local name=$1 dir=@DIR@ key it depth threads_here root untracked_words=() interfaces=() codegen=()
   local deps below specs proofs selection limits_proved typing_contracts own_contracts direct='' sliced
-  local interface_words contracts_words theorem_words typing_words
+  local interface_words contracts_words theorem_words typing_words features
   root=$(get "$name" root) deps=$(get "$name" deps) below=$(get "$name" below)
 
   if [ "$(get "$name" library)" = 1 ] || [ $untracked = 1 ]; then untracked_words=(--untracked); fi
@@ -514,15 +533,16 @@ prove() {
   proof_codegen=()
   [ "$(get "$name" const_eval)" = 1 ] && proof_codegen=(${codegen[@]+"${codegen[@]}"})
 
+  words features "$(feature_words "$name")"
   words libraries "$(libraries_for "$name" interface)"
-  interface_words=(--crate-name "$name" ${libraries[@]+"${libraries[@]}"} --threads "$threads"
+  interface_words=(--crate-name "$name" ${libraries[@]+"${libraries[@]}"} ${features[@]+"${features[@]}"} --threads "$threads"
     --output "$dir/$name.interface" "${target_words[@]}" ${limit_words[@]+"${limit_words[@]}"} ${interfaces[@]+"${interfaces[@]}"}
     ${codegen[@]+"${codegen[@]}"} --codegen-output "$dir/$name.rtc" "$root")
 
   words libraries "$(libraries_for "$name" contracts)"
   words specs "$(spec_words "$(get "$name" folder)")
 $(get "$name" specs)"
-  contracts_words=(--crate-name "$name" ${libraries[@]+"${libraries[@]}"} --output "$dir/$name.contracts"
+  contracts_words=(--crate-name "$name" ${libraries[@]+"${libraries[@]}"} ${features[@]+"${features[@]}"} --output "$dir/$name.contracts"
     --threads "$threads" "${logic_common[@]}" ${limits_proved[@]+"${limits_proved[@]}"} ${interfaces[@]+"${interfaces[@]}"}
     ${proof_codegen[@]+"${proof_codegen[@]}"} ${own_contracts[@]+"${own_contracts[@]}"} ${specs[@]+"${specs[@]}"}
     ${untracked_words[@]+"${untracked_words[@]}"} "$root")
@@ -536,7 +556,7 @@ $(get "$name" proofs)"
   # proofs.bzl: outside the library, a large crate's theorem has 4 threads, since each takes memory.
   threads_here=$threads
   [ "$(get "$name" large)" = 1 ] && [ "$(get "$name" library)" = 0 ] && [ "$threads" -gt 4 ] && threads_here=4
-  theorem_words=(--crate-name "$name" ${libraries[@]+"${libraries[@]}"} --output "$dir/$name.theorem"
+  theorem_words=(--crate-name "$name" ${libraries[@]+"${libraries[@]}"} ${features[@]+"${features[@]}"} --output "$dir/$name.theorem"
     --threads "$threads_here" "${logic_common[@]}" ${limits_proved[@]+"${limits_proved[@]}"} ${interfaces[@]+"${interfaces[@]}"}
     ${proof_codegen[@]+"${proof_codegen[@]}"} ${own_contracts[@]+"${own_contracts[@]}"} --contracts "$dir/$name.contracts"
     ${selection[@]+"${selection[@]}"} ${proofs[@]+"${proofs[@]}"} ${untracked_words[@]+"${untracked_words[@]}"} "$root")
@@ -626,15 +646,16 @@ say "$program: the verdict holds; wrote the MIR that it verified to $verdict_out
 
 # object CRATE: its baseline object for the target, beside its other outputs
 object() {
-  local name=$1 dir it interfaces=() key
+  local name=$1 dir it interfaces=() key features
   dir=$(get "$name" dir) key=$(get "$name" key)
   if [ -f "$dir/$name.object.done" ] && [ "$(cat "$dir/$name.object.done")" = "$key" ]; then return 0; fi
   for it in $(get "$name" deps); do
     interfaces+=(--interface "$(get "$it" dir)/$it.interface" --codegen-interface "$(get "$it" dir)/$it.rtc")
   done
   words libraries "$(libraries_for "$name" object)"
+  words features "$(feature_words "$name")"
   rm -f "$dir/$name.rto" "$dir/$name.object.done"
-  run "$name" object --baseline --crate-name "$name" ${libraries[@]+"${libraries[@]}"} --threads "$threads" \
+  run "$name" object --baseline --crate-name "$name" ${libraries[@]+"${libraries[@]}"} ${features[@]+"${features[@]}"} --threads "$threads" \
     --output "$dir/$name.rto" "${target_words[@]}" "${limit_words[@]}" ${interfaces[@]+"${interfaces[@]}"} "$(get "$name" root)"
   printf '%s\n' "$key" > "$dir/$name.object.done"
 }
