@@ -1,7 +1,7 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
 #
-# A DRAFT Homebrew formula for the native rattle release (not published; no tap). To use it, fill in rattle-native-aarch64-macos-2026-12-20 and 2026.12.20 (the
+# A DRAFT Homebrew formula for the native rattle release (not published; no tap). Filled in for release rattle-native-aarch64-macos-2026-12-20 (the
 # sha256 values below are that release's SHA256SUMS; the binary's is the same for any commit with the same
 # compiler and library sources, the bundle's names the commit, so replace them from the release's SHA256SUMS if you rebuild), put it in a tap
 # (brew tap-new USER/rattle; cp rattle.rb "$(brew --repository USER/rattle)/Formula/"), then
