@@ -1,0 +1,15 @@
+[package]
+name = "cli-parser"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "A Rust CLI whose input parsing is a proved Rattle crate (rattle/parser)"
+
+[dependencies]
+clap = { version = "4.6", features = ["derive"] }
+
+[build-dependencies]
+rattle-build = { path = "../../rattle-build" }
+
+# Not part of a larger workspace.
+[workspace]

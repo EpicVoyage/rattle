@@ -1,0 +1,11 @@
+[package]
+name = "boundary"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "rattle-build's boundary tests: types, handles, owned buffers, panics, stacks and threads"
+
+[build-dependencies]
+rattle-build = { path = "../../rattle-build" }
+
+[workspace]

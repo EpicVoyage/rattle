@@ -1,0 +1,193 @@
+//! Each kind of value across the C boundary, for rattle-build's boundary tests. Not proved: it has
+//! `Box::from_raw`, a panic and unbounded recursion on purpose.
+
+use std::thread;
+
+/// A struct by value, in both directions.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Pair {
+    pub a: u32,
+    pub b: u64,
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_scalars(a: u8, b: i64, c: bool, d: f64, e: usize) -> f64 {
+    if c {
+        d + (a as f64) + (b as f64) + (e as f64)
+    } else {
+        d
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_not(c: bool) -> bool {
+    !c
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_char_code(c: char) -> u32 {
+    c as u32
+}
+
+/// `&[u8]`: Rust's `&str` crosses as its bytes, since C can't take a `&str`.
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_count(bytes: &[u8], what: u8) -> usize {
+    let mut n = 0;
+    for &x in bytes {
+        if x == what {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// A buffer that the caller owns, written in place.
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_fill(out: &mut [u8], value: u8) -> usize {
+    let mut i = 0;
+    while i < out.len() {
+        out[i] = value;
+        i += 1;
+    }
+    i
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_pair(x: u32) -> Pair {
+    Pair { a: x, b: (x as u64) * 1000 }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_swap(pair: Pair) -> Pair {
+    Pair { a: pair.b as u32, b: pair.a as u64 }
+}
+
+/// An out-parameter.
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_out(x: u32, out: &mut Pair) -> bool {
+    out.a = x + 1;
+    out.b = 7;
+    x > 3
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_maybe(value: Option<&u32>) -> u32 {
+    match value {
+        Some(v) => *v + 1,
+        None => 0,
+    }
+}
+
+/// An opaque handle: Rattle owns it, Rust holds the pointer, and only `kit_counter_free` frees it.
+#[derive(Drop)]
+pub struct Counter {
+    values: Vec<u64>,
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_counter_new() -> *mut Counter {
+    Box::into_raw(Box::new(Counter { values: Vec::new() }))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_counter_push(counter: &mut Counter, value: u64) -> usize {
+    counter.values.push(value);
+    counter.values.len()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_counter_sum(counter: &Counter) -> u64 {
+    let mut s = 0u64;
+    for v in counter.values.iter() {
+        s = s.wrapping_add(*v);
+    }
+    s
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kit_counter_free(counter: *mut Counter) {
+    drop(unsafe { Box::from_raw(counter) });
+}
+
+/// An owned buffer on Rattle's heap: Rust reads it through `kit_bytes_copy` and gives it back to
+/// `kit_bytes_free`. Rust's allocator never sees it.
+#[derive(Drop)]
+pub struct Bytes {
+    data: Vec<u8>,
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_bytes_new(len: usize, first: u8) -> *mut Bytes {
+    let mut data = Vec::new();
+    let mut i = 0;
+    while i < len {
+        data.push(((first as usize + i) % 256) as u8);
+        i += 1;
+    }
+    Box::into_raw(Box::new(Bytes { data }))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_bytes_len(bytes: &Bytes) -> usize {
+    bytes.data.len()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_bytes_copy(bytes: &Bytes, out: &mut [u8]) -> usize {
+    let mut i = 0;
+    while i < out.len() && i < bytes.data.len() {
+        out[i] = bytes.data[i];
+        i += 1;
+    }
+    i
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kit_bytes_free(bytes: *mut Bytes) {
+    drop(unsafe { Box::from_raw(bytes) });
+}
+
+/// A panic: Rattle has no unwinding, so this ends the process with SIGILL.
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_checked(x: u32) -> u32 {
+    if x > 3 {
+        panic!("kit_checked: x is too big");
+    }
+    x
+}
+
+fn depth(n: u32) -> u64 {
+    let pad = [n as u64; 32];
+    if n == 0 {
+        return pad[0];
+    }
+    pad[(n % 32) as usize] + depth(n - 1)
+}
+
+/// About 300 bytes of Rattle stack per level.
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_depth(n: u32) -> u64 {
+    depth(n)
+}
+
+/// A thread that Rattle spawns, with Rust as the main program.
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_spawn_sum(n: u64) -> u64 {
+    thread::spawn(move || {
+        let mut s = 0u64;
+        let mut i = 0u64;
+        while i < n {
+            s += i;
+            i += 1;
+        }
+        s
+    })
+    .join()
+}
+
+/// What Rattle's `std::env` saw: the arguments that libSystem gave Rust's process.
+#[unsafe(no_mangle)]
+pub extern "C" fn kit_argument_count() -> usize {
+    std::env::args().count()
+}

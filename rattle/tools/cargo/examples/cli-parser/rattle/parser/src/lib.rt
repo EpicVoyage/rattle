@@ -1,0 +1,80 @@
+//! The input parsing of `cli-parser`: a comma-separated list of decimal numbers, such as `3,10,250`,
+//! into a buffer that the caller owns. Rust calls it through the C ABI.
+//!
+//! The proof shows that it never reads or writes out of bounds (each `text[i]` and `out[count]` is a
+//! goal), never overflows or panics (`#![total]`), ends, and returns a well-formed result: the clauses
+//! below.
+
+#![total]
+
+/// What `parse_numbers` found. `out[..count]` holds the numbers that were read, in order.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Parsed {
+    /// How many numbers were written to the front of `out`.
+    pub count: usize,
+    /// One of the constants below.
+    pub status: u32,
+    /// The offset in `text` where parsing stopped: the whole text when the status is `OK`.
+    pub position: usize,
+}
+
+/// The whole text was read.
+pub const OK: u32 = 0;
+/// `text[position]` is neither a digit nor a comma.
+pub const NOT_A_DIGIT: u32 = 1;
+/// The number that ends at `position` is above `u32::MAX`.
+pub const TOO_LARGE: u32 = 2;
+/// `out` has no room for the number that ends at `position`.
+pub const TOO_MANY: u32 = 3;
+/// The number that ends at `position` has no digits.
+pub const EMPTY: u32 = 4;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn parse_numbers(text: &[u8], out: &mut [u32]) -> Parsed
+    ensures fits { result.count ≤ length out.old }
+    ensures within { result.position ≤ length text.now }
+    ensures known { result.status ≤ 4 }
+    ensures whole { result.status ≡ 0 → result.position ≡ length text.now }
+    ensures some { result.status ≡ 0 → 1 ≤ result.count }
+    ensures same_length { length out.new ≡ length out.old }
+{
+    let mut count = 0;
+    let mut value = 0u32;
+    let mut has_digit = false;
+    let mut i = 0;
+    while i < text.len() {
+        let byte = text[i];
+        if byte == b',' {
+            if !has_digit {
+                return Parsed { count, status: EMPTY, position: i };
+            }
+            if count == out.len() {
+                return Parsed { count, status: TOO_MANY, position: i };
+            }
+            out[count] = value;
+            count += 1;
+            value = 0;
+            has_digit = false;
+        } else if b'0' <= byte && byte <= b'9' {
+            let digit = (byte - b'0') as u32;
+            if value > 429496729 || (value == 429496729 && digit > 5) {
+                return Parsed { count, status: TOO_LARGE, position: i };
+            }
+            value = value * 10 + digit;
+            has_digit = true;
+        } else {
+            return Parsed { count, status: NOT_A_DIGIT, position: i };
+        }
+        i += 1;
+    }
+    if !has_digit {
+        return Parsed { count, status: EMPTY, position: i };
+    }
+    if count == out.len() {
+        return Parsed { count, status: TOO_MANY, position: i };
+    }
+    out[count] = value;
+    count += 1;
+    Parsed { count, status: OK, position: i }
+}

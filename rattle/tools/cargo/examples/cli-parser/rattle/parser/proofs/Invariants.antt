@@ -1,0 +1,13 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.parser.crate.given use parse_numbers-given
+from RattleGenerated.Prelude use length, ℕ, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌
+from Prim.Native.Nat use suc, zero
+
+abbrev pub parse_numbers {𝓁} : parse_numbers-given {𝓁, _}
+parse_numbers = record {
+  loop-i = λ now. (now.i ≤ length now.text.now) × (now.count ≤ length now.out.old)
+    × (length now.out.old ≡ length now.args.out.old);
+  loop-i-measure = λ now. length now.text - now.i;
+}
