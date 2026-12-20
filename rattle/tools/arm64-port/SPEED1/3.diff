@@ -1,0 +1,64 @@
+--- a/antt/kernels/proved/store/src/raw.rs
++++ b/antt/kernels/proved/store/src/raw.rs
+@@ -61,13 +61,35 @@
+     fn mmap(at: usize, len: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> usize;
+     fn munmap(at: usize, len: usize) -> i32;
+     fn madvise(at: usize, len: usize, advice: i32) -> i32;
++}
++
++/// The numbers that differ between the systems: Linux's (the same on x86-64 and arm64), and Darwin's
++/// from the SDK's sys/mman.h.
++#[cfg(not(target_os = "macos"))]
++mod os {
++    /// MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE
++    pub const MAP: i32 = 0x4022;
++    /// MADV_HUGEPAGE
++    pub const LARGE: Option<i32> = Some(14);
++    /// MADV_DONTNEED: the pages go back, and read as zero, which nothing here counts on
++    pub const GIVE_BACK: i32 = 4;
++}
++
++#[cfg(target_os = "macos")]
++mod os {
++    /// MAP_PRIVATE | MAP_ANON | MAP_NORESERVE
++    pub const MAP: i32 = 0x1042;
++    /// none: Darwin has no advice for large pages
++    pub const LARGE: Option<i32> = None;
++    /// MADV_FREE: the pages may go back, and what they held is lost (Darwin's MADV_DONTNEED keeps it)
++    pub const GIVE_BACK: i32 = 5;
+ }
+ 
+ /// Fresh memory at that address, or anywhere if it is 0. It replaces no mapping.
+ fn map(at: usize, len: usize) -> Option<usize> {
+     // read and write; private, anonymous, not reserved
+     // SAFETY: the address is a hint, so nothing that is mapped moves.
+-    let base = unsafe { mmap(at, len, 3, 0x4022, -1, 0) };
++    let base = unsafe { mmap(at, len, 3, os::MAP, -1, 0) };
+     if base != usize::MAX && (at != 0 && base != at || (base + len) >> 48 != 0) {
+         // SAFETY: it was made just now.
+         unsafe { munmap(base, len) };
+@@ -76,10 +98,12 @@
+     (base != usize::MAX).then_some(base)
+ }
+ 
+-/// Asks for large pages past the first 8 MiB.
++/// Asks for large pages past the first 8 MiB, where the system has them.
+ fn large_pages(a: &Arena) {
+-    // SAFETY: the range is within the mapping, or empty, and this advice changes no byte.
+-    unsafe { madvise(a.base + (1 << 23), a.size.saturating_sub(1 << 23), 14) };
++    if let Some(advice) = os::LARGE {
++        // SAFETY: the range is within the mapping, or empty, and this advice changes no byte.
++        unsafe { madvise(a.base + (1 << 23), a.size.saturating_sub(1 << 23), advice) };
++    }
+ }
+ 
+ /// # Safety
+@@ -149,7 +173,7 @@
+         a.size = KEPT;
+     } else if used(a) > KEPT {
+         // SAFETY: the same.
+-        unsafe { madvise(a.base + KEPT, used(a) - KEPT, 4) };
++        unsafe { madvise(a.base + KEPT, used(a) - KEPT, os::GIVE_BACK) };
+     }
+     a.limit = bytes.min(a.most);
+     (a.next, a.end, c.from, c.clean) = (a.base, a.base + bytes.min(a.size), a.base, a.base);

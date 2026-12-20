@@ -1,0 +1,77 @@
+rustc 1.96.0 (ac68faa20 2026-05-25)
+tests base exit 101
+     Running unittests src/lib.rs
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/far.rs
+test result: FAILED. 0 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+     Running tests/sessions.rs
+test result: FAILED. 0 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+     Running tests/threads.rs
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/ulimit.rs
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running unittests src/lib.rs
+test result: FAILED. 1 passed; 11 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  failed:     a_dimension_never_passes_as_a_term
+  failed:     a_door_with_no_room_answers_the_limit
+  failed:     a_large_body_comes_back_for_a_task_that_does_not_name_it
+  failed:     a_parameter_is_tested_after_a_text_that_holds_it
+  failed:     a_shared_text_is_tested_under_its_second_scope
+  failed:     a_symbol_entails_the_closure_of_its_wide_bound
+  failed:     a_text_under_terms_alone_is_walked_again_once
+  failed:     closed_fields_of_a_record_type_count_as_steps
+  failed:     dimensions_count_as_steps_at_each_face
+  failed:     equal_texts_are_walked_as_one
+  failed:     life::tests::a_draft_shares_what_lasts_and_adds_nothing_to_it
+  failed:     life::tests::heaps_take_what_they_need_and_give_it_back
+  failed:     life::tests::random_trees_read_back
+  failed:     life::tests::the_limit_unwinds
+  failed:     life::tests::threads_make_equal_trees_as_one_word
+  failed:     lists_of_far_variables_that_find_no_room_answer_the_limit
+  failed:     long_lists_that_many_nodes_copy_meet_a_limit
+  failed:     many_sessions_at_once
+  failed:     raw::tests::a_lasting_node_is_not_made_over_a_tasks
+  failed:     raw::tests::a_short_link_reaches_what_age_promises_and_holds_nothing_else
+  failed:     raw::tests::an_arena_is_filled_to_its_last_word_and_no_further
+  failed:     raw::tests::cells_serve_one_key_until_they_are_forgotten
+  failed:     raw::tests::nodes_of_each_shape_read_back_beside_those_of_each_other
+  failed:     raw::tests::threads_read_nodes_while_their_neighbors_and_links_are_written
+  failed:     the_census_counts_what_came_on_trust
+  failed:     the_census_finds_a_body_that_never_came
+  failed:     threads_cannot_close_a_circle_of_gifts
+  failed:     threads_find_equal_terms_equal
+  failed:     threads_give_one_id_one_body
+  failed:     threads_read_trees_that_outlast_a_shut_door
+  failed:     threads_shelve_bodies_and_take_them_back
+  failed:     wide_parameters_stay_within_the_least_limit_of_bytes
+tests tree exit 101
+     Running unittests src/lib.rs
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/far.rs
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.32s
+     Running tests/sessions.rs
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.98s
+     Running tests/threads.rs
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.58s
+     Running tests/ulimit.rs
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running unittests src/lib.rs
+test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.42s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  failed:     a_door_with_no_room_answers_the_limit
+  failed:     life::tests::heaps_take_what_they_need_and_give_it_back
+  failed:     lists_of_far_variables_that_find_no_room_answer_the_limit
+build gate-fix exit 0
+build gate-base exit 0
+lib/antt-project.json: 1 library checked together: 85 module(s), 2178 declaration(s) admitted, 0 not, in 2.07 s
+gate-fix --kernel new libcache: exit 0: passed
+gate-fix --kernel proved libcache: exit 0: passed
+gate-fix --kernel both libcache: exit 0: passed
+gate-base --kernel new libcache: exit 0: passed
+gate-base --kernel proved libcache: exit 3: antt-core: a built-in text: "Prim.Unit": 8:8: ResourceLimit: the process could not allocate more memory (one of the checker's tables had grown to unde
+gate-base --kernel both libcache: exit 3: antt-core: a built-in text: "Prim.Unit": 8:8: ResourceLimit: the process could not allocate more memory (one of the checker's tables had grown to unde
+kernel: proved
+"/Volumes/StorSSD/rattle/scratch/speed1/libcache": 85 modules checked; not checked: 0 files with statements alone, 0 second files with the same items; not read: 1 other file, the folder "/Volumes/StorSSD/rattle/scratch/speed1/libcache/records"
+checked: 6343 items
+native extensions enabled: none; items that took an answer from native code: 0

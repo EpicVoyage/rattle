@@ -14,6 +14,10 @@
 //!
 //! The CodeDirectory's flags are `adhoc` (2), and it names `__TEXT`, from the file's start, as the
 //! main binary's executable segment. Everything in it is big-endian.
+//!
+//! The pages are hashed by `digest::sha256`: libSystem's on macOS, this file's `sha256_into` elsewhere.
+
+pub(crate) mod digest;
 
 use pool::Pool;
 
@@ -169,13 +173,14 @@ pub fn size(identifier: &[u8], code_limit: u64) -> u64 {
 }
 
 /// The hash of page `page` of `file`, which is `code_limit` bytes long, appended to `out`.
+#[partial]
 pub fn hash_page(out: &mut Vec<u8>, file: &[u8], page: u64) {
     let start = page << PAGE_SHIFT;
     let mut end = start + PAGE_BYTES;
     if end > file.len() as u64 {
         end = file.len() as u64;
     }
-    sha256_into(out, &file[start as usize..end as usize]);
+    digest::sha256(out, &file[start as usize..end as usize]);
 }
 
 /// Pages hashed by one call of the pool: 16 MiB.

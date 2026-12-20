@@ -1,0 +1,497 @@
+--- a/rattle/bootstrap/steps.sh
++++ b/rattle/bootstrap/steps.sh
+@@ -226,16 +226,18 @@
+   step "$@" "${options[@]}" "$(root "$3")"
+ }
+ 
+-# compile COMPILER FOLDER CRATE [STEP]. Each crate waits only for the interfaces of those before it.
++# compile COMPILER FOLDER CRATE [STEP]. Each crate waits only for the interfaces of those before it, which
++# one run writes (`--codegen-output` wants the name .rtc).
+ compile() {
+-  local crate job jobs=()
++  local crate job jobs=() layouts
+   for crate in $(crates "$3"); do
+     echo "  $(name "$crate")"
+     source_step "$1" "$2" "$crate" "${4:-object}" &
+     jobs+=($!)
+-    source_step "$1" "$2" "$crate" interface &
+-    source_step "$1" "$2" "$crate" codegen-interface
+-    wait $!
++    layouts=$2/$(name "$crate")
++    source_step "$1" "$2" "$crate" interface --codegen-output "$layouts.rtc"
++    require_plain_files "$layouts.rtc"
++    mv --no-target-directory "$layouts.rtc" "$layouts.codegen-interface"
+   done
+   for job in "${jobs[@]}"; do wait "$job"; done
+ }
+--- a/rattle/tools/arm64-port/W6.3/README.md
++++ b/rattle/tools/arm64-port/W6.3/README.md
+@@ -1,13 +1,16 @@
+ # W6.3: selfbuild.py, a DAG-parallel self-build driver on the native stage 1
+ 
+-`selfbuild.py` builds Rattle's crates with a native stage-1 compiler, one process per step, the way
+-`bootstrap/steps.sh`'s `source_step` calls the steps for stage 2:
++`selfbuild.py` builds Rattle's crates with a native stage-1 compiler, two processes per crate, the way
++`bootstrap/steps.sh`'s `compile` calls the steps for stage 2:
+ 
+     STAGE1 STEP --library-crates core,os,access,heap,global,alloc,std --crate-name NAME --output NAME.STEP \
+-      (--interface DEP.interface --codegen-interface DEP.codegen-interface)... [--baseline] ROOT
++      [--codegen-output NAME.rtc] (--interface DEP.interface --codegen-interface DEP.codegen-interface)... [--baseline] ROOT
+ 
+-with STEP `interface`, `codegen-interface` and `object` (`--baseline` for `object`), and at the end
+-`link --crate-name TOP --unproved *.object`. It uses only the Python 3 standard library (3.9 or later).
++with STEP `interface` (with `--codegen-output`: one run writes the interface and the codegen interface,
++as Bazel's `rules.bzl` runs it) and `object` (with `--baseline`), and at the end `link --crate-name TOP
++--unproved *.object`. The store keeps the three outputs as `NAME.interface`, `NAME.codegen-interface` and
++`NAME.object`. Before SPEED1 each output was its own process; the bytes are the same
++(`../SPEED1/README.md`), so the keys and the stores did not change. It uses only the Python 3 standard library (3.9 or later).
+ 
+ - **Target.** `--compile-target NAME` gives stage 1 `--target NAME` for every step and the link. Without
+   it stage 1 takes its host, and a native arm64 binary's host is `aarch64-macos`; stage 1's own crates
+--- a/rattle/tools/arm64-port/W6.3/selfbuild.py
++++ b/rattle/tools/arm64-port/W6.3/selfbuild.py
+@@ -4,10 +4,11 @@
+ """selfbuild.py: a DAG-parallel, content-keyed driver that builds Rattle's crates with a native stage-1
+ compiler, step by step, the way bootstrap/steps.sh's source_step calls it for stage 2.
+ 
+-Each crate has three steps: interface, codegen-interface and object. A crate's steps start as soon as
+-the interface and codegen-interface of every crate it depends on exist. At most --jobs compiler
+-processes run at once. Each crate's outputs are stored under a key: a hash of the compiler binary, the
+-crate's name, every file of its source folder, the step options, and the sha256 of each dependency's
++Each crate has three outputs: interface, codegen-interface and object. Two compiler processes make them:
++`interface --codegen-output` writes the first two in one run (as bazel/rules.bzl runs it), and `object`
++the third. They start as soon as the interface and codegen-interface of every crate the crate depends on
++exist. At most --jobs compiler processes run at once. Each crate's outputs are stored under a key: a
++hash of the compiler binary, the crate's name, every file of its source folder, the step options, and the sha256 of each dependency's
+ interface and codegen-interface outputs, which every step reads (early cutoff: a dependency rebuilt
+ with the same interface bytes leaves its dependents' keys as they were). So a crate's key is known only
+ once its dependencies' interface steps are done. A crate whose key is in the store is not rebuilt.
+@@ -43,8 +44,12 @@
+ VERSION = "selfbuild-3"  # 2: symbolic links in the key; 3: dependencies' output hashes in the key (early cutoff)
+ LEGACY_VERSION = "selfbuild-2"  # its keys can still be computed, to take over a store it wrote
+ LIBRARY_CRATES = "core,os,access,heap,global,alloc,std"
+-STEPS = ("interface", "codegen-interface", "object")
++STEPS = ("interface", "codegen-interface", "object")  # a crate's outputs
+ GATE = ("interface", "codegen-interface")  # what a dependent waits for
++# The process that makes each output: `interface --codegen-output` writes both of GATE, so a crate is parsed
++# and checked once for them, not twice. FILE is the name it gets there (that option wants .rtc).
++JOB = {"interface": "interface", "codegen-interface": "interface", "object": "object"}
++FILE = {"interface": ".interface", "codegen-interface": ".rtc", "object": ".object"}
+ 
+ 
+ def log(msg):
+@@ -516,26 +521,30 @@
+             else:
+                 self.state[(c.name, s)] = "ready"
+ 
+-    def command(self, c, step, outdir):
+-        cmd = [self.stage1, step, "--library-crates", LIBRARY_CRATES, "--crate-name", c.name,
+-               "--output", os.path.join(outdir, "%s.%s" % (c.name, step))]
++    def command(self, c, job, outdir):
++        out = os.path.join(outdir, c.name)
++        cmd = [self.stage1, job, "--library-crates", LIBRARY_CRATES, "--crate-name", c.name, "--output", out + FILE[job]]
++        if job == "interface":
++            cmd += ["--codegen-output", out + FILE["codegen-interface"]]
+         for d in c.deps:
+             k = self.keys[d]
+             cmd += ["--interface", self.store.output(d, k, "interface"),
+                     "--codegen-interface", self.store.output(d, k, "codegen-interface")]
+-        if step == "object":
++        if job == "object":
+             cmd.append("--baseline")
+         cmd += self.args.step_option or []
+         cmd.append(c.root)
+         return cmd
+ 
+-    def launch(self, name, step):
++    def launch(self, name, job):
++        """One compiler process for the outputs of job that are not in the store."""
+         c = self.crates[name]
+         key = self.keys[name]
+-        tmp = os.path.join(self.store.path, "tmp", "%s.%s.%s" % (name, key, step))
++        outs = [s for s in self.steps_of(name) if JOB[s] == job and self.state.get((name, s)) == "ready"]
++        tmp = os.path.join(self.store.path, "tmp", "%s.%s.%s" % (name, key, job))
+         shutil.rmtree(tmp, ignore_errors=True)
+         os.makedirs(tmp)
+-        cmd = self.command(c, step, tmp)
++        cmd = self.command(c, job, tmp)
+         inputs = self.dep_inputs(c)
+         with open(os.path.join(tmp, "cmd.json"), "w") as f:
+             json.dump({"cmd": cmd, "inputs": inputs}, f, indent=1)
+@@ -545,54 +554,59 @@
+                              start_new_session=True)
+         out.close()
+         err.close()
+-        self.running[p.pid] = (name, step, time.time(), tmp, p, inputs)
+-        self.state[(name, step)] = "run"
+-        self.store.event(event="start", crate=name, step=step, key=key, pid=p.pid)
+-        log("start %-18s %-17s key %s pid %d" % (name, step, key, p.pid))
++        self.running[p.pid] = (name, job, outs, time.time(), tmp, p, inputs)
++        for s in outs:
++            self.state[(name, s)] = "run"
++        self.store.event(event="start", crate=name, step=job, outputs=outs, key=key, pid=p.pid)
++        log("start %-18s %-17s key %s pid %d" % (name, job, key, p.pid))
+ 
+     def finish(self, pid, status, ru):
+-        name, step, start, tmp, p, inputs = self.running.pop(pid)
++        """Each output of the process gets a record; the first has the process's times, the others 0."""
++        name, job, outs, start, tmp, p, inputs = self.running.pop(pid)
+         wall = time.time() - start
+         key = self.keys[name]
+         code = os.waitstatus_to_exitcode(status) if hasattr(os, "waitstatus_to_exitcode") else (status >> 8)
+-        produced = os.path.join(tmp, "%s.%s" % (name, step))
+         with open(os.path.join(tmp, "stderr"), "rb") as f:
+             stderr = f.read().decode("utf-8", "replace")
++        lines = [l for l in stderr.splitlines() if l.strip() and not l.startswith("rattle-shim: ENOSYS statx")]
++        error = "\n".join(lines[-12:])[-2000:] if code else "[selfbuild] exit 0 but no output file"
+         # macOS reports ru_maxrss in bytes, Linux in KiB.
+         rss = ru.ru_maxrss * (1 if sys.platform == "darwin" else 1024)
+-        rec = {"status": code, "wall": round(wall, 2), "user": round(ru.ru_utime, 2), "sys": round(ru.ru_stime, 2),
+-               "maxrss": rss, "inputs": inputs, "cmd": self.command(self.crates[name], step, "OUT")}
+-        if code == 0 and not os.path.exists(produced):
+-            code = rec["status"] = 1
+-            stderr += "\n[selfbuild] exit 0 but no output file"
+         meta = self.store.meta(name, key) or {"crate": name, "key": key, "steps": {}}
+         meta.update(own=self.own[name], key_inputs=self.key_inputs[name])
+-        if code == 0:
+-            os.makedirs(self.store.dir(name, key), exist_ok=True)
+-            final = self.store.output(name, key, step)
+-            os.replace(produced, final)
+-            rec["sha256"] = sha256_file(final)
+-            rec["bytes"] = os.path.getsize(final)
+-            self.out_hash[(name, step)] = rec["sha256"]
+-            self.state[(name, step)] = "ok"
+-        else:
+-            lines = [l for l in stderr.splitlines() if l.strip() and not l.startswith("rattle-shim: ENOSYS statx")]
+-            rec["error"] = "\n".join(lines[-12:])[-2000:]
+-            rec["deterministic"] = code > 0  # a signal (killed, timeout) may not happen again
+-            self.state[(name, step)] = "fail"
+-            self.problems.append((name, step, "exit %d: %s" % (code, rec["error"])))
+-            keep = os.path.join(self.store.path, "failed", "%s.%s.%s" % (name, key, step))
++        failed = False
++        for i, step in enumerate(outs):
++            rec = {"status": code, "wall": round(wall, 2), "user": round(ru.ru_utime, 2), "sys": round(ru.ru_stime, 2),
++                   "maxrss": rss, "inputs": inputs, "cmd": self.command(self.crates[name], job, "OUT"), "job": job}
++            if i:
++                rec.update(wall=0, user=0, sys=0, maxrss=0)
++            made = os.path.join(tmp, name + FILE[step])
++            if code == 0 and os.path.exists(made):
++                final = self.store.output(name, key, step)
++                os.makedirs(self.store.dir(name, key), exist_ok=True)
++                os.replace(made, final)
++                rec.update(sha256=sha256_file(final), bytes=os.path.getsize(final))
++                self.out_hash[(name, step)] = rec["sha256"]
++                self.state[(name, step)] = "ok"
++            else:
++                # a signal (killed, timeout) may not happen again
++                rec.update(status=code or 1, error=error, deterministic=code >= 0)
++                self.state[(name, step)] = "fail"
++                self.problems.append((name, step, "exit %d: %s" % (rec["status"], error)))
++                failed = True
++            meta["steps"][step] = rec
++            self.ran.append((name, step))
++            self.store.event(event="end", crate=name, step=step, key=key, status=rec["status"], wall=rec["wall"],
++                             user=rec["user"], sys=rec["sys"], maxrss=rec["maxrss"], bytes=rec.get("bytes"))
++        if failed:
++            keep = os.path.join(self.store.path, "failed", "%s.%s.%s" % (name, key, job))
+             shutil.rmtree(keep, ignore_errors=True)
+             os.makedirs(os.path.dirname(keep), exist_ok=True)
+             shutil.copytree(tmp, keep)
+-        meta["steps"][step] = rec
+         self.store.write_meta(name, key, meta)
+         shutil.rmtree(tmp, ignore_errors=True)
+-        self.ran.append((name, step))
+-        self.store.event(event="end", crate=name, step=step, key=key, status=code, wall=rec["wall"],
+-                         user=rec["user"], sys=rec["sys"], maxrss=rss, bytes=rec.get("bytes"))
+         log("end   %-18s %-17s exit %d wall %.1f s user %.1f s RSS %s%s" % (
+-            name, step, code, wall, ru.ru_utime, human(rss), "" if code == 0 else "  <-- FAILED"))
++            name, job, code, wall, ru.ru_utime, human(rss), "  <-- FAILED" if failed else ""))
+ 
+     def kill_all(self):
+         for pid, (name, step, *_rest) in list(self.running.items()):
+@@ -651,7 +665,7 @@
+                             self.resolve_cached(c)
+                             resolved.add(n)
+                             changed = True
+-                ready = sorted((k for k, v in self.state.items() if v == "ready"), key=lambda k: -bl[k])
++                ready = sorted({(n, JOB[s]) for (n, s), v in self.state.items() if v == "ready"}, key=lambda k: -bl[k])
+                 if deadline and time.time() > deadline and not draining:
+                     log("time limit reached: no new steps")
+                     draining = True
+@@ -1083,7 +1097,7 @@
+     ap.add_argument("--stage1", help="the stage-1 compiler that runs the steps")
+     ap.add_argument("--store", help="the folder of keyed outputs and logs")
+     ap.add_argument("--target", action="append", help="build only these crates and what they need")
+-    ap.add_argument("--steps", default=",".join(STEPS), help="the steps to run per crate")
++    ap.add_argument("--steps", default=",".join(STEPS), help="the outputs to make per crate")
+     ap.add_argument("--step-option", action="append", help="another option for every step (part of the key)")
+     ap.add_argument("--compile-target", metavar="NAME",
+                     help="stage 1's --target for every step and the link (x86_64-linux or aarch64-macos; part of "
+--- a/rattle/tools/arm64-port/W6.3/test/driver_test.py
++++ b/rattle/tools/arm64-port/W6.3/test/driver_test.py
+@@ -5,7 +5,8 @@
+ crates), with fake-stage1.py in place of the compiler, so it takes seconds and needs no build slot.
+ 
+   1. a full build: every crate ok; never more than --jobs compiler processes at once; no step starts
+-     before the interfaces of its dependencies exist
++     before the interfaces of its dependencies exist; two processes per crate, one of them
++     `interface --codegen-output`
+   2. a rerun with nothing changed runs nothing
+   3. after touching one crate (global, by --override with a changed copy), exactly it and the crates
+      above it rebuild
+@@ -125,10 +126,12 @@
+                 print("  %s.%s started before %s's interfaces" % (name, step, d))
+     else:
+         live -= 1
+-        done.add((name, step))
++        done.update((name, s) for s in step.split("+"))
+ check(peak <= 2 and peak == 2, "1. at most 2 compiler processes at once (peak %d)" % peak)
+ check(order_ok, "1. no step started before its dependencies' interfaces existed")
+-check(len(events) == 2 * 76 * 3, "1. every crate's 3 steps ran once (%d runs)" % (len(events) // 2))
++runs = sorted(step for t, kind, name, step in events if kind == "start")
++check(runs == ["interface+codegen-interface"] * 76 + ["object"] * 76,
++      "1. every crate's 2 processes ran once, its interfaces from one (%d runs)" % len(runs))
+ 
+ # 2
+ p, last = build(expect=0)
+--- a/rattle/tools/arm64-port/W6.3/test/fake-stage1.py
++++ b/rattle/tools/arm64-port/W6.3/test/fake-stage1.py
+@@ -4,7 +4,8 @@
+ """A stand-in for the stage-1 compiler, for testing selfbuild.py's scheduling and keys in seconds.
+ 
+ It takes the same options as a real step (STEP --library-crates L --crate-name N --output F
+-[--interface I --codegen-interface C]... [--baseline] ROOT) and writes F: a hash of the step, the
++[--codegen-output G] [--interface I --codegen-interface C]... [--baseline] ROOT) and writes F (and G, the
++codegen interface, byte for byte what a codegen-interface step would write): a hash of the step, the
+ crate's root file and every dependency file it was given, so an interface changes when the crate's root
+ or an interface below it changes, as a real one may. Lines with FAKE_BODY are body only: they are left
+ out of the interface and the codegen interface, as a function body is. Lines with FAKE_CODEGEN are left
+@@ -12,8 +13,8 @@
+ are left out of both. With
+ FAKE_CUTOFF=1 the two interfaces hash only the crate's own text, not the dependency files: an interface
+ below then never reaches the ones above (a crate that copies nothing of its dependencies). A root that
+-contains FAKE_FAIL fails. It records each run (start, end, pid) in $FAKE_LOG to check how many ran at
+-once.
++contains FAKE_FAIL fails. It records each run (start, end, pid, and the step, as interface+codegen-interface
++with --codegen-output) in $FAKE_LOG to check how many ran at once.
+ """
+ import hashlib
+ import os
+@@ -22,14 +23,16 @@
+ 
+ args = sys.argv[1:]
+ step = args.pop(0)
+-out, deps, name = None, [], None
++out, deps, name, codegen_out = None, [], None, None
+ i = 0
+ while i < len(args):
+     a = args[i]
+-    if a in ("--output", "--interface", "--codegen-interface", "--library-crates", "--crate-name"):
++    if a in ("--output", "--codegen-output", "--interface", "--codegen-interface", "--library-crates", "--crate-name"):
+         v = args[i + 1]
+         if a == "--output":
+             out = v
++        elif a == "--codegen-output":
++            codegen_out = v
+         elif a == "--crate-name":
+             name = v
+         elif a != "--library-crates":
+@@ -41,23 +44,33 @@
+         root = a
+         i += 1
+ log = os.environ.get("FAKE_LOG")
++label = step + ("+codegen-interface" if codegen_out else "")
+ if log:
+     with open(log, "a") as f:
+-        f.write("start %f %d %s %s\n" % (time.time(), os.getpid(), name, step))
++        f.write("start %f %d %s %s\n" % (time.time(), os.getpid(), name, label))
+ time.sleep(float(os.environ.get("FAKE_SLEEP", "0.05")))
+ src = open(root, "rb").read()
+ if b"FAKE_FAIL" in src:
+     sys.stderr.write("error: fake failure in %s\n" % root)
+     sys.exit(1)
+-if step in ("interface", "codegen-interface"):
+-    drop = (b"FAKE_BODY",) if step == "codegen-interface" else (b"FAKE_BODY", b"FAKE_CODEGEN")
+-    src = b"\n".join(l for l in src.split(b"\n") if l.strip() and not any(m in l for m in drop))
+-h = hashlib.sha256(step.encode() + b"\0" + src)
+-for d in deps:
+-    if step == "object" or os.environ.get("FAKE_CUTOFF") != "1":
+-        h.update(open(d, "rb").read())
+-with open(out, "w") as f:
+-    f.write(h.hexdigest() + "\n")
++
++
++def write(step, path):
++    text = src
++    if step in ("interface", "codegen-interface"):
++        drop = (b"FAKE_BODY",) if step == "codegen-interface" else (b"FAKE_BODY", b"FAKE_CODEGEN")
++        text = b"\n".join(l for l in text.split(b"\n") if l.strip() and not any(m in l for m in drop))
++    h = hashlib.sha256(step.encode() + b"\0" + text)
++    for d in deps:
++        if step == "object" or os.environ.get("FAKE_CUTOFF") != "1":
++            h.update(open(d, "rb").read())
++    with open(path, "w") as f:
++        f.write(h.hexdigest() + "\n")
++
++
++write(step, out)
++if codegen_out:
++    write("codegen-interface", codegen_out)
+ if log:
+     with open(log, "a") as f:
+-        f.write("end %f %d %s %s\n" % (time.time(), os.getpid(), name, step))
++        f.write("end %f %d %s %s\n" % (time.time(), os.getpid(), name, label))
+--- a/rattle/compiler/backend/link/src/macho/executable.rt
++++ b/rattle/compiler/backend/link/src/macho/executable.rt
+@@ -765,7 +765,7 @@
+     // The UUID is a hash of the pages' hashes; then the pages that hold it are hashed again.
+     let mut hashes = sign::hash_pages(file.as_slice(), pool);
+     let mut digest = Vec::with_capacity(32);
+-    sign::sha256_into(&mut digest, hashes.as_slice());
++    sign::digest::sha256(&mut digest, hashes.as_slice());
+     let mut uuid = [0u8; 16];
+     uuid.copy_from_slice(&digest[..16]);
+     uuid[6] = (uuid[6] & 0x0f) | 0x40;
+--- a/rattle/compiler/backend/link/src/macho/sign.rt
++++ b/rattle/compiler/backend/link/src/macho/sign.rt
+@@ -14,7 +14,11 @@
+ //!
+ //! The CodeDirectory's flags are `adhoc` (2), and it names `__TEXT`, from the file's start, as the
+ //! main binary's executable segment. Everything in it is big-endian.
++//!
++//! The pages are hashed by `digest::sha256`: libSystem's on macOS, this file's `sha256_into` elsewhere.
+ 
++pub(crate) mod digest;
++
+ use pool::Pool;
+ 
+ pub const HASH_BYTES: u64 = 32;
+@@ -169,13 +173,14 @@
+ }
+ 
+ /// The hash of page `page` of `file`, which is `code_limit` bytes long, appended to `out`.
++#[partial]
+ pub fn hash_page(out: &mut Vec<u8>, file: &[u8], page: u64) {
+     let start = page << PAGE_SHIFT;
+     let mut end = start + PAGE_BYTES;
+     if end > file.len() as u64 {
+         end = file.len() as u64;
+     }
+-    sha256_into(out, &file[start as usize..end as usize]);
++    digest::sha256(out, &file[start as usize..end as usize]);
+ }
+ 
+ /// Pages hashed by one call of the pool: 16 MiB.
+--- /dev/null
++++ b/rattle/compiler/backend/link/src/macho/sign/digest.rs
+@@ -0,0 +1,19 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! The SHA-256 of the signature's pages, picked by the target that the linker itself is built for. This
++//! file is a `.rs` file only so that it can say `cfg(target_os)`, which a `.rt` file can't.
++//!
++//! - `aarch64-macos`: `libsystem`, CommonCrypto's `CC_SHA256` from libSystem, which every program here
++//!   loads already, and which uses the processor's SHA-256 instructions.
++//! - any other, such as x86-64 Linux cross-linking for macOS: this crate's own (`sign::sha256_into`).
++//!
++//! Both give the same bytes.
++
++#[cfg(target_os = "macos")]
++mod libsystem;
++#[cfg(target_os = "macos")]
++pub(crate) use libsystem::sha256;
++
++#[cfg(not(target_os = "macos"))]
++pub(crate) use super::sha256_into as sha256;
+--- /dev/null
++++ b/rattle/compiler/backend/link/src/macho/sign/digest/libsystem.rt
+@@ -0,0 +1,24 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! CommonCrypto's SHA-256, which libSystem re-exports. Nothing here is proved: a foreign function's
++//! contract is taken as an axiom, and this one states none.
++
++unsafe extern "C" {
++    /// Writes the SHA-256 of the `size` bytes at `data` to the 32 bytes at `digest`, and returns `digest`.
++    #[partial]
++    #[link_name = "CC_SHA256"]
++    fn cc_sha256(data: *const u8, size: u32, digest: *mut u8) -> *mut u8;
++}
++
++/// SHA-256 of `data`, appended to `out`.
++#[partial]
++pub(crate) fn sha256(out: &mut Vec<u8>, data: &[u8]) {
++    if data.len() as u64 > u32::MAX as u64 {
++        // (CC_SHA256's size is 32 bits)
++        return super::super::sha256_into(out, data);
++    }
++    let mut digest = [0u8; 32];
++    unsafe { cc_sha256(data.as_ptr(), data.len() as u32, digest.as_mut_ptr()) };
++    out.extend_from_slice(&digest);
++}
+--- a/antt/kernels/proved/store/src/raw.rs
++++ b/antt/kernels/proved/store/src/raw.rs
+@@ -61,13 +61,35 @@
+     fn mmap(at: usize, len: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> usize;
+     fn munmap(at: usize, len: usize) -> i32;
+     fn madvise(at: usize, len: usize, advice: i32) -> i32;
++}
++
++/// The numbers that differ between the systems: Linux's (the same on x86-64 and arm64), and Darwin's
++/// from the SDK's sys/mman.h.
++#[cfg(not(target_os = "macos"))]
++mod os {
++    /// MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE
++    pub const MAP: i32 = 0x4022;
++    /// MADV_HUGEPAGE
++    pub const LARGE: Option<i32> = Some(14);
++    /// MADV_DONTNEED: the pages go back, and read as zero, which nothing here counts on
++    pub const GIVE_BACK: i32 = 4;
++}
++
++#[cfg(target_os = "macos")]
++mod os {
++    /// MAP_PRIVATE | MAP_ANON | MAP_NORESERVE
++    pub const MAP: i32 = 0x1042;
++    /// none: Darwin has no advice for large pages
++    pub const LARGE: Option<i32> = None;
++    /// MADV_FREE: the pages may go back, and what they held is lost (Darwin's MADV_DONTNEED keeps it)
++    pub const GIVE_BACK: i32 = 5;
+ }
+ 
+ /// Fresh memory at that address, or anywhere if it is 0. It replaces no mapping.
+ fn map(at: usize, len: usize) -> Option<usize> {
+     // read and write; private, anonymous, not reserved
+     // SAFETY: the address is a hint, so nothing that is mapped moves.
+-    let base = unsafe { mmap(at, len, 3, 0x4022, -1, 0) };
++    let base = unsafe { mmap(at, len, 3, os::MAP, -1, 0) };
+     if base != usize::MAX && (at != 0 && base != at || (base + len) >> 48 != 0) {
+         // SAFETY: it was made just now.
+         unsafe { munmap(base, len) };
+@@ -76,10 +98,12 @@
+     (base != usize::MAX).then_some(base)
+ }
+ 
+-/// Asks for large pages past the first 8 MiB.
++/// Asks for large pages past the first 8 MiB, where the system has them.
+ fn large_pages(a: &Arena) {
+-    // SAFETY: the range is within the mapping, or empty, and this advice changes no byte.
+-    unsafe { madvise(a.base + (1 << 23), a.size.saturating_sub(1 << 23), 14) };
++    if let Some(advice) = os::LARGE {
++        // SAFETY: the range is within the mapping, or empty, and this advice changes no byte.
++        unsafe { madvise(a.base + (1 << 23), a.size.saturating_sub(1 << 23), advice) };
++    }
+ }
+ 
+ /// # Safety
+@@ -149,7 +173,7 @@
+         a.size = KEPT;
+     } else if used(a) > KEPT {
+         // SAFETY: the same.
+-        unsafe { madvise(a.base + KEPT, used(a) - KEPT, 4) };
++        unsafe { madvise(a.base + KEPT, used(a) - KEPT, os::GIVE_BACK) };
+     }
+     a.limit = bytes.min(a.most);
+     (a.next, a.end, c.from, c.clean) = (a.base, a.base + bytes.min(a.size), a.base, a.base);

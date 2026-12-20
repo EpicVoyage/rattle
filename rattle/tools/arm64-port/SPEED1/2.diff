@@ -1,0 +1,90 @@
+--- a/rattle/compiler/backend/link/src/macho/executable.rt
++++ b/rattle/compiler/backend/link/src/macho/executable.rt
+@@ -765,7 +765,7 @@
+     // The UUID is a hash of the pages' hashes; then the pages that hold it are hashed again.
+     let mut hashes = sign::hash_pages(file.as_slice(), pool);
+     let mut digest = Vec::with_capacity(32);
+-    sign::sha256_into(&mut digest, hashes.as_slice());
++    sign::digest::sha256(&mut digest, hashes.as_slice());
+     let mut uuid = [0u8; 16];
+     uuid.copy_from_slice(&digest[..16]);
+     uuid[6] = (uuid[6] & 0x0f) | 0x40;
+--- a/rattle/compiler/backend/link/src/macho/sign.rt
++++ b/rattle/compiler/backend/link/src/macho/sign.rt
+@@ -14,7 +14,11 @@
+ //!
+ //! The CodeDirectory's flags are `adhoc` (2), and it names `__TEXT`, from the file's start, as the
+ //! main binary's executable segment. Everything in it is big-endian.
++//!
++//! The pages are hashed by `digest::sha256`: libSystem's on macOS, this file's `sha256_into` elsewhere.
+ 
++pub(crate) mod digest;
++
+ use pool::Pool;
+ 
+ pub const HASH_BYTES: u64 = 32;
+@@ -169,13 +173,14 @@
+ }
+ 
+ /// The hash of page `page` of `file`, which is `code_limit` bytes long, appended to `out`.
++#[partial]
+ pub fn hash_page(out: &mut Vec<u8>, file: &[u8], page: u64) {
+     let start = page << PAGE_SHIFT;
+     let mut end = start + PAGE_BYTES;
+     if end > file.len() as u64 {
+         end = file.len() as u64;
+     }
+-    sha256_into(out, &file[start as usize..end as usize]);
++    digest::sha256(out, &file[start as usize..end as usize]);
+ }
+ 
+ /// Pages hashed by one call of the pool: 16 MiB.
+--- /dev/null
++++ b/rattle/compiler/backend/link/src/macho/sign/digest.rs
+@@ -0,0 +1,19 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! The SHA-256 of the signature's pages, picked by the target that the linker itself is built for. This
++//! file is a `.rs` file only so that it can say `cfg(target_os)`, which a `.rt` file can't.
++//!
++//! - `aarch64-macos`: `libsystem`, CommonCrypto's `CC_SHA256` from libSystem, which every program here
++//!   loads already, and which uses the processor's SHA-256 instructions.
++//! - any other, such as x86-64 Linux cross-linking for macOS: this crate's own (`sign::sha256_into`).
++//!
++//! Both give the same bytes.
++
++#[cfg(target_os = "macos")]
++mod libsystem;
++#[cfg(target_os = "macos")]
++pub(crate) use libsystem::sha256;
++
++#[cfg(not(target_os = "macos"))]
++pub(crate) use super::sha256_into as sha256;
+--- /dev/null
++++ b/rattle/compiler/backend/link/src/macho/sign/digest/libsystem.rt
+@@ -0,0 +1,24 @@
++// Copyright 2026 Anthropic PBC
++// SPDX-License-Identifier: Apache-2.0
++
++//! CommonCrypto's SHA-256, which libSystem re-exports. Nothing here is proved: a foreign function's
++//! contract is taken as an axiom, and this one states none.
++
++unsafe extern "C" {
++    /// Writes the SHA-256 of the `size` bytes at `data` to the 32 bytes at `digest`, and returns `digest`.
++    #[partial]
++    #[link_name = "CC_SHA256"]
++    fn cc_sha256(data: *const u8, size: u32, digest: *mut u8) -> *mut u8;
++}
++
++/// SHA-256 of `data`, appended to `out`.
++#[partial]
++pub(crate) fn sha256(out: &mut Vec<u8>, data: &[u8]) {
++    if data.len() as u64 > u32::MAX as u64 {
++        // (CC_SHA256's size is 32 bits)
++        return super::super::sha256_into(out, data);
++    }
++    let mut digest = [0u8; 32];
++    unsafe { cc_sha256(data.as_ptr(), data.len() as u32, digest.as_mut_ptr()) };
++    out.extend_from_slice(&digest);
++}

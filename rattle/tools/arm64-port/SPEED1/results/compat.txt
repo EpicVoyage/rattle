@@ -1,0 +1,3 @@
+ok 58 / 58; ran 0 steps; adopted 0 crates from selfbuild-2; linked: /Volumes/StorSSD/rattle/scratch/speed1/compat-old-store/link/0f2e27ffba3c22bf40d5/bootstrap
+ok 58 / 58; ran 0 steps; adopted 0 crates from selfbuild-2; linked: /Volumes/StorSSD/rattle/scratch/speed1/compat-new-store/link/0f2e27ffba3c22bf40d5/bootstrap
+verify: 2724 dependency inputs checked, 0 bad

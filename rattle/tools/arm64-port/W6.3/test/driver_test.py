@@ -5,7 +5,8 @@
 crates), with fake-stage1.py in place of the compiler, so it takes seconds and needs no build slot.
 
   1. a full build: every crate ok; never more than --jobs compiler processes at once; no step starts
-     before the interfaces of its dependencies exist
+     before the interfaces of its dependencies exist; two processes per crate, one of them
+     `interface --codegen-output`
   2. a rerun with nothing changed runs nothing
   3. after touching one crate (global, by --override with a changed copy), exactly it and the crates
      above it rebuild
@@ -125,10 +126,12 @@ for t, kind, name, step in events:
                 print("  %s.%s started before %s's interfaces" % (name, step, d))
     else:
         live -= 1
-        done.add((name, step))
+        done.update((name, s) for s in step.split("+"))
 check(peak <= 2 and peak == 2, "1. at most 2 compiler processes at once (peak %d)" % peak)
 check(order_ok, "1. no step started before its dependencies' interfaces existed")
-check(len(events) == 2 * 76 * 3, "1. every crate's 3 steps ran once (%d runs)" % (len(events) // 2))
+runs = sorted(step for t, kind, name, step in events if kind == "start")
+check(runs == ["interface+codegen-interface"] * 76 + ["object"] * 76,
+      "1. every crate's 2 processes ran once, its interfaces from one (%d runs)" % len(runs))
 
 # 2
 p, last = build(expect=0)

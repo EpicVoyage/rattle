@@ -765,7 +765,7 @@ pub fn write(inputs: &[MachInput], identifier: &[u8], pool: &Pool) -> Result<Vec
     // The UUID is a hash of the pages' hashes; then the pages that hold it are hashed again.
     let mut hashes = sign::hash_pages(file.as_slice(), pool);
     let mut digest = Vec::with_capacity(32);
-    sign::sha256_into(&mut digest, hashes.as_slice());
+    sign::digest::sha256(&mut digest, hashes.as_slice());
     let mut uuid = [0u8; 16];
     uuid.copy_from_slice(&digest[..16]);
     uuid[6] = (uuid[6] & 0x0f) | 0x40;

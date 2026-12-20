@@ -4,10 +4,11 @@
 """selfbuild.py: a DAG-parallel, content-keyed driver that builds Rattle's crates with a native stage-1
 compiler, step by step, the way bootstrap/steps.sh's source_step calls it for stage 2.
 
-Each crate has three steps: interface, codegen-interface and object. A crate's steps start as soon as
-the interface and codegen-interface of every crate it depends on exist. At most --jobs compiler
-processes run at once. Each crate's outputs are stored under a key: a hash of the compiler binary, the
-crate's name, every file of its source folder, the step options, and the sha256 of each dependency's
+Each crate has three outputs: interface, codegen-interface and object. Two compiler processes make them:
+`interface --codegen-output` writes the first two in one run (as bazel/rules.bzl runs it), and `object`
+the third. They start as soon as the interface and codegen-interface of every crate the crate depends on
+exist. At most --jobs compiler processes run at once. Each crate's outputs are stored under a key: a
+hash of the compiler binary, the crate's name, every file of its source folder, the step options, and the sha256 of each dependency's
 interface and codegen-interface outputs, which every step reads (early cutoff: a dependency rebuilt
 with the same interface bytes leaves its dependents' keys as they were). So a crate's key is known only
 once its dependencies' interface steps are done. A crate whose key is in the store is not rebuilt.
@@ -43,8 +44,12 @@ import time
 VERSION = "selfbuild-3"  # 2: symbolic links in the key; 3: dependencies' output hashes in the key (early cutoff)
 LEGACY_VERSION = "selfbuild-2"  # its keys can still be computed, to take over a store it wrote
 LIBRARY_CRATES = "core,os,access,heap,global,alloc,std"
-STEPS = ("interface", "codegen-interface", "object")
+STEPS = ("interface", "codegen-interface", "object")  # a crate's outputs
 GATE = ("interface", "codegen-interface")  # what a dependent waits for
+# The process that makes each output: `interface --codegen-output` writes both of GATE, so a crate is parsed
+# and checked once for them, not twice. FILE is the name it gets there (that option wants .rtc).
+JOB = {"interface": "interface", "codegen-interface": "interface", "object": "object"}
+FILE = {"interface": ".interface", "codegen-interface": ".rtc", "object": ".object"}
 
 
 def log(msg):
@@ -516,26 +521,30 @@ class Build:
             else:
                 self.state[(c.name, s)] = "ready"
 
-    def command(self, c, step, outdir):
-        cmd = [self.stage1, step, "--library-crates", LIBRARY_CRATES, "--crate-name", c.name,
-               "--output", os.path.join(outdir, "%s.%s" % (c.name, step))]
+    def command(self, c, job, outdir):
+        out = os.path.join(outdir, c.name)
+        cmd = [self.stage1, job, "--library-crates", LIBRARY_CRATES, "--crate-name", c.name, "--output", out + FILE[job]]
+        if job == "interface":
+            cmd += ["--codegen-output", out + FILE["codegen-interface"]]
         for d in c.deps:
             k = self.keys[d]
             cmd += ["--interface", self.store.output(d, k, "interface"),
                     "--codegen-interface", self.store.output(d, k, "codegen-interface")]
-        if step == "object":
+        if job == "object":
             cmd.append("--baseline")
         cmd += self.args.step_option or []
         cmd.append(c.root)
         return cmd
 
-    def launch(self, name, step):
+    def launch(self, name, job):
+        """One compiler process for the outputs of job that are not in the store."""
         c = self.crates[name]
         key = self.keys[name]
-        tmp = os.path.join(self.store.path, "tmp", "%s.%s.%s" % (name, key, step))
+        outs = [s for s in self.steps_of(name) if JOB[s] == job and self.state.get((name, s)) == "ready"]
+        tmp = os.path.join(self.store.path, "tmp", "%s.%s.%s" % (name, key, job))
         shutil.rmtree(tmp, ignore_errors=True)
         os.makedirs(tmp)
-        cmd = self.command(c, step, tmp)
+        cmd = self.command(c, job, tmp)
         inputs = self.dep_inputs(c)
         with open(os.path.join(tmp, "cmd.json"), "w") as f:
             json.dump({"cmd": cmd, "inputs": inputs}, f, indent=1)
@@ -545,54 +554,59 @@ class Build:
                              start_new_session=True)
         out.close()
         err.close()
-        self.running[p.pid] = (name, step, time.time(), tmp, p, inputs)
-        self.state[(name, step)] = "run"
-        self.store.event(event="start", crate=name, step=step, key=key, pid=p.pid)
-        log("start %-18s %-17s key %s pid %d" % (name, step, key, p.pid))
+        self.running[p.pid] = (name, job, outs, time.time(), tmp, p, inputs)
+        for s in outs:
+            self.state[(name, s)] = "run"
+        self.store.event(event="start", crate=name, step=job, outputs=outs, key=key, pid=p.pid)
+        log("start %-18s %-17s key %s pid %d" % (name, job, key, p.pid))
 
     def finish(self, pid, status, ru):
-        name, step, start, tmp, p, inputs = self.running.pop(pid)
+        """Each output of the process gets a record; the first has the process's times, the others 0."""
+        name, job, outs, start, tmp, p, inputs = self.running.pop(pid)
         wall = time.time() - start
         key = self.keys[name]
         code = os.waitstatus_to_exitcode(status) if hasattr(os, "waitstatus_to_exitcode") else (status >> 8)
-        produced = os.path.join(tmp, "%s.%s" % (name, step))
         with open(os.path.join(tmp, "stderr"), "rb") as f:
             stderr = f.read().decode("utf-8", "replace")
+        lines = [l for l in stderr.splitlines() if l.strip() and not l.startswith("rattle-shim: ENOSYS statx")]
+        error = "\n".join(lines[-12:])[-2000:] if code else "[selfbuild] exit 0 but no output file"
         # macOS reports ru_maxrss in bytes, Linux in KiB.
         rss = ru.ru_maxrss * (1 if sys.platform == "darwin" else 1024)
-        rec = {"status": code, "wall": round(wall, 2), "user": round(ru.ru_utime, 2), "sys": round(ru.ru_stime, 2),
-               "maxrss": rss, "inputs": inputs, "cmd": self.command(self.crates[name], step, "OUT")}
-        if code == 0 and not os.path.exists(produced):
-            code = rec["status"] = 1
-            stderr += "\n[selfbuild] exit 0 but no output file"
         meta = self.store.meta(name, key) or {"crate": name, "key": key, "steps": {}}
         meta.update(own=self.own[name], key_inputs=self.key_inputs[name])
-        if code == 0:
-            os.makedirs(self.store.dir(name, key), exist_ok=True)
-            final = self.store.output(name, key, step)
-            os.replace(produced, final)
-            rec["sha256"] = sha256_file(final)
-            rec["bytes"] = os.path.getsize(final)
-            self.out_hash[(name, step)] = rec["sha256"]
-            self.state[(name, step)] = "ok"
-        else:
-            lines = [l for l in stderr.splitlines() if l.strip() and not l.startswith("rattle-shim: ENOSYS statx")]
-            rec["error"] = "\n".join(lines[-12:])[-2000:]
-            rec["deterministic"] = code > 0  # a signal (killed, timeout) may not happen again
-            self.state[(name, step)] = "fail"
-            self.problems.append((name, step, "exit %d: %s" % (code, rec["error"])))
-            keep = os.path.join(self.store.path, "failed", "%s.%s.%s" % (name, key, step))
+        failed = False
+        for i, step in enumerate(outs):
+            rec = {"status": code, "wall": round(wall, 2), "user": round(ru.ru_utime, 2), "sys": round(ru.ru_stime, 2),
+                   "maxrss": rss, "inputs": inputs, "cmd": self.command(self.crates[name], job, "OUT"), "job": job}
+            if i:
+                rec.update(wall=0, user=0, sys=0, maxrss=0)
+            made = os.path.join(tmp, name + FILE[step])
+            if code == 0 and os.path.exists(made):
+                final = self.store.output(name, key, step)
+                os.makedirs(self.store.dir(name, key), exist_ok=True)
+                os.replace(made, final)
+                rec.update(sha256=sha256_file(final), bytes=os.path.getsize(final))
+                self.out_hash[(name, step)] = rec["sha256"]
+                self.state[(name, step)] = "ok"
+            else:
+                # a signal (killed, timeout) may not happen again
+                rec.update(status=code or 1, error=error, deterministic=code >= 0)
+                self.state[(name, step)] = "fail"
+                self.problems.append((name, step, "exit %d: %s" % (rec["status"], error)))
+                failed = True
+            meta["steps"][step] = rec
+            self.ran.append((name, step))
+            self.store.event(event="end", crate=name, step=step, key=key, status=rec["status"], wall=rec["wall"],
+                             user=rec["user"], sys=rec["sys"], maxrss=rec["maxrss"], bytes=rec.get("bytes"))
+        if failed:
+            keep = os.path.join(self.store.path, "failed", "%s.%s.%s" % (name, key, job))
             shutil.rmtree(keep, ignore_errors=True)
             os.makedirs(os.path.dirname(keep), exist_ok=True)
             shutil.copytree(tmp, keep)
-        meta["steps"][step] = rec
         self.store.write_meta(name, key, meta)
         shutil.rmtree(tmp, ignore_errors=True)
-        self.ran.append((name, step))
-        self.store.event(event="end", crate=name, step=step, key=key, status=code, wall=rec["wall"],
-                         user=rec["user"], sys=rec["sys"], maxrss=rss, bytes=rec.get("bytes"))
         log("end   %-18s %-17s exit %d wall %.1f s user %.1f s RSS %s%s" % (
-            name, step, code, wall, ru.ru_utime, human(rss), "" if code == 0 else "  <-- FAILED"))
+            name, job, code, wall, ru.ru_utime, human(rss), "  <-- FAILED" if failed else ""))
 
     def kill_all(self):
         for pid, (name, step, *_rest) in list(self.running.items()):
@@ -651,7 +665,7 @@ class Build:
                             self.resolve_cached(c)
                             resolved.add(n)
                             changed = True
-                ready = sorted((k for k, v in self.state.items() if v == "ready"), key=lambda k: -bl[k])
+                ready = sorted({(n, JOB[s]) for (n, s), v in self.state.items() if v == "ready"}, key=lambda k: -bl[k])
                 if deadline and time.time() > deadline and not draining:
                     log("time limit reached: no new steps")
                     draining = True
@@ -1083,7 +1097,7 @@ def main():
     ap.add_argument("--stage1", help="the stage-1 compiler that runs the steps")
     ap.add_argument("--store", help="the folder of keyed outputs and logs")
     ap.add_argument("--target", action="append", help="build only these crates and what they need")
-    ap.add_argument("--steps", default=",".join(STEPS), help="the steps to run per crate")
+    ap.add_argument("--steps", default=",".join(STEPS), help="the outputs to make per crate")
     ap.add_argument("--step-option", action="append", help="another option for every step (part of the key)")
     ap.add_argument("--compile-target", metavar="NAME",
                     help="stage 1's --target for every step and the link (x86_64-linux or aarch64-macos; part of "

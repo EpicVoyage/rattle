@@ -1,0 +1,9 @@
+kernels/judge/tests/long_runs.core.antt          new     exit 1 | antt-core: "tree/antt/kernels/judge/tests/long_runs.core.antt": 26:8: Parse: expected `:`  | 0,09 s 25 MB 
+kernels/judge/tests/long_runs.core.antt          proved  exit 1 | antt-core: "tree/antt/kernels/judge/tests/long_runs.core.antt": 26:8: Parse: expected `:`  | 0,10 s 24 MB 
+kernels/judge/tests/long_runs.core.antt          both    exit 1 | antt-core: "tree/antt/kernels/judge/tests/long_runs.core.antt": 26:8: Parse: expected `:`  | 0,09 s 25 MB 
+crates/antt-native/modules/Nat/Arith.core.antt   new     exit 1 | antt-core: "tree/antt/crates/antt-native/modules/Nat/Arith.core.antt": "Prim.Native.Nat.Ar | 0,09 s 21 MB 
+crates/antt-native/modules/Nat/Arith.core.antt   proved  exit 1 | antt-core: "tree/antt/crates/antt-native/modules/Nat/Arith.core.antt": "Prim.Native.Nat.Ar | 0,10 s 27 MB 
+crates/antt-native/modules/Nat/Arith.core.antt   both    exit 1 | antt-core: "tree/antt/crates/antt-native/modules/Nat/Arith.core.antt": "Prim.Native.Nat.Ar | 0,09 s 21 MB 
+third_party/cubical/bench/workload/HLevels.core.antt new     exit 0 | passed | 0,06 s 19 MB 
+third_party/cubical/bench/workload/HLevels.core.antt proved  exit 0 | passed | 0,06 s 23 MB 
+third_party/cubical/bench/workload/HLevels.core.antt both    exit 0 | passed | 0,12 s 25 MB 

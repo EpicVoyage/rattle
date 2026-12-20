@@ -1,13 +1,16 @@
 # W6.3: selfbuild.py, a DAG-parallel self-build driver on the native stage 1
 
-`selfbuild.py` builds Rattle's crates with a native stage-1 compiler, one process per step, the way
-`bootstrap/steps.sh`'s `source_step` calls the steps for stage 2:
+`selfbuild.py` builds Rattle's crates with a native stage-1 compiler, two processes per crate, the way
+`bootstrap/steps.sh`'s `compile` calls the steps for stage 2:
 
     STAGE1 STEP --library-crates core,os,access,heap,global,alloc,std --crate-name NAME --output NAME.STEP \
-      (--interface DEP.interface --codegen-interface DEP.codegen-interface)... [--baseline] ROOT
+      [--codegen-output NAME.rtc] (--interface DEP.interface --codegen-interface DEP.codegen-interface)... [--baseline] ROOT
 
-with STEP `interface`, `codegen-interface` and `object` (`--baseline` for `object`), and at the end
-`link --crate-name TOP --unproved *.object`. It uses only the Python 3 standard library (3.9 or later).
+with STEP `interface` (with `--codegen-output`: one run writes the interface and the codegen interface,
+as Bazel's `rules.bzl` runs it) and `object` (with `--baseline`), and at the end `link --crate-name TOP
+--unproved *.object`. The store keeps the three outputs as `NAME.interface`, `NAME.codegen-interface` and
+`NAME.object`. Before SPEED1 each output was its own process; the bytes are the same
+(`../SPEED1/README.md`), so the keys and the stores did not change. It uses only the Python 3 standard library (3.9 or later).
 
 - **Target.** `--compile-target NAME` gives stage 1 `--target NAME` for every step and the link. Without
   it stage 1 takes its host, and a native arm64 binary's host is `aarch64-macos`; stage 1's own crates

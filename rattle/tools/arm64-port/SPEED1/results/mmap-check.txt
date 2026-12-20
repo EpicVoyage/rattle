@@ -1,0 +1,5 @@
+Darwin: MAP_PRIVATE|MAP_ANON|MAP_NORESERVE = 0x1042, MADV_DONTNEED 4, MADV_FREE 5
+mmap flags 0x4022 (Linux's MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE): Bad file descriptor
+mmap flags 0x1042 (Darwin's MAP_PRIVATE|MAP_ANON|MAP_NORESERVE): ok
+  madvise 14 (Linux MADV_HUGEPAGE): Invalid argument
+  madvise 5 (MADV_FREE): ok

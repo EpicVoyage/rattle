@@ -1,0 +1,34 @@
+PASS 1. full build of 76 crates: all ok
+PASS 1. at most 2 compiler processes at once (peak 2)
+PASS 1. no step started before its dependencies' interfaces existed
+PASS 1. every crate's 2 processes ran once, its interfaces from one (152 runs)
+PASS 2. rerun with nothing changed: no step ran
+PASS 3. touch global: rebuilt exactly global and its 70 dependents (71 rebuilt, 5 skipped)
+PASS 3. and a second run with the same touch rebuilds nothing
+  (the top crate is bootstrap; crates nothing depends on but it: ['cli'])
+PASS 4. negative control: wrong key (alloc ignores global) is caught: STALE: built against other interfaces than its dependencies have now: interface: global.interface was 755460bf
+PASS 4. and std above it is blocked
+PASS 4. the same touch with the right keys passes
+PASS 4. --rebuild-stale rebuilds the stale crate instead
+PASS 5. verify on the store: verify: 3588 dependency inputs checked, 0 bad
+PASS 5. verify after changing os.interface in the store fails: BAD os.interface: output changed
+PASS 5. and build notices it (the output's hash no longer matches its record) and rebuilds os's interface
+PASS 6. heap fails: its 69 dependents are blocked, the other 6 crates ok
+PASS 7. SELFBUILD_LOG=logs/base.jsonl: the job's log is there
+PASS 7. CI level job: base built alone, its 10 dependencies from a store without objects
+PASS 7. verify there: verify: 122 dependency inputs checked, 0 bad, 10 objects not here
+PASS 7. with limits missing from the store the job fails, and builds nothing
+PASS 8. a linked source's contents and its target are in the key
+PASS 9. the tree's build is in the store
+PASS 9. body-only edit of global (a leaf): only global rebuilt (global), its interface the same, the 70 crates above it keep their keys
+PASS 9. body-only edit of heap: only heap rebuilt (heap); std cached under its old key
+PASS 9. a change of global's codegen interface alone: global and the 70 crates above rebuilt
+PASS 10. FAKE_CUTOFF=1: full build in its own store
+PASS 10. an interface change of global: global and its direct dependents rebuilt (alloc cli std), not the 67 above them
+PASS 11. verify sees that alloc's key leaves out what its steps read: BAD alloc: its key leaves out global.codegen-interface, which alloc.codegen-interface read
+PASS 11. negative control: the wrong cutoff is caught: STALE: built against other interfaces than its dependencies have now: interface: global.codegen-interface was 8ccd1d74d4
+PASS 11. the same touch with the right keys rebuilds alloc
+PASS 12. a selfbuild-2 store: 76 crates adopted, ran only {'alloc': ['object']} (whose recorded object input was not today's)
+PASS 12. and a rerun has nothing left to adopt or build
+PASS 12. verify on the adopted store: verify: 3588 dependency inputs checked, 0 bad
+0 failed

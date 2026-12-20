@@ -226,16 +226,18 @@ source_step() {
   step "$@" "${options[@]}" "$(root "$3")"
 }
 
-# compile COMPILER FOLDER CRATE [STEP]. Each crate waits only for the interfaces of those before it.
+# compile COMPILER FOLDER CRATE [STEP]. Each crate waits only for the interfaces of those before it, which
+# one run writes (`--codegen-output` wants the name .rtc).
 compile() {
-  local crate job jobs=()
+  local crate job jobs=() layouts
   for crate in $(crates "$3"); do
     echo "  $(name "$crate")"
     source_step "$1" "$2" "$crate" "${4:-object}" &
     jobs+=($!)
-    source_step "$1" "$2" "$crate" interface &
-    source_step "$1" "$2" "$crate" codegen-interface
-    wait $!
+    layouts=$2/$(name "$crate")
+    source_step "$1" "$2" "$crate" interface --codegen-output "$layouts.rtc"
+    require_plain_files "$layouts.rtc"
+    mv --no-target-directory "$layouts.rtc" "$layouts.codegen-interface"
   done
   for job in "${jobs[@]}"; do wait "$job"; done
 }

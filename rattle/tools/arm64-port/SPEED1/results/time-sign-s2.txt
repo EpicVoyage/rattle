@@ -1,0 +1,27 @@
+round 1 old: link --executable 4.36 s (cpu 4.34 s, 53.87 G instructions)
+round 1 old: link to an object 4.98 s (cpu 4.90 s, 34.05 G instructions)
+round 1 new: link --executable 5.17 s (cpu 5.07 s, 36.87 G instructions)
+round 1 new: link to an object 3.87 s (cpu 3.83 s, 34.04 G instructions)
+round 2 old: link --executable 6.08 s (cpu 5.97 s, 53.88 G instructions)
+round 2 old: link to an object 4.77 s (cpu 4.61 s, 34.05 G instructions)
+round 2 new: link --executable 5.21 s (cpu 5.09 s, 36.87 G instructions)
+round 2 new: link to an object 3.77 s (cpu 3.73 s, 34.04 G instructions)
+round 3 old: link --executable 5.31 s (cpu 5.18 s, 53.89 G instructions)
+round 3 old: link to an object 4.41 s (cpu 4.39 s, 34.05 G instructions)
+round 3 new: link --executable 4.99 s (cpu 4.94 s, 36.88 G instructions)
+round 3 new: link to an object 3.82 s (cpu 3.80 s, 34.05 G instructions)
+round 4 old: link --executable 5.35 s (cpu 5.33 s, 53.88 G instructions)
+round 4 old: link to an object 3.54 s (cpu 3.53 s, 34.04 G instructions)
+round 4 new: link --executable 4.15 s (cpu 4.12 s, 36.86 G instructions)
+round 4 new: link to an object 4.57 s (cpu 4.54 s, 34.04 G instructions)
+same: old.1
+same: old.2
+same: old.3
+same: old.4
+same: new.1
+same: new.2
+same: new.3
+same: new.4
+d662a147474753b91647ddcf3a0a3491a6d983fd7e51c0ab95f610905ae84963  /Volumes/StorSSD/rattle/scratch/speed1/sign-s2/old.1
+/Volumes/StorSSD/rattle/scratch/speed1/sign-s2/new.1: valid on disk
+/Volumes/StorSSD/rattle/scratch/speed1/sign-s2/new.1: satisfies its Designated Requirement
