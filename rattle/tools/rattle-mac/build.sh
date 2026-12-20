@@ -20,7 +20,13 @@
 # Options:
 #   -o OUT                 the executable (required)
 #   --jobs N               compiler processes and cargo jobs (default 2)
-#   --store DIR            selfbuild's store (default ~/Library/Caches/rattle-mac/store-<rattle's sha256>)
+#   --store DIR            selfbuild's store (default $RATTLE_STORE/store-<rattle's sha256>, and RATTLE_STORE
+#                          defaults to ~/Library/Caches/rattle-mac; the store grows, so put it on a big disk)
+#   --lib PATH             the prebuilt library bundle (rattle-lib-aarch64-macos: a folder or its .tar.gz), whose
+#                          core..std entries go into the store before the build, so they are not rebuilt. Default:
+#                          $RATTLE_LIB, else share/rattle/rattle-lib-aarch64-macos beside RATTLE_BIN's bin/ folder
+#                          (where tools/release/install.sh puts it). `none` turns it off. A bundle made by another
+#                          rattle is not used; one made from other library sources is used but matches no key.
 #   --work DIR             intermediate files (default OUT.build)
 #   --library DIR          the standard library's crates (default: this tree's library/)
 #   --axiom PATH           passed to `rattle link` (repeatable)
@@ -34,6 +40,7 @@
 #   --o3                   refused: the port's O3 and quick generators emit x86-64 only
 # Environment: RATTLE_BIN (default: `rattle` on PATH), RUSTC (default Homebrew's rustc), CARGO, CC, OBJCOPY,
 #   MACHO_EXEC (the writer's driver, for --self-link with a `rattle` that has no `link --executable`),
+#   RATTLE_STORE and RATTLE_LIB (above),
 #   RATTLE_PROVE. Exit status: 0 built (and the rustc check agreed), 1 build failed, 2 usage,
 #   3 --check-with-rustc found a difference, 4 rustc refused the dialect crate, 5 --prove failed.
 set -uo pipefail
@@ -42,13 +49,14 @@ tree=$(cd "$here/../.." && pwd)
 LIBS=core,os,access,heap,global,alloc,std
 
 usage() { sed -n '5,/^#   RATTLE_PROVE\./p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
-crates= out= jobs=2 store= work= library=$tree/library slot=none self_link=0 check=0 prove=0 run_args= run_timeout=120
+crates= out= jobs=2 store= lib=${RATTLE_LIB:-} work= library=$tree/library slot=none self_link=0 check=0 prove=0 run_args= run_timeout=120
 axioms=() link_options=()
 while [ $# -gt 0 ]; do
   case $1 in
     -o) out=$2; shift 2 ;;
     --jobs) jobs=$2; shift 2 ;;
     --store) store=$2; shift 2 ;;
+    --lib) lib=$2; shift 2 ;;
     --work) work=$2; shift 2 ;;
     --library) library=$2; shift 2 ;;
     --axiom) axioms+=(--axiom "$2"); shift 2 ;;
@@ -86,7 +94,7 @@ RATTLE_BIN=${RATTLE_BIN:-$(command -v rattle || true)}
 [ -n "$RATTLE_BIN" ] && [ -x "$RATTLE_BIN" ] || die "no rattle binary: put it on PATH or set RATTLE_BIN"
 RATTLE_BIN=$(absolute "$RATTLE_BIN")
 rsha=$(shasum -a 256 "$RATTLE_BIN" | cut -c 1-64)
-store=${store:-$HOME/Library/Caches/rattle-mac/store-${rsha:0:12}}
+store=${store:-${RATTLE_STORE:-$HOME/Library/Caches/rattle-mac}/store-${rsha:0:12}}
 mkdir -p "$store" && store=$(cd "$store" && pwd -P)
 say "rattle $RATTLE_BIN (sha256 ${rsha:0:16}), store $store, work $work"
 
@@ -142,6 +150,56 @@ until mkdir "$lock" 2>/dev/null; do sleep 1; done
 trap 'rmdir "$lock" 2>/dev/null' EXIT
 trap 'exit 130' INT TERM
 rm -f "$store/last-build.json"
+# The library bundle: its entries are selfbuild's own, keyed by the rattle's sha256 and the library's sources,
+# so copying them into the store is all it takes; selfbuild still checks each key and what it was built against.
+if [ -z "$lib" ]; then
+  for c in "$(dirname "$RATTLE_BIN")/../share/rattle/rattle-lib-aarch64-macos" \
+           "$(dirname "$RATTLE_BIN")/../share/rattle/rattle-lib-aarch64-macos.tar.gz"; do
+    [ -e "$c" ] && { lib=$c; break; }
+  done
+fi
+if [ -n "$lib" ] && [ "$lib" != none ]; then
+  [ -e "$lib" ] || die "--lib $lib: no such file or folder"
+  python3 - "$lib" "$store" "$rsha" >&2 <<'EOF' || die "could not read the library bundle $lib"
+import json, os, shutil, sys, tarfile, tempfile
+lib, store, rsha = sys.argv[1:]
+tmp = None
+if os.path.isfile(lib):
+    tmp = tempfile.mkdtemp(dir=store)
+    with tarfile.open(lib) as t:
+        try:
+            t.extractall(tmp, filter="data")
+        except TypeError:  # Python before 3.12 (Xcode's 3.9): the members are plain files, checked here
+            if any(x.name.startswith("/") or ".." in x.name.split("/") or not (x.isfile() or x.isdir()) for x in t):
+                sys.exit("error: %s has an unsafe member" % lib)
+            t.extractall(tmp)
+    tops = os.listdir(tmp)
+    if len(tops) != 1:
+        sys.exit("error: %s holds %s, not one folder" % (lib, tops))
+    root = os.path.join(tmp, tops[0])
+else:
+    root = lib
+m = json.load(open(os.path.join(root, "MANIFEST.json")))
+if m.get("format") != 1 or m.get("target") != "aarch64-macos":
+    sys.exit("error: %s is not an aarch64-macos library bundle of format 1" % lib)
+if m["rattle_sha256"] != rsha:
+    print("rattle-mac: library bundle %s was made by rattle %s, not this one (%s): not used" % (lib, m["rattle_sha256"][:16], rsha[:16]))
+else:
+    added = 0
+    parts = [os.path.join("crates", n, k) for n, k in sorted(m["crates"].items())] + [m["runtime"]]
+    for part in parts:
+        dst = os.path.join(store, part)
+        if os.path.isdir(dst):
+            continue
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copytree(os.path.join(root, part), dst + ".tmp")
+        os.rename(dst + ".tmp", dst)
+        added += 1
+    print("rattle-mac: library bundle %s (commit %s): %d of %d entries added to the store" % (lib, m["commit"][:12], added, len(parts)))
+if tmp:
+    shutil.rmtree(tmp)
+EOF
+fi
 slotopt=(); [ "$slot" = none ] || slotopt=(--slot "$slot" --slot-poll 2)
 python3 "$tree/tools/arm64-port/W6.3/selfbuild.py" build --rattle "$tree" --crates "$work/rattle.crates" \
   --stage1 "$RATTLE_BIN" --store "$store" --compile-target aarch64-macos --jobs "$jobs" ${slotopt[@]+"${slotopt[@]}"} \
@@ -367,6 +425,7 @@ else
 fi
 codesign -v "$out" 2> "$work/codesign.log" || { cat "$work/codesign.log" >&2; die "codesign -v rejects $out"; }
 say "phase mac-link $(since "$t") s ($how); built $out in $(since "$t_all") s"
+say "store $store: $(du -sh "$store" 2>/dev/null | cut -f 1) (set RATTLE_STORE or --store to keep it on a big disk)"
 
 # --- --check-with-rustc: the program crate under rustc, a differential test -----------------------------------
 [ $check = 1 ] || exit 0
