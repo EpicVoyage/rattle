@@ -69,6 +69,7 @@ tools/rattle-mac/build.sh app.crates -o app --jobs 4           # more processes 
 tools/rattle-mac/build.sh app.crates -o app --check-with-rustc # also build the program with rustc, run both, compare
 tools/rattle-mac/build.sh app.crates -o app --self-link        # P5.1's own Mach-O writer instead of cc (see below)
 tools/rattle-mac/build.sh app.crates -o app --prove            # prove, and build what was proved (see below)
+tools/rattle-mac/build.sh app.crates -o app --o3              # prove, then optimize the verdict MIR with LLVM O3
 tests/rattle-mac/run.sh /tmp/rattle-mac-tests                  # the examples, with expected outputs
 ```
 
@@ -83,8 +84,22 @@ block, rustc and cargo for the Rust crates, one staticlib (`librattle_foreign.a`
 `rattle link --unproved`, and `cc -arch arm64` with the runtime's C half (`shim.o`, `threads.o`) and the
 staticlib. The result passes `codesign -v`.
 
-`--o3` is refused: the port's O3 and quick generators still write x86-64, so on the Mac every object is
-`--baseline`.
+**`--o3` (`-O3`)** enables the experimental LLVM ARM64 backend and implies `--prove`. The proof driver
+runs its normal interface, contracts, theorem, typing and verdict steps, passing `--mir` to the last step.
+The resulting whole-program MIR is passed directly to `tools/variant-b-llvm/mir2ll.py --verdict` and
+compiled by clang at `-O3`, allowing LLVM to specialize, inline, allocate registers and optimize loops
+across Rattle crates. The build proceeds directly from the verdict to LLVM. The driver removes a previous OUT before
+the proof, and a failed proof leaves no OUT; unsupported LLVM lowering also fails the build. The regular
+`--prove` command continues to use the native baseline generator.
+
+The LLVM route uses the installed Xcode clang by default (Homebrew LLVM if present; set `LLVM` to a
+directory containing `clang` to override it). Its proof log is `OUT.build/prove.log`, the exact verified
+MIR is `OUT.build/prove/OUT.mir`, and `OUT.build/llvm/OUT.report.json` records the MIR's SHA-256, the
+crate count and any lowering notes. `OUT.build/llvm.log` records lowering and linking. This experimental
+route does not currently link additional Rust or C crates, use `--self-link`, or accept baseline-only
+`--link-option` arguments. Other LLVM prototype limitations are in [Variant B's README](../variant-b-llvm/README.md).
+The LLVM translator, optimizer and machine code are unproved and trusted, as is the ARM64 baseline
+machine-code generator. The checked theorem and verdict cover the MIR.
 
 **`--self-link`** links with Rattle's own Mach-O writer (P5.1) instead of `cc`: no cc, ld or codesign runs. If
 your `rattle` has `link --executable`, build.sh uses it; the release of 2026-12-19 predates P5.1 and does not,
@@ -125,6 +140,9 @@ not given to the driver.
   and build.sh exits 5 and says so. Rust or C that the Rattle crates don't call (constructors, for example)
   can be linked to a proved program; `tests/rattle-mac/prove.sh`'s case `c` does that.
 - `tests/rattle-mac/prove.sh` checks that `--prove`'s OUT is the proved build.
+- `tests/rattle-mac/prove-llvm.sh WORK` checks the proved LLVM route with a two-crate program and a large
+  array constant, rejects a corrupted verdict MIR, and verifies that an invalid contract fails before a
+  reused output is optimized.
 
 ## What is proved and what is trusted
 
