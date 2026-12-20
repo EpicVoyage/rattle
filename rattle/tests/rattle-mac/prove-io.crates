@@ -1,0 +1,2 @@
+# A proved hello on std, for prove.sh's case io: its write goes through the runtime's shim only when proved.
+hello  prove/hello/src/main.rt std

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # A DRAFT Homebrew formula for the native rattle release (not published; no tap). To use it, fill in @TAG@ and @VERSION@ (the
-# sha256 values below are release candidate rc2 of 003d4ebf3; replace them from the release's SHA256SUMS if you rebuild), put it in a tap
+# sha256 values below are REL2's release candidate, tools/arm64-port/REL2/README.md; the binary's is the same for any commit with the same
+# compiler and library sources, the bundle's names the commit, so replace them from the release's SHA256SUMS if you rebuild), put it in a tap
 # (brew tap-new USER/rattle; cp rattle.rb "$(brew --repository USER/rattle)/Formula/"), then
 # `brew install USER/rattle/rattle`. It installs a prebuilt binary: Homebrew builds nothing.
 class Rattle < Formula
@@ -10,7 +11,7 @@ class Rattle < Formula
   homepage "https://github.com/punnerud/rattle"
   url "https://github.com/punnerud/rattle/releases/download/@TAG@/rattle-aarch64-macos"
   version "@VERSION@"
-  sha256 "ced78832e9695dd2bf0f06a61591fe10f98c856f0705b646e42a20031a47af28"
+  sha256 "5b3a72f703b4e45b33d2905344ba993d4a5e89c6a2ac9516c8640ddf89dd7e9d"
   license "Apache-2.0"
 
   # One build for every Apple silicon Mac (M1 ISA only); the C runtime needs macOS 13.
@@ -20,7 +21,7 @@ class Rattle < Formula
   # core..std built by the same rattle: tools/rattle-mac/build.sh finds it in HOMEBREW_PREFIX/share/rattle.
   resource "lib" do
     url "https://github.com/punnerud/rattle/releases/download/@TAG@/rattle-lib-aarch64-macos.tar.gz"
-    sha256 "db6cc5be3a4081c0f70cf625028f288e5ebcae7ec4aaf2f32eaab5e66866def1"
+    sha256 "fbc3a3f487f198a037cdddf96e10521a44bf93d8c182abd9ff9146d7f17a68f9"
   end
 
   def install

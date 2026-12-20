@@ -11,8 +11,10 @@ You need:
 - a checkout of this repository with the release's `library/` (the commit in the release's `BUILDINFO`,
   or a later one where `library/` is unchanged): `build.sh` and the prover read `library/`, `logic/` and
   the runtime's C half from it, and the library bundle matches only the same library sources. Below,
-  `$RATTLE_SRC` is its `rattle/` folder. This run used a `git archive` of `498f528f4` (the release is
-  `003d4ebf3`; `library/` is the same) with this change's `tools/release` and `tools/rattle-mac/build.sh`;
+  `$RATTLE_SRC` is its `rattle/` folder. Sections 1 to 3 and 5 ran with REL1's release candidate (sha256
+  `ced78832…`), from a `git archive` of `498f528f4` with REL1's `tools/release` and `tools/rattle-mac/build.sh`;
+  section 4 ran with REL2's (sha256 `5b3a72f7…`, `tools/arm64-port/REL2/README.md`), from a checkout of
+  `f2418174f` with REL2's patch;
 - for Rust crates, rustc and cargo (Homebrew's rustc 1.97.1 and rustup's stable cargo 1.96.0 were used;
   Homebrew's cargo does not start on this Mac, and `build.sh` falls back to rustup's, which is the
   `Abort trap: 6` in the output below).
@@ -154,72 +156,98 @@ into the program. If Homebrew's `cargo` does not start, `build.sh` finds rustup'
 
 ## 4. Proving a program
 
-`--prove` runs the proof driver, `tools/prove/rattle-prove`, over the program's Rattle crates before the
-build: for each crate it checks the contracts and proofs, and then a verdict over the whole program. A
-crate's folder holds `src/`, and `specs/`, `lemmas/` and `proofs/` beside it. The example is
-`tools/arm64-port/M4.3/crates`: a library with a contract, and a program that calls it within it. Its
-proofs are in `mylib/proofs/Lib.antt`.
-
-**At this release, a program that uses `std` cannot be proved for aarch64-macos.** `std`'s Darwin layer,
-`library/std/src/sys/darwin.rt`, declares libSystem's functions with no contract, and the prover refuses
-them (15 errors, after about 50 minutes). So this example depends on `core` only, as rattle-build's Cargo
-example does:
+`--prove` runs the proof driver, `tools/prove/rattle-prove`, over the program's Rattle crates: for each crate
+it checks the contracts and proofs, and then a verdict over the whole program. The driver then compiles the
+crates itself, from the sources that the verdict holds for, and links them; that executable is what `build.sh`
+gives you. A crate's folder holds `src/`, and `specs/`, `lemmas/` and `proofs/` beside it. The example is
+`tools/arm64-port/M4.3/crates`: a library with a contract, and a program that calls it within it, both on
+`std`. Its proofs are in `mylib/proofs/Lib.antt`.
 
 ```text
-$ mkdir -p proved && cp -R /Volumes/StorSSD/rattle/scratch/rel1/src-guide/rattle/tools/arm64-port/M4.3/crates/m…
+$ mkdir -p proved && cp -R /Volumes/StorSSD/rattle/scratch/rel2/wt/rattle/tools/arm64-port/M4.3/crates/mylib /V…
 //! A contracted library crate.
 #![total]
 pub fn next(n: u8) -> u8 requires { n < 42 } ensures { result ≤ 42 } { n + 1 }
 //! The program: it calls mylib within its contract.
 #![total]
 fn main() -> u8 { mylib::next(41) }
-mylib mylib/src/lib.rt core
-app   app/src/main.rt core mylib
+mylib mylib/src/lib.rt std
+app   app/src/main.rt std mylib
 [exit 0]
 ```
 
-The first `--prove` also proves the library crates the program needs, and the checked logic, once, into
-`$RATTLE_PROVE_CACHE`. Here, with `RATTLE_PROVE_ARGS="--threads 4"` (the default is a thread per core),
-that took 32 minutes (`phase prove 1944.5 s`) for the logic and core, and 3.5 GB of cache:
+The first `--prove` also proves the library crates the program needs, `std` included, and the checked logic,
+once, into `$RATTLE_PROVE_CACHE`. Here, with `RATTLE_PROVE_ARGS="--threads 4"` (the default is a thread per
+core), that took 66 minutes (`phase prove 3933.5 s`: the logic 0.3 min, core 28 min, os to heap 5 min, std
+30.5 min, then the program and the objects), and 6.7 GB of cache:
 
 ```text
-$ cd proved && time nice -n 10 /Volumes/StorSSD/rattle/scratch/rel1/src-guide/rattle/tools/rattle-mac/build.sh …
-rattle-mac: rattle /Volumes/StorSSD/rattle/scratch/rel1/guide/prefix/bin/rattle (sha256 ced78832e9695dd2), stor…
-rattle-mac: program app: 3 Rattle crates, 0 Rust, 0 C
-rattle-mac: phase prove 1944.5 s (/Volumes/StorSSD/rattle/scratch/rel1/src-guide/rattle/tools/prove/rattle-prov…
-rattle-mac: library bundle /Volumes/StorSSD/rattle/scratch/rel1/guide/prefix/bin/../share/rattle/rattle-lib-aar…
-ok 3 / 3; ran 6 steps; adopted 0 crates from selfbuild-2; linked: None
-rattle-mac: phase rattle 5.2 s (selfbuild exit 0)
-rattle-mac: phase link 0.6 s
-rattle-mac: phase mac-link 0.3 s (cc); built /Volumes/StorSSD/rattle/scratch/rel1/guide/work/proved/next in 195…
-rattle-mac: store /Volumes/StorSSD/rattle/scratch/rel1/guide/rattle-store/store-ced78832e969:  27M (set RATTLE_…
+$ cd proved && time nice -n 10 /Volumes/StorSSD/rattle/scratch/rel2/wt/rattle/tools/rattle-mac/build.sh app.cra…
+rattle-mac: rattle /Volumes/StorSSD/rattle/scratch/rel2/guide/prefix/bin/rattle (sha256 5b3a72f703b4e45b), stor…
+rattle-mac: program app: 9 Rattle crates, 0 Rust, 0 C
+rattle-mac: phase prove 3933.5 s (/Volumes/StorSSD/rattle/scratch/rel2/wt/rattle/tools/prove/rattle-prove exit …
+rattle-mac: proved: /Volumes/StorSSD/rattle/scratch/rel2/guide/work/proved/next is the driver's executable, com…
+rattle-mac: built /Volumes/StorSSD/rattle/scratch/rel2/guide/work/proved/next in 3936.0 s
 
-real	32m33.966s
-user	100m46.309s
-sys	1m39.874s
+real	65m35.997s
+user	195m25.932s
+sys	3m6.423s
 next exit 42
 [exit 0]
 ```
 
-After that, a proved build only proves the program's own crates:
+After that, a proved build only proves the program's own crates. `next` is the driver's executable, byte for
+byte; beside it in `next.build/prove/` are the MIR that the verdict checked (`next.mir`) and the list of the
+objects it was linked from (`objects.tsv`):
 
 ```text
-$ cd proved && time nice -n 10 /Volumes/StorSSD/rattle/scratch/rel1/src-guide/rattle/tools/rattle-mac/build.sh …
-rattle-mac: rattle /Volumes/StorSSD/rattle/scratch/rel1/guide/prefix/bin/rattle (sha256 ced78832e9695dd2), stor…
-rattle-mac: program app: 3 Rattle crates, 0 Rust, 0 C
-rattle-mac: phase prove 11.1 s (/Volumes/StorSSD/rattle/scratch/rel1/src-guide/rattle/tools/prove/rattle-prove …
-rattle-mac: library bundle /Volumes/StorSSD/rattle/scratch/rel1/guide/prefix/bin/../share/rattle/rattle-lib-aar…
-ok 3 / 3; ran 0 steps; adopted 0 crates from selfbuild-2; linked: None
-rattle-mac: phase rattle 0.5 s (selfbuild exit 0)
-rattle-mac: phase link 0.4 s
-rattle-mac: phase mac-link 0.1 s (cc); built /Volumes/StorSSD/rattle/scratch/rel1/guide/work/proved/next in 14.…
-rattle-mac: store /Volumes/StorSSD/rattle/scratch/rel1/guide/rattle-store/store-ced78832e969:  27M (set RATTLE_…
+$ cd proved && time nice -n 10 /Volumes/StorSSD/rattle/scratch/rel2/wt/rattle/tools/rattle-mac/build.sh app.cra…
+rattle-mac: rattle /Volumes/StorSSD/rattle/scratch/rel2/guide/prefix/bin/rattle (sha256 5b3a72f703b4e45b), stor…
+rattle-mac: program app: 9 Rattle crates, 0 Rust, 0 C
+rattle-mac: phase prove 13.6 s (/Volumes/StorSSD/rattle/scratch/rel2/wt/rattle/tools/prove/rattle-prove exit 0;…
+rattle-mac: proved: /Volumes/StorSSD/rattle/scratch/rel2/guide/work/proved/next is the driver's executable, com…
+rattle-mac: built /Volumes/StorSSD/rattle/scratch/rel2/guide/work/proved/next in 15.5 s
 
-real	0m15.098s
-user	0m7.944s
-sys	0m7.905s
+real	0m15.641s
+user	0m15.802s
+sys	0m4.975s
 next exit 42
+next is the driver's executable
+next
+next.mir
+next.mir.cache
+objects.tsv
+stage
+work
 [exit 0]
+```
+
+**A proved build is not the same program as an unproved one.** The proved `std` is compiled with
+`--feature std/linux-calls`, as it was proved: it makes Linux's system calls, which the runtime's shim carries
+out with libSystem. Without `--prove`, `build.sh` compiles `std`'s libSystem layer, which calls libSystem
+directly, and no proof covers it (section 6). Both exit 42 here:
+
+```text
+$ cd proved && nice -n 10 /Volumes/StorSSD/rattle/scratch/rel2/wt/rattle/tools/rattle-mac/build.sh app.crates -…
+rattle-mac: phase mac-link 0.5 s (cc); built /Volumes/StorSSD/rattle/scratch/rel2/guide/work/proved/next-unprov…
+rattle-mac: store /Volumes/StorSSD/rattle/scratch/rel2/guide/rattle-store/store-5b3a72f703b4:  28M (set RATTLE_…
+next-unproved exit 42
+next and next-unproved differ
+[exit 0]
+```
+
+With `RATTLE_SHIM_LOG=2`, the runtime's shim logs each Linux call that it carries out. A proved program that
+prints, `tests/rattle-mac/prove/hello` (its `main` is `#[unconfined]`, since `println!` may do any IO), shows its
+`write` there; the unproved build of the same program calls libSystem's `write` directly, and the shim logs
+nothing (`tests/rattle-mac/prove.sh`'s case `io`):
+
+```text
+$ build.sh prove-io.crates -o hi --prove; build.sh prove-io.crates -o hi-unproved
+$ RATTLE_SHIM_LOG=2 ./hi
+Hello, world!
+rattle-shim: write(0x1, 0x1154cfe90, 0xe, 0x11020c260, 0x1001, 0x1001) = 14
+$ RATTLE_SHIM_LOG=2 ./hi-unproved
+Hello, world!
 ```
 
 A call outside the contract is refused, and nothing is built (`build.sh` exits 5):
@@ -229,11 +257,12 @@ $ cd proved && sed -i '' 's/next(41)/next(42)/' app/src/main.rt && cat app/src/m
 //! The program: it calls mylib within its contract.
 #![total]
 fn main() -> u8 { mylib::next(42) }
-rattle-mac: rattle /Volumes/StorSSD/rattle/scratch/rel1/guide/prefix/bin/rattle (sha256 ced78832e9695dd2), stor…
-rattle-mac: program app: 3 Rattle crates, 0 Rust, 0 C
-rattle-mac: phase prove 26.8 s (/Volumes/StorSSD/rattle/scratch/rel1/src-guide/rattle/tools/prove/rattle-prove …
-rattle-prove: rattle /Volumes/StorSSD/rattle/scratch/rel1/guide/prefix/bin/rattle (sha256 ced78832e9695dd2), so…
-rattle-prove: core: proved already (/Volumes/StorSSD/rattle/scratch/rel1/guide/rattle-prove/crates/core-d91876c…
+rattle-mac: rattle /Volumes/StorSSD/rattle/scratch/rel2/guide/prefix/bin/rattle (sha256 5b3a72f703b4e45b), stor…
+rattle-mac: program app: 9 Rattle crates, 0 Rust, 0 C
+rattle-mac: phase prove 30.0 s (/Volumes/StorSSD/rattle/scratch/rel2/wt/rattle/tools/prove/rattle-prove exit 1;…
+rattle-prove: alloc: proved already (/Volumes/StorSSD/rattle/scratch/rel2/pcache/crates/alloc-1efab0a388c667ade…
+rattle-prove: heap: proved already (/Volumes/StorSSD/rattle/scratch/rel2/pcache/crates/heap-2ea3fcc5cd36f380cef…
+rattle-prove: std: proved already (/Volumes/StorSSD/rattle/scratch/rel2/pcache/crates/std-07126383da4e559a4c5b)
 rattle-prove: mylib: interface
 rattle-prove: mylib: contracts
 rattle-prove: mylib: theorem
@@ -242,7 +271,7 @@ rattle-prove: app: interface
 rattle-prove: app: contracts
 rattle-prove: app: theorem
 error: change the statement, or bring in a hypothesis that rules out the values shown — `grind_qf`: the goal do…
- --> /Volumes/StorSSD/rattle/scratch/rel1/guide/work/proved/app/proofs/Lib.antt:5:28
+ --> /Volumes/StorSSD/rattle/scratch/rel2/guide/work/proved/app/proofs/Lib.antt:5:28
   |
 5 | main-next-requires known = grind_qf
   |                            ^^^^^^^^
@@ -256,35 +285,15 @@ ls: next2: No such file or directory
 [exit 1]
 ```
 
-With `std`, the same program (its crates listing `std`) gets this far. This was an earlier run, with the
-repository's tree (the same `library/`) and another prefix:
-
-```text
-$ cat prove.crates
-mylib mylib/src/lib.rt std
-app   app/src/main.rt std mylib
-$ build.sh prove.crates -o app --prove   # the cold run, RATTLE_PROVE_ARGS="--threads 4"
-rattle-mac: rattle /Volumes/StorSSD/rattle/scratch/rel1/prefix/bin/rattle (sha256 ced78832e9695dd2), store /Vol…
-rattle-mac: program app: 9 Rattle crates, 0 Rust, 0 C
-rattle-mac: phase prove 3014.4 s (/Volumes/StorSSD/rattle/rattle/tools/prove/rattle-prove exit 1; /Volumes/Stor…
-error: a proved function uses `std::sys::darwin::stat`, which is foreign and unsafe
-  --> /Volumes/StorSSD/rattle/rattle/library/std/src/sys/darwin.rt:53:5
-   |
-53 |     pub(crate) fn stat(path: *const u8, status: *mut Stat) -> i32;
-   |     ^
-    declare it in a `.rt` file, with a `requires` that says when it may be called
-    mark it `safe` only if it is safe at any arguments, since proofs then assume that
-
-…  (14 more, one for each libSystem function of std::sys::darwin)
-found 15 errors
-rattle-prove: the theorem step of std failed (exit 1)
-build.sh exit 5
-```
-
 `RATTLE_PROVE_ARGS` passes options to `rattle-prove` (for example `--threads 4`). The cache is
 specific to one `rattle` binary and one source folder: its keys hold the compiler's sha256 and the
 absolute paths of the sources. A copied cache (`cp -Rc`) hits only with `--key-cache OLD` (or
-`RATTLE_PROVE_KEY_CACHE=OLD`), where OLD is where it was made.
+`RATTLE_PROVE_KEY_CACHE=OLD`), where OLD is where it was made, and `--key-source` (or
+`RATTLE_PROVE_KEY_SOURCE`) for a source folder at another path.
+
+A program whose Rattle crates call Rust or C can't be proved for aarch64-macos yet: the verdict there has no
+`--image`, so it takes no axioms for foreign code, and `build.sh --prove` stops with exit 5 and says so. Rust
+or C that the Rattle crates don't call can be linked to a proved program (`tools/rattle-mac/README.md`).
 
 ## 5. Rattle inside a Cargo project
 
@@ -344,14 +353,23 @@ What you trust, and is not proved:
 - **The arm64 code generator.** For x86-64 Linux, the backend's theorem carries the proof down to the
   executable. For aarch64-macos, the verdict checks the MIR and then the executable is compiled from the same
   sources by the baseline arm64 generator (`object --baseline`, `link`), which is tested (byte-identical
-  results, the test suites, `tests/rattle-mac/run.sh`) but not proved.
-- **The rest of the platform**: the runtime's C half (`compiler/backend/runtime/darwin/shim.c`, `threads.c`),
-  clang, `cc`/`ld`, libSystem and the macOS kernel.
+  results, the test suites, `tests/rattle-mac/run.sh`) but not proved. `build.sh --prove` gives you that
+  executable, the one the proof driver compiled and linked (`tests/rattle-mac/prove.sh` checks it).
+- **The system-call layer, which differs between a proved and an unproved build.** A proved macOS build goes
+  through the Linux-call layer and the runtime shim: `std` is proved and compiled with
+  `--feature std/linux-calls`, so it makes Linux's system calls, and the runtime's shim
+  (`compiler/backend/runtime/darwin/shim.c`) carries each one out with libSystem. What each call may write and
+  answer is the logic's table (`logic/linux/signatures/src/Shapes.antt`), the same one x86-64 Linux trusts; the
+  shim that turns it into libSystem calls is trusted, unproved C. An unproved build (no `--prove`) uses `std`'s
+  libSystem layer (`library/std/src/sys/darwin.rt` and `sys/macos/`) directly: shorter, and covered by no proof.
+- **The rest of the platform**: the rest of the runtime's C half (`threads.c`), clang, `cc`/`ld` (or
+  `rattle link --executable`, Rattle's own Mach-O writer), libSystem and the macOS kernel.
 - **Foreign code**: Rust and C crates are never proved. What the Rattle side assumes about an
   `extern "Rust"` or `extern "C"` function is an axiom.
 - **The library bundle** is prebuilt objects. They are selfbuild's own store entries, keyed by the
   `rattle`'s sha256 and the library's sources, so a bundle from another `rattle` is not used; to not trust
-  it, build with `RATTLE_LIB=none`, which gives the same program, byte for byte.
+  it, build with `RATTLE_LIB=none`, which gives the same program, byte for byte. A `--prove` build does not
+  use it: the proof driver compiles the library itself, from the sources it proved.
 
 Without `--prove`, nothing is proved, and an unproved Rattle crate checks no index and no overflow at run
 time: the compiled code relies on the proof. A proved program can still stop when it runs out of stack or

@@ -68,7 +68,7 @@ tools/rattle-mac/build.sh app.crates -o app                    # build
 tools/rattle-mac/build.sh app.crates -o app --jobs 4           # more processes (default 2)
 tools/rattle-mac/build.sh app.crates -o app --check-with-rustc # also build the program with rustc, run both, compare
 tools/rattle-mac/build.sh app.crates -o app --self-link        # P5.1's own Mach-O writer instead of cc (see below)
-tools/rattle-mac/build.sh app.crates -o app --prove            # first M4.3's proofs (see below)
+tools/rattle-mac/build.sh app.crates -o app --prove            # prove, and build what was proved (see below)
 tests/rattle-mac/run.sh /tmp/rattle-mac-tests                  # the examples, with expected outputs
 ```
 
@@ -101,16 +101,41 @@ builds the program crate with rustc (after deleting `#![dialect(Rust)]` and wrap
 runs both in fresh folders, and compares the exit status and stdout. Exit 3 if they differ, 4 if rustc
 refuses the crate. Only a program crate over the standard library is checked.
 
-**`--prove`** first runs M4.3's `rattle-prove` over your Rattle crates (`tools/prove/rattle-prove` once M4.3
-lands, or `RATTLE_PROVE=`; extra words such as `--cache DIR` in `RATTLE_PROVE_ARGS`), and stops with exit 5 if
-a proof fails. The Rust and C crates are not given to it. The executable is still the one build.sh links. Until
-M4.3 lands, `--prove` stops with exit 5 and says so; `rattle-prove` does not yet handle foreign code, so a
-program whose own crate has `extern "Rust"` can't be proved this way yet (its libraries can).
+**`--prove`** runs the proof driver, `tools/prove/rattle-prove` (or `RATTLE_PROVE=`; extra words such as
+`--threads 4` or `--cache DIR` in `RATTLE_PROVE_ARGS`), over your Rattle crates, and builds the executable
+from what it proved. It stops with exit 5 if a proof fails, and then writes no OUT. The Rust and C crates are
+not given to the driver.
+
+- The driver compiles every Rattle crate itself (`object --baseline`), from the sources that its verdict holds
+  for. It proves and compiles `std` with `--feature std/linux-calls` (see below). selfbuild and its store are
+  not used, nor the library bundle: their `std` is the unproved one.
+- **No Rust or C crates:** OUT is the executable that the driver writes, copied from `OUT.build/prove/`, with the
+  MIR that the verdict checked beside it there (`.mir`). The driver links it with `rattle link --executable`
+  (P5.1's writer) when your `rattle` has it, else with `cc`, so `--self-link` makes no difference here.
+- **Rust or C crates** (or an `extern "Rust"` block, which needs shims): the driver stops before the link
+  (`--no-link`) and lists its objects in `OUT.build/prove/objects.tsv`. build.sh then makes the shims against the
+  driver's interfaces, builds the Rust and C crates, and links the driver's objects (in its order, with its
+  runtime C half) with them, as above: `OUT.build/link.objects` lists what went into `rattle link`.
+- `--axiom` and `--library` are refused with `--prove`: the driver takes a crate's axioms from its
+  `BUILD.bazel`, and proves this tree's `library/`. `--link-option` words go to the driver
+  (`--stack-size`, `--table-space`).
+- **A verdict for aarch64-macos takes no foreign code.** Only a verdict with an `--image` (x86_64-linux)
+  takes foreign contracts as axioms, so a program whose Rattle crates call Rust or C is refused at the verdict
+  (`error: the program needs `handles::new_text`, which is foreign or which its crate's theorem leaves out`),
+  and build.sh exits 5 and says so. Rust or C that the Rattle crates don't call (constructors, for example)
+  can be linked to a proved program; `tests/rattle-mac/prove.sh`'s case `c` does that.
+- `tests/rattle-mac/prove.sh` checks that `--prove`'s OUT is the proved build.
 
 ## What is proved and what is trusted
 
-- **Rattle crates keep their proofs.** A proof is about a crate's MIR. `--prove` checks those proofs; the
-  build itself is `--unproved`, as every build of the arm64 port is today.
+- **Rattle crates keep their proofs.** A proof is about a crate's MIR. `--prove` checks those proofs, and the
+  executable is compiled from the sources that the verdict holds for. Its machine code is not proved (below).
+- **A proved build and an unproved one use different system-call layers.** A proved macOS build goes through
+  the Linux-call layer and the runtime's shim: `std` is proved and compiled with `--feature std/linux-calls`, so
+  it makes Linux's system calls, and `compiler/backend/runtime/darwin/shim.c` carries each one out with
+  libSystem. The shim is trusted, unproved C. An unproved build (no `--prove`) uses `std`'s libSystem layer
+  (`library/std/src/sys/darwin.rt`, `sys/macos/`) directly, which no proof covers. See
+  `tools/arm64-port/STDPROOF/README.md`.
 - **Rust crates are trusted, unproved code**, exactly like `rust_deps` under Bazel. rustc checks that each
   import's name and types match the Rust item (the shims fail to compile otherwise), but nothing checks what
   the Rust code does. A proof that calls into Rust takes the import's contract as an axiom (`--axiom`).

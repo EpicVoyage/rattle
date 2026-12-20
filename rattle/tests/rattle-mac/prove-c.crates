@@ -1,0 +1,5 @@
+# prove-std.crates and a C file that no Rattle crate calls, for prove.sh's case c: the driver proves the Rattle
+# crates and stops before the link, and build.sh links its objects with the C one.
+announce c:prove/announce.c
+mylib    ../../tools/arm64-port/M4.3/crates/mylib/src/lib.rt std
+app      ../../tools/arm64-port/M4.3/crates/app/src/main.rt std mylib

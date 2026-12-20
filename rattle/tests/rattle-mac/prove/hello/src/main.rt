@@ -1,0 +1,9 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! For prove.sh's case io: a proved program that prints. `println!` may do any IO, so main is unconfined.
+#[unconfined]
+fn main() -> u8 {
+    println!("Hello, world!");
+    0
+}

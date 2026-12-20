@@ -44,6 +44,13 @@ options:
   --proof CRATE/NAME=FILE   a file of the crate's proofs/, for a crate whose ROOT is a file
   --spec CRATE/NAME=FILE    a file of the crate's specs/, the same way
   --prove-only              stop after the last crate's typing, with no verdict
+  --objects LIST            aarch64-macos: also write LIST, what the link takes, one tab-separated line each:
+                            `crate NAME DIR` for the program and every crate below it, dependencies first
+                            (DIR holds NAME.rto, the object, and NAME.interface, NAME.rtc and
+                            NAME.object.words, the words its object step ran with), then `runtime DIR`
+                            (DIR holds shim.o and threads.o, the runtime's C half)
+  --no-link                 aarch64-macos: stop after the objects, with no executable; for a caller that
+                            links them with foreign objects itself (tools/rattle-mac/build.sh --prove)
   --verbose                 print each step's command
   -O3, --baseline, --fuel COUNT, --no-fallback, --stack-size BYTES, --table-space BYTES,
   --processor NAME, --mir   passed to the verdict (the processor to theorem too)
@@ -51,7 +58,9 @@ options:
 For x86_64-linux, the verdict writes the executable: it compiles the MIR that it proved. For aarch64-macos,
 the verdict checks the same and writes that MIR to FILE.mir; the executable is then compiled from the same
 sources by the baseline arm64 generator (`object --baseline`, `link`), which is tested but not proved, and
-linked with the runtime's C half (clang, and cc unless rattle's link takes --executable).
+linked with the runtime's C half (clang, and cc unless rattle's link takes --executable). There std is proved
+and compiled with --feature std/linux-calls: it makes Linux's system calls, which the runtime's shim
+(compiler/backend/runtime/darwin/shim.c) carries out with libSystem.
 
 A crate's folder may have a BUILD.bazel with a rattle_library or rattle_binary rule, whose attributes
 needs_type_depth, sliced, unproved, axioms, const_eval and large are used as Bazel uses them.
@@ -103,14 +112,14 @@ cache=${RATTLE_PROVE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/rattle-prove}
 key_cache=${RATTLE_PROVE_KEY_CACHE:-}
 key_source=${RATTLE_PROVE_KEY_SOURCE:-}
 output='' work='' threads='' target='' max_type_depth='' library_override='' untracked=0
-prove_only=0 verbose=0
+prove_only=0 verbose=0 objects_list='' no_link=0
 verdict_options=() processor=() crates=() explicit_files=()
 
 while [ $# -gt 0 ]; do
   case $1 in
     --help | -h) usage; exit 0 ;;
     --output | --rattle | --source | --cache | --key-cache | --key-source | --work | --threads | --target | --max-type-depth | \
-      --library-crates | --proof | --spec | --fuel | --stack-size | --table-space | --processor)
+      --library-crates | --proof | --spec | --fuel | --stack-size | --table-space | --processor | --objects)
       [ $# -ge 2 ] || usage_error "$1 needs a value"
       case $1 in
         --output) output=$2 ;;
@@ -124,6 +133,7 @@ while [ $# -gt 0 ]; do
         --target) target=$2 ;;
         --max-type-depth) max_type_depth=$2 ;;
         --library-crates) library_override=$2 ;;
+        --objects) objects_list=$2 ;;
         --proof | --spec) explicit_files+=("${1#--} $2") ;;
         --processor) processor=(--processor "$2") ;;
         *) verdict_options+=("$1" "$2") ;;
@@ -132,6 +142,7 @@ while [ $# -gt 0 ]; do
       ;;
     --untracked) untracked=1; shift ;;
     --prove-only) prove_only=1; shift ;;
+    --no-link) no_link=1; shift ;;
     --verbose) verbose=1; shift ;;
     -O3 | --baseline | --no-fallback | --mir) verdict_options+=("$1"); shift ;;
     -*) usage_error "unknown option $1" ;;
@@ -166,6 +177,11 @@ if [ -z "$target" ]; then
   esac
 fi
 target_words=(--target "$target")
+if [ -n "$objects_list" ] || [ $no_link = 1 ]; then
+  [ "$target" = aarch64-macos ] || usage_error "--objects and --no-link are for aarch64-macos, where the objects are compiled after the verdict"
+  [ $prove_only = 0 ] || usage_error "--prove-only makes no objects, so it takes no --objects or --no-link"
+  [ -z "$objects_list" ] || objects_list=$(absolute "$objects_list")
+fi
 limit_words=()
 [ -z "$max_type_depth" ] || limit_words=(--max-type-depth "$max_type_depth")
 
@@ -646,17 +662,22 @@ say "$program: the verdict holds; wrote the MIR that it verified to $verdict_out
 
 # object CRATE: its baseline object for the target, beside its other outputs
 object() {
-  local name=$1 dir it interfaces=() key features
+  local name=$1 dir it interfaces=() key features step_words
   dir=$(get "$name" dir) key=$(get "$name" key)
-  if [ -f "$dir/$name.object.done" ] && [ "$(cat "$dir/$name.object.done")" = "$key" ]; then return 0; fi
+  if [ -f "$dir/$name.object.done" ] && [ "$(cat "$dir/$name.object.done")" = "$key" ] && [ -f "$dir/$name.object.words" ]; then
+    return 0
+  fi
   for it in $(get "$name" deps); do
     interfaces+=(--interface "$(get "$it" dir)/$it.interface" --codegen-interface "$(get "$it" dir)/$it.rtc")
   done
   words libraries "$(libraries_for "$name" object)"
   words features "$(feature_words "$name")"
-  rm -f "$dir/$name.rto" "$dir/$name.object.done"
-  run "$name" object --baseline --crate-name "$name" ${libraries[@]+"${libraries[@]}"} ${features[@]+"${features[@]}"} --threads "$threads" \
-    --output "$dir/$name.rto" "${target_words[@]}" "${limit_words[@]}" ${interfaces[@]+"${interfaces[@]}"} "$(get "$name" root)"
+  rm -f "$dir/$name.rto" "$dir/$name.object.done" "$dir/$name.object.words"
+  step_words=(--baseline --crate-name "$name" ${libraries[@]+"${libraries[@]}"} ${features[@]+"${features[@]}"} --threads "$threads"
+    --output "$dir/$name.rto" "${target_words[@]}" ${limit_words[@]+"${limit_words[@]}"} ${interfaces[@]+"${interfaces[@]}"} "$(get "$name" root)")
+  run "$name" object "${step_words[@]}"
+  # The words, one per line: what was compiled, with which --feature, can be read and run again.
+  printf '%s\n' "${step_words[@]}" > "$dir/$name.object.words"
   printf '%s\n' "$key" > "$dir/$name.object.done"
 }
 
@@ -685,6 +706,14 @@ for name in $(get "$program" below) "$program"; do
   [ "$(get "$name" library)" = 1 ] || object "$name"
   objects+=("$(get "$name" dir)/$name.rto")
 done
+if [ -n "$objects_list" ]; then
+  { for name in $(get "$program" below) "$program"; do printf 'crate\t%s\t%s\n' "$name" "$(get "$name" dir)"; done
+    printf 'runtime\t%s\n' "$c_dir"; } > "$objects_list" || die "can't write $objects_list"
+fi
+if [ $no_link = 1 ]; then
+  say "$program: compiled for aarch64-macos by the baseline generator from the sources that the verdict holds for; not linked (--no-link)${objects_list:+, the objects are listed in $objects_list}"
+  exit 0
+fi
 link_options=()
 for ((i = 0; i < ${#verdict_options[@]}; i++)); do
   case ${verdict_options[i]} in --stack-size | --table-space) link_options+=("${verdict_options[i]}" "${verdict_options[i + 1]}") ;; esac

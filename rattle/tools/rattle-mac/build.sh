@@ -16,6 +16,10 @@
 #   6. link       `rattle link --unproved --target aarch64-macos` (a Mach-O object with `_main`).
 #   7. mac-link   cc -arch arm64 linked.o shim.o threads.o C-objects librattle_foreign.a, then codesign -v.
 #                 With --self-link, P5.1's writer instead of cc (see README: what it cannot carry).
+# With --prove, the proof driver (tools/prove/rattle-prove) proves the Rattle crates and compiles them itself, from
+# the sources that its verdict holds for, std with the feature it was proved with (std/linux-calls: Linux's calls,
+# through the runtime's shim). Step 2 is skipped. Without Rust or C, OUT is the executable that the driver links;
+# with them, steps 3 to 7 link the driver's objects (and its C half) with theirs.
 #
 # Options:
 #   -o OUT                 the executable (required)
@@ -36,7 +40,9 @@
 #   --check-with-rustc     also build the program crate (a dialect .rs crate) with rustc, run both, compare
 #   --run-args "ARGS"      the arguments of both runs of --check-with-rustc
 #   --run-timeout S        seconds that each of those runs may take (default 120; SIGALRM, 142, after)
-#   --prove                first run the proof driver over the Rattle crates (RATTLE_PROVE: M4.3's rattle-prove)
+#   --prove                prove the Rattle crates with the proof driver (RATTLE_PROVE, default this tree's
+#                          tools/prove/rattle-prove; RATTLE_PROVE_ARGS adds words, e.g. "--threads 4"), and build OUT
+#                          from what it proved; it refuses --axiom and another --library, and exits 5 if a proof fails
 #   --o3                   refused: the port's O3 and quick generators emit x86-64 only
 # Environment: RATTLE_BIN (default: `rattle` on PATH), RUSTC (default Homebrew's rustc), CARGO, CC, OBJCOPY,
 #   MACHO_EXEC (the writer's driver, for --self-link with a `rattle` that has no `link --executable`),
@@ -78,6 +84,7 @@ done
 [ "$(uname -s)-$(uname -m)" = Darwin-arm64 ] || { echo "error: build.sh is for arm64 macOS" >&2; exit 2; }
 [ -f "$crates" ] || { echo "error: no crates file $crates" >&2; exit 2; }
 case $out in *.app) echo "error: $out ends in .app, which macOS kills at exec" >&2; exit 2 ;; esac
+[ ! -d "$out" ] || { echo "error: $out is a folder" >&2; exit 2; }
 absolute() { (cd "$(dirname "$1")" && echo "$(pwd -P)/$(basename "$1")"); }
 mkdir -p "$(dirname "$out")" && out=$(absolute "$out")
 work=${work:-$out.build}
@@ -89,14 +96,52 @@ say() { echo "rattle-mac: $*" >&2; }
 die() { echo "error: rattle-mac: $*" >&2; exit 1; }
 t_all=$(now)
 
+# check_with_rustc: --check-with-rustc, the program crate under rustc, a differential test; exits 3 or 4 if it fails
+check_with_rustc() {
+  root=$(q "print(next(r for r in p['rattle'] if r['name'] == '$program')['root'])")
+  others=$(q "print(' '.join(d for d in next(r for r in p['rattle'] if r['name'] == '$program')['deps'] if d not in ('core','os','access','global','alloc','heap','std')))")
+  [ -z "$others" ] || die "--check-with-rustc: $program uses Rattle crates ($others); only a crate over the standard library is checked"
+  cw=$work/rustc-check
+  rm -rf "$cw"; mkdir -p "$cw"
+  cp -RL "$(dirname "$root")" "$cw/src"
+  # The two mechanical edits of variant B's rustc-dialect.sh: no #![dialect(Rust)], .rt files renamed .rs; and
+  # Rattle's `fn main() -> u8` (the exit status) is renamed, with a two-line main that calls it.
+  find "$cw/src" -name '*.rt' | while read -r f; do sed '/^#!\[dialect(Rust)\]/d' "$f" > "${f%.rt}.rs"; rm "$f"; done
+  rroot=$cw/src/$(basename "${root%.rt}").rs; [ -f "$rroot" ] || rroot=$cw/src/$(basename "$root")
+  if grep -q '^fn main() -> u8' "$rroot"; then
+    sed -i '' 's/^fn main() -> u8/fn rattle_main() -> u8/' "$rroot"
+    printf '\nfn main() { std::process::exit(rattle_main() as i32) }\n' >> "$rroot"
+  fi
+  if ! "$RUSTC" --edition 2024 --crate-type bin --crate-name "$program" -O -o "$cw/prog" "$rroot" > "$cw/rustc.log" 2>&1; then
+    printf '%s\trustc-refused\t%s\n' "$program" "$(grep -m1 -E '^error' "$cw/rustc.log")" | tee "$work/check.tsv" >&2
+    exit 4
+  fi
+  run() { # BINARY TAG: runs it in a fresh folder, as a test would
+    mkdir -p "$cw/run-$2"
+    # shellcheck disable=SC2086
+    (cd "$cw/run-$2" && perl -e 'alarm shift; exec @ARGV' "$run_timeout" "$1" $run_args > stdout 2> stderr < /dev/null); echo $?
+  }
+  s_rattle=$(run "$out" rattle) s_rustc=$(run "$cw/prog" rustc)
+  same=differs; cmp -s "$cw/run-rattle/stdout" "$cw/run-rustc/stdout" && same=same
+  verdict=agree; [ "$s_rattle" = "$s_rustc" ] && [ $same = same ] || verdict=DIFFER
+  printf '%s\t%s\trattle status %s, rustc status %s, stdout %s (%s bytes)\n' "$program" "$verdict" "$s_rattle" "$s_rustc" \
+    "$same" "$(wc -c < "$cw/run-rattle/stdout" | tr -d ' ')" | tee "$work/check.tsv" >&2
+  [ $verdict = agree ] || exit 3
+}
+
+
 # --- tools ------------------------------------------------------------------------------------------
 RATTLE_BIN=${RATTLE_BIN:-$(command -v rattle || true)}
 [ -n "$RATTLE_BIN" ] && [ -x "$RATTLE_BIN" ] || die "no rattle binary: put it on PATH or set RATTLE_BIN"
 RATTLE_BIN=$(absolute "$RATTLE_BIN")
 rsha=$(shasum -a 256 "$RATTLE_BIN" | cut -c 1-64)
 store=${store:-${RATTLE_STORE:-$HOME/Library/Caches/rattle-mac}/store-${rsha:0:12}}
-mkdir -p "$store" && store=$(cd "$store" && pwd -P)
-say "rattle $RATTLE_BIN (sha256 ${rsha:0:16}), store $store, work $work"
+if [ $prove = 0 ]; then
+  mkdir -p "$store" && store=$(cd "$store" && pwd -P)
+  say "rattle $RATTLE_BIN (sha256 ${rsha:0:16}), store $store, work $work"
+else  # the driver compiles the Rattle crates into its own work folder and cache; selfbuild's store isn't used
+  say "rattle $RATTLE_BIN (sha256 ${rsha:0:16}), work $work"
+fi
 
 # --- 1. plan ----------------------------------------------------------------------------------------
 program=$(python3 "$here/crates.py" plan "$crates" "$library" "$work") || exit 1
@@ -112,38 +157,81 @@ if [ $check = 1 ] || [ "$n_rust" -gt 0 ] || grep -rlqs 'extern "Rust"' $(q 'prin
   say "$("$RUSTC" --version) ($("$RUSTC" -vV | grep '^LLVM'))"
 fi
 
-# --- 0. --prove (the hook for M4.3's proved-build driver) -------------------------------------------
+# --- 0. --prove: the driver proves the Rattle crates, and OUT is built from what it proved --------------------
+# The driver gets the Rattle crates only, as `NAME=FOLDER,DEPENDENCY...` with the library's left out; Rust and C
+# crates are never proved. It compiles every Rattle crate itself (`object --baseline`), from the sources that the
+# verdict holds for, and std with the --feature it was proved with. selfbuild's store is not used under --prove:
+# its std is the unproved one, which calls libSystem directly.
+rust_importers=$(for r in $(q 'print(" ".join(r["root"] for r in p["rattle"] if not r["library"]))'); do
+  grep -rlqs 'extern "Rust"' "$(dirname "$r")" && echo "$r"; done)
+proved_objects=
 if [ $prove = 1 ]; then
-  # The hook for M4.3's proved-build driver, `rattle-prove` (README.md, "--prove", has the interface that
-  # build.sh expects). It gets the Rattle crates only, as `NAME=FOLDER,DEPENDENCY...` with the library's
-  # left out; Rust and C crates are never proved, and the program's imports from them are axioms.
+  fail_prove() { echo "error: --prove: $*" >&2; exit 5; }
+  [ "$(cd "$library" && pwd -P)" = "$(cd "$tree/library" && pwd -P)" ] ||
+    fail_prove "the driver proves this tree's library ($tree/library), so --library $library can't be used with it"
+  [ ${#axioms[@]} = 0 ] || fail_prove "rattle-prove takes a crate's axioms from its BUILD.bazel (axioms = [...]), not from --axiom"
   if [ -z "${RATTLE_PROVE:-}" ]; then
-    for c in "$tree"/tools/prove/rattle-prove "$tree"/tools/arm64-port/M4.3/rattle-prove \
-             "$(command -v rattle-prove)"; do
+    for c in "$tree"/tools/prove/rattle-prove "$(command -v rattle-prove)"; do
       [ -n "$c" ] && [ -x "$c" ] && { RATTLE_PROVE=$c; break; }
     done
   fi
-  [ -n "${RATTLE_PROVE:-}" ] && [ -x "$RATTLE_PROVE" ] ||
-    { echo "error: --prove: no proof driver (M4.3's rattle-prove has not landed; set RATTLE_PROVE)" >&2; exit 5; }
-  mkdir -p "$work/prove/stage"
+  [ -n "${RATTLE_PROVE:-}" ] && [ -x "$RATTLE_PROVE" ] || fail_prove "no proof driver (tools/prove/rattle-prove; or set RATTLE_PROVE)"
+  "$RATTLE_PROVE" --help 2>/dev/null | grep -q -- '--no-link' ||
+    fail_prove "$RATTLE_PROVE has no --objects and --no-link, so build.sh can't build from what it proved; use this tree's tools/prove/rattle-prove"
+  foreign=0
+  [ "$n_rust" = 0 ] && [ "$n_c" = 0 ] && [ -z "$rust_importers" ] || foreign=1
+  pdir=$work/prove
+  mkdir -p "$pdir/stage"
   specs=()
   while IFS=$'\t' read -r name root deps; do
     folder=$(dirname "$root")
     if [ "$(basename "$folder")" = src ]; then folder=$(dirname "$folder")
-    else mkdir -p "$work/prove/stage/$name"; ln -sfn "$folder" "$work/prove/stage/$name/src"
-         folder=$work/prove/stage/$name; fi
+    else mkdir -p "$pdir/stage/$name"; ln -sfn "$folder" "$pdir/stage/$name/src"
+         folder=$pdir/stage/$name; fi
     specs+=("$name=$folder${deps:+,$deps}")
   done < <(q 'print("\n".join("%s\t%s\t%s" % (r["name"], r["root"], ",".join(r["direct"])) for r in p["rattle"] if not r["library"]))')
+  # The driver writes the executable (and the MIR that the verdict checked, beside it as .mir) in the work folder,
+  # under OUT's name, since an ad hoc signature names the file. OUT is removed first: a refused proof leaves none.
+  proved=$pdir/$(basename "$out") proved_objects=$pdir/objects.tsv
+  rm -f "$out" "$proved" "$proved_objects"
+  pargs=(--rattle "$RATTLE_BIN" --source "$tree" --output "$proved" --work "$pdir/work" --objects "$proved_objects")
+  [ $foreign = 0 ] || pargs+=(--no-link)
   t=$(now)
   # shellcheck disable=SC2086
-  "$RATTLE_PROVE" --rattle "$RATTLE_BIN" --source "$tree" --output "$work/prove/$program" --work "$work/prove/work" \
-    ${RATTLE_PROVE_ARGS:-} "${specs[@]}" > "$work/prove.log" 2>&1
+  "$RATTLE_PROVE" "${pargs[@]}" ${link_options[@]+"${link_options[@]}"} ${RATTLE_PROVE_ARGS:-} "${specs[@]}" > "$work/prove.log" 2>&1
   st=$?
   say "phase prove $(since "$t") s ($RATTLE_PROVE exit $st; $work/prove.log)"
-  [ $st = 0 ] || { tail -20 "$work/prove.log" >&2; exit 5; }
+  if [ $st != 0 ]; then
+    tail -20 "$work/prove.log" >&2
+    # A verdict for aarch64-macos has no --image, so it takes no axioms for foreign code (rattle's arguments.rt).
+    [ $foreign = 0 ] || ! grep -q "which is foreign or which its crate's theorem leaves out" "$work/prove.log" ||
+      echo "error: --prove: a verdict for aarch64-macos takes no foreign code, so a program whose Rattle crates call" \
+        "Rust or C can't be proved yet (its Rattle libraries can); build it without --prove" >&2
+    exit 5
+  fi
+  [ -s "$proved_objects" ] || fail_prove "the driver listed no objects ($proved_objects)"
+  std_note=
+  awk -F '\t' '$1 == "crate" && $2 == "std" { found = 1 } END { exit !found }' "$proved_objects" &&
+    std_note=" (std with --feature std/linux-calls: its system calls go through the runtime's shim)"
+  if [ $foreign = 0 ]; then
+    [ -x "$proved" ] || fail_prove "the driver wrote no executable $proved"
+    cp "$proved" "$out" && codesign -v "$out" 2> "$work/codesign.log" || { cat "$work/codesign.log" >&2; die "codesign -v rejects $out"; }
+    say "proved: $out is the driver's executable, compiled from the sources that the verdict holds for$std_note;" \
+      "its objects: $proved_objects"
+    say "built $out in $(since "$t_all") s"
+    [ $check = 1 ] || exit 0
+    check_with_rustc
+    exit 0
+  fi
+  say "proved: the driver compiled the Rattle crates$std_note and stopped before the link;" \
+    "steps 3 to 7 link its objects ($proved_objects) with the Rust and C ones"
 fi
+# proved_dir NAME: the driver's folder of a crate (NAME.rto, NAME.interface, NAME.rtc)
+proved_dir() { awk -F '\t' -v n="$1" '$1 == "crate" && $2 == n { print $3; found = 1 } END { exit !found }' "$proved_objects" ||
+  die "the driver's list $proved_objects has no crate $1"; }
 
 # --- 2. Rattle crates by selfbuild -------------------------------------------------------------------
+if [ $prove = 0 ]; then
 t=$(now)
 lock=$store.lock
 until mkdir "$lock" 2>/dev/null; do sleep 1; done
@@ -222,7 +310,15 @@ for p in s["problems"]:
 EOF
   die "a Rattle step failed ($work/selfbuild.err)"
 fi
-out_of() { python3 "$here/crates.py" keys "$work/last-build.json" "$store" "$1" "$2"; }
+fi
+if [ $prove = 1 ]; then
+  out_of() { # NAME KIND: the driver's output, as the proofs' work and cache folders hold it
+    local d; d=$(proved_dir "$1") || exit 1
+    case $2 in interface) echo "$d/$1.interface" ;; codegen-interface) echo "$d/$1.rtc" ;; object) echo "$d/$1.rto" ;; esac
+  }
+else
+  out_of() { python3 "$here/crates.py" keys "$work/last-build.json" "$store" "$1" "$2"; }
+fi
 deps_options() { # the --interface/--codegen-interface options of a crate's direct dependencies
   local d
   for d in $(q "print(' '.join(next(r for r in p['rattle'] if r['name'] == '$1')['deps']))"); do
@@ -356,10 +452,12 @@ if [ "$n_c" -gt 0 ]; then
   say "phase c $(since "$t") s (${#c_objects[@]} objects)"
 fi
 
-# --- the runtime's C half, once per content (P5.2 changes shim.c) -------------------------------------
+# --- the runtime's C half, once per content (P5.2 changes shim.c); under --prove, the driver's -----------
 rt=$tree/compiler/backend/runtime/darwin
 chash=$(cat "$rt/shim.c" "$rt/shim.h" "$rt/threads.c" "$rt/threads.h" 2>/dev/null | shasum -a 256 | cut -c 1-12)
 mac=$store/mac-$chash
+[ $prove = 0 ] || mac=$(awk -F '\t' '$1 == "runtime" { print $2 }' "$proved_objects")
+[ $prove = 0 ] || [ -f "$mac/threads.o" ] || die "the driver's list $proved_objects names no runtime with shim.o and threads.o"
 if [ ! -f "$mac/threads.o" ]; then
   mkdir -p "$mac.tmp.$$" &&
     clang -arch arm64 -Wall -Werror -O2 -c "$rt/shim.c" -o "$mac.tmp.$$/shim.o" &&
@@ -370,11 +468,19 @@ fi
 # --- 6. rattle link ---------------------------------------------------------------------------------------
 t=$(now)
 objs=()
-while IFS= read -r o; do objs+=("$o"); done < <(for n in $(q 'print(" ".join(sorted((r["name"] for r in p["rattle"]), key=lambda n: n + ".object")))'); do out_of "$n" object; done)
+if [ $prove = 0 ]; then
+  while IFS= read -r o; do objs+=("$o"); done < <(for n in $(q 'print(" ".join(sorted((r["name"] for r in p["rattle"]), key=lambda n: n + ".object")))'); do out_of "$n" object; done)
+  libs=(--library-crates $LIBS)
+else
+  # The driver's objects, in its order, linked as the driver links them (rattle-prove's link words, as an object).
+  while IFS= read -r o; do objs+=("$o"); done < <(awk -F '\t' '$1 == "crate" { print $3 "/" $2 ".rto" }' "$proved_objects")
+  libs=()
+fi
+printf '%s\n' "${objs[@]}" > "$work/link.objects"
 linked=$work/$program.linked.o
 rm -f "$linked"
 [ "$slot" = none ] || until mkdir "$slot" 2>/dev/null; do sleep 2; done
-"$RATTLE_BIN" link --library-crates $LIBS --crate-name "$program" --output "$linked" --unproved --target aarch64-macos \
+"$RATTLE_BIN" link ${libs[@]+"${libs[@]}"} --crate-name "$program" --output "$linked" --unproved --target aarch64-macos \
   ${axioms[@]+"${axioms[@]}"} ${link_options[@]+"${link_options[@]}"} "${objs[@]}" > "$work/link.log" 2>&1
 st=$?
 [ "$slot" = none ] || rmdir "$slot"
@@ -385,9 +491,10 @@ say "phase link $(since "$t") s"
 t=$(now)
 rm -f "$out"
 if [ $self_link = 0 ]; then
-  ${CC:-cc} -arch arm64 "$linked" "$mac/shim.o" "$mac/threads.o" ${c_objects[@]+"${c_objects[@]}"} \
-    ${foreign_a:+"$foreign_a"} ${native_libs[@]+"${native_libs[@]}"} -o "$out" > "$work/cc.log" 2>&1 ||
-    { cat "$work/cc.log" >&2; die "cc failed"; }
+  ccline=(${CC:-cc} -arch arm64 "$linked" "$mac/shim.o" "$mac/threads.o" ${c_objects[@]+"${c_objects[@]}"}
+    ${foreign_a:+"$foreign_a"} ${native_libs[@]+"${native_libs[@]}"} -o "$out")
+  printf '%s\n' "${ccline[@]}" > "$work/cc.cmd"
+  "${ccline[@]}" > "$work/cc.log" 2>&1 || { cat "$work/cc.log" >&2; die "cc failed"; }
   how=cc
 else
   # P5.1's writer reads relocatable Mach-O objects only, so the staticlib's members are handed over one by one.
@@ -425,36 +532,12 @@ else
 fi
 codesign -v "$out" 2> "$work/codesign.log" || { cat "$work/codesign.log" >&2; die "codesign -v rejects $out"; }
 say "phase mac-link $(since "$t") s ($how); built $out in $(since "$t_all") s"
-say "store $store: $(du -sh "$store" 2>/dev/null | cut -f 1) (set RATTLE_STORE or --store to keep it on a big disk)"
+if [ $prove = 1 ]; then
+  say "proved: the Rattle part of $out is the driver's objects ($work/link.objects), the rest is Rust and C (trusted)"
+else
+  say "store $store: $(du -sh "$store" 2>/dev/null | cut -f 1) (set RATTLE_STORE or --store to keep it on a big disk)"
+fi
 
-# --- --check-with-rustc: the program crate under rustc, a differential test -----------------------------------
+# --- --check-with-rustc ----------------------------------------------------------------------------------
 [ $check = 1 ] || exit 0
-root=$(q "print(next(r for r in p['rattle'] if r['name'] == '$program')['root'])")
-others=$(q "print(' '.join(d for d in next(r for r in p['rattle'] if r['name'] == '$program')['deps'] if d not in ('core','os','access','global','alloc','heap','std')))")
-[ -z "$others" ] || die "--check-with-rustc: $program uses Rattle crates ($others); only a crate over the standard library is checked"
-cw=$work/rustc-check
-rm -rf "$cw"; mkdir -p "$cw"
-cp -RL "$(dirname "$root")" "$cw/src"
-# The two mechanical edits of variant B's rustc-dialect.sh: no #![dialect(Rust)], .rt files renamed .rs; and
-# Rattle's `fn main() -> u8` (the exit status) is renamed, with a two-line main that calls it.
-find "$cw/src" -name '*.rt' | while read -r f; do sed '/^#!\[dialect(Rust)\]/d' "$f" > "${f%.rt}.rs"; rm "$f"; done
-rroot=$cw/src/$(basename "${root%.rt}").rs; [ -f "$rroot" ] || rroot=$cw/src/$(basename "$root")
-if grep -q '^fn main() -> u8' "$rroot"; then
-  sed -i '' 's/^fn main() -> u8/fn rattle_main() -> u8/' "$rroot"
-  printf '\nfn main() { std::process::exit(rattle_main() as i32) }\n' >> "$rroot"
-fi
-if ! "$RUSTC" --edition 2024 --crate-type bin --crate-name "$program" -O -o "$cw/prog" "$rroot" > "$cw/rustc.log" 2>&1; then
-  printf '%s\trustc-refused\t%s\n' "$program" "$(grep -m1 -E '^error' "$cw/rustc.log")" | tee "$work/check.tsv" >&2
-  exit 4
-fi
-run() { # BINARY TAG: runs it in a fresh folder, as a test would
-  mkdir -p "$cw/run-$2"
-  # shellcheck disable=SC2086
-  (cd "$cw/run-$2" && perl -e 'alarm shift; exec @ARGV' "$run_timeout" "$1" $run_args > stdout 2> stderr < /dev/null); echo $?
-}
-s_rattle=$(run "$out" rattle) s_rustc=$(run "$cw/prog" rustc)
-same=differs; cmp -s "$cw/run-rattle/stdout" "$cw/run-rustc/stdout" && same=same
-verdict=agree; [ "$s_rattle" = "$s_rustc" ] && [ $same = same ] || verdict=DIFFER
-printf '%s\t%s\trattle status %s, rustc status %s, stdout %s (%s bytes)\n' "$program" "$verdict" "$s_rattle" "$s_rustc" \
-  "$same" "$(wc -c < "$cw/run-rattle/stdout" | tr -d ' ')" | tee "$work/check.tsv" >&2
-[ $verdict = agree ] || exit 3
+check_with_rustc
