@@ -1,0 +1,21 @@
+
+// SPDX-License-Identifier: Apache-2.0
+impl Assembler {
+    // The low W or X bits of x * (1 ± 2^k) equal x ± (x << k).
+    // The shifted register form does not accept SP and reads both inputs before rd.
+    pub fn scaled_product(&mut self, width: u8, dst: Register, src: Register, value: u64) -> bool {
+        let rd = encode::number(dst);
+        let rn = encode::number(src);
+        if rd == SP || rn == SP { return false; }
+        let factor = value as i32 as i64;
+        let delta = factor - 1;
+        let magnitude = delta.unsigned_abs();
+        if !magnitude.is_power_of_two() { return false; }
+        let shift = magnitude.trailing_zeros();
+        let size = if width == 4 { Size::W } else { Size::X };
+        let op = if delta < 0 { Arith::Sub } else { Arith::Add };
+        self.put(data::arith_reg(size, op, rd, rn, rn, Shift::Lsl, shift));
+        self.flags = Flags::Unknown;
+        true
+    }
+}
