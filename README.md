@@ -25,6 +25,10 @@ The installer checks the release checksums and removes the macOS quarantine attr
 **What’s verified?** On macOS, Rattle checks proofs against the program’s intermediate representation (MIR).
 The ARM64 code generator, linker and runtime are still trusted.
 
+**[Hot swap prototype](hotswap/README.md)** · Can a running program upgrade one session at a time
+and roll back while requests keep coming in? The `hotswap/` directory contains an AnTT-checked
+[model of live migration](rattle/docs/HOTSWAP.md). The macOS release doesn’t include a hot swap runtime.
+
 ## Apple Silicon TODO
 
 Work in this order. Add a baseline comparison for each new Quick operation.
