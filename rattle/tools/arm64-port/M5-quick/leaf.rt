@@ -324,3 +324,19 @@ impl Encoder {
         }
     }
 }
+
+impl Encoder {
+    fn variable_shift(&mut self, op: u8, width: u8, to: u8, from: Rm, count: u8) {
+        self.compared = false;
+        if (width == 4 || width == 8) && (op == SHL || op == SHR || op == SAR)
+            && from.scale == DIRECT
+            && let Some(rd) = leaf_register(to)
+            && let Some(rn) = leaf_register(from.base)
+            && let Some(rm) = leaf_register(count)
+        {
+            self.native.quick_variable_shift(op, width, rd, rn, rm);
+        } else {
+            self.decline("unsupported variable shift operands");
+        }
+    }
+}

@@ -180,3 +180,18 @@ impl Assembler {
         self.put(word);
     }
 }
+
+impl Assembler {
+    pub fn quick_variable_shift(&mut self, op: u8, width: u8, dst: Register, src: Register, count: Register) {
+        // LSLV, LSRV and ASRV mask the count to five (W) or six (X) bits.
+        // Read both inputs in one instruction so dst may alias either input.
+        let base = match op {
+            4 => 0x1AC02000,
+            5 => 0x1AC02400,
+            _ => 0x1AC02800,
+        };
+        let size = if width == 8 { 0x80000000 } else { 0 };
+        self.put(size | base | (encode::number(count) << 16)
+            | (encode::number(src) << 5) | encode::number(dst));
+    }
+}

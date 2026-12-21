@@ -109,6 +109,7 @@ supported = {
     ("words", "mov"): "out.copy_word(width, to, from);",
     ("words", "lea"): "out.address_word(width, to, from);",
     ("words", "shift"): "out.shift_word(operator, width, own, count);",
+    ("words", "shift_by"): "out.variable_shift(operator, width, to, from, count);",
     ("words", "multiply_by"): "out.product_by(width, to, from, word);",
     ("words", "multiply"): "out.product(width, to, from);",
     ("words", "extend"): "out.extend_word(to, from, width, is_signed);",
