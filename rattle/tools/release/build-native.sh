@@ -130,8 +130,15 @@ end "$(wc -l < "$work/tree.crates" | tr -d ' ') crates; $(wc -l < "$work/targets
 
 # --- generate ------------------------------------------------------------------------------------------
 begin generate
-cargo=$(command -v cargo)
-rustc=$(command -v rustc)
+# Prefer rustup proxies so the archive's nightly wins over Homebrew stable.
+rust_bin=${CARGO_HOME:-$HOME/.cargo}/bin
+if [ -x "$rust_bin/rustc" ] && [ -x "$rust_bin/cargo" ]; then
+  rustc=$rust_bin/rustc
+  cargo=$rust_bin/cargo
+else
+  rustc=$(command -v rustc)
+  cargo=$(command -v cargo)
+fi
 rust_env=("CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}")
 antt_tree=$(git -C "$repo" rev-parse "$full:antt")
 if [ -z "$antt" ]; then
