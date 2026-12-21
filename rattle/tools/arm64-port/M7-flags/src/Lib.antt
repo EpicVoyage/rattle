@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 from A64Branches use holds
 from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌%◌, ◌^◌, ◌<◌, ◌≤◌
-from std.Bool use Bool, false, xor, ◌&&◌
+from std.Bool use Bool, false, not, xor, ◌&&◌
 from native.Bool use eqb, leb, ltb
 from std.Path use ◌≡◌
 
@@ -32,3 +32,27 @@ compare x y a b = grind (flags x y a b)
 pub guard : (sp limit : ℕ) → 112 ≤ sp → sp < 2 ^ 63 → limit < 2 ^ 63 →
     ge (sp - 16 - 96) limit ≡ leb (limit + 112) sp
 guard sp limit room low bound = grind (compare (sp - 16 - 96) limit omega bound)
+
+-- Signed value plus 2^63, monotone from INT64_MIN to INT64_MAX.
+abbrev pub rank : ℕ → ℕ
+rank x = (x + 2 ^ 63) % 2 ^ 64
+
+pub signed-ge : (x y : ℕ) → x < 2 ^ 64 → y < 2 ^ 64 →
+    ge x y ≡ leb (rank y) (rank x)
+unfolding xor
+signed-ge x y a b = grind
+
+-- A signed difference is representable iff adding the bias puts it
+-- in [0, 2^64). Keep both inequalities free of saturating subtraction.
+pub signed-overflow : (x y : ℕ) → x < 2 ^ 64 → y < 2 ^ 64 →
+    overflow x y ≡ not (leb (rank y) (rank x + 2 ^ 63)
+        && ltb (rank x + 2 ^ 63) (rank y + 2 ^ 64))
+unfolding xor
+signed-overflow x y a b = grind
+
+pub full-flags : (x y : ℕ) → x < 2 ^ 64 → y < 2 ^ 64 →
+    (sign (diff x y) ≡ xor (ltb (rank x) (rank y)) (overflow x y))
+    × (eqb (diff x y) 0 ≡ eqb x y)
+    × (leb (2 ^ 64) (2 ^ 64 + x - y) ≡ leb y x)
+unfolding xor
+full-flags x y a b = (grind (signed-ge x y a b), grind, grind)

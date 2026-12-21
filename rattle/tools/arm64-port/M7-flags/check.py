@@ -21,6 +21,8 @@ with tempfile.TemporaryDirectory() as tmp:
     for old, new, theorem in [
         ("holds 10", "holds 11", "compare"),
         ("limit + 112", "limit + 111", "guard"),
+        ("x - y)) (overflow x y)", "x - y)) false", "signed-ge"),
+        ("ltb (rank x + 2 ^ 63)", "leb (rank x + 2 ^ 63)", "signed-overflow"),
         ("sign x = leb (2 ^ 63)", "sign x = leb (2 ^ 62)", "flags"),
     ]:
         if source.count(old) != 1:

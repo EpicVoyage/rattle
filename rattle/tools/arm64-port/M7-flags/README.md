@@ -1,8 +1,16 @@
-# M7.1 · Signed stack comparison
+# M7.1 · Signed comparison and stack guard
 
 Run `ANTT=/absolute/path/to/antt python3 -B check.py` with the
 [bootstrap mounts](../M7-branches/). The checker also challenges the
-condition code, the stack limit and the sign bit.
+condition code, the stack limit, V, the overflow boundary and the sign bit.
+
+For any two 64-bit words, `rank` maps signed order onto natural order by
+rotating the unsigned range by 2^63. Thus INT64_MIN maps to zero, −1 to
+2^63 − 1, zero to 2^63 and INT64_MAX to 2^64 − 1. `signed-ge` proves
+that GE agrees with this order even when subtraction overflows.
+`signed-overflow` proves V exactly when the mathematical difference
+lies outside [−2^63, 2^63). `full-flags` relates N to signed less-than
+corrected for V, Z to equality and C to unsigned no-borrow.
 
 For two addresses below 2^63, `flags` derives the negative, zero,
 no-borrow and signed-overflow flags of 64-bit CMP. The subtraction wraps
@@ -13,5 +21,5 @@ With initial SP at least 112, subtracting 16 and then 96 before comparing
 against X27 permits the branch exactly when X27 + 112 ≤ SP.
 
 This theorem assumes the stated subtraction and flag semantics. Decoding,
-other signed ranges, the initial stack save and exception delivery are
+the initial stack save and exception delivery are
 separate obligations.
