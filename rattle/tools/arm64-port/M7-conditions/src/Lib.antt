@@ -1,0 +1,128 @@
+-- SPDX-License-Identifier: Apache-2.0
+pub mod Selector
+from A64Branches use InRange
+from A64Conditions.Selector use select
+from A64Distances use long-fields, next-pc, words19, words26
+from A64Distances.Contract use words
+from A64Steps use
+    Near, State, at, finish, first, flags, long-slot, near-field, near-slot, same-cond, second
+from Prim.Native.Nat use bit_xor, ℕ, ◌%◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌
+from RattleIntegers.Integer use difference, negsuc, pos, ℤ, ◌-ℤ◌, ◌≤ℤ◌
+from RattleLanguage.Options use bind
+from RattleMiniA64.A64.Encoding use condition_code
+from RattleMiniA64.A64.Instructions use
+    Al, BCond, Condition, Eq, Ge, Gt, Hi, Hs, Le, Lo, Ls, Lt, Mi, Ne, Pl, Vc, Vs, invert
+from RattleMiniA64.Code use branch_if_at, bytes_of, emit, is_always, number_in
+from std.Bool use Bool, cond, false, true
+from std.Option use none, some
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+pub safe-distance : (pc dst : ℕ)
+    → pc < 4294967296
+    → dst < 4294967296
+    → (negsuc 4294967294 ≤ℤ difference dst pc) × (difference dst pc ≤ℤ pos 4294967295)
+safe-distance pc dst a b = grind
+
+pub safe-second : (d : ℤ)
+    → negsuc 4294967294 ≤ℤ d
+    → d ≤ℤ pos 9223372036854775807
+    → (negsuc 9223372036854775807 ≤ℤ d -ℤ pos 4) × (d -ℤ pos 4 ≤ℤ pos 9223372036854775807)
+safe-second d lo hi = grind
+
+abbrev pub choose : Condition → ℤ → Bool → ℕ × ℕ × ℕ × Bool
+choose cc d slot =
+    select (condition_code cc) (condition_code (invert cc)) slot (words d 19)
+      (words (d -ℤ pos 4) 26)
+
+pub short-words : (pc dst : ℕ) (cc : Condition) (slot : Bool)
+    → Near pc dst
+    → choose cc (difference dst pc) slot
+      ≡ (number_in (bytes_of (emit (BCond cc (difference dst pc)))), 0xD503_201F, cond slot 2 1,
+          true)
+short-words pc dst cc slot h =
+    let f = near-field pc dst h in
+    rw (words19 (difference dst pc), f.1, ← same-cond cc pc dst f.0 f.2 f.1) refl
+
+pub long-words : (pc dst : ℕ) (cc : Condition) (slot : Bool)
+    → is_always cc ≡ false
+    → (Near pc dst → ⊥)
+    → InRange (pc + 4) dst
+    → let w = number_in (bytes_of (branch_if_at cc pc dst)) in
+      choose cc (difference dst pc) slot ≡ (w % 4294967296, w / 4294967296, 2, true)
+long-words pc dst cc slot valid outside range =
+    let f = long-fields pc dst cc valid outside range in rw (f.1, f.2, ← f.3, ← f.4) refl
+
+pub unreachable : (cc : Condition) (d : ℤ) (slot : Bool)
+    → words d 19 ≡ none
+    → words (d -ℤ pos 4) 26 ≡ none
+    → choose cc d slot ≡ (0xD503_201F, 0xD503_201F, 2, false)
+unreachable cc d slot a b = rw (a, b) refl
+
+pub no-encoding : (pc dst : ℕ) (cc : Condition) (slot : Bool)
+    → (InRange (pc + 4) dst → ⊥)
+    → choose cc (difference dst pc) slot ≡ (0xD503_201F, 0xD503_201F, 2, false)
+no-encoding pc dst cc slot outside =
+    unreachable cc (difference dst pc) slot (rw (words19 (difference dst pc)) grind)
+      (rw (next-pc pc dst, words26 (difference dst (pc + 4))) grind)
+
+pub short-pc : {A : Type 0} (s : State A) (cc : Condition) (n z c v : Bool) (dst : ℕ) (slot : Bool)
+    → dst < 2 ^ 64
+    → Near s.pc dst
+    → let out = choose cc (difference dst s.pc) slot in
+      let test = flags n z c v in
+      let taken = test (condition_code cc) in
+      bind (first s test out.0) (finish taken slot out.1)
+      ≡ some (at s (cond taken dst ((s.pc + cond slot 8 4) % 2 ^ 64)) s.lr)
+unfolding RattleMiniA64.Code.bytes_before emit RattleMiniA64.A64.Encoding.encode
+    Rattle.object.specs.Code.little_endian
+short-pc s cc n z c v dst slot fit range =
+    rw (short-words s.pc dst cc slot range) (near-slot s (flags n z c v) cc dst slot fit range)
+
+pub long-pc : {A : Type 0} (s : State A) (cc : Condition) (n z c v : Bool) (dst : ℕ) (slot : Bool)
+    → is_always cc ≡ false
+    → s.pc + 8 < 2 ^ 64
+    → dst < 2 ^ 64
+    → (Near s.pc dst → ⊥)
+    → InRange (s.pc + 4) dst
+    → let out = choose cc (difference dst s.pc) slot in
+      let test = flags n z c v in
+      bind (first s test out.0) (second (test (out.0 % 16)) out.1)
+      ≡ some (at s (cond (test (condition_code cc)) dst (s.pc + 8)) s.lr)
+long-pc s cc n z c v dst slot valid h fit outside range =
+    let w = number_in (bytes_of (branch_if_at cc s.pc dst)) in
+    let low : w % 4294967296 % 16 ≡ w % 16 = omega in
+    let test = flags n z c v in
+    rw (long-words s.pc dst cc slot valid outside range) (
+      ap (λ k. bind (first s test (w % 4294967296)) (second (test k) (w / 4294967296))) low
+      ∙ long-slot s cc n z c v dst valid h fit range)
+
+-- The native contract uses the adjacent code for the inverse.
+pub inverse-number : (cc : Condition)
+    → is_always cc ≡ false
+    → condition_code (invert cc) ≡ bit_xor (condition_code cc) 1
+inverse-number Eq valid = refl
+inverse-number Ne valid = refl
+inverse-number Hs valid = refl
+inverse-number Lo valid = refl
+inverse-number Mi valid = refl
+inverse-number Pl valid = refl
+inverse-number Vs valid = refl
+inverse-number Vc valid = refl
+inverse-number Hi valid = refl
+inverse-number Ls valid = refl
+inverse-number Ge valid = refl
+inverse-number Lt valid = refl
+inverse-number Gt valid = refl
+inverse-number Le valid = refl
+inverse-number Al valid = grind
+
+pub numeric-choice : (cc : Condition) (d : ℤ) (slot : Bool)
+    → is_always cc ≡ false
+    → select
+        (condition_code cc)
+        (bit_xor (condition_code cc) 1)
+        slot
+        (words d 19)
+        (words (d -ℤ pos 4) 26)
+      ≡ choose cc d slot
+numeric-choice cc d slot valid = rw (← inverse-number cc valid) refl

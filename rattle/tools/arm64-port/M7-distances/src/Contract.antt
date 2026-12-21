@@ -1,0 +1,16 @@
+-- SPDX-License-Identifier: Apache-2.0
+from RattleGenerated.Prelude use
+    Bool, None, Option, Some, bit_and, cond, eqb, pos, ℕ, ℤ, ◌%◌, ◌&&◌, ◌-◌, ◌^◌
+from RattleIntegers.Integer use leb_ℤ, ltb_ℤ, modulo, neg_ℤ, ◌/ℤ◌
+
+abbrev pub fits : ℤ → ℕ → Bool
+fits x k = let lim = pos (2 ^ (k - 1)) in leb_ℤ (neg_ℤ lim) x && ltb_ℤ x lim
+
+abbrev pub field : ℤ → ℕ → ℕ
+field x k = bit_and (modulo x (2 ^ 64)) (2 ^ k - 1) % 2 ^ 32
+
+abbrev pub immediate : ℤ → ℕ → Option ℕ
+immediate d k = cond (fits d k) (Some (field d k)) None
+
+abbrev pub words : ℤ → ℕ → Option ℕ
+words d k = cond (eqb (bit_and (modulo d (2 ^ 64)) 3) 0) (immediate (d /ℤ pos 4) k) None

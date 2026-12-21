@@ -1,0 +1,11 @@
+-- SPDX-License-Identifier: Apache-2.0
+from RattleGenerated.Prelude use
+    Bool, None, Option, Some, bit_and, bit_or, cond, false, true, ℕ, ◌%◌, ◌*◌
+
+abbrev pub select : ℕ → ℕ → Bool → Option ℕ → Option ℕ → ℕ × ℕ × ℕ × Bool
+select cc inv slot (Some i) far =
+    (bit_or (bit_or 0x5400_0000 (bit_and i 524287 * 32 % 4294967296)) cc, 0xD503_201F,
+      cond slot 2 1, true)
+select cc inv slot None (Some i) =
+    (bit_or 0x5400_0040 inv, bit_or 0x1400_0000 (bit_and i 67108863), 2, true)
+select cc inv slot None None = (0xD503_201F, 0xD503_201F, 2, false)
