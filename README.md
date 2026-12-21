@@ -77,9 +77,29 @@ Work in this order. Add a baseline comparison for each new Quick operation.
     [prove the arithmetic](rattle/tools/arm64-port/M6-proof/README.md) of the opt-in optimization.
   - [ ] Implement [native ARM64 O3](rattle/tools/arm64-port/M6/OPTIMIZING.md) through
     Mach-O linking. Check the target and fallback path for every supported build mode.
-- [ ] **M7**. Connect the existing instruction and relocation proofs to the
-  full path from MIR through linking and execution. Specify the remaining
-  runtime assumptions. [First native call trace](rattle/tools/arm64-port/M7-path/README.md).
+- [ ] **M7**. Prove that the linked ARM64 program preserves the behavior of verified MIR.
+  Start with baseline. The [first native call trace](rattle/tools/arm64-port/M7-path/README.md)
+  checks one example. The end-to-end proof remains open.
+  - [ ] **M7.1 — Instructions.** Define the semantics of every ARM64 instruction the
+    backend emits and prove that its encoding implements those semantics.
+    [Instruction proofs](rattle/tools/arm64-port/M7-steps/README.md)
+  - [ ] **M7.2 — MIR lowering.** Prove that each MIR operation and control-flow edge
+    preserves values, observable effects and traps when lowered to ARM64.
+  - [ ] **M7.3 — Registers and calls.** Prove register allocation, spills, stack alignment,
+    argument passing, register preservation and return behavior.
+  - [ ] **M7.4 — Memory and concurrency.** Prove loads, stores and bounds checks.
+    Relate atomic operations and thread synchronization to the ARM64 memory model.
+  - [ ] **M7.5 — Linking.** Prove that [relocations](rattle/tools/arm64-port/M7-relocations/README.md)
+    and Mach-O layout preserve code and resolve targets correctly at the loaded address.
+  - [ ] **M7.6 — Darwin and FFI.** Specify the [Darwin calls](rattle/tools/arm64-port/M7-darwin/README.md),
+    error paths and foreign-call contracts. Prove the wrappers against those contracts
+    and list the assumptions about external code and the OS.
+  - [ ] **M7.7 — Optimizations.** Prove that Quick and O3 rewrites, instruction selection
+    and fallback paths preserve behavior. Extend the [arithmetic proofs](rattle/tools/arm64-port/M6-proof/README.md)
+    to the emitted instructions.
+  - [ ] **M7.8 — End-to-end proof.** Compose these results from the exact MIR accepted
+    by the verifier to the linked bytes and their execution. State the trusted assumptions
+    and identify which backends the theorem covers.
 
 ### Before calling the Apple Silicon port complete
 
