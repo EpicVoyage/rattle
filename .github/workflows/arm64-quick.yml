@@ -11,6 +11,7 @@ on:
       - 'rattle/tools/release/install.sh'
       - 'rattle/tools/rattle-mac/**'
       - 'rattle/tests/rattle-mac/quick-c/**'
+      - 'rattle/compiler/cli/rattle/src/build/whole.rt'
       - 'rattle/compiler/backend/arm64/**'
       - 'rattle/compiler/backend/codegen/quick/**'
       - 'rattle/compiler/backend/runtime/darwin/**'
@@ -58,6 +59,8 @@ jobs:
         run: |
           export ANTT="$RUNNER_TEMP/clean/tree/rattle/build/cargo-mac/release/antt"
           rattle/tools/arm64-port/M5-quick/regression.sh "$RUNNER_TEMP/clean/dist/rattle-aarch64-macos"
+      - name: Check the macOS target and reject unsupported native O3
+        run: rattle/tools/arm64-port/M5-quick/target.sh "$RUNNER_TEMP/clean/dist/rattle-aarch64-macos"
       - name: Install Quick and compare a Rattle program calling C
         run: |
           prefix="$RUNNER_TEMP/quick-install"

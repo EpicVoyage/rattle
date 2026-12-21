@@ -141,8 +141,23 @@ The rules:
 | M3 | the compiler targets `aarch64-macos` (baseline code); stage 1 emits arm64 and rebuilds itself | **done** (2026-12-19): the arm64-emitting compiler, built by Rattle alone (W8.4/W8.5: the native stage 1 built it as an x86-64 program, which compiled it for arm64), rebuilds itself natively to a byte-for-byte fixpoint, stage 1b = stage 2 = stage 3 (`tools/arm64-port/W8.1`); release `stage1b-arm64-macos-2026-12-19` |
 | M4 | native full CLI and proof driver | Native CLI runs with AnTT. The 210-crate build, proof driver and baseline executable work. Keep the full CLI reproducibility test separate from the M3 bootstrap fixpoint. |
 | M5 | quick ARM64 development builds | [Local comparisons passed](../tools/arm64-port/M5-quick/README.md#m5-checkpoint) with no reported fallback across the current fixtures. Quick remains experimental and opt-in. |
-| M6 | optimized ARM64 code | Open. Check optimized results against baseline before measuring speed. |
-| M7 | ARM64 proofs | Partial. Branches, fixup writes, relocation append and Darwin stub encoding have focused checks. Full refinement remains open. |
+| M6 | optimized ARM64 code | [Scaled products](../tools/arm64-port/M6/README.md) passed a baseline comparison. General native O3 remains open. |
+| M7 | ARM64 proofs | Partial. Branches, fixup writes, relocation append and Darwin stub encoding have focused checks. [First native trace](../tools/arm64-port/M7-path/README.md). Full refinement remains open. |
+
+## Quick regression results
+
+[Run 50776368138](https://github.com/punnerud/rattle-macos/actions/runs/50776368138)
+at `4ddea005f` passed nine small programs, the 17-crate assembler and the
+eight-crate atomic comparison on both systems. Neither runner reported a fallback.
+The installed Quick C consumer and direct O3 rejection tests were added later.
+
+| Runner | Clean | Warm | Peak child RSS, clean / warm | Compiler bytes |
+| --- | ---: | ---: | ---: | ---: |
+| macOS 15 | 3462.4 s | 32.8 s | 4144.0 / 493.8 MiB | 116,777,912 |
+| macOS 26 | 3383.0 s | 40.6 s | 4146.2 / 489.1 MiB | 116,777,848 |
+
+Warm builds reuse cached results with unchanged sources in a fresh work directory.
+RSS is the largest individual child measurement. Concurrent processes can use more.
 
 ## When is the Mac port complete?
 
@@ -152,7 +167,7 @@ unchanged until a replacement passes the same functional tests.
 
 ### 1. Ship a tested Mac preview
 
-- [ ] Run the [Quick matrix](../../.github/workflows/arm64-quick.yml) on macOS 15 and 26.
+- [x] Run the [Quick matrix](../../.github/workflows/arm64-quick.yml) on macOS 15 and 26.
   Compare behavior and fallback notes first. Record time, peak child RSS and size separately.
 - [ ] Test the exact release archive from a fresh install with an empty compiler cache.
   Compile hello, a proved program, a Quick program calling C and the external C and Rust

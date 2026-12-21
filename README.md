@@ -54,8 +54,8 @@ Work in this order. Add a baseline comparison for each new Quick operation.
   - [x] Emit jump tables, terminal symbol transfers and traps.
   - [x] Implement integer/float conversions, fused arithmetic and packed SIMD.
   - [x] Compare generated programs with baseline and inspect ARM64 instructions.
-- [ ] **Regression tests**. Confirm the [Quick matrix](.github/workflows/arm64-quick.yml)
-  on macOS 15 and 26. The workflow runs on relevant changes to main or by manual dispatch.
+- [x] **Regression tests**. The [Quick matrix](https://github.com/punnerud/rattle-macos/actions/runs/50776368138)
+  passed on macOS 15 and 26. The workflow runs on relevant changes to main or by manual dispatch.
   Prioritize functional coverage. Keep clean and incremental build times,
   peak memory and executable size as secondary checks.
 - [x] **Darwin**. [Compare proved and unproved builds](rattle/tests/rattle-mac/darwin/check.sh)
@@ -66,10 +66,10 @@ Work in this order. Add a baseline comparison for each new Quick operation.
   with `library.sh`, test external C and Rust consumers and document foreign-call assumptions.
   The wrapper supports one crate with `std`. Direct library output from `rattle link` remains open.
 - [ ] **M6**. Extend optimized ARM64 code generation and compare results with
-  baseline before enabling it by default.
+  baseline before enabling it by default. [Scaled products](rattle/tools/arm64-port/M6/README.md) are opt-in.
 - [ ] **M7**. Connect the existing instruction and relocation proofs to the
   full path from MIR through linking and execution. Specify the remaining
-  runtime assumptions.
+  runtime assumptions. [First native call trace](rattle/tools/arm64-port/M7-path/README.md).
 
 [Mac release plan and completion criteria](rattle/docs/ARM64-MACOS.md#when-is-the-mac-port-complete)
 
