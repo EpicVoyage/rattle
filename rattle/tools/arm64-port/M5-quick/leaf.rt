@@ -8,6 +8,7 @@ fn leaf_register(n: u8) -> Option<Register> {
         1 => Some(Register::Rcx),
         2 => Some(Register::Rdx),
         3 => Some(Register::Rbx),
+        5 => Some(Register::Rbp),
         6 => Some(Register::Rsi),
         7 => Some(Register::Rdi),
         8 => Some(Register::R8),
@@ -32,13 +33,17 @@ fn memory_width(width: u8) -> Option<Width> {
     }
 }
 
-// Quick stores a signed displacement as its low 32 bits. No frame or
-// stack references until the ARM64 frame layout has been selected.
+// SP can be an address base, never an allocated integer register.
+fn address_base(n: u8) -> Option<Register> {
+    if n == RSP { Some(Register::Rsp) } else { leaf_register(n) }
+}
+
+// Quick stores a signed displacement as its low 32 bits.
 fn leaf_address(place: Rm) -> Option<Address> {
     if place.scale != 0 || place.index != NO_INDEX {
         return None;
     }
-    let base = leaf_register(place.base)?;
+    let base = address_base(place.base)?;
     Some(Address { base, offset: place.offset as i32 })
 }
 
@@ -177,11 +182,11 @@ impl Encoder {
 
     fn address_word(&mut self, width: u8, to: u8, from: Rm) {
         if from.scale < DIRECT && let Some(rd) = leaf_register(to)
-            && let Some(base) = leaf_register(from.base)
+            && let Some(base) = address_base(from.base)
         {
             if from.index == NO_INDEX {
                 self.native.emit(Instruction::Lea(rd, Address { base, offset: from.offset as i32 }));
-            } else if let Some(index) = leaf_register(from.index) {
+            } else if from.base != RSP && let Some(index) = leaf_register(from.index) {
                 self.native.quick_address(rd, base, index, from.scale, from.offset as i32);
             } else {
                 self.declined = true;

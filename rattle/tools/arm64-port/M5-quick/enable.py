@@ -15,10 +15,11 @@ for old, new in [
         let is_used = self.is_used(label);"""),
     ("        aim(&mut self.labels, label, here);", """        self.target_word(label, true, ALWAYS);
         aim(&mut self.labels, label, here);"""),
-    ("pub struct Encoder {", "pub struct Encoder {\n    native: assembler::Assembler,\n    declined: bool,\n    returned: bool,\n    compared: bool,\n    open: usize,\n    targets: Vec<Option<Target>>,"),
+    ("pub struct Encoder {", "pub struct Encoder {\n    native: assembler::Assembler,\n    declined: bool,\n    returned: bool,\n    framed: bool,\n    compared: bool,\n    open: usize,\n    targets: Vec<Option<Target>>,"),
     ("            bytes: Vec::new(),", """            native: assembler::Assembler::new(),
             declined: false,
             returned: false,
+            framed: false,
             compared: false,
             targets: Vec::new(),
             open: 0,
@@ -26,6 +27,7 @@ for old, new in [
     ("        self.bytes.clear();", """        self.native.clear();
         self.declined = false;
         self.returned = false;
+        self.framed = false;
         self.compared = false;
         self.open = 0;
         self.targets.clear();
@@ -43,11 +45,35 @@ text = text[:start] + """        if self.declined || !self.returned || self.open
             Ok(code) => Some(code),
             Err(_) => None,
         }""" + text[end:]
-enc.write_text(text + Path(__file__).with_name("leaf.rt").read_text())
+enc.write_text(text + "".join(Path(__file__).with_name(name).read_text()
+                              for name in ("leaf.rt", "frame.rt")))
+
+# ARM64 BL leaves LR in a register. Replace the x86 pushes and implicit
+# return-address slot as a unit, including the incoming argument calculation.
+frame = src / "emit/frame.rt"
+body = frame.read_text()
+for name, replacement in [
+    ("prologue", """    let size = e.out.enter_native(e.a.used, e.a.frame_size, !e.a.calls.is_empty());
+    e.frame = Frame { size, checks_late: false };"""),
+    ("epilogue", """    e.out.leave_native(e.a.used, e.frame.size);
+    control::ret(e.out);"""),
+]:
+    begin = body.index("\n{\n", body.index("fn " + name + "<")) + 3
+    end = body.index("\n}", begin)
+    body = body[:begin] + replacement + body[end:]
+frame.write_text(body)
+moves = src / "emit/moves.rt"
+source = moves.read_text()
+old = "let above = e.frame.size + 8 + pushed(e.a.used);"
+if source.count(old) != 1:
+    raise ValueError("review incoming stack offsets")
+moves.write_text(source.replace(old, "let above = e.frame.size;"))
 
 # Leave the emitter's label accounting intact. Unknown operations decline the
 # entire function. No bytes from the x86 encoder can reach the returned Code.
 supported = {
+    ("control", "call_symbol"): "out.native_call(Some(symbol));",
+    ("control", "call_pointer"): "out.native_call(None);",
     ("control", "ret"): "out.native.emit(assembler::Instruction::Ret); out.returned = true;",
     ("words", "constant"): "out.literal(to, word);",
     ("words", "test"): "out.test_word(width, own);",
