@@ -1,0 +1,55 @@
+-- SPDX-License-Identifier: Apache-2.0
+from DarwinMemory use Bytes, before, after, roundtrip, store, load, load_before
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌<◌, ◌≤◌
+from native.Bool use eqb
+from std.Bool use cond, false
+from std.Path use refl, ◌≡◌
+
+-- The caller's SP is exclusive. Each 16-byte block has two word slots.
+abbrev pub base : ℕ → ℕ → ℕ
+base sp blocks = sp - 16 * blocks
+
+abbrev pub slot : ℕ → ℕ → ℕ → ℕ
+slot sp blocks i = base sp blocks + 8 * i
+
+pub layout : (sp blocks i j : ℕ) → sp < 2 ^ 64 → sp % 16 ≡ 0 →
+    16 * blocks ≤ sp → i < j → j < 2 * blocks →
+    let a = slot sp blocks i in
+    let b = slot sp blocks j in
+    (base sp blocks % 16 ≡ 0) × (base sp blocks + 16 * blocks ≡ sp)
+    × (a % 8 ≡ 0) × (b % 8 ≡ 0) × (a + 8 ≤ b) × (b + 8 ≤ sp) × (b + 8 < 2 ^ 64)
+layout sp blocks i j fits aligned room order valid =
+    (omega, omega, omega, omega, omega, omega, omega)
+
+pub outside : (m : Bytes) (sp blocks i x k : ℕ) → 16 * blocks ≤ sp → i < 2 * blocks →
+    let saved = store 8 m (slot sp blocks i) x in
+    (k < base sp blocks → saved k ≡ m k) × (sp ≤ k → saved k ≡ m k)
+outside m sp blocks i x k room valid =
+    (λ h. before 8 m (slot sp blocks i) x k omega,
+     λ h. after 8 m (slot sp blocks i) x k omega)
+
+abbrev pub Registers : Type 0
+Registers = ℕ → ℕ
+
+abbrev pub reload : Registers → Bytes → ℕ → ℕ → Registers
+reload r m a dst k = cond (eqb k dst) (load 8 m a) (r k)
+
+-- Restore two saved registers after arbitrary register clobbers.
+pub restore : (m : Bytes) (initial current : Registers) (sp blocks i j u v k : ℕ) →
+    sp < 2 ^ 64 → sp % 16 ≡ 0 → 16 * blocks ≤ sp → i < j → j < 2 * blocks →
+    u < v → v < 31 → initial u < 256 ^ 8 → initial v < 256 ^ 8 →
+    let a = slot sp blocks i in
+    let b = slot sp blocks j in
+    let saved = store 8 (store 8 m a (initial u)) b (initial v) in
+    let out = reload (reload current saved a u) saved b v in
+    (out u ≡ initial u) × (out v ≡ initial v)
+    × (eqb k u ≡ false → eqb k v ≡ false → out k ≡ current k)
+restore m initial current sp blocks i j u v k fits aligned room order valid distinct gpr lo hi =
+    let a = slot sp blocks i in
+    let b = slot sp blocks j in
+    let first = store 8 m a (initial u) in
+    let gap = (layout sp blocks i j fits aligned room order valid).4 in
+    let stable = load_before 8 8 first b (initial v) a gap in
+    let low = roundtrip 8 m a (initial u) lo in
+    let high = roundtrip 8 first b (initial v) hi in
+    (grind (stable, low), grind high, λ p q. rw (p, q) refl)
