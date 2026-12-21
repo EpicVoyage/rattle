@@ -33,3 +33,39 @@ the projected instruction semantics and control flow remain trusted.
 The first run admitted 21 declarations and one more for the actual Quick
 object. Three negative controls cleared the release bit, returned the wrong
 register value or stored on failure. AnTT rejected each mutation.
+
+## Two-core release/acquire message passing
+
+The last test in `atomic.rt` writes 42 to an atomic payload, then publishes
+1 to a separate flag. A second core waits until it reads 1, then reads the
+payload. The optional object check now also reads the STLR X6,[X0] word
+in `atomic::publish` and the LDAR X6,[X0] word in `atomic::observe`. AnTT
+checks both words, including register indices, against the model.
+
+The four events have ranks witnessing acyclicity of these assumed edges.
+
+| Edge | Reason in this model |
+| --- | --- |
+| payload write → flag write | STLR orders the earlier write |
+| flag write → flag read | the successful read sees the only write of 1 |
+| flag read → payload read | LDAR orders the later read |
+| payload read → payload write | only if the read saw the initial 0, a from-read edge |
+| payload write → payload read | only if the read saw 42 |
+
+A stale read would close a cycle. The `message` theorem therefore gives 42,
+and `delivered` witnesses a consistent non-stale execution. Replacing STLR
+with STR or LDAR with LDR removes an edge. The model admits explicit stale
+executions in `weak-store` and `weak-load`. The checker also tries the original
+guarantee with each weaker opcode and requires AnTT to reject it.
+
+This is a four-event abstraction. It assumes coherent normal memory, two
+distinct aligned locations initialized to zero, one writer, untorn accesses
+and the listed ordering rules. It takes the final successful flag read as
+given. Ranks encode a partial order's constraints, not elapsed time. This
+does not establish the architecture's full memory model, compiler preservation
+of program order, eventual observation or termination of the wait loop.
+A stale witness in the abstraction makes no prediction about how often
+a real Mac exhibits that outcome.
+
+The extended run admitted 32 declarations plus three object checks.
+All five negative controls were rejected.

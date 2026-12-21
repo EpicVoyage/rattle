@@ -90,3 +90,52 @@ pub attempt-fails : (s : State) → s.regs 1 ≡ s.regs 16 → s.regs 1 < 256
     → ¬ (old s ≡ s.regs 1)
     → ((p : ℕ) → (cas s).mem p ≡ s.mem p) × (observed s ≡ false)
 attempt-fails s copy size mismatch = ((λ p. grind), grind (low-and-high s))
+
+-- Message passing. Fix the final flag read to the value 1 read from
+-- the publishing core. Ranks witness acyclicity of the required edges.
+abbrev pub publish : ℕ
+publish = 0xC89FFC06
+
+abbrev pub observe : ℕ
+observe = 0xC8DFFC06
+
+abbrev pub release : ℕ → ℕ
+release ins = ins / 1024
+
+abbrev pub acquire : ℕ → ℕ
+acquire ins = ins / 1024
+
+pub flag-registers :
+    (publish % 32 ≡ 6) × (observe % 32 ≡ 6)
+    × (publish / 32 % 32 ≡ 0) × (observe / 32 % 32 ≡ 0)
+flag-registers = (refl, refl, refl, refl)
+
+-- wp, wf, rf, rp rank the payload write, flag write, flag read, payload read.
+-- Each flag instruction adds a local edge only if the opcode matches.
+-- The inter-core read of 1 supplies wf < rf. If the payload read takes
+-- the initial value, its from-read edge points back to the payload write.
+abbrev pub allowed : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+allowed st ld wp wf rf rp stale =
+    (release st ≡ 0x3227FF → wp < wf)
+    × (wf < rf)
+    × (acquire ld ≡ 0x3237FF → rf < rp)
+    × (stale ≡ true → rp < wp)
+    × (stale ≡ false → wp < rp)
+
+abbrev pub payload : Bool → ℕ
+payload stale = cond stale 0 42
+
+pub message : (wp wf rf rp : ℕ) (stale : Bool)
+    → allowed publish observe wp wf rf rp stale → payload stale ≡ 42
+message wp wf rf rp true (a, b, c, d, e) = omega (a refl, c refl, d refl)
+message wp wf rf rp false h = refl
+
+pub delivered : allowed publish observe 0 1 2 3 false
+delivered = ((λ h. omega), omega, (λ h. omega), (λ h. grind), (λ h. omega))
+
+-- STR x6,[x0] loses the local writer edge. LDR loses the reader edge.
+pub weak-store : allowed 0xF9000006 observe 3 0 1 2 true
+weak-store = ((λ h. omega), omega, (λ h. omega), (λ h. omega), (λ h. grind))
+
+pub weak-load : allowed publish 0xF9400006 1 2 3 0 true
+weak-load = ((λ h. omega), omega, (λ h. omega), (λ h. omega), (λ h. grind))

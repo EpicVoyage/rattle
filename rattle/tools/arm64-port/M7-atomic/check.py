@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Check the local byte-CAS model and, optionally, a native Quick fixture."""
+"""Check the byte CAS and message passing and, optionally, a native Quick fixture."""
 import json
 import os
 from pathlib import Path
@@ -43,6 +43,12 @@ for original, changed in [
 ]:
     check(model.replace(original, changed, 1), changed)
 
+for witness in ("weak-store", "weak-load"):
+    # The same guarantee must fail with just one of the two ordering edges.
+    st, ld = ("0xF9000006", "observe") if witness == "weak-store" else ("publish", "0xF9400006")
+    changed = model.replace("allowed publish observe wp wf rf rp stale", f"allowed {st} {ld} wp wf rf rp stale")
+    check(changed, witness)
+
 if len(sys.argv) == 2:
     obj = Path(sys.argv[1])
     code = section(obj.read_bytes())
@@ -59,5 +65,13 @@ if len(sys.argv) == 2:
     if len(hits) != 1:
         raise SystemExit("review atomic::attempt instruction sequence")
     actual = words[hits[0]]
-    check(model + f"\npub emitted : {actual} ≡ bits\nemitted = refl\n", None)
-    print(f"Checked atomic::attempt CASALB {actual:#010x}")
+    evidence = f"\npub emitted : {actual} ≡ bits\nemitted = refl\n"
+    for fn, opcode in [("publish", 0x3227ff), ("observe", 0x3237ff)]:
+        start = next(a for a, name in entries if name == "atomic::" + fn)
+        end = min((a for a, _ in entries if a > start), default=len(code))
+        matches = [w for w, in struct.iter_unpack("<I", code[start:end]) if w >> 10 == opcode]
+        if len(matches) != 1:
+            raise SystemExit(f"expected exactly one ordered flag access in {fn}")
+        evidence += f"\npub emitted-{fn} : {matches[0]} ≡ {fn}\nemitted-{fn} = refl\n"
+    check(model + evidence, None)
+    print("Checked emitted CASALB, STLR and LDAR words")
