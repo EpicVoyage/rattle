@@ -444,3 +444,16 @@ impl Assembler {
         self.put(op | ((load as u32) << 22) | (encode::OPERAND << 5) | vector as u32);
     }
 }
+
+impl Assembler {
+    pub fn quick_divide32(&mut self, signed: bool) {
+        let dividend = encode::number(Register::Rax);
+        let divisor = encode::number(Register::R11);
+        let rem = encode::number(Register::Rdx);
+        let op = if signed { data::TwoSource::Sdiv } else { data::TwoSource::Udiv };
+        self.put(data::two_source(Size::W, op, encode::TEMP, dividend, divisor));
+        self.put(data::three_source(Size::W, data::ThreeSource::Msub, rem, encode::TEMP, divisor, dividend));
+        self.put(data::mov_reg(Size::W, dividend, encode::TEMP));
+        self.flags = Flags::Unknown;
+    }
+}

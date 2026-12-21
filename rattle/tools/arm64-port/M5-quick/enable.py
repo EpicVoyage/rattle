@@ -205,6 +205,10 @@ pub fn ordinary_divide(out: &mut Encoder, width: u8, signed: bool) {
             assembler::Instruction::Div(divisor)
         });
     } else {
+        if width == 4 {
+            out.native.quick_divide32(signed);
+            return;
+        }
         out.decline("unsupported division width");
     }
 }
@@ -250,3 +254,6 @@ sys.dont_write_bytecode = True
 from packed import generate
 with enc.open("a") as out:
     out.write(generate())
+
+if "const ADD_WITH_CARRY: u8 = 2;" not in (src / "emit/choosing.rt").read_text():
+    raise ValueError("review Quick carry opcode")

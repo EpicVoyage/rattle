@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 use assembler::{Address, Width, AluOp, Instruction, Register, Source};
 
+// Mirrored from Quick emit/choosing.rt, checked by enable.py.
+const ADD_WITH_CARRY: u8 = 2;
+
 fn leaf_register(n: u8) -> Option<Register> {
     match n {
         0 => Some(Register::Rax),
