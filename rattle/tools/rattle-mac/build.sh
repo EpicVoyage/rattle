@@ -40,6 +40,7 @@
 #   --check-with-rustc     also build the program crate (a dialect .rs crate) with rustc, run both, compare
 #   --run-args "ARGS"      the arguments of both runs of --check-with-rustc
 #   --run-timeout S        seconds that each of those runs may take (default 120; SIGALRM, 142, after)
+#   --quick                experimental ARM64 Quick source build (pure Rattle, unproved)
 #   --prove                prove the Rattle crates with the proof driver (RATTLE_PROVE, default this tree's
 #                          tools/prove/rattle-prove; RATTLE_PROVE_ARGS adds words, e.g. "--threads 4"), and build OUT
 #                          from what it proved; it refuses --axiom and another --library, and exits 5 if a proof fails
@@ -56,7 +57,7 @@ tree=$(cd "$here/../.." && pwd)
 LIBS=core,os,access,heap,global,alloc,std
 
 usage() { sed -n '5,/^#   RATTLE_PROVE\./p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
-crates= out= jobs=2 store= lib=${RATTLE_LIB:-} work= library=$tree/library slot=none self_link=0 check=0 prove=0 o3=0 run_args= run_timeout=120
+crates= out= jobs=2 store= lib=${RATTLE_LIB:-} work= library=$tree/library slot=none self_link=0 check=0 prove=0 quick=0 o3=0 run_args= run_timeout=120
 axioms=() link_options=()
 while [ $# -gt 0 ]; do
   case $1 in
@@ -73,6 +74,7 @@ while [ $# -gt 0 ]; do
     --check-with-rustc) check=1; shift ;;
     --run-args) run_args=$2; shift 2 ;;
     --run-timeout) run_timeout=$2; shift 2 ;;
+    --quick) quick=1; shift ;;
     --prove) prove=1; shift ;;
     --o3 | -O3) prove=1; o3=1; shift ;;
     -h | --help) usage ;;
@@ -150,6 +152,20 @@ q() { python3 -c "import json,sys; p=json.load(open('$plan')); $1"; }
 n_rust=$(q 'print(len(p["rust"]))')
 n_c=$(q 'print(len(p["c"]))')
 say "program $program: $(q 'print(len(p["rattle"]))') Rattle crates, $n_rust Rust, $n_c C"
+
+if [ "$quick" = 1 ]; then
+  [ "$prove" = 0 ] || die "--quick cannot be combined with --prove or --o3"
+  [ "$n_rust" = 0 ] && [ "$n_c" = 0 ] || die "--quick needs a pure Rattle manifest"
+  [ "$self_link" = 0 ] && [ "$check" = 0 ] && [ "$slot" = none ] &&
+    [ ${#axioms[@]} = 0 ] && [ ${#link_options[@]} = 0 ] || die "unsupported option with --quick"
+  info=$(dirname "$RATTLE_BIN")/BUILDINFO
+  grep -qx 'quick_arm64 1' "$info" 2>/dev/null &&
+    grep -Fqx "$rsha  rattle-aarch64-macos" "$(dirname "$RATTLE_BIN")/SHA256SUMS" || die "--quick needs a matching --quick-arm64 compiler and BUILDINFO"
+  python3 "$here/quick.py" "$RATTLE_BIN" "$plan" "$jobs" "$out" || die "Quick build failed"
+  codesign -v "$out" || die "codesign rejected $out"
+  say "Quick source build finished in $(since "$t_all") s"
+  exit 0
+fi
 
 if [ $check = 1 ] || [ "$n_rust" -gt 0 ] || grep -rlqs 'extern "Rust"' $(q 'print(" ".join(__import__("os").path.dirname(r["root"]) for r in p["rattle"] if not r["library"]))'); then
   RUSTC=${RUSTC:-$( [ -x /opt/homebrew/bin/rustc ] && echo /opt/homebrew/bin/rustc || command -v rustc)}

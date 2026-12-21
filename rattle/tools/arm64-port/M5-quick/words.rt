@@ -14,5 +14,17 @@ fn main() -> u8 {
     if choose(7, 12) != 23 { return 1; }
     if choose(12, 7) != 84 { return 2; }
     if mix(0xffff_ffff_ffff_ffff, 0) != 11 { return 3; }
+    if combine(0xffff_ffff_ffff_ffff, 3) != 9 { return 4; }
+    if product(0xffff_ffff, 3) != 0xffff_fffd { return 5; }
+    if signed(-77) != -77 { return 6; }
     42
 }
+
+#[inline(never)]
+fn combine(x: u64, y: u64) -> u64 { (x ^ y).wrapping_add(13) }
+
+#[inline(never)]
+fn product(x: u32, y: u32) -> u32 { x.wrapping_mul(y) }
+
+#[inline(never)]
+fn signed(x: i8) -> i64 { x as i64 }

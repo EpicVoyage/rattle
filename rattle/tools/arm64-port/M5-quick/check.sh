@@ -36,3 +36,17 @@ for mode in ("baseline", "quick"):
     if (text[:8] == bytes.fromhex("460580d2 c0035fd6")) != (mode == "quick"):
         raise SystemExit(f"unexpected {mode} entry sequence")
 PY
+# Confirm the arithmetic examples also reached the flat ARM64 encoder.
+python3 - "$work/words-quick.o" <<'PY'
+import re
+import subprocess
+import sys
+assembly = subprocess.check_output(["otool", "-tv", sys.argv[1]], text=True)
+for name, op in (("combine", "eor"), ("mix", "orr"), ("product", "mul"), ("signed", "sxtb")):
+    match = re.search(rf"^app::{name}:\n((?:[0-9a-f]+\s+[^\n]+\n)+)", assembly, re.M)
+    if not match:
+        raise SystemExit(f"missing {name}")
+    body = match[1].split("\tret")[0]
+    if not re.search(rf"\s{op}\s", body) or "stp\tx29" in body:
+        raise SystemExit(f"{name} did not use the expected Quick leaf lowering")
+PY

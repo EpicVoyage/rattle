@@ -161,3 +161,17 @@ not given to the driver.
 - **C files** are trusted in the same way.
 - **The machine code is trusted too.** The arm64 baseline generator, `cc`/ld, rustc and LLVM have no proof
   (Rattle's backend proofs are about x86-64). `--check-with-rustc` is a test, not a proof.
+
+### Experimental Quick source builds
+
+Build a native compiler using tools/release/build-native.sh with --quick-arm64.
+Keep BUILDINFO and SHA256SUMS beside the binary and set RATTLE_BIN to it.
+For a pure Rattle program on Apple Silicon run from rattle/ with a recent bash
+
+    bash tools/rattle-mac/build.sh tools/arm64-port/M7-compact/test.crates --quick -o /tmp/quick-test
+    /tmp/quick-test
+
+Quick compiles all sources together and links with cc. It bypasses the per-crate
+object store and prebuilt library. Supported integer leaf functions use ARM64
+Quick. The other functions use baseline code generation after specialization.
+This is for unproved development builds. See ../arm64-port/M5-quick/README.md.
