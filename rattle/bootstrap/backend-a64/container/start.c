@@ -142,7 +142,7 @@ static const char *rattle_stack(uint64_t size, char **top, char **low) {
 // The shim's entry points, in the order Start and the routines expect (Settings+64 holds the
 // table's address; table[0] is what every system-call routine calls). New slots go at the end.
 static void *const rattle_shim_table[2] = {(void *)rattle_linux_call,
-                                           (void *)rattle_linux_syscall};
+                                           NULL};  // retired slot, reserved for ABI stability
 
 typedef int rattle_start(const uint64_t *in, void *const *table, char *stack_top,
                          char *stack_low);
