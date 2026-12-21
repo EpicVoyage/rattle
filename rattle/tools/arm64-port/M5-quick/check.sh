@@ -8,7 +8,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/m5.XXXXXXXX")
 echo "Output $work"
 runtime=$root/compiler/backend/runtime/darwin
 "${ANTT:-$root/build/cargo-mac/release/antt}" check -j 1 --no-cache src
-for test in scalar-test calls memory constant words; do
+for test in vectors scalar-test calls memory constant words; do
     for mode in baseline quick; do
         out="$work/$test-$mode"
         set --
@@ -106,3 +106,4 @@ for name, patterns in {
     if "stp\tx29" in body or not all(re.search(p, body) for p in patterns):
         raise SystemExit(f"missing Quick floating-point instructions in {name}")
 PY
+python3 -B check-neon.py "$work/vectors-quick.o"
