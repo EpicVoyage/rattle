@@ -79,6 +79,9 @@ moves.write_text(source.replace(old, "let above = e.frame.size;"))
 # Leave the emitter's label accounting intact. Unknown operations decline the
 # entire function. No bytes from the x86 encoder can reach the returned Code.
 supported = {
+    ("control", "pause"): "out.native.emit(assembler::Instruction::Pause);",
+    ("words", "count"): "out.count_word(which, width, to, from);",
+    ("words", "swap_bytes"): "out.reverse_word(width, own);",
     ("vectors", "lanes"): "out.vector_lanes(code, width, to, from);",
     ("vectors", "spread"): "out.native.quick_spread(width, super::fp_reg(to), bits);",
     ("floats", "load_vector"): "out.vector_access(true, to, from);",

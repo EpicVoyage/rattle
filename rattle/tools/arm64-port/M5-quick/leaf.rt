@@ -381,3 +381,31 @@ impl Encoder {
         }
     }
 }
+
+impl Encoder {
+    fn count_word(&mut self, which: u8, width: u8, to: u8, from: Rm) {
+        self.compared = false;
+        if (width == 4 || width == 8) && (which == 0xB8 || which == 0xBC || which == 0xBD)
+            && let Some(rd) = leaf_register(to)
+        {
+            if from.scale == DIRECT && let Some(rs) = leaf_register(from.base) {
+                self.native.quick_count(which, width, rd, rs);
+                return;
+            }
+            if let Some(addr) = leaf_address(from) && let Some(bits) = memory_width(width) {
+                self.native.emit(Instruction::Load(rd, bits, addr));
+                self.native.quick_count(which, width, rd, rd);
+                return;
+            }
+        }
+        self.decline("unsupported bit count operands");
+    }
+
+    fn reverse_word(&mut self, width: u8, own: u8) {
+        if (width == 4 || width == 8) && let Some(rd) = leaf_register(own) {
+            self.native.quick_reverse(width, rd);
+        } else {
+            self.decline("unsupported byte swap operands");
+        }
+    }
+}

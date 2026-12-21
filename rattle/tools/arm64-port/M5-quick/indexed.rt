@@ -215,3 +215,32 @@ impl Assembler {
         self.flags = Flags::Unknown;
     }
 }
+
+impl Assembler {
+    pub fn quick_reverse(&mut self, width: u8, reg: Register) {
+        let size = if width == 4 { Size::W } else { Size::X };
+        let r = encode::number(reg);
+        self.put(data::one_source(size, data::OneSource::Rev, r, r));
+    }
+
+    pub fn quick_count(&mut self, which: u8, width: u8, dst: Register, src: Register) {
+        let size = if width == 4 { Size::W } else { Size::X };
+        let rd = encode::number(dst);
+        let rn = encode::number(src);
+        if which == 0xB8 {
+            // Baseline uses v16 here, but Quick may have a live value in v16.
+            let tmp = Xmm::Temporary;
+            self.quick_bits(true, width, tmp, src);
+            self.put(float::count_bytes(tmp as u32, tmp as u32));
+            self.put(float::add_bytes(tmp as u32, tmp as u32));
+            self.quick_bits(false, width, tmp, dst);
+        } else {
+            let input = if which == 0xBC {
+                self.put(data::one_source(size, data::OneSource::Rbit, rd, rn));
+                rd
+            } else { rn };
+            self.put(data::one_source(size, data::OneSource::Clz, rd, input));
+        }
+        self.flags = Flags::Unknown;
+    }
+}
