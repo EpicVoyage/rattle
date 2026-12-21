@@ -113,6 +113,7 @@ supported = {
     ("words", "multiply_by"): "out.product_by(width, to, from, word);",
     ("words", "multiply"): "out.product(width, to, from);",
     ("words", "wide"): "out.wide_word(operator, width, from);",
+    ("words", "spread_sign"): "out.native.emit(assembler::Instruction::Cqo);",
     ("words", "extend"): "out.extend_word(to, from, width, is_signed);",
     ("words", "alu"): "out.binary(operator, width, to, from);",
     ("words", "immediate"): "out.immediate_word(operator, width, to, word);",
@@ -168,3 +169,29 @@ lib.write_text(body.replace(old, """        if let Reached::Encoding = self.reac
             return Cause { pass: "ARM64 Quick", reason: self.encoder.reason };
         }
 """ + old))
+
+# Only Divide has a zero/sign-extended dividend. DivideLong must retain
+# the separate high word, so never route generic wide opcode 6 to UDIV.
+division = src / "emit/words.rt"
+body = division.read_text()
+ordinary = "words::wide(out, (op.x & SIGNED) + 6, op.width, direct(R11));"
+if body.count(ordinary) != 1 or body.count("words::spread_sign(out);") != 1:
+    raise ValueError("review Quick dividend preparation")
+division.write_text(body.replace(ordinary, "words::ordinary_divide(out, op.width, op.x & SIGNED != 0);"))
+with (src / "encode/words.rt").open("a") as out:
+    out.write("""
+pub fn ordinary_divide(out: &mut Encoder, width: u8, signed: bool) {
+    out.bytes.push(0);
+    out.compared = false;
+    if width == 8 {
+        let divisor = assembler::Register::R11;
+        out.native.emit(if signed {
+            assembler::Instruction::Idiv(divisor)
+        } else {
+            assembler::Instruction::Div(divisor)
+        });
+    } else {
+        out.decline("unsupported division width");
+    }
+}
+""")
