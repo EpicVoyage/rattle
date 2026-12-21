@@ -11,16 +11,20 @@ On a Mac, you can build a program, check its proofs and run it natively. The com
 
 ## Try it on your Mac
 
-You’ll need macOS 13 or later, Xcode Command Line Tools and Python 3.
+You’ll need macOS 13 or later and Xcode Command Line Tools.
 Install the compiler, standard library and build command with [Homebrew](https://github.com/punnerud/homebrew-rattle).
 
 ```sh
 brew install punnerud/rattle/rattle-macos
-rattle --help
+echo 'fn main() -> u8 { println!("Hello from Rattle"); 0 }' > hello.rt
+rattle-mac hello.rt -o hello
+./hello
 ```
 
-[Run Hello World](https://github.com/punnerud/homebrew-rattle#run-your-first-program) with `rattle-mac`
-without cloning this repository. The tap packages the December 20 preview. Quick is still a source-build option.
+The [Homebrew package](https://github.com/punnerud/homebrew-rattle#run-your-first-program)
+uses the prebuilt December 20 compiler and standard library. Single-file builds use Rattle’s own linker.
+Homebrew installs Bash and Python for project builds and proofs. No checkout is needed.
+Quick is still a source-build option.
 
 **[Build your first program](rattle/tools/release/GETTING-STARTED.md)** · [Release notes](https://github.com/punnerud/rattle-macos/releases/tag/rattle-native-aarch64-macos-2026-12-20) · [How the port works](rattle/docs/ARM64-MACOS.md)
 
