@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Route Quick's flat leaf instructions to the ARM64 assembler in a build archive."""
+"""Route Quick's flat instructions to the ARM64 assembler in a build archive."""
 from pathlib import Path
 import re
 import sys

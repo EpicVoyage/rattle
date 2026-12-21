@@ -8,7 +8,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/m5.XXXXXXXX")
 echo "Output $work"
 runtime=$root/compiler/backend/runtime/darwin
 "${ANTT:-$root/build/cargo-mac/release/antt}" check -j 1 --no-cache src
-for test in vectors scalar-test calls memory constant words; do
+for test in words vectors scalar-test calls memory constant; do
     for mode in baseline quick; do
         out="$work/$test-$mode"
         set --
@@ -43,7 +43,9 @@ import re
 import subprocess
 import sys
 assembly = subprocess.check_output(["otool", "-tv", sys.argv[1]], text=True)
-for name, op in (("combine", "eor"), ("mix", "orr"), ("product", "mul"), ("signed", "sxtb")):
+for name, op in (("combine", "eor"), ("mix", "orr"), ("product", "mul"), ("signed", "sxtb"),
+                 ("shifts", "lsr"), ("shifts", "lsl"), ("negative", "asr"),
+                 ("times", "mul"), ("rotate", "ror")):
     match = re.search(rf"^app::{name}:\n((?:[0-9a-f]+\s+[^\n]+\n)+)", assembly, re.M)
     if not match:
         raise SystemExit(f"missing {name}")

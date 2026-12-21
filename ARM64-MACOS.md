@@ -103,14 +103,14 @@ The rules:
 | M2 | the whole stage-1 compiler runs natively; `std` programs through the shim | **done** (2026-12-19): stage0 built all 76 crates of stage 1 into a native arm64 executable in 4 h (8.7 GB peak); it compiles `core` and an app and links them (x86 output until M3). 19 of 23 `std` ladder programs pass natively |
 | M3 | the compiler targets `aarch64-macos` (baseline code); stage 1 emits arm64 and rebuilds itself | **done** (2026-12-19): the arm64-emitting compiler, built by Rattle alone (W8.4/W8.5: the native stage 1 built it as an x86-64 program, which compiled it for arm64), rebuilds itself natively to a byte-for-byte fixpoint, stage 1b = stage 2 = stage 3 (`tools/arm64-port/W8.1`); release `stage1b-arm64-macos-2026-12-19` |
 | M4 | native full CLI and proof driver | Native CLI runs with AnTT. The 210-crate build, proof driver and baseline executable work. Keep the full CLI reproducibility test separate from the M3 bootstrap fixpoint. |
-| M5 | quick ARM64 development builds | [Experimental Quick](rattle/tools/arm64-port/M5-quick/README.md) specializes whole-source builds and emits integer leaves. Other functions fall back to the ARM64 baseline. |
+| M5 | quick ARM64 development builds | [Experimental Quick](rattle/tools/arm64-port/M5-quick/README.md) specializes whole-source builds and supports integer operations, frames, calls, scalar FP and selected NEON operations. Other functions fall back to the ARM64 baseline. |
 | M6 | optimized ARM64 code | Open. Check optimized results against baseline before measuring speed. |
 | M7 | ARM64 proofs | Partial. Branches, fixup writes, relocation append and Darwin stub encoding have focused checks. Full refinement remains open. |
 
 ## Next checks
 
-1. Extend Quick beyond register-only integer leaves. The current tests cover indexed memory,
-   integer comparisons and branches. Next cover frames, calls and vector operations.
+1. Extend Quick to variable shifts and more arithmetic operands. Review synchronization
+   semantics against the ARM64 baseline before adding atomic operations.
 2. Compare execution and generated code with baseline for each added group.
    Keep the 17-crate regression for C entry points.
 3. Run the same filesystem, process, thread and socket programs through proved and

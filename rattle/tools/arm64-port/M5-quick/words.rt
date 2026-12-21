@@ -17,6 +17,10 @@ fn main() -> u8 {
     if combine(0xffff_ffff_ffff_ffff, 3) != 9 { return 4; }
     if product(0xffff_ffff, 3) != 0xffff_fffd { return 5; }
     if signed(-77) != -77 { return 6; }
+    if shifts(512) != 16385 { return 7; }
+    if negative(-17) != -3 { return 8; }
+    if times(17) != 629 { return 9; }
+    if rotate(0x8000_0001) != 192 { return 10; }
     42
 }
 
@@ -28,3 +32,15 @@ fn product(x: u32, y: u32) -> u32 { x.wrapping_mul(y) }
 
 #[inline(never)]
 fn signed(x: i8) -> i64 { x as i64 }
+
+#[inline(never)]
+fn shifts(x: u64) -> u64 { (x >> 9) ^ (x << 5) }
+
+#[inline(never)]
+fn negative(x: i32) -> i32 { x >> 3 }
+
+#[inline(never)]
+fn times(x: u64) -> u64 { x.wrapping_mul(37) }
+
+#[inline(never)]
+fn rotate(x: u32) -> u32 { x.rotate_left(7) }

@@ -32,8 +32,12 @@ The tests check generated instructions as well as results, including a backward
 conditional branch, signed overflow boundaries and adjacent memory guards.
 Each generated program has a 30-second execution limit in check.sh.
 
-The next groups are floating point and vectors. These
-tests do not establish a speedup or a machine-code proof.
+words.rt checks constant shifts, rotation and multiplication. scalar-test.rt
+covers scalar f32 and f64 operations, conversions, NaN and negative zero.
+vectors.rt exercises selected integer NEON operations on 128-bit vectors.
+check-neon.py compares 68 encodings with Apple clang. The object checks
+use otool to distinguish Quick code from baseline fallback. These tests
+do not establish a speedup or a machine-code proof.
 
 Run the larger comparison with
 
@@ -64,3 +68,17 @@ spills, function pointers and nine arguments. check-frames.py inspects the
 Quick object to detect accidental fallback. It also reruns both binaries
 with a 16 KiB stack, where the runtime deliberately traps on overflow.
 A guard-page fault is a test failure.
+
+## 17-crate checkpoint
+
+At 0f67bdeb9 the linked Quick __text section measured 403,568 bytes
+against 354,176 bytes for baseline (+13.9%). Before the constant shifts
+and related integer changes, Quick measured 422,064 bytes at 7d4ab5751.
+The two builds produced identical output in each comparison.
+
+Quick fallback diagnostics fell from 160 to 127. These count notes, not
+unique functions. The first reported reason can change when an earlier
+instruction gains support. The largest remaining groups were words.sync
+(44), arithmetic operands (40) and words.shift_by (17). Extend variable
+shifts and arithmetic first. Keep synchronization on baseline pending a
+review of memory ordering and tests with concurrent access.
