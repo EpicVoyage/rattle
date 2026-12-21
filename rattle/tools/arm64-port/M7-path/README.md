@@ -32,3 +32,34 @@ correct PC and link-register updates, aligned stacks and valid memory, ABI
 agreement, enough resources, correct startup and shutdown, and the behavior
 of dyld, the Darwin shim, libSystem and the kernel. The scope excludes Quick,
 O3, foreign user code, concurrency and a general end-to-end theorem.
+
+## Linked calls under an image slide
+
+The same command also checks the complete set of external BR26 relocations
+to `_rattle_linux_call` reported by `otool` for this object. On the baseline
+fixture this produced 301 sites and 306 admitted declarations in a second,
+uncached AnTT project. The count depends on the runtime version.
+
+For each site, [relocations.py](relocations.py) extracts the unresolved and
+linked little-endian words, the linked PC and the shim symbol address.
+[slide.antt](slide.antt) checks a zero-addend BL, the signed 28-bit byte
+distance bounds, four-byte alignment and equality of the linked word with
+the masked BR26 patch. The model adds 2^28 before dividing by four, giving
+the same low 26 bits on aligned displacements, including negative ones.
+
+The generated proofs also check the opcode and displacement equation
+directly from each linked word, including the internal call. For every
+common nonnegative slide that keeps the target in 64 bits and every initial
+state at the slid PC, the [projected A64 step](../M7-steps/src/Lib.antt)
+sets PC to the slid target, sets X30 to the next instruction modulo 2^64,
+and preserves the abstract payload. A separate RET X30 lemma assumes the
+callee has restored the saved continuation. No callee execution is assumed
+by the BL proof itself.
+
+The executable linker implementation in
+[executable.rt](../../../compiler/backend/link/src/macho/executable.rt)
+is still trusted. This checks concrete outputs using a mathematical model.
+It does not prove the linker, stub selection, nonzero addends, or the
+completeness of the tool-reported relocation table. A hardware interpretation
+also requires valid aligned code mappings and a loader that preserves these
+words and slides both endpoints equally.

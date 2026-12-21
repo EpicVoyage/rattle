@@ -14,6 +14,7 @@ here = Path(__file__).resolve().parent
 root = here.parents[2]
 sys.path.insert(0, str(here.parent / "M7-writes"))
 from measure import section
+from relocations import verify
 
 
 def trace(path):
@@ -80,6 +81,7 @@ def check(work):
     if before[2] != after[2]:
         raise ValueError("internal BL changed")
     reloc = subprocess.check_output(["otool", "-rv", obj], text=True)
+    verify(reloc, before, after)
     at = int(re.search(r"^([0-9a-f]+)\s+True\s+long\s+True\s+BR26\s+False\s+_rattle_linux_call$", reloc, re.M)[1], 16)
     if struct.unpack_from("<I", before[4], at)[0] != 0x94000000:
         raise ValueError("missing unresolved BL")
@@ -89,7 +91,7 @@ def check(work):
     subprocess.run(["codesign", "-v", exe], check=True)
     if subprocess.run([exe], timeout=20).returncode != 42 or end.read_text() != "returned 42\n":
         raise ValueError("expected 42 from both paths")
-    print("Interpreter and signed executable returned 42. Checked three BL sites.")
+    print("Interpreter and signed executable returned 42. Checked three branch encodings plus the relocated calls.")
 
 
 with tempfile.TemporaryDirectory() as tmp:

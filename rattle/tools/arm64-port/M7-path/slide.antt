@@ -1,0 +1,37 @@
+-- SPDX-License-Identifier: Apache-2.0
+from Prim.Native.Nat use bit_and, bit_or, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌
+from A64Steps use State, execute, at, target26, resume
+from std.Option use some
+from std.Path use refl, ◌≡◌
+
+-- Aligned, in-range Target::At with a zero-addend BL placeholder.
+-- Adding 2^28 before dividing by four preserves the low 26 bits.
+abbrev pub patch : ℕ → ℕ → ℕ → ℕ
+patch word pc dst = bit_or (bit_and word 0xFC000000)
+    (bit_and ((268435456 + dst - pc) / 4) 0x03FFFFFF)
+
+pub slide-step : {A : Type 0} (s : State A) (pc dst w slide : ℕ) →
+    w / 67108864 ≡ 37 →
+    pc + 4 * (w % 67108864) ≡ dst + 268435456 * ((w % 67108864) / 33554432) →
+    s.pc ≡ pc + slide → dst + slide < 2 ^ 64 →
+    execute s w ≡ some (at s (dst + slide) ((s.pc + 4) % 2 ^ 64))
+slide-step s pc dst w slide op jump base fits =
+    let address : target26 s.pc w ≡ dst + slide = omega in
+    rw (op, address) refl
+
+-- The RET step is a continuation obligation. It assumes the callee has
+-- restored the link register and reached a RET X30.
+pub resume-after : {A : Type 0} (s : State A) (pc : ℕ) →
+    s.lr ≡ (pc + 4) % 2 ^ 64 →
+    resume s 0xD65F03C0 ≡ some (at s ((pc + 4) % 2 ^ 64) s.lr)
+resume-after s pc saved = rw saved refl
+
+abbrev pub Linked : Type 0 → ℕ → ℕ → ℕ → ℕ → Type 0
+Linked A obj pc dst w =
+    (obj ≡ 0x94000000)
+    × (dst < pc + 134217728)
+    × (pc < dst + 134217729)
+    × ((dst + 3 * pc) % 4 ≡ 0)
+    × (patch obj pc dst ≡ w)
+    × ((s : State A) (slide : ℕ) → s.pc ≡ pc + slide →
+        dst + slide < 2 ^ 64 → execute s w ≡ some (at s (dst + slide) ((s.pc + 4) % 2 ^ 64)))
