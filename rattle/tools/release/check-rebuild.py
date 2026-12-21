@@ -49,16 +49,27 @@ expected = {line.split()[0] for line in (args.work/"tree.crates").read_text().sp
 if not expected or left.keys() != expected or right.keys() != expected:
     raise SystemExit("crate set differs from manifest")
 bad = []
+header_only = 0
 for name in sorted(expected):
     for suffix in ("interface", "codegen-interface", "object"):
         file = f"{name}.{suffix}"
         if digest(left[name]/file) != digest(right[name]/file):
-            bad.append(file)
+            # Keep byte equality mandatory, even across compiler format changes.
+            with (left[name]/file).open("rb") as a, (right[name]/file).open("rb") as b:
+                x, y = a.readline(128), b.readline(128)
+                if (x.startswith(b"rattle ") and y.startswith(b"rattle ")
+                        and x.endswith(b"\n") and y.endswith(b"\n") and x != y
+                        and a.read() == b.read()):
+                    header_only += 1
+                else:
+                    bad.append(file)
 linked = Path(second["linked"])
-print(f"{len(expected)} crates, {3*len(expected)-len(bad)} matching outputs")
+print(f"{len(expected)} crates, {3*len(expected)-len(bad)-header_only} matching outputs")
 print(f"Rebuilt Mach-O object SHA-256 {digest(linked)}")
 if digest(linked) != digest(args.work/"out/rattle.o"):
     bad.append("rattle.o")
-if bad:
-    raise SystemExit("different outputs: " + ", ".join(bad))
+if header_only:
+    print(f"{header_only} outputs differ only in the first Rattle header line")
+if bad or header_only:
+    raise SystemExit("different payloads or linked objects: " + (", ".join(bad) or "none"))
 print("All crate outputs and the linked compiler object match.")
