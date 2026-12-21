@@ -371,3 +371,20 @@ seeds never reaches stage2 == stage3 (1). A compiler bug that needs a fix in its
 the chain before the fixpoint (2). And a compiler that reproduces a backdoor in itself is a wrong
 fixpoint (3), which is what diverse double-compiling guards: the same fixpoint reached from two
 unrelated starts.
+
+
+## 11. Parallel work on the Mac compiler
+
+Three agents worked from separate Git worktrees on the same ARM64 optimization.
+Their common specification was the low 32 or 64 bits of `x * (1 ± 2^k)`.
+Each worktree had a distinct output and the changes were integrated one commit at a time.
+
+| Independent task | Deliverable | Check |
+| --- | --- | --- |
+| Identify the native optimization path | [O3 target analysis](../tools/arm64-port/M6/OPTIMIZING.md) | Reproduce the ELF mismatch with both flag orders and test the CLI guard |
+| Check the arithmetic | [AnTT module](../tools/arm64-port/M6-proof/README.md) | Seven declarations admitted without holes |
+| Check the implementation | [Generated cases](../tools/arm64-port/M6-boundary/README.md) | 660 products against modular arithmetic and baseline, plus disassembly checks |
+
+This is a real compiler change with separate mathematical and implementation checks.
+The arithmetic proof does not establish that the emitter always chooses the correct
+instruction. Separate worktrees isolate edits but cannot prevent semantic conflicts.

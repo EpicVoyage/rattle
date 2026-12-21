@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Single-owner session store. Only compilation runs in the background."""
+"""One writer per session. In-flight requests keep their selected executable."""
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 import shlex
 import subprocess
 import tempfile
+from threading import Lock
 
 HERE = Path(__file__).resolve().parent
 LIMIT = 2**32
@@ -59,16 +60,37 @@ class Store:
     def __init__(self, original):
         self.rows = {"ada": Old(0, "Ada Lovelace"), "grace": Old(0, "Grace")}
         self.original = original
-        self.upgrade = None
+        self._gate = Lock()
+        self._locks = {}
+        self._upgrade = None
+
+    @property
+    def upgrade(self):
+        with self._gate:
+            return self._upgrade
+
+    @upgrade.setter
+    def upgrade(self, binary):
+        with self._gate:
+            self._upgrade = binary
 
     def request(self, key, action, value=None):
+        with self._gate:
+            if key not in self.rows:
+                raise KeyError(key)
+            lock = self._locks.setdefault(key, Lock())
+        # Never wait for a session or invoke user code under the version lock.
+        with lock:
+            return self._apply(key, action, value, self.upgrade)
+
+    def _apply(self, key, action, value, version):
         row = self.rows[key]
-        if self.upgrade is None and isinstance(row, New):
+        if version is None and isinstance(row, New):
             row = inverse(row)
-        elif self.upgrade is not None and isinstance(row, Old):
+        elif version is not None and isinstance(row, Old):
             row = forward(row)
         if action == "tick":
-            row = replace(row, count=run(self.upgrade or self.original, row.count))
+            row = replace(row, count=run(version or self.original, row.count))
         elif action == "surname" and isinstance(row, New) and value is not None:
             row = replace(row, last=value, space=row.space or bool(value))
         elif action != "get":

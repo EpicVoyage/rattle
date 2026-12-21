@@ -31,15 +31,29 @@ Wait for the build to finish before `switch`. With the supplied files Ada's coun
 The surname edit sets the missing separator bit, so v1 reads “Grace Hopper” after rollback.
 Repeat `build` and `switch` to load another edit without restarting the host.
 
-A Python host owns the in-memory sessions and serializes requests. Each tick runs a fresh
-native Rattle child with the count as input. The host switches binaries between requests
-and converts each session on its next access. A failed build or startup check leaves the
+A Python host serializes requests per session. Different sessions can run concurrently. Each tick runs a fresh
+native Rattle child with the count as input. A request selects its executable after acquiring the session lock.
+A switch changes the selection for subsequent requests, including ones still waiting for that lock. A failed build or startup check leaves the
 active binary unchanged. Failed requests and counts outside u32 leave the row untouched.
 Run only trusted local code. The host provides no sandbox or durable storage.
 
 Run `python3 -B hotswap/live/test_live.py` for native switching, rollback, failure cases
 and 341 name round trips. The demo deliberately changes counter behavior between versions.
 The trace refinement theorem below requires equivalent behavior and does not cover that change.
+
+### Requests in flight
+
+Run `python3 -B hotswap/live/concurrent_demo.py` from the repository root.
+The demo pauses an Ada request after it selects v1. It switches to v2 and
+edits Grace while Ada is still busy. A second Ada request waits, then migrates
+the result of the first. The demo repeats the schedule during rollback and
+checks that Grace keeps her surname. Sixteen competing increments of Ada
+must then return each count from 7 through 22 exactly once.
+
+The switch is global but each request pins its version independently.
+Old binaries stay available until the host exits. The AnTT model assumes
+atomic per-key steps. The lock protocol and its progress are tested here
+and remain outside the model. The demo covers a fixed set of keys.
 
 ## The design
 
