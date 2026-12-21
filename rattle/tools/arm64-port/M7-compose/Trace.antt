@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 pub mod Increment
+pub mod Flags
+from Composed.Flags use ge, guard
 from RelocCompose use patch-executes
 from RelocCompose.Slide use Linked
 from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌, ◌^◌
@@ -75,7 +77,7 @@ body s =
 -- addresses are in the nonnegative signed half. None leaves this path.
 abbrev pub trace : State Frame → Option (State Frame)
 trace s = bind (execute s bl) λ t.
-    cond (leb t.rest.limit (t.rest.sp - 16 - 96)) (resume (body t) ret) none
+    cond (ge (t.rest.sp - 16 - 96) t.rest.limit) (resume (body t) ret) none
 
 pub restore : (s : State Frame) → 112 ≤ s.rest.sp →
     ((body s).lr ≡ s.lr) × ((body s).rest.fp ≡ s.rest.fp)
@@ -120,8 +122,8 @@ composed s slide base bound within aligned low room =
     let last = body entered in
     let out = at last last.lr last.lr in
     let geo = layout s.rest.sp s.rest.limit aligned low room in
-    let enough : leb s.rest.limit (s.rest.sp - 16 - 96) ≡ true = grind (geo.0, geo.2) in
-    let run = λ (t : State Frame). cond (leb t.rest.limit (t.rest.sp - 16 - 96)) (resume (body t) ret) none in
+    let enough : ge (s.rest.sp - 16 - 96) s.rest.limit ≡ true = guard s.rest.sp s.rest.limit omega low omega ∙ (grind) in
+    let run = λ (t : State Frame). cond (ge (t.rest.sp - 16 - 96) t.rest.limit) (resume (body t) ret) none in
     let step : trace s ≡ some out =
         ap (λ z. bind z run) branch ∙ (rw enough refl) in
     let back = restore entered omega in
@@ -181,10 +183,10 @@ pub overflow-stop : (s : State Frame) (slide : ℕ) →
     handler + slide < 2 ^ 64 →
     112 ≤ s.rest.sp → s.rest.sp < 2 ^ 63 →
     s.rest.limit < 2 ^ 63 → s.rest.sp < s.rest.limit + 112 →
-    (leb s.rest.limit (s.rest.sp - 16 - 96) ≡ false)
+    (ge (s.rest.sp - 16 - 96) s.rest.limit ≡ false)
     × (execute (at s (entry + 20 + slide) s.lr) jump ≡
         some (at s (handler + slide) s.lr))
     × (encode (Brk 0) ≡ some trap-word)
 overflow-stop s slide fits valid low bound short =
-    (guard-fails s.rest.sp s.rest.limit valid low bound short,
+    (guard s.rest.sp s.rest.limit valid low bound ∙ (grind),
      overflow-edge s slide fits, trap-encoding)

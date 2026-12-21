@@ -62,6 +62,21 @@ with tempfile.TemporaryDirectory() as tmp:
     path.write_text(model)
     cmd = [os.environ["ANTT"], "check", "--no-cache", "-j", "1", src]
     subprocess.run(cmd, check=True)
+    # Compare every byte literal with an independent assembler.
+    asm = folder / "bytes.s"
+    obj = folder / "bytes.o"
+    asm.write_text(".text\n" + "".join(f"adds x6, x6, #{k}\n" for k in range(256)))
+    subprocess.run(["clang", "-arch", "arm64", "-c", asm, "-o", obj], check=True)
+    actual = struct.unpack("<256I", section(obj.read_bytes()))
+    for k, word in enumerate(actual):
+        if word != 0xB1000000 + 1024 * k + 198:
+            raise ValueError(f"unexpected ADDS encoding at {k}: {word:#x}")
+    print("Apple assembler matched all 256 byte literals")
+    path.write_text(model.replace("x + k < 256", "x + k < 257"))
+    bad = subprocess.run(cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if bad.returncode != 1 or "in `byte-add`" not in bad.stdout:
+        raise ValueError(f"expected rejection of an overflowing sum: {bad.stdout[:600]}")
+    print("AnTT rejected accepting 256 as a byte sum")
     # Increase the immediate by one in every reference to the emitted word.
     path.write_text(model.replace(words[4], "0xB10008C6"))
     bad = subprocess.run(cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

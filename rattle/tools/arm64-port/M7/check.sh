@@ -19,7 +19,7 @@ for suite in branches conditions distances steps writes; do
 done
 (cd M7-branches; python3 -B verify.py)
 # instruction-step checks offset, frame-bytes checks frame-preservation.
-for suite in instruction-step mir-step frame-bytes memory atomic reloc-compose compose; do
+for suite in instruction-step mir-step frame-bytes memory bounds atomic reloc-compose addends flags compose; do
   echo "Checking $suite"
   (cd "M7-$suite"; python3 -B check.py)
 done

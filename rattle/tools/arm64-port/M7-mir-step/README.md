@@ -3,7 +3,7 @@
 Run `ANTT=/absolute/path/to/antt python3 -B check.py` with the generated
 mounts described in [M7-branches](../M7-branches/). This checks the recorded
 instruction fixture with one thread, no cache, and no compiler rebuild.
-AnTT admits nine declarations. Changing the immediate from 1 to 2 must
+AnTT admits 12 declarations. Changing the immediate from 1 to 2 must
 fail the encoding proof.
 
 For an existing [M7-path](../M7-path/) build, supply the four artifacts
@@ -16,6 +16,12 @@ python3 -B check.py --artifacts "$work/mylib.mir" "$work/p.build/prove/p.mir" \
 ```
 
 ## Evidence
+
+* For every byte literal `k`, `byte-word` proves the unshifted encoding of
+  `ADDS X6, X6, #k`. The test also compares all 256 words with Apple clang.
+  `byte-add` relates the decoded destination to strict MIR when the sum fits.
+  `byte-overflow` proves that MIR rejects sums above 255. This leaves the
+  runtime overflow check to the caller. The native fixture uses only k = 1.
 
 * The [library](../M4.3/crates/mylib/src/lib.rt) requires `n < 42` and
   returns `n + 1`. The recorded native call with input 41 returned 42.

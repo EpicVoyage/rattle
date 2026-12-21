@@ -75,6 +75,7 @@ with tempfile.TemporaryDirectory() as tmp:
     src = project / "src"
     src.mkdir()
     shutil.copyfile(here.parent / "M7-mir-step/Lib.antt", src / "Increment.antt")
+    shutil.copyfile(here.parent / "M7-flags/src/Lib.antt", src / "Flags.antt")
     path = src / "Lib.antt"
     path.write_text(body)
     cmd = [os.environ["ANTT"], "check", "--no-cache", "-j", "1", src]

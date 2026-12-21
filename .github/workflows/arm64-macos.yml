@@ -80,6 +80,15 @@ jobs:
           cd rattle
           source bootstrap/mac-env.sh
           bash bootstrap/mounts/generate.sh
+      - name: M7 ARM64 proofs and negative tests
+        run: |
+          cd rattle/tools/arm64-port
+          export ANTT="$GITHUB_WORKSPACE/rattle/build/cargo-mac/release/antt"
+          for suite in flags bounds addends mir-step compose; do
+            echo "::group::M7-$suite"
+            (cd "M7-$suite" && python3 -B check.py)
+            echo "::endgroup::"
+          done
       - name: A64 harness cases
         run: |
           cd rattle

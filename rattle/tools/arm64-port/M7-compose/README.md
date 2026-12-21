@@ -19,7 +19,8 @@ The checker assembles temporary AnTT projects from the existing
 [slide](../M7-path/slide.antt), [relocation](../M7-reloc-compose/Lib.antt),
 [increment](../M7-mir-step/Lib.antt) and [control](../M7-steps/src/Lib.antt)
 proofs. It checks them with one thread and no cache. The trace project
-admits 36 declarations, including nine from the increment module.
+admits 46 declarations, including 12 from the increment module and seven from
+[the comparison model](../M7-flags/).
 
 `internal` obtains a control step from the observed backward BL word via
 the BR26 patch formula. This internal branch is already resolved in the
@@ -66,8 +67,8 @@ The frame is a hand-written projection of this straight-line path.
 The encoding proofs and artifact checks do not derive that projection
 from a general ARM64 decoder. The model uses aligned word memory with
 valid, private stack storage and no faults or interference. It summarizes
-the successful control path by its offsets, represents CMP/B.GE as an
-ordered comparison and projects ADDS onto its destination. It omits
-individual NZCV effects and Darwin exception delivery. Initial X0 is supplied
+the successful control path by its offsets, derives B.GE from the
+NZCV flags of CMP for nonnegative signed addresses and projects ADDS onto its destination. It omits
+ADDS flag effects and Darwin exception delivery. Initial X0 is supplied
 by the caller. MIR provenance, extraction, loading, execution after the
 continuation and the correspondence to hardware remain trusted.
