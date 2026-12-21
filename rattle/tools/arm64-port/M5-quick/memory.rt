@@ -31,5 +31,49 @@ fn main() -> u8 {
     if b[0] != 12 || half(&b) != 65530 || b[2] != 23 { return 2; }
     if c[0] != 13 || word(&c) != 0x8000_0001 || c[2] != 24 { return 3; }
     if d[0] != 14 || wide(&d) != 0x8000_0011_ffee_0055 || d[2] != 25 { return 4; }
+    let mut values = [10u64, 20, 30, 40];
+    put_index(&mut values, 6, 0x1234_5678_9abc_def0);
+    if pick(&values, 2) != 0x1234_5678_9abc_def0 { return 5; }
+    if values[0] != 10 || values[1] != 20 || values[3] != 40 { return 6; }
+    if !signed_less(-9, 1) || signed_less(7, -1) || signed_less(3, 3) { return 7; }
+    if !lower(0, 0xffff_ffff) || lower(0xffff_ffff, 0) || !lower(7, 7) { return 8; }
+    if branch(11, 3) != 33 || branch(3, 11) != 8 || branch(6, 6) != 0 { return 9; }
+    if loop_sum(0) != 0 || loop_sum(10) != 55 { return 10; }
+    let min = 0x8000_0000_0000_0000u64 as i64;
+    let max = 0x7fff_ffff_ffff_ffffi64;
+    if !signed_less(min, max) || signed_less(max, min) { return 11; }
+    if !lower(0x7fff_ffff, 0x8000_0000) || lower(0x8000_0000, 0x7fff_ffff) { return 12; }
+    if branch(0xffff_ffff_ffff_ffff, 2) != 0xffff_ffff_ffff_fffe { return 13; }
+    if branch(1, 0x8000_0000_0000_0000) != 0x8000_0000_0000_0001 { return 14; }
+    if loop_sum(1) != 1 || loop_sum(1000) != 500500 { return 15; }
+    put_index(&mut values, 0xffff_ffff_ffff_ffffusize, 99);
+    if pick(&values, 3) != 99 || pick(&values, 0) != 10 { return 16; }
     42
+}
+
+#[inline(never)]
+fn pick(values: &[u64; 4], i: usize) -> u64 { values[i & 3] }
+
+#[inline(never)]
+fn put_index(values: &mut [u64; 4], i: usize, value: u64) { values[i & 3] = value; }
+
+#[inline(never)]
+fn signed_less(a: i64, b: i64) -> bool { a < b }
+
+#[inline(never)]
+fn lower(a: u32, b: u32) -> bool { a <= b }
+
+#[inline(never)]
+fn branch(a: u64, b: u64) -> u64 {
+    if a > b { a.wrapping_mul(b) } else { a ^ b }
+}
+
+#[inline(never)]
+fn loop_sum(mut n: u64) -> u64 {
+    let mut sum = 0u64;
+    while n != 0 {
+        sum = sum.wrapping_add(n);
+        n = n.wrapping_sub(1);
+    }
+    sum
 }

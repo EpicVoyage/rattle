@@ -17,7 +17,7 @@ for test in memory constant words; do
             app="$PWD/$test.rt,core" "$@" </dev/null
         cc -arch arm64 "$out.o" "$runtime/shim.c" "$runtime/threads.c" -o "$out"
         rc=0
-        "$out" > "$out.stdout" 2> "$out.stderr" || rc=$?
+        perl -e 'alarm 30; exec @ARGV or die $!' "$out" > "$out.stdout" 2> "$out.stderr" || rc=$?
         echo "$test $mode exit $rc"
         [ "$rc" = 42 ] || exit 1
     done
@@ -62,4 +62,26 @@ for name, suffix, register in (("byte", "b", "w"), ("half", "h", "w"),
         label = prefix + name
         if not re.search(rf"^app::{label}:\n[0-9a-f]+\s+{op}{suffix}\s+{register}\d+,", assembly, re.M):
             raise SystemExit(f"missing native memory operation in {label}")
+PY
+# Verify that the scaled memory and control-flow cases also avoided fallback.
+python3 - "$work/memory-quick.o" <<'PY'
+import re
+import subprocess
+import sys
+assembly = subprocess.check_output(["otool", "-tv", sys.argv[1]], text=True)
+for name, pattern in (
+    ("pick", r"ldr\s+x\d+, \[x\d+, x\d+, lsl #3\]"),
+    ("put_index", r"str\s+x\d+, \[x\d+, x\d+, lsl #3\]"),
+    ("signed_less", r"cset\s+w\d+, lt"),
+    ("lower", r"cset\s+w\d+, ls"),
+    ("branch", r"b\.(ls|hi)\s+"),
+    ("loop_sum", r"b\.ne\s+"),
+):
+    match = re.search(rf"^app::{name}:\n((?:[0-9a-f]+[ \t]+[^\n]+\n)+)", assembly, re.M)
+    if not match or "stp\tx29" in match[1] or not re.search(pattern, match[1]):
+        raise SystemExit(f"expected Quick instructions in {name}")
+    if name == "loop_sum":
+        jumps = re.findall(r"^([0-9a-f]+)\s+b\.ne\s+0x([0-9a-f]+)", match[1], re.M)
+        if not any(int(dest, 16) < int(pc, 16) for pc, dest in jumps):
+            raise SystemExit("missing loop back edge")
 PY

@@ -109,8 +109,8 @@ The rules:
 
 ## Next checks
 
-1. Extend Quick beyond register-only integer leaves. Start with indexed memory operands,
-   condition flags and control flow. Then cover frames, calls and vector operations.
+1. Extend Quick beyond register-only integer leaves. The current tests cover indexed memory,
+   integer comparisons and branches. Next cover frames, calls and vector operations.
 2. Compare execution and generated code with baseline for each added group.
    Keep the 17-crate regression for C entry points.
 3. Run the same filesystem, process, thread and socket programs through proved and

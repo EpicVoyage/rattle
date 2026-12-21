@@ -77,8 +77,10 @@ Work in this order. Add a baseline comparison for each new Quick operation.
 - [x] Emit Quick integer leaf functions and fixed-offset loads and stores for
   8-, 16-, 32- and 64-bit values. Keep C callbacks reachable during specialization.
 - [x] Compare Quick and baseline on small programs and a 17-crate assembler build.
-- [ ] **M5**. Add indexed addressing, condition flags and branches, then stack
-  frames, calls, floating point and SIMD. Track how often functions fall back.
+- [x] Emit scaled indexed loads and stores, integer comparisons, conditional
+  branches and loop back edges for supported Quick leaf functions.
+- [ ] **M5**. Add stack frames, calls, floating point and SIMD. Track how often
+  functions fall back and extend coverage for unsupported operand forms.
 - [ ] **Regression tests**. Run the comparisons in CI on macOS 15 and 26.
   Measure clean and incremental build times, peak memory and executable size.
 - [ ] **Darwin**. Compare proved and unproved file, process, thread and socket

@@ -18,16 +18,22 @@ per-crate builder continues to pass --baseline.
 Quick specializes, simplifies, allocates registers and selects operations.
 enable.py substitutes the flat encoder's public operations inside a temporary
 build archive. A marker per operation preserves the emitter's empty check.
-Only the native assembler's result can escape finish. A declined operation,
-jump or reference forces the entire function back through the MIR backend.
-The accepted subset covers leaf returns, constants, register moves, integer
-extension, simple addressing, fixed-offset loads and stores and selected arithmetic. In particular assignment
-to a 32-bit register clears its high half. No instruction in the accepted set
-consumes arithmetic flags.
+Only the native assembler's result can escape finish. Unsupported operations,
+unbound targets and unresolved external references decline the entire function.
+Quick handles fixed and indexed accesses, selected integer arithmetic, register
+moves and extension. It clears the high half on 32-bit assignment. Natural
+scales can use a register-offset load or store directly. The other scales use
+a shifted add with a reserved temporary.
 
-The next groups are memory operands, flag consumers and branches, stack frames,
-calls, floating point and vectors. Verify each group against baseline. The
-test cases do not establish a speedup or a machine-code proof.
+Integer comparisons and zero tests enable conditional moves, byte results and
+branches. Binding a label invalidates the remembered comparison. A forward
+reference owns one binding token per target. Back edges reuse the bound label.
+The tests check generated instructions as well as results, including a backward
+conditional branch, signed overflow boundaries and adjacent memory guards.
+Each generated program has a 30-second execution limit in check.sh.
+
+The next groups are stack frames, calls, floating point and vectors. These
+tests do not establish a speedup or a machine-code proof.
 
 Run the larger comparison with
 
