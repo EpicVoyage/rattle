@@ -8,8 +8,8 @@ impl Assembler {
     // The caller excludes SP. x16 and x17 are reserved by the ARM64 backend.
     // Compute both inputs before touching rd, which may alias either of them.
     pub fn quick_address(&mut self, rd: Register, base: Register, index: Register, scale: u8, offset: i32) {
-        self.put(data::arith_reg(Size::X, Arith::Add, encode::number(rd),
-            encode::number(base), encode::number(index), Shift::Lsl, scale as u32));
+        self.put(data::arith_ext(Size::X, Arith::Add, encode::number(rd),
+            encode::number(base), encode::number(index), arm64_encode::Extend::Uxtx, scale as u32));
         if offset != 0 {
             encode::add_offset(&mut self.bytes, encode::number(rd), encode::number(rd), offset);
         }
@@ -400,5 +400,47 @@ impl Assembler {
 
     pub fn quick_packed_output(&mut self, dst: Xmm) {
         self.put(float::vector_orr(dst as u32, 26, 26));
+    }
+}
+
+impl Assembler {
+    pub fn quick_add_below(&mut self, dst: Register) {
+        let c = self.flags.condition(&mut self.bytes, crate::instruction::Condition::Below);
+        let r = encode::number(dst);
+        self.put(data::cset(Size::X, encode::TEMP, c));
+        self.put(data::arith_reg(Size::X, Arith::Add, r, r, encode::TEMP, Shift::Lsl, 0));
+        self.flags = Flags::Unknown;
+    }
+
+    pub fn quick_product32(&mut self, dst: Register, at: crate::instruction::Address) {
+        let r = encode::number(dst);
+        encode::access(&mut self.bytes, Access::Load, encode::bytes_of(Width::Bits32), encode::TEMP, at);
+        self.put(data::mul(Size::W, r, r, encode::TEMP));
+        self.flags = Flags::Unknown;
+    }
+
+    pub fn quick_product_slot(&mut self, signed: bool, at: crate::instruction::Address) {
+        let a = encode::number(Register::Rax);
+        let high = if signed { data::ThreeSource::Smulh } else { data::ThreeSource::Umulh };
+        encode::access(&mut self.bytes, Access::Load, encode::bytes_of(Width::Bits64), encode::TEMP, at);
+        self.put(data::three_source(Size::X, high, encode::number(Register::Rdx), a, encode::TEMP, arm64_encode::ZR));
+        self.put(data::mul(Size::X, a, a, encode::TEMP));
+        self.flags = Flags::Unknown;
+    }
+
+    pub fn quick_shift_slot(&mut self, op: u8, width: u8, dst: Register, at: crate::instruction::Address, count: Register) {
+        let (size, bits) = if width == 4 { (Size::W, Width::Bits32) } else { (Size::X, Width::Bits64) };
+        let kind = match op { 4 => data::TwoSource::Lslv, 5 => data::TwoSource::Lsrv, _ => data::TwoSource::Asrv };
+        encode::access(&mut self.bytes, Access::Load, encode::bytes_of(bits), encode::TEMP, at);
+        self.put(data::two_source(size, kind, encode::number(dst), encode::TEMP, encode::number(count)));
+    }
+
+    pub fn quick_indexed_fp(&mut self, load: bool, width: u8, vector: Xmm,
+                            base: Register, index: Register, scale: u8, offset: i32) {
+        encode::add_offset(&mut self.bytes, encode::OPERAND, encode::number(base), offset);
+        self.put(data::arith_reg(Size::X, Arith::Add, encode::OPERAND, encode::OPERAND,
+            encode::number(index), Shift::Lsl, scale as u32));
+        let op = match width { 4 => 0xBD000000, 8 => 0xFD000000, _ => 0x3D800000 };
+        self.put(op | ((load as u32) << 22) | (encode::OPERAND << 5) | vector as u32);
     }
 }

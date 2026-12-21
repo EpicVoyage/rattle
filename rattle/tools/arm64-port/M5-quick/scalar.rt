@@ -41,6 +41,10 @@ impl Encoder {
     fn fp_memory(&mut self, load: bool, width: u8, vector: Xmm, place: Rm) {
         if let Some(address) = leaf_address(place) {
             self.native.quick_fp_memory(load, width, vector, address);
+        } else if place.scale < DIRECT && let Some(base) = address_base(place.base)
+            && let Some(index) = leaf_register(place.index)
+        {
+            self.native.quick_indexed_fp(load, width, vector, base, index, place.scale, place.offset as i32);
         } else {
             self.decline("unsupported fp_memory operands");
         }

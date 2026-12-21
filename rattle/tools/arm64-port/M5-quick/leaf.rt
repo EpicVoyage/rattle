@@ -113,7 +113,12 @@ impl Encoder {
     }
 
     fn immediate_word(&mut self, op: u8, width: u8, to: Rm, word: u64) {
-        if to.scale == DIRECT && (width == 4 || fits(word, 32)) {
+        if op == ADD_WITH_CARRY && width == 8 && word == 0 && to.scale == DIRECT
+            && self.compared && !self.floating && let Some(rd) = leaf_register(to.base)
+        {
+            self.native.quick_add_below(rd);
+            self.compared = false;
+        } else if to.scale == DIRECT && (width == 4 || fits(word, 32)) {
             self.arithmetic(op, width, to.base, Source::Imm(word as i32));
         } else if op == CMP && let Some(address) = leaf_address(to)
             && let Some(bits) = memory_width(width) && (width < 8 || fits(word, 32))
@@ -194,6 +199,8 @@ impl Encoder {
             self.narrow(rd, width);
         } else if width == 8 && let Some(address) = leaf_address(from) && let Some(rd) = leaf_register(to) {
             self.native.emit(Instruction::Imul(rd, Source::Mem(address)));
+        } else if width == 4 && let Some(address) = leaf_address(from) && let Some(rd) = leaf_register(to) {
+            self.native.quick_product32(rd, address);
         } else {
             self.decline("unsupported product operands");
         }
@@ -205,7 +212,7 @@ impl Encoder {
         {
             if from.index == NO_INDEX {
                 self.native.emit(Instruction::Lea(rd, Address { base, offset: from.offset as i32 }));
-            } else if from.base != RSP && let Some(index) = leaf_register(from.index) {
+            } else if let Some(index) = leaf_register(from.index) {
                 self.native.quick_address(rd, base, index, from.scale, from.offset as i32);
             } else {
                 self.decline("unsupported address_word operands");
@@ -358,6 +365,11 @@ impl Encoder {
             && let Some(rm) = leaf_register(count)
         {
             self.native.quick_variable_shift(op, width, rd, rn, rm);
+        } else if (width == 4 || width == 8) && (op == SHL || op == SHR || op == SAR)
+            && let Some(at) = leaf_address(from) && let Some(rd) = leaf_register(to)
+            && let Some(rm) = leaf_register(count)
+        {
+            self.native.quick_shift_slot(op, width, rd, at, rm);
         } else {
             self.decline("unsupported variable shift operands");
         }
@@ -380,6 +392,10 @@ impl Encoder {
                 self.native.quick_signed_product(rs);
                 return;
             }
+        }
+        if width == 8 && (op == 4 || op == 5) && let Some(at) = leaf_address(from) {
+            self.native.quick_product_slot(op == 5, at);
+            return;
         }
         self.decline("unsupported wide operands");
     }
