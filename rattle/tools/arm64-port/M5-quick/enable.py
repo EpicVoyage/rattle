@@ -40,7 +40,7 @@ enc.write_text(text + Path(__file__).with_name("leaf.rt").read_text())
 supported = {
     ("control", "ret"): "out.native.emit(assembler::Instruction::Ret); out.returned = true;",
     ("words", "constant"): "out.literal(to, word);",
-    ("words", "store"): "out.store_word(width, to, from);",
+    ("words", "store"): "out.access_word(false, width, to, from);",
     ("words", "mov"): "out.copy_word(width, to, from);",
     ("words", "lea"): "out.address_word(width, to, from);",
     ("words", "multiply"): "out.product(width, to, from);",
@@ -61,3 +61,12 @@ for module in ("control", "words", "floats", "vectors"):
     file.write_text(result)
 if len(seen) != 55 or not supported.keys() <= seen:
     raise ValueError("review Quick encoder entry points")
+
+asm = tree / "rattle/compiler/backend/arm64/assembler/src"
+with (asm / "assembler.rt").open("a") as out:
+    out.write(Path(__file__).with_name("indexed.rt").read_text())
+encoding = asm / "encode.rt"
+body = encoding.read_text()
+if body.count("\nfn add_offset(") != 1:
+    raise ValueError("review ARM64 offset lowering")
+encoding.write_text(body.replace("\nfn add_offset(", "\npub(crate) fn add_offset("))

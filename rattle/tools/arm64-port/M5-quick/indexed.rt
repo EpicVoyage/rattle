@@ -1,0 +1,46 @@
+
+// SPDX-License-Identifier: Apache-2.0
+use arm64_encode::memory::{Access, Index};
+use arm64_encode::{Shift, memory};
+use crate::instruction::Width;
+
+impl Assembler {
+    // The caller excludes SP. x16 and x17 are reserved by the ARM64 backend.
+    // Compute both inputs before touching rd, which may alias either of them.
+    pub fn quick_address(&mut self, rd: Register, base: Register, index: Register, scale: u8, offset: i32) {
+        self.put(data::arith_reg(Size::X, Arith::Add, encode::number(rd),
+            encode::number(base), encode::number(index), Shift::Lsl, scale as u32));
+        if offset != 0 {
+            encode::add_offset(&mut self.bytes, encode::number(rd), encode::number(rd), offset);
+        }
+    }
+
+    pub fn quick_access(&mut self, load: bool, reg: Register, width: Width,
+                        base: Register, index: Register, scale: u8, offset: i32) {
+        let op = if load { Access::Load } else { Access::Store };
+        let natural = match width {
+            Width::Bits8 => 0u8,
+            Width::Bits16 => 1,
+            Width::Bits32 => 2,
+            Width::Bits64 => 3,
+        };
+        let b = encode::bytes_of(width);
+        let rt = encode::number(reg);
+        let rn = encode::number(base);
+        let rm = encode::number(index);
+        if scale == 0 || scale == natural {
+            let at = if offset == 0 {
+                rn
+            } else {
+                encode::add_offset(&mut self.bytes, encode::OPERAND, rn, offset);
+                encode::OPERAND
+            };
+            self.put(memory::load_store_reg(op, b, rt, at, rm, Index::Lsl, scale != 0));
+        } else {
+            self.put(data::arith_reg(Size::X, Arith::Add, encode::OPERAND, rn, rm,
+                Shift::Lsl, scale as u32));
+            encode::materialize(&mut self.bytes, encode::TEMP, (offset as i64).cast_unsigned());
+            self.put(memory::load_store_reg(op, b, rt, encode::OPERAND, encode::TEMP, Index::Lsl, false));
+        }
+    }
+}

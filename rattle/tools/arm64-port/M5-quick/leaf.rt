@@ -43,15 +43,24 @@ fn leaf_address(place: Rm) -> Option<Address> {
 }
 
 impl Encoder {
-    fn store_word(&mut self, width: u8, to: Rm, from: u8) {
-        if let Some(address) = leaf_address(to)
-            && let Some(bits) = memory_width(width)
-            && let Some(rs) = leaf_register(from)
-        {
-            self.native.emit(Instruction::Store(bits, address, rs));
-        } else {
-            self.declined = true;
+    fn access_word(&mut self, load: bool, width: u8, place: Rm, register: u8) {
+        if let Some(bits) = memory_width(width) && let Some(reg) = leaf_register(register) {
+            if let Some(address) = leaf_address(place) {
+                if load {
+                    self.native.emit(Instruction::Load(reg, bits, address));
+                } else {
+                    self.native.emit(Instruction::Store(bits, address, reg));
+                }
+                return;
+            }
+            if place.scale < DIRECT && let Some(base) = leaf_register(place.base)
+                && let Some(index) = leaf_register(place.index)
+            {
+                self.native.quick_access(load, reg, bits, base, index, place.scale, place.offset as i32);
+                return;
+            }
         }
+        self.declined = true;
     }
 
     fn literal(&mut self, to: u8, value: u64) {
@@ -69,12 +78,8 @@ impl Encoder {
         {
             self.native.emit(Instruction::Mov(rd, Source::Reg(rs)));
             self.narrow(rd, width);
-        } else if (width == 4 || width == 8)
-            && let Some(address) = leaf_address(from)
-            && let Some(bits) = memory_width(width)
-            && let Some(rd) = leaf_register(to)
-        {
-            self.native.emit(Instruction::Load(rd, bits, address));
+        } else if width == 4 || width == 8 {
+            self.access_word(true, width, from, to);
         } else {
             self.declined = true;
         }
@@ -129,12 +134,9 @@ impl Encoder {
         if let Some(rd) = leaf_register(to) && let Some(w) = memory_width(width) {
             if from.scale == DIRECT {
                 self.copy_word(8, to, from);
-            } else if let Some(address) = leaf_address(from) {
-                self.native.emit(Instruction::Load(rd, w, address));
-                if !signed { return; }
             } else {
-                self.declined = true;
-                return;
+                self.access_word(true, width, from, to);
+                if !signed { return; }
             }
             if signed {
                 self.native.emit(Instruction::SignExtend(rd, w));
@@ -160,16 +162,13 @@ impl Encoder {
     }
 
     fn address_word(&mut self, width: u8, to: u8, from: Rm) {
-        if from.scale == 0 && let Some(rd) = leaf_register(to)
+        if from.scale < DIRECT && let Some(rd) = leaf_register(to)
             && let Some(base) = leaf_register(from.base)
         {
             if from.index == NO_INDEX {
                 self.native.emit(Instruction::Lea(rd, Address { base, offset: from.offset as i32 }));
-            } else if from.offset == 0 && from.index != to
-                && let Some(index) = leaf_register(from.index)
-            {
-                self.native.emit(Instruction::Mov(rd, Source::Reg(base)));
-                self.native.emit(Instruction::Alu(AluOp::Add, rd, Source::Reg(index)));
+            } else if let Some(index) = leaf_register(from.index) {
+                self.native.quick_address(rd, base, index, from.scale, from.offset as i32);
             } else {
                 self.declined = true;
             }
