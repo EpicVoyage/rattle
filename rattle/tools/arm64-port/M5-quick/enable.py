@@ -79,6 +79,12 @@ moves.write_text(source.replace(old, "let above = e.frame.size;"))
 # Leave the emitter's label accounting intact. Unknown operations decline the
 # entire function. No bytes from the x86 encoder can reach the returned Code.
 supported = {
+    ("floats", "to_float"): "out.quick_to_float(width, to, from);",
+    ("floats", "to_integer"): "out.quick_to_integer(width, to, from);",
+    ("floats", "add_product"): "out.quick_fma(false, width, to, left, right);",
+    ("floats", "add_products"): "out.quick_fma(true, width, to, left, right);",
+    ("vectors", "shift"): "out.shift_lanes(operator, width, to, from, count);",
+    ("vectors", "signs"): "out.lane_signs(width, to, from);",
     ("vectors", "shuffle"): "out.native.quick_shuffle(super::fp_reg(to), super::fp_reg(from), order);",
     ("control", "trap"): "out.native.emit(assembler::Instruction::Ud2); out.returned = true;",
     ("control", "jump_to_symbol"): "out.terminal_symbol(symbol);",
@@ -229,3 +235,11 @@ adjust = "    move_rsp(e.out, ADD, pushed(e.a.used));"
 if body.count(adjust) != 1:
     raise ValueError("review Quick terminal calls")
 frame.write_text(body.replace(adjust, ""))
+
+# FloatToInt needs a scratch distinct from v16 (live) and v24 (memory input).
+machine = asm / "machine.rt"
+body = machine.read_text()
+temp = "const FLOAT_TEMP: u32 = 16;"
+if body.count(temp) != 1:
+    raise ValueError("review ARM64 conversion scratch")
+machine.write_text(body.replace(temp, "const FLOAT_TEMP: u32 = 25;"))

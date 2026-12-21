@@ -317,3 +317,47 @@ impl Assembler {
         self.quick_vector_copy(dst, Xmm::Temporary);
     }
 }
+
+impl Assembler {
+    pub fn quick_slot_to_float(&mut self, width: u8, dst: Xmm, at: crate::instruction::Address) {
+        encode::access(&mut self.bytes, Access::Load, encode::bytes_of(Width::Bits64), encode::TEMP, at);
+        let fmt = if width == 4 { Float::S } else { Float::D };
+        self.put(float::convert(Size::X, fmt, Convert::Scvtf, dst as u32, encode::TEMP));
+    }
+
+    pub fn quick_fmla(&mut self, width: u8, dst: Xmm, left: Xmm, right: Xmm) {
+        let op = if width == 4 { 0x4E20CC00 } else { 0x4E60CC00 };
+        self.put(op | ((right as u32) << 16) | ((left as u32) << 5) | dst as u32);
+    }
+
+    pub fn quick_lane_shift(&mut self, op: u8, width: u8, dst: Xmm, src: Xmm, count: u8) {
+        let bits = 8 * width as u32;
+        let n = count as u32;
+        if n == 0 {
+            self.quick_vector_copy(dst, src);
+        } else if n >= bits && op != 7 {
+            self.quick_clear(dst);
+        } else {
+            let base = match op { 4 => 0x4F005400, 5 => 0x6F000400, _ => 0x4F000400 };
+            let imm = if op == 4 { bits + n } else { bits * 2 - n.min(bits) };
+            self.put(base | (imm << 16) | ((src as u32) << 5) | dst as u32);
+        }
+    }
+
+    pub fn quick_signs(&mut self, width: u8, dst: Register, src: Xmm) {
+        let r = encode::number(dst);
+        let bits = width as u32 * 8;
+        let lanes = 64 / bits;
+        for half in 0..2u32 {
+            self.put(float::extract_d(encode::TEMP, src as u32, half));
+            for i in 0..lanes {
+                let pos = half * lanes + i;
+                let out = if pos == 0 { r } else { encode::OPERAND };
+                self.put(data::ubfx(Size::X, out, encode::TEMP, (i + 1) * bits - 1, 1));
+                if pos != 0 {
+                    self.put(data::logic_reg(Size::X, data::Logic::Orr, false, r, r, out, Shift::Lsl, pos));
+                }
+            }
+        }
+    }
+}

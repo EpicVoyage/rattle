@@ -11,6 +11,9 @@ sys.path.insert(0, "../M7-writes")
 from measure import section
 
 ops = {
+    "UNPACK_LOW": "zip1", "UNPACK_HIGH": "zip2",
+    "ADD_CLAMPED": "uqadd", "SUB_CLAMPED": "uqsub",
+    "ADD_CLAMPED_SIGNED": "sqadd", "SUB_CLAMPED_SIGNED": "sqsub",
     "ADD": "add", "SUB": "sub", "MULTIPLY": "mul", "EQUAL": "cmeq",
     "GREATER": "cmgt", "MIN_SIGNED": "smin", "MAX_SIGNED": "smax",
     "MIN": "umin", "MAX": "umax", "AND": "and", "OR": "orr", "XOR": "eor",

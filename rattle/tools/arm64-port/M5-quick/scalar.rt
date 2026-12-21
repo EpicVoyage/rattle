@@ -84,3 +84,41 @@ impl Encoder {
         self.native.emit(Instruction::Float(FloatOp::Round(kind), precision(width), fp_reg(own), fp_reg(own)));
     }
 }
+
+impl Encoder {
+    fn quick_to_float(&mut self, width: u8, to: u8, from: Rm) {
+        if from.scale == DIRECT && let Some(r) = leaf_register(from.base) {
+            self.native.emit(Instruction::IntToFloat(precision(width), fp_reg(to), r));
+        } else if let Some(address) = leaf_address(from) {
+            self.native.quick_slot_to_float(width, fp_reg(to), address);
+        } else {
+            self.decline("unsupported int to float source");
+        }
+    }
+
+    fn quick_to_integer(&mut self, width: u8, to: u8, from: Rm) {
+        if let Some(rd) = leaf_register(to) {
+            let input = self.fp_operand(width, from);
+            self.native.emit(Instruction::FloatToInt(precision(width), rd, input));
+        } else {
+            self.decline("unsupported float to int destination");
+        }
+    }
+
+    fn quick_fma(&mut self, packed: bool, width: u8, to: u8, left: u8, right: Rm) {
+        let src = if packed && right.scale != DIRECT {
+            if let Some(address) = leaf_address(right) {
+                self.native.quick_vector_access(true, Xmm::Temporary, address);
+            } else {
+                self.decline("unsupported packed product source");
+                return;
+            }
+            Xmm::Temporary
+        } else { self.fp_operand(width, right) };
+        if packed {
+            self.native.quick_fmla(width, fp_reg(to), fp_reg(left), src);
+        } else {
+            self.native.emit(Instruction::MulAdd(precision(width), fp_reg(to), fp_reg(left), src));
+        }
+    }
+}
