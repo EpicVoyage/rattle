@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+#![targets("aarch64-macos")]
+
+#[inline(never)]
+fn single(x: f32, y: f32) -> f32 { x * y + x }
+
+#[inline(never)]
+fn double(x: f64, y: f64) -> f64 { (x - y) / y }
+
+#[inline(never)]
+fn extend(x: f32) -> f64 { x as f64 }
+
+#[inline(never)]
+fn truncate(x: f64) -> f32 { x as f32 }
+
+#[inline(never)]
+fn bits(x: f64) -> u64 { x.to_bits() }
+
+#[inline(never)]
+fn equal(x: f64, y: f64) -> bool { x == y }
+
+#[inline(never)]
+fn less(x: f64, y: f64) -> bool { x < y }
+
+#[inline(never)]
+fn negative_zero(x: f64, y: f64) -> f64 { x * y }
+
+fn main() -> u8 {
+    if single(2.5, 3.0) != 10.0 { return 1; }
+    if double(12.5, 2.5) != 4.0 { return 2; }
+    if extend(-1.25) != -1.25 { return 3; }
+    if truncate(16777217.0) != 16777216.0 { return 4; }
+    if bits(negative_zero(-3.0, 0.0)) != 0x8000_0000_0000_0000 { return 5; }
+    let nan = f64::from_bits(0x7ff8_0000_0000_0001);
+    if equal(nan, nan) || less(nan, 0.0) || less(0.0, nan) { return 6; }
+    if !equal(-0.0, 0.0) || !less(-1.0, 1.0) || less(1.0, -1.0) { return 7; }
+    42
+}

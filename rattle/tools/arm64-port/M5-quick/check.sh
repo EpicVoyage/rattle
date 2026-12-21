@@ -8,7 +8,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/m5.XXXXXXXX")
 echo "Output $work"
 runtime=$root/compiler/backend/runtime/darwin
 "${ANTT:-$root/build/cargo-mac/release/antt}" check -j 1 --no-cache src
-for test in calls memory constant words; do
+for test in scalar-test calls memory constant words; do
     for mode in baseline quick; do
         out="$work/$test-$mode"
         set --
@@ -87,3 +87,22 @@ for name, pattern in (
             raise SystemExit("missing loop back edge")
 PY
 python3 -B check-frames.py "$work"
+python3 - "$work/scalar-test-quick.o" <<'PY'
+import re
+import subprocess
+import sys
+assembly = subprocess.check_output(["otool", "-tv", sys.argv[1]], text=True)
+for name, patterns in {
+    "single": [r"fmul\s+s", r"fadd\s+s"],
+    "double": [r"fsub\s+d", r"fdiv\s+d"],
+    "truncate": [r"fcvt\s+s"],
+    "extend": [r"fcvt\s+d"],
+    "negative_zero": [r"fmul\s+d"],
+    "bits": [r"fmov\s+x"],
+    "equal": [r"fcmp\s+d", r"cset\s+w\d+, vc"],
+    "less": [r"fcmp\s+d"],
+}.items():
+    body, = re.findall(rf"^app::{name}:\n((?:[0-9a-f]+[ \t]+[^\n]+\n)+)", assembly, re.M)
+    if "stp\tx29" in body or not all(re.search(p, body) for p in patterns):
+        raise SystemExit(f"missing Quick floating-point instructions in {name}")
+PY
