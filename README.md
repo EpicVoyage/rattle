@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/rattle-macos.webp" width="390" alt="Rattle macOS ARM64">
+</p>
+
 # Rattle for macOS on Apple Silicon
 
 > [!IMPORTANT]
