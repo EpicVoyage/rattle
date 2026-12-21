@@ -48,20 +48,19 @@ jobs:
           echo "ed04ae30034c7e63659258f3a38b125de4ca09eb57d2631717e1c19b5360d891  stage1b-bootstrap-arm64-macos" | shasum -a 256 -c -
           chmod +x stage1b-bootstrap-arm64-macos
       - name: Build the experimental Quick compiler
-        run: |
-          nice -n 10 /opt/homebrew/bin/bash rattle/tools/release/build-native.sh \
-            --work "$RUNNER_TEMP/quick" --compiler "$RUNNER_TEMP/stage1b-bootstrap-arm64-macos" \
-            --quick-arm64 --no-bundle --jobs 3
+        run: python3 rattle/tools/arm64-port/M5-quick/ci-build.py clean
       - name: Compare Quick with baseline
         run: |
-          export ANTT="$RUNNER_TEMP/quick/tree/rattle/build/cargo-mac/release/antt"
-          rattle/tools/arm64-port/M5-quick/regression.sh "$RUNNER_TEMP/quick/dist/rattle-aarch64-macos"
+          export ANTT="$RUNNER_TEMP/clean/tree/rattle/build/cargo-mac/release/antt"
+          rattle/tools/arm64-port/M5-quick/regression.sh "$RUNNER_TEMP/clean/dist/rattle-aarch64-macos"
+      - name: Measure incremental rebuild with unchanged sources
+        run: python3 rattle/tools/arm64-port/M5-quick/ci-build.py incremental
       - name: Collect native build diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: quick-${{ matrix.os }}-diagnostics
           path: |
-            ${{ runner.temp }}/quick/*.log
-            ${{ runner.temp }}/quick/*.err
+            ${{ runner.temp }}/clean/*.log
+            ${{ runner.temp }}/clean/*.err
           if-no-files-found: ignore
