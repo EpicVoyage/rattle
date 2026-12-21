@@ -26,7 +26,8 @@ if len(sys.argv) == 2:
     base = int(re.search(r"sectname __text\s+segname __TEXT\s+addr (0x\w+)", layout)[1], 16)
     code = section(exe.read_bytes())
     for name, start in [("app::main.thunk", fields["call-pc"] - 32),
-                        ("mylib::next.thunk", fields["entry"])]:
+                        ("mylib::next.thunk", fields["entry"]),
+                        ("_overflow", fields["handler"])]:
         addr, = re.findall(r"^([0-9a-f]+) [tT] " + re.escape(name) + "$", syms, re.M)
         if int(addr, 16) != start:
             raise ValueError(f"unexpected address of {name}")
@@ -42,12 +43,12 @@ if len(sys.argv) == 2:
     inner = re.findall(pattern, increment.split("pub sequence :")[1])
     if len(frame) != 9 or len(inner) != 7:
         raise ValueError("review frame and increment proof layout")
-    # The branch to _overflow at +20 is skipped by B.GE.
+    # B.GE skips this direct branch only when the stack guard succeeds.
     observed = struct.unpack_from("<17I", code, fields["entry"] - base)
-    expected = frame[:6] + inner + frame[6:]
-    if observed[:5] + observed[6:] != tuple(int(w, 16) for w in expected):
+    expected = frame[:5] + [hex(fields["jump"])] + frame[5:6] + inner + frame[6:]
+    if observed != tuple(int(w, 16) for w in expected):
         raise ValueError("native frame or arithmetic sequence changed")
-    print("Matched MOV 41, BL and all 16 callee instructions on the success path", flush=True)
+    print("Matched MOV 41, BL and 17 callee instructions including the overflow branch", flush=True)
 
 steps = here.parent / "M7-steps"
 config = json.loads((steps / "antt-project.json").read_text())
@@ -76,15 +77,16 @@ with tempfile.TemporaryDirectory() as tmp:
     path.write_text(body)
     cmd = [os.environ["ANTT"], "check", "--no-cache", "-j", "1", src]
     subprocess.run(cmd, check=True)
-    for label, old, new in [
-        ("load X30 from the X29 slot", "lr = m (fp + 8)", "lr = m fp"),
-        ("post-index SP by 8", "sp = fp + 16", "sp = fp + 8"),
-        ("overwrite saved X30", "put input (fp - 32)", "put input (fp + 8)"),
+    for label, old, new, theorem in [
+        ("load X30 from the X29 slot", "lr = m (fp + 8)", "lr = m fp", "restore"),
+        ("post-index SP by 8", "sp = fp + 16", "sp = fp + 8", "restore"),
+        ("overwrite saved X30", "put input (fp - 32)", "put input (fp + 8)", "restore"),
+        ("wrong overflow target", "handler = 0x1000041A0", "handler = 0x1000041A4", "overflow-edge"),
     ]:
         if body.count(old) != 1:
             raise ValueError(f"review mutation: {label}")
         path.write_text(body.replace(old, new))
         bad = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        if bad.returncode != 1 or "in `restore`" not in bad.stdout:
+        if bad.returncode != 1 or f"in `{theorem}`" not in bad.stdout:
             raise ValueError(f"expected rejection of {label}: {bad.stdout[:500]}")
         print(f"Rejected mutation: {label}", flush=True)

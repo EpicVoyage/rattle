@@ -17,7 +17,7 @@ executing the program. [M7.2](../M7-mir-step/) requires a single matching
 the object and executable. [M7.8](../M7-compose/) checks the successful
 call path in that executable and models stack and return-address restoration.
 These checks pin one lowering and its layout. They leave the rest of the
-verdict and the stack overflow path open.
+verdict and execution inside the overflow handler open. The branch to that handler is checked.
 
 | Stage | Evidence | What remains open |
 | --- | --- | --- |

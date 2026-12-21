@@ -19,7 +19,7 @@ The checker assembles temporary AnTT projects from the existing
 [slide](../M7-path/slide.antt), [relocation](../M7-reloc-compose/Lib.antt),
 [increment](../M7-mir-step/Lib.antt) and [control](../M7-steps/src/Lib.antt)
 proofs. It checks them with one thread and no cache. The trace project
-admits 28 declarations, including nine from the increment module.
+admits 33 declarations, including nine from the increment module.
 
 `internal` obtains a control step from the observed backward BL word via
 the BR26 patch formula. This internal branch is already resolved in the
@@ -45,9 +45,13 @@ The incoming SP must be 16-byte aligned, below 2^63, with at least
   strict MIR byte addition. The fixture's 41 gives 42.
 
 The artifact check compares MOV 41, BL and all 16 executed callee words
-with the recorded encodings. AnTT rejects three altered models that read
-X30 from X29's slot, restore only eight bytes of SP, or overwrite the
-saved X30 with the result.
+and the skipped B to `_overflow` with the recorded encodings.
+For nonnegative signed addresses and SP at least 112, `guard-fails`
+covers insufficient space. `overflow-edge` proves that the branch reaches
+the handler under image slide and preserves LR. The initial stack save
+must be valid even on this edge. AnTT rejects four altered models that read
+X30 from X29's slot, restore only eight bytes of SP, overwrite the
+saved X30 with the result, or shift the overflow destination by four bytes.
 
 ## Proof boundary
 

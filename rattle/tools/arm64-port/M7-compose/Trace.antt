@@ -4,7 +4,7 @@ from RelocCompose use patch-executes
 from RelocCompose.Slide use Linked
 from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌, ◌^◌
 from Composed.Increment use mir, result, checked-add, encoding
-from A64Steps use State, at, execute, resume
+from A64Steps use State, at, execute, resume, target26
 from RattleLanguage.Options use bind
 from RattleLanguage.Value use int
 from RattleLanguage.Syntax use u8
@@ -13,7 +13,7 @@ from std.Option use Option, some, none
 from std.Bool use cond, true, false
 from native.Bool use eqb, leb
 from RattleMiniA64.A64.Encoding use encode, pair_bits
-from RattleMiniA64.A64.Instructions use Pair, Pair64, PreIndexed, PostIndexed, X29, X30, SP, X6, X27, mov, cmp, AddSubImm, Size64, Sub, Ge, BCond, Ret
+from RattleMiniA64.A64.Instructions use B, Pair, Pair64, PreIndexed, PostIndexed, X29, X30, SP, X6, X27, mov, cmp, AddSubImm, Size64, Sub, Ge, BCond, Ret
 from std.Path use ap, refl, ◌∙◌, ◌≡◌
 
 -- The payload denotes X0 before the body and X6 after it.
@@ -143,3 +143,28 @@ pub frame-words :
     × (encode (Ret X30) ≡ some 0xD65F03C0)
 unfolding encode pair_bits
 frame-words = (refl, refl, refl, refl, refl, refl, refl, refl, refl)
+
+-- The failing guard falls through to B at entry + 20. The initial
+-- 16-byte save must already be valid. Stop at the handler entry.
+abbrev pub handler : ℕ
+handler = 0x1000041A0
+
+abbrev pub jump : ℕ
+jump = 0x1400005F
+
+pub overflow-word : encode (B (pos 380)) ≡ some jump
+unfolding encode
+overflow-word = refl
+
+pub overflow-edge : (s : State Frame) (slide : ℕ) →
+    handler + slide < 2 ^ 64 →
+    execute (at s (entry + 20 + slide) s.lr) jump ≡
+        some (at s (handler + slide) s.lr)
+overflow-edge s slide fits =
+    let addr : target26 (entry + 20 + slide) jump ≡ handler + slide = omega in
+    ap (λ pc. some (at s pc s.lr)) addr
+
+pub guard-fails : (sp limit : ℕ) → 112 ≤ sp → sp < 2 ^ 63 →
+    limit < 2 ^ 63 → sp < limit + 112 →
+    leb limit (sp - 16 - 96) ≡ false
+guard-fails sp limit valid low bound short = grind
