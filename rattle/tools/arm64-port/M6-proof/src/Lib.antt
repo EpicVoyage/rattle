@@ -1,0 +1,42 @@
+-- SPDX-License-Identifier: Apache-2.0
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌<◌, ◌≤◌
+from native.Nat use pow-le-pow_right, mul-add, mul-one, add-mod-mod, add-mod_right, mod-lt, add-mul-mod_self_right
+from std.Path use ◌≡◌, refl
+
+pub plus : (x p m : ℕ) → (x + (x * p) % m) % m ≡ (x * (1 + p)) % m
+plus x p m = rw (add-mod-mod x (x * p) m, mul-add x 1 p, mul-one x) refl
+
+-- a + b ≡ x (mod m). Add the complement of b % m to both sides.
+pub cancel : (a b x m : ℕ) → 0 < m → (a + b) % m ≡ x % m →
+    (x + m - b % m) % m ≡ a % m
+cancel a b x m pos eq =
+    let r = m - b % m in
+    let lt = mod-lt b pos in
+    let left : x + m - b % m ≡ r + x = omega lt in
+    let right : r + (a + b % m) ≡ a + m = omega lt in
+    let same : (a + b % m) % m ≡ x % m = rw (add-mod-mod a b m) eq in
+    rw (left, ← add-mod-mod r x m, ← same, add-mod-mod r (a + b % m) m, right, add-mod_right a m) refl
+
+pub minus : (x p m : ℕ) → 0 < m → p ≤ m →
+    (x + m - (x * p) % m) % m ≡ (x * (1 + m - p)) % m
+minus x p m pos fits =
+    let sum : (1 + m - p) + p ≡ 1 + m = omega in
+    let same : (x * (1 + m - p) + x * p) % m ≡ x % m =
+        rw (← mul-add x (1 + m - p) p, sum, mul-add x 1 m, mul-one x) (add-mul-mod_self_right x x m) in
+    cancel _ _ x m pos same
+
+pub add-32 : (x k : ℕ) → k < 32 →
+    (x + (x * 2 ^ k) % (2 ^ 32)) % (2 ^ 32) ≡ (x * (1 + 2 ^ k)) % (2 ^ 32)
+add-32 x k _ = plus x (2 ^ k) (2 ^ 32)
+
+pub sub-32 : (x k : ℕ) → k < 32 →
+    (x + 2 ^ 32 - (x * 2 ^ k) % (2 ^ 32)) % (2 ^ 32) ≡ (x * (1 + 2 ^ 32 - 2 ^ k)) % (2 ^ 32)
+sub-32 x k valid = minus x (2 ^ k) (2 ^ 32) omega (pow-le-pow_right {n = 2} omega {i = k} {j = 32} omega)
+
+pub add-64 : (x k : ℕ) → k < 64 →
+    (x + (x * 2 ^ k) % (2 ^ 64)) % (2 ^ 64) ≡ (x * (1 + 2 ^ k)) % (2 ^ 64)
+add-64 x k _ = plus x (2 ^ k) (2 ^ 64)
+
+pub sub-64 : (x k : ℕ) → k < 64 →
+    (x + 2 ^ 64 - (x * 2 ^ k) % (2 ^ 64)) % (2 ^ 64) ≡ (x * (1 + 2 ^ 64 - 2 ^ k)) % (2 ^ 64)
+sub-64 x k valid = minus x (2 ^ k) (2 ^ 64) omega (pow-le-pow_right {n = 2} omega {i = k} {j = 64} omega)
