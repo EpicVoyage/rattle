@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: Apache-2.0
+#![targets("aarch64-macos")]
+
+#[inline(never)]
+fn add64(x: u64) -> u64 { x.wrapping_mul(17) }
+
+#[inline(never)]
+fn sub64(x: i64) -> i64 { x.wrapping_mul(-31) }
+
+#[inline(never)]
+fn add32(x: u32) -> u32 { x.wrapping_mul(257) }
+
+#[inline(never)]
+fn sub32(x: i32) -> i32 { x.wrapping_mul(-7) }
+
+#[inline(never)]
+fn ordinary(x: u64) -> u64 { x.wrapping_mul(23) }
+
+#[inline(never)]
+fn wrap32(x: u32) -> u32 { x.wrapping_mul(0xffffffc1) }
+
+
+fn main() -> u8 {
+    if add64(11) != 187 || add64(u64::MAX) != u64::MAX - 16 { return 1; }
+    if sub64(-17) != 527 || sub64(i64::MIN) != i64::MIN { return 2; }
+    if add32(11) != 2827 || add32(u32::MAX) != u32::MAX - 256 { return 3; }
+    if sub32(13) != -91 || sub32(i32::MIN) != i32::MIN { return 4; }
+    if ordinary(11) != 253 || ordinary(u64::MAX) != u64::MAX - 22 { return 5; }
+    if wrap32(u32::MAX) != 63 || wrap32(1) != 0xffffffc1 { return 6; }
+    42
+}
