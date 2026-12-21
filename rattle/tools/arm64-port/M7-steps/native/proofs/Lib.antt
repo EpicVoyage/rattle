@@ -1,0 +1,4 @@
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Numbers.Integers.Bits use one_shifted
+from native.Bits use two-pow-pos
+pub ruleset default_tactic = (auto, one_shifted, two-pow-pos)

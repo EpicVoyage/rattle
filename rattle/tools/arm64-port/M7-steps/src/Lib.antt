@@ -1,0 +1,393 @@
+-- SPDX-License-Identifier: Apache-2.0
+from A64Branches use
+    arbitrary-ins, cond-code, condition-range, far-bytes, holds, negative, opposite, positive
+from Rattle.object.specs.Code use little_endian
+from RattleIntegers.Integer use difference, modulo, negsuc, pos, ℤ, ◌/ℤ◌
+from RattleLanguage.Options use bind
+from RattleMiniA64.A64.Encoding use branch_field, condition_code, encode, plain
+from RattleMiniA64.A64.Instructions use BCond, Blr, Br, Condition, Nop, Register, Ret, X30, invert
+from RattleMiniA64.Code use branch_if_at, bytes_before, emit, is_always
+from native.Bool use ltb
+from std.Bool use not
+-- Projected A64 control state. The payload carries all unchanged resources.
+from Prim.Native.Nat use bit_and, bit_or, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌
+from A64Branches use InRange, branch-code, bytes-roundtrip, call-code, direct-complete, field-exists
+from RattleMiniA64.Code use branch_at, bytes_of, call_at, number_in
+from native.Bits use bit_and-eq-zero, bit_and-two-pow-sub-one, bit_or-add-bit_and
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, true
+from std.Option use Option, none, some
+from std.Path use refl, ◌≡◌
+
+pub record State (A : Type 0) : Type 0 where
+  pub pc : ℕ
+  pub lr : ℕ
+  pub rest : A
+
+abbrev pub raw : Bool → ℕ → ℕ
+raw link offset = bit_or (cond link 0x9400_0000 0x1400_0000) (bit_and offset 67108863)
+
+pub disjoint : (op i : ℕ) → op % 67108864 ≡ 0 → i < 67108864 → bit_or op i ≡ op + i
+disjoint op i aligned small = omega (bit_or-add-bit_and op i, bit_and-eq-zero 26 op i aligned small)
+
+pub raw-word : (link : Bool) (offset : ℕ)
+    → raw link offset ≡ cond link 0x9400_0000 0x1400_0000 + offset % 67108864
+raw-word true x = rw (bit_and-two-pow-sub-one 26 x) (disjoint _ _ refl omega)
+raw-word false x = rw (bit_and-two-pow-sub-one 26 x) (disjoint _ _ refl omega)
+
+-- Two's complement sign extension under a 64-bit addition. The added
+-- modulus keeps the natural-number subtraction exact for any word.
+abbrev pub target26 : ℕ → ℕ → ℕ
+target26 pc w = let i = w % 67108864 in (2 ^ 64 + pc + 4 * i - 268435456 * (i / 33554432)) % 2 ^ 64
+
+mod _ {A : Type 0} where
+  abbrev pub at : State A → ℕ → ℕ → State A
+  at s p l = record { pc = p; lr = l; rest = s.rest }
+
+  abbrev pub execute : State A → ℕ → Option (State A)
+  execute s w =
+      cond (eqb (w / 67108864) 5) (some (at s (target26 s.pc w) s.lr))
+        (cond (eqb (w / 67108864) 37) (some (at s (target26 s.pc w) ((s.pc + 4) % 2 ^ 64))) none)
+
+  pub b-step : (s : State A) (dst : ℕ)
+      → dst < 2 ^ 64
+      → InRange s.pc dst
+      → execute s (number_in (bytes_of (branch_at s.pc dst))) ≡ some (at s dst s.lr)
+  b-step s dst fits range =
+      let p = (direct-complete s.pc dst range).0 in
+      let addr : target26 s.pc (number_in (bytes_of (branch_at s.pc dst))) ≡ dst = omega p.3 in
+      rw (p.2, addr) refl
+
+  pub bl-step : (s : State A) (dst : ℕ)
+      → dst < 2 ^ 64
+      → InRange s.pc dst
+      → execute s (number_in (bytes_of (call_at s.pc dst))) ≡ some (at s dst ((s.pc + 4) % 2 ^ 64))
+  bl-step s dst fits range =
+      let p = (direct-complete s.pc dst range).1 in
+      let addr : target26 s.pc (number_in (bytes_of (call_at s.pc dst))) ≡ dst = omega p.3 in
+      rw (p.2, addr) refl
+
+-- For the encoding used in the native branch postcondition, derive
+-- equality with the bytes output by the bootstrap implementation.
+pub same-b : (pc dst i : ℕ)
+    → i < 67108864
+    → branch_field 26 (difference dst pc) ≡ some i
+    → raw false i ≡ number_in (bytes_of (branch_at pc dst))
+same-b pc dst i small h =
+    rw (raw-word false i, branch-code pc dst i h, bytes-roundtrip (0x1400_0000 + i) omega) omega
+
+pub same-bl : (pc dst i : ℕ)
+    → i < 67108864
+    → branch_field 26 (difference dst pc) ≡ some i
+    → raw true i ≡ number_in (bytes_of (call_at pc dst))
+same-bl pc dst i small h =
+    rw (raw-word true i, call-code pc dst i h, bytes-roundtrip (0x9400_0000 + i) omega) omega
+
+pub both-steps : {A : Type 0} (s : State A) (dst : ℕ)
+    → dst < 2 ^ 64
+    → InRange s.pc dst
+    → (i : ℕ) × (branch_field 26 (difference dst s.pc) ≡ some i)
+      × (execute s (raw false i) ≡ some (at s dst s.lr))
+      × (execute s (raw true i) ≡ some (at s dst ((s.pc + 4) % 2 ^ 64)))
+both-steps s dst bound range =
+    let f = field-exists s.pc dst range in
+    (f.0, f.1, rw (same-b s.pc dst f.0 f.2 f.1) (b-step s dst bound range),
+      rw (same-bl s.pc dst f.0 f.2 f.1) (bl-step s dst bound range))
+
+-- RET X30 and NOP on the same projected state. Unknown words are rejected.
+abbrev pub word-of-ret : ℕ
+word-of-ret = number_in (bytes_of (emit (Ret X30)))
+
+abbrev pub word-of-nop : ℕ
+word-of-nop = number_in (bytes_of (emit Nop))
+
+pub ret-word : word-of-ret ≡ 0xD65F_03C0
+unfolding emit encode bytes_before little_endian
+ret-word = refl
+
+pub nop-word : word-of-nop ≡ 0xD503_201F
+unfolding emit encode bytes_before little_endian
+nop-word = refl
+
+mod _ {A : Type 0} where
+  abbrev pub resume : State A → ℕ → Option (State A)
+  resume s w =
+      cond (eqb w 0xD65F_03C0) (some (at s s.lr s.lr))
+        (cond (eqb w 0xD503_201F) (some (at s ((s.pc + 4) % 2 ^ 64) s.lr)) none)
+
+  pub return-step : (s : State A) → resume s word-of-ret ≡ some (at s s.lr s.lr)
+  return-step s = rw ret-word refl
+
+  pub nop-step : (s : State A) → resume s word-of-nop ≡ some (at s ((s.pc + 4) % 2 ^ 64) s.lr)
+  nop-step s = rw nop-word refl
+
+  pub call-return : (s : State A) (dst : ℕ)
+      → dst < 2 ^ 64
+      → InRange s.pc dst
+      → bind (execute s (number_in (bytes_of (call_at s.pc dst)))) (λ t. resume t word-of-ret)
+        ≡ some (at s ((s.pc + 4) % 2 ^ 64) ((s.pc + 4) % 2 ^ 64))
+  call-return s dst fits range = rw (bl-step s dst fits range, ret-word) refl
+
+-- Native branch_cond with the encoded condition as its input.
+abbrev pub raw19 : ℕ → ℕ → ℕ
+raw19 cc i = bit_or (bit_or 0x5400_0000 ((bit_and i 524287 * 32) % 4294967296)) cc
+
+pub raw19-word : (cc i : ℕ) → cc < 16 → raw19 cc i ≡ 0x5400_0000 + 32 * (i % 524288) + cc
+raw19-word cc i h =
+    let v = (i % 524288 * 32) % 4294967296 in
+    let first : bit_or 0x5400_0000 v ≡ 0x5400_0000 + v =
+      omega (bit_or-add-bit_and 0x5400_0000 v, bit_and-eq-zero 24 0x5400_0000 v refl omega) in
+    rw (bit_and-two-pow-sub-one 19 i, first)
+      (omega (bit_or-add-bit_and (0x5400_0000 + v) cc,
+        bit_and-eq-zero 5 (0x5400_0000 + v) cc omega omega))
+
+pub same-cond : (cc : Condition) (pc dst i : ℕ)
+    → i < 524288
+    → branch_field 19 (difference dst pc) ≡ some i
+    → raw19 (condition_code cc) i ≡ number_in (bytes_of (emit (BCond cc (difference dst pc))))
+same-cond cc pc dst i small h =
+    let bound = condition-range cc in
+    rw (raw19-word (condition_code cc) i omega, cond-code cc _ i h,
+        bytes-roundtrip (0x5400_0000 + 32 * i + condition_code cc) omega)
+      omega
+
+abbrev pub Near : ℕ → ℕ → Type 0
+Near pc dst = (dst < pc + 1048576) × (pc < dst + 1048577) × ((dst + 3 * pc) % 4 ≡ 0)
+
+pub near-field : (pc dst : ℕ)
+    → Near pc dst
+    → (i : ℕ) × (branch_field 19 (difference dst pc) ≡ some i)
+      × (i < 524288)
+      × (pc + 4 * i ≡ dst + 2097152 * (i / 262144))
+near-field pc dst (hi, lo, aligned) =
+    let i = ((dst + 2097152 - pc) / 4) % 524288 in
+    (i, grind (positive 19 ((dst - pc) / 4), negative 19 ((pc - dst - 4) / 4)), omega, omega)
+
+-- Both successors are addresses modulo 2^64. Stepping over a reserved
+-- second NOP depends on the condition, never just on the PC: a taken
+-- branch can itself name pc+4.
+abbrev pub dest19 : ℕ → ℕ → ℕ
+dest19 pc w = let i = w / 32 % 524288 in (2 ^ 64 + pc + 4 * i - 2097152 * (i / 262144)) % 2 ^ 64
+
+abbrev pub Test : Type 0
+Test = ℕ → Bool
+
+abbrev pub flags : Bool → Bool → Bool → Bool → Test
+flags n z c v k = holds k n z c v
+
+mod _ {A : Type 0} where
+  abbrev pub first : State A → Test → ℕ → Option (State A)
+  first s test w =
+      cond (eqb (w / 16777216) 84)
+        (cond (eqb (w / 16 % 2) 0)
+          (some (at s (cond (test (w % 16)) (dest19 s.pc w) ((s.pc + 4) % 2 ^ 64)) s.lr)) none)
+        none
+
+  pub near-step : (s : State A) (test : Test) (cc : Condition) (dst i : ℕ)
+      → dst < 2 ^ 64
+      → i < 524288
+      → s.pc + 4 * i ≡ dst + 2097152 * (i / 262144)
+      → first s test (raw19 (condition_code cc) i)
+        ≡ some (at s (cond (test (condition_code cc)) dst ((s.pc + 4) % 2 ^ 64)) s.lr)
+  near-step s test cc dst i fit small reach =
+      let w = raw19 (condition_code cc) i in
+      let bound = condition-range cc in
+      let word = raw19-word (condition_code cc) i omega in
+      let op : w / 16777216 ≡ 84 = omega in
+      let bit : w / 16 % 2 ≡ 0 = omega in
+      let k : w % 16 ≡ condition_code cc = omega in
+      let d : dest19 s.pc w ≡ dst = omega in rw (op, bit, k, d) refl
+
+  pub near-complete : (s : State A) (test : Test) (cc : Condition) (dst : ℕ)
+      → dst < 2 ^ 64
+      → Near s.pc dst
+      → first s test (number_in (bytes_of (emit (BCond cc (difference dst s.pc)))))
+        ≡ some (at s (cond (test (condition_code cc)) dst ((s.pc + 4) % 2 ^ 64)) s.lr)
+  near-complete s test cc dst fit range =
+      let f = near-field s.pc dst range in
+      rw (← same-cond cc s.pc dst f.0 f.2 f.1) (near-step s test cc dst f.0 fit f.2 f.3)
+
+  abbrev pub finish : Bool → Bool → ℕ → State A → Option (State A)
+  finish taken slot word s = cond taken (some s) (cond slot (resume s word) (some s))
+
+  pub finish-near : (s : State A) (dst : ℕ) (taken slot : Bool)
+      → finish taken slot word-of-nop (at s (cond taken dst ((s.pc + 4) % 2 ^ 64)) s.lr)
+        ≡ some (at s (cond taken dst ((s.pc + cond slot 8 4) % 2 ^ 64)) s.lr)
+  finish-near s dst true slot = refl
+  finish-near s dst false false = refl
+  finish-near s dst false true =
+      rw (nop-step (at s ((s.pc + 4) % 2 ^ 64) s.lr))
+        let e : ((s.pc + 4) % 2 ^ 64 + 4) % 2 ^ 64 ≡ (s.pc + 8) % 2 ^ 64 = omega in rw e refl
+
+  pub near-slot : (s : State A) (test : Test) (cc : Condition) (dst : ℕ) (slot : Bool)
+      → dst < 2 ^ 64
+      → Near s.pc dst
+      → let t = test (condition_code cc) in
+        bind
+          (first s test (number_in (bytes_of (emit (BCond cc (difference dst s.pc))))))
+          (finish t slot word-of-nop)
+        ≡ some (at s (cond t dst ((s.pc + cond slot 8 4) % 2 ^ 64)) s.lr)
+  near-slot s test cc dst slot fit range =
+      rw (near-complete s test cc dst fit range) (finish-near s dst (test (condition_code cc)) slot)
+
+  abbrev pub second : Bool → ℕ → State A → Option (State A)
+  second skipped w s = cond skipped (some s) (execute s w)
+
+  pub final-far : (s : State A) (taken : Bool) (dst : ℕ)
+      → s.pc + 8 < 2 ^ 64
+      → dst < 2 ^ 64
+      → InRange (s.pc + 4) dst
+      → second
+          (not taken)
+          (number_in (bytes_of (branch_at (s.pc + 4) dst)))
+          (at s (cond (not taken) (s.pc + 8) ((s.pc + 4) % 2 ^ 64)) s.lr)
+        ≡ some (at s (cond taken dst (s.pc + 8)) s.lr)
+  final-far s false dst h fit range = refl
+  final-far s true dst h fit range =
+      let e : (s.pc + 4) % 2 ^ 64 ≡ s.pc + 4 = omega in
+      rw e (b-step (at s (s.pc + 4) s.lr) dst fit range)
+
+  pub long-slot : (s : State A) (cc : Condition) (n z c v : Bool) (dst : ℕ)
+      → is_always cc ≡ false
+      → s.pc + 8 < 2 ^ 64
+      → dst < 2 ^ 64
+      → InRange (s.pc + 4) dst
+      → let w = number_in (bytes_of (branch_if_at cc s.pc dst)) in
+        let test = flags n z c v in
+        bind (first s test (w % 4294967296)) (second (test (w % 16)) (w / 4294967296))
+        ≡ some (at s (cond (test (condition_code cc)) dst (s.pc + 8)) s.lr)
+  long-slot s cc n z c v dst valid h fit range =
+      let f = field-exists (s.pc + 4) dst range in
+      let b = far-bytes cc s.pc dst f.0 valid f.1 f.2 in
+      let w = number_in (bytes_of (branch_if_at cc s.pc dst)) in
+      let k = condition_code (invert cc) in
+      let kc = condition-range (invert cc) in
+      let low : w % 4294967296 ≡ raw19 k 2 = omega (b.2, raw19-word k 2 omega) in
+      let hi : w / 4294967296 ≡ number_in (bytes_of (branch_at (s.pc + 4) dst)) =
+        omega (b.3, same-b (s.pc + 4) dst f.0 f.2 f.1, raw-word false f.0, f.2) in
+      let k' : w % 16 ≡ k = omega b.2 in
+      rw (low, hi, k', near-step s (flags n z c v) (invert cc) (s.pc + 8) 2 h omega omega,
+          opposite cc n z c v valid)
+        (final-far s (holds (condition_code cc) n z c v) dst h fit range)
+
+-- Register branches. The register value must be read before updating LR:
+-- BLR X30 transfers to the old LR and writes the new return address.
+abbrev pub raw-reg : ℕ → ℕ → ℕ
+raw-reg op rn = bit_or op ((bit_and rn 31 * 32) % 4294967296)
+
+pub raw-reg-word : (op rn : ℕ) → op % 1024 ≡ 0 → rn < 31 → raw-reg op rn ≡ op + 32 * rn
+raw-reg-word op rn multiple bound =
+    let i = (rn % 32 * 32) % 4294967296 in
+    rw (bit_and-two-pow-sub-one 5 rn)
+      (omega (bit_or-add-bit_and op i, bit_and-eq-zero 10 op i multiple omega))
+
+pub reg-bytes : (r : Register) (rn : ℕ)
+    → plain r ≡ some rn
+    → rn < 31
+    → (number_in (bytes_of (emit (Br r))) ≡ raw-reg 0xD61F_0000 rn)
+      × (number_in (bytes_of (emit (Blr r))) ≡ raw-reg 0xD63F_0000 rn)
+      × (number_in (bytes_of (emit (Ret r))) ≡ raw-reg 0xD65F_0000 rn)
+unfolding encode
+reg-bytes r rn ok small =
+    (rw (raw-reg-word 0xD61F_0000 rn refl small)
+        (arbitrary-ins (Br r) (0xD61F_0000 + 32 * rn) (rw ok refl) omega).2,
+      rw (raw-reg-word 0xD63F_0000 rn refl small)
+        (arbitrary-ins (Blr r) (0xD63F_0000 + 32 * rn) (rw ok refl) omega).2,
+      rw (raw-reg-word 0xD65F_0000 rn refl small)
+        (arbitrary-ins (Ret r) (0xD65F_0000 + 32 * rn) (rw ok refl) omega).2)
+
+mod _ {A : Type 0} where
+  abbrev pub read-reg : State A → (A → ℕ → ℕ) → ℕ → ℕ
+  read-reg s reg rn = cond (eqb rn 30) s.lr (reg s.rest rn)
+
+  abbrev pub indirect : State A → (A → ℕ → ℕ) → ℕ → Option (State A)
+  indirect s reg w =
+      let rn = w / 32 % 32 in
+      let op = w - 32 * rn in
+      let target = read-reg s reg rn in
+      cond (eqb rn 31) none (
+        cond (eqb op 0xD63F_0000) (some (at s target ((s.pc + 4) % 2 ^ 64))) (
+          cond (eqb op 0xD61F_0000) (some (at s target s.lr))
+            (cond (eqb op 0xD65F_0000) (some (at s target s.lr)) none)))
+
+  pub reg-execute : (s : State A) (reg : A → ℕ → ℕ) (rn : ℕ)
+      → rn < 31
+      → let t = read-reg s reg rn in
+        (indirect s reg (raw-reg 0xD61F_0000 rn) ≡ some (at s t s.lr))
+        × (indirect s reg (raw-reg 0xD63F_0000 rn) ≡ some (at s t ((s.pc + 4) % 2 ^ 64)))
+        × (indirect s reg (raw-reg 0xD65F_0000 rn) ≡ some (at s t s.lr))
+  reg-execute s reg rn small = (grind (raw-reg-word 0xD61F_0000 rn refl small),
+      grind (raw-reg-word 0xD63F_0000 rn refl small),
+      grind (raw-reg-word 0xD65F_0000 rn refl small))
+
+  pub blr-x30 : (s : State A) (reg : A → ℕ → ℕ)
+      → indirect s reg (number_in (bytes_of (emit (Blr X30))))
+        ≡ some (at s s.lr ((s.pc + 4) % 2 ^ 64))
+  blr-x30 s reg = rw (reg-bytes X30 30 refl omega).1 (reg-execute s reg 30 omega).1
+
+-- Arithmetic model of imm.rt words: unsigned conversion, alignment mask,
+-- truncating signed division, range test, then low bits.
+abbrev pub fits-count : ℕ → ℤ → Bool
+fits-count bits (pos n) = ltb n (2 ^ (bits - 1))
+fits-count bits (negsuc n) = ltb n (2 ^ (bits - 1))
+
+abbrev pub words : ℕ → ℤ → Option ℕ
+words bits d =
+    let count = d /ℤ pos 4 in
+    cond (eqb (bit_and (modulo d (2 ^ 64)) 3) 0)
+      (cond (fits-count bits count) (some (bit_and (modulo count (2 ^ 64)) (2 ^ bits - 1))) none)
+      none
+
+pub words14 : (d : ℤ) → words 14 d ≡ branch_field 14 d
+words14 (pos n) =
+    rw (bit_and-two-pow-sub-one 2 (n % 2 ^ 64), bit_and-two-pow-sub-one 14 ((n / 4) % 2 ^ 64)) grind
+words14 (negsuc n) =
+    rw (bit_and-two-pow-sub-one 2 (modulo (negsuc n) (2 ^ 64)),
+        bit_and-two-pow-sub-one 14 (modulo (negsuc n /ℤ pos 4) (2 ^ 64)))
+      grind
+
+pub words19 : (d : ℤ) → words 19 d ≡ branch_field 19 d
+words19 (pos n) =
+    rw (bit_and-two-pow-sub-one 2 (n % 2 ^ 64), bit_and-two-pow-sub-one 19 ((n / 4) % 2 ^ 64)) grind
+words19 (negsuc n) =
+    rw (bit_and-two-pow-sub-one 2 (modulo (negsuc n) (2 ^ 64)),
+        bit_and-two-pow-sub-one 19 (modulo (negsuc n /ℤ pos 4) (2 ^ 64)))
+      grind
+
+pub words26 : (d : ℤ) → words 26 d ≡ branch_field 26 d
+words26 (pos n) =
+    rw (bit_and-two-pow-sub-one 2 (n % 2 ^ 64), bit_and-two-pow-sub-one 26 ((n / 4) % 2 ^ 64)) grind
+words26 (negsuc n) =
+    rw (bit_and-two-pow-sub-one 2 (modulo (negsuc n) (2 ^ 64)),
+        bit_and-two-pow-sub-one 26 (modulo (negsuc n /ℤ pos 4) (2 ^ 64)))
+      grind
+
+pub near-reject : (pc dst : ℕ) → (Near pc dst → ⊥) → words 19 (difference dst pc) ≡ none
+near-reject pc dst outside = rw (words19 (difference dst pc)) grind
+
+pub field-selected : (pc dst : ℕ)
+    → InRange pc dst
+    → (i : ℕ) × (words 26 (difference dst pc) ≡ some i)
+      × (raw false i ≡ number_in (bytes_of (branch_at pc dst)))
+      × (raw true i ≡ number_in (bytes_of (call_at pc dst)))
+field-selected pc dst range =
+    let f = field-exists pc dst range in
+    (f.0, rw (words26 (difference dst pc)) f.1, same-b pc dst f.0 f.2 f.1,
+      same-bl pc dst f.0 f.2 f.1)
+
+pub far-selected : (pc dst : ℕ) (cc : Condition)
+    → is_always cc ≡ false
+    → (Near pc dst → ⊥)
+    → InRange (pc + 4) dst
+    → let w = number_in (bytes_of (branch_if_at cc pc dst)) in
+      (i : ℕ) × (words 19 (difference dst pc) ≡ none)
+      × (words 26 (difference dst (pc + 4)) ≡ some i)
+      × (raw19 (condition_code (invert cc)) 2 ≡ w % 4294967296)
+      × (raw false i ≡ w / 4294967296)
+far-selected pc dst cc valid outside range =
+    let f = field-exists (pc + 4) dst range in
+    let b = far-bytes cc pc dst f.0 valid f.1 f.2 in
+    let bound = condition-range (invert cc) in
+    (f.0, near-reject pc dst outside, rw (words26 (difference dst (pc + 4))) f.1,
+      omega (raw19-word (condition_code (invert cc)) 2 omega, b.2),
+      omega (raw-word false f.0, f.2, b.3))
