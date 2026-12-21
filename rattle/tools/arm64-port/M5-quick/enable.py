@@ -15,10 +15,11 @@ for old, new in [
         let is_used = self.is_used(label);"""),
     ("        aim(&mut self.labels, label, here);", """        self.target_word(label, true, ALWAYS);
         aim(&mut self.labels, label, here);"""),
-    ("pub struct Encoder {", "pub struct Encoder {\n    native: assembler::Assembler,\n    declined: bool,\n    returned: bool,\n    framed: bool,\n    compared: bool,\n    open: usize,\n    targets: Vec<Option<Target>>,"),
+    ("pub struct Encoder {", "pub struct Encoder {\n    native: assembler::Assembler,\n    declined: bool,\n    returned: bool,\n    floating: bool,\n    framed: bool,\n    compared: bool,\n    open: usize,\n    targets: Vec<Option<Target>>,"),
     ("            bytes: Vec::new(),", """            native: assembler::Assembler::new(),
             declined: false,
             returned: false,
+            floating: false,
             framed: false,
             compared: false,
             targets: Vec::new(),
@@ -27,6 +28,7 @@ for old, new in [
     ("        self.bytes.clear();", """        self.native.clear();
         self.declined = false;
         self.returned = false;
+        self.floating = false;
         self.framed = false;
         self.compared = false;
         self.open = 0;
@@ -46,7 +48,7 @@ text = text[:start] + """        if self.declined || !self.returned || self.open
             Err(_) => None,
         }""" + text[end:]
 enc.write_text(text + "".join(Path(__file__).with_name(name).read_text()
-                              for name in ("leaf.rt", "frame.rt")))
+                              for name in ("leaf.rt", "frame.rt", "scalar.rt")))
 
 # ARM64 BL leaves LR in a register. Replace the x86 pushes and implicit
 # return-address slot as a unit, including the incoming argument calculation.
@@ -72,6 +74,16 @@ moves.write_text(source.replace(old, "let above = e.frame.size;"))
 # Leave the emitter's label accounting intact. Unknown operations decline the
 # entire function. No bytes from the x86 encoder can reach the returned Code.
 supported = {
+    ("floats", "to_xmm"): "out.fp_bits(true, width, to, from);",
+    ("floats", "from_xmm"): "out.fp_bits(false, width, from, to);",
+    ("floats", "load_float"): "out.fp_memory(true, width, super::fp_reg(to), from);",
+    ("floats", "store_float"): "out.fp_memory(false, width, super::fp_reg(from), to);",
+    ("floats", "clear_float"): "out.native.quick_clear(super::fp_reg(to));",
+    ("floats", "move_float"): "out.native.quick_vector_copy(super::fp_reg(to), super::fp_reg(from));",
+    ("floats", "on_floats"): "out.fp_op(opcode, width, to, to, from);",
+    ("floats", "of_floats"): "out.fp_op(opcode, width, to, left, right);",
+    ("floats", "round"): "out.fp_round(way, width, own);",
+    ("floats", "compare_floats"): "out.fp_compare(width, left, right);",
     ("control", "call_symbol"): "out.native_call(Some(symbol));",
     ("control", "call_pointer"): "out.native_call(None);",
     ("control", "call_descriptor"): "out.call_via_descriptor();",
@@ -122,3 +134,12 @@ old = "pub const KEPT_WORDS: u32 = 0b11_0000_0010_1000;"
 if body.count(old) != 1:
     raise ValueError("review Quick register allocation")
 allocation.write_text(body.replace(old, old.replace("0010_1000", "0000_1000")))
+
+# The ABI passes floats in v0-v7. Keep v8-v15 available to the caller.
+instruction = asm / "instruction.rt"
+body = instruction.read_text()
+anchor = "    Xmm7 = 7,"
+if body.count(anchor) != 1:
+    raise ValueError("review Quick floating-point register map")
+extra = "".join(f"\n    Xmm{i} = {i+8}," for i in range(8, 16))
+instruction.write_text(body.replace(anchor, anchor + extra + "\n    Temporary = 24,"))

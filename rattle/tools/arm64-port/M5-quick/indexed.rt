@@ -91,3 +91,55 @@ impl Assembler {
         self.put(data::logic_reg(Size::X, copy, false, b, arm64_encode::ZR, encode::TEMP, Shift::Lsl, 0));
     }
 }
+
+use crate::instruction::Xmm;
+use arm64_encode::{Float, float};
+use arm64_encode::float::{Convert, FloatTwo};
+
+impl Assembler {
+    pub fn quick_bits(&mut self, load: bool, width: u8, vector: Xmm, reg: Register) {
+        self.quick_transfer(load, width, vector, encode::number(reg));
+    }
+
+    fn quick_transfer(&mut self, load: bool, width: u8, vector: Xmm, r: u32) {
+        let v = vector as u32;
+        let size = if width == 4 { Size::W } else { Size::X };
+        let fmt = if width == 4 { Float::S } else { Float::D };
+        if load {
+            self.put(float::convert(size, fmt, Convert::FromGeneral, v, r));
+        } else {
+            self.put(float::convert(size, fmt, Convert::ToGeneral, r, v));
+        }
+    }
+
+    pub fn quick_fp_memory(&mut self, load: bool, width: u8, vector: Xmm, address: crate::instruction::Address) {
+        let bits = if width == 4 { Width::Bits32 } else { Width::Bits64 };
+        let bytes = encode::bytes_of(bits);
+        if load {
+            encode::access(&mut self.bytes, Access::Load, bytes, encode::TEMP, address);
+            self.quick_transfer(true, width, vector, encode::TEMP);
+        } else {
+            self.quick_transfer(false, width, vector, encode::TEMP);
+            encode::access(&mut self.bytes, Access::Store, bytes, encode::TEMP, address);
+        }
+    }
+
+    pub fn quick_vector_copy(&mut self, dst: Xmm, src: Xmm) {
+        self.put(float::vector_orr(dst as u32, src as u32, src as u32));
+    }
+
+    pub fn quick_clear(&mut self, dst: Xmm) {
+        self.put(float::vector_zero(dst as u32));
+    }
+
+    pub fn quick_binary(&mut self, opcode: u8, width: u8, dst: Xmm, left: Xmm, right: Xmm) {
+        let fmt = if width == 4 { Float::S } else { Float::D };
+        let op = match opcode {
+            0x58 => FloatTwo::Add,
+            0x59 => FloatTwo::Mul,
+            0x5C => FloatTwo::Sub,
+            _ => FloatTwo::Div,
+        };
+        self.put(float::float_two(fmt, op, dst as u32, left as u32, right as u32));
+    }
+}

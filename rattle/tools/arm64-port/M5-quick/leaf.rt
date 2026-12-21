@@ -118,6 +118,7 @@ impl Encoder {
                     return;
                 }
             }
+            self.floating = false;
             self.compared = true;
             return;
         }
@@ -211,6 +212,8 @@ impl Encoder {
     fn condition(&self, code: u8) -> Option<Condition> {
         if !self.compared || self.declined { return None; }
         match code {
+            PARITY if self.floating => Some(Condition::Parity),
+            NO_PARITY if self.floating => Some(Condition::NoParity),
             BELOW => Some(Condition::Below),
             ABOVE_OR_EQUAL => Some(Condition::AboveOrEqual),
             EQUAL => Some(Condition::Equal),
@@ -228,6 +231,7 @@ impl Encoder {
     fn test_word(&mut self, width: u8, own: u8) {
         if memory_width(width).is_some() && let Some(reg) = leaf_register(own) {
             self.native.quick_test(reg, width);
+            self.floating = false;
             self.compared = true;
         } else {
             self.declined = true;
