@@ -1,0 +1,100 @@
+-- SPDX-License-Identifier: Apache-2.0
+from A64Branches use InRange, field-exists
+from A64Conditions use choose, short-pc
+from A64Distances use next-pc, words19, words26
+from A64Distances.Contract use words
+from A64Steps use Near, State, at, b-step, execute, finish, first, flags, same-b
+from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleIntegers.Integer use difference
+from RattleLanguage.Options use bind
+from RattleMiniA64.A64.Encoding use condition_code
+from RattleMiniA64.A64.Instructions use Condition
+from RattleMiniA64.Code use branch_at, bytes_of, number_in
+from native.List use
+    drop, drop-append, drop-drop, drop_of_length-le, length, lengths, take, take-append, take-take,
+    take_of_length-le
+from std.Bool use Bool, cond, false, true
+from std.List use List, append-nil, append_assoc, ◌++◌
+from std.Option use Option, some
+from std.Path use refl, ◌≡◌
+
+-- A conditional at the new site has no second word. On the taken edge alone,
+-- execute an existing unconditional B at the gateway address.
+abbrev pub follow : {A : Type 0} → Bool → ℕ → State A → Option (State A)
+follow true w s = execute s w
+follow false w s = some s
+
+pub hop : {A : Type 0} (s : State A) (g dst : ℕ) (taken : Bool)
+    → dst < 2 ^ 64
+    → InRange g dst
+    → follow taken
+        (number_in (bytes_of (branch_at g dst)))
+        (at s (cond taken g ((s.pc + 4) % 2 ^ 64)) s.lr)
+      ≡ some (at s (cond taken dst ((s.pc + 4) % 2 ^ 64)) s.lr)
+hop s g dst true fit range = b-step (at s g s.lr) dst fit range
+hop s g dst false fit range = refl
+
+pub via-gateway : {A : Type 0} (s : State A) (cc : Condition) (n z c v : Bool) (g dst : ℕ)
+    → g < 2 ^ 64
+    → dst < 2 ^ 64
+    → Near s.pc g
+    → InRange g dst
+    → let out = choose cc (difference g s.pc) false in
+      let test = flags n z c v in
+      let taken = test (condition_code cc) in
+      bind
+        (bind (first s test out.0) (finish taken false out.1))
+        (follow taken (number_in (bytes_of (branch_at g dst))))
+      ≡ some (at s (cond taken dst ((s.pc + 4) % 2 ^ 64)) s.lr)
+via-gateway s cc n z c v g dst fits fitd near range =
+    rw (short-pc s cc n z c v g false fits near)
+      (hop s g dst (flags n z c v (condition_code cc)) fitd range)
+
+-- A fixed-width replacement never moves either side.
+abbrev pub replace : List ℕ → ℕ → List ℕ → List ℕ
+replace b i payload = take i b ++ (payload ++ drop (i + length payload) b)
+
+pub frame : (b payload : List ℕ) (i : ℕ)
+    → i + length payload ≤ length b
+    → let out = replace b i payload in
+      (length out ≡ length b)
+      × (take i out ≡ take i b)
+      × (take (length payload) (drop i out) ≡ payload)
+      × (drop (i + length payload) out ≡ drop (i + length payload) b)
+frame b payload i fits = grind (lengths, take-append, drop-append, take-take, drop-drop,
+    take_of_length-le, drop_of_length-le, append-nil, append_assoc)
+
+-- The saved address is the second word of a long slot, never its test.
+pub gateway-word : (pc dst : ℕ) (cc : Condition) (slot : Bool)
+    → (Near pc dst → ⊥)
+    → InRange (pc + 4) dst
+    → (choose cc (difference dst pc) slot).1 ≡ number_in (bytes_of (branch_at (pc + 4) dst))
+gateway-word pc dst cc slot outside range =
+    let f = field-exists (pc + 4) dst range in
+    let reject : words (difference dst pc) 19 ≡ std.Option.none =
+      rw (words19 (difference dst pc)) grind in
+    rw (reject, next-pc pc dst, words26 (difference dst (pc + 4)), f.1)
+      (same-b (pc + 4) dst f.0 f.2 f.1)
+
+pub previous-near : (g pc : ℕ) → g ≤ pc → pc ≤ g + 1048576 → g % 4 ≡ 0 → pc % 4 ≡ 0 → Near pc g
+previous-near g pc earlier close a b = grind
+
+-- Updating a later slot preserves the complete earlier slot.
+pub keep-earlier : (b payload : List ℕ) (i start width : ℕ)
+    → i + length payload ≤ length b
+    → start + width ≤ i
+    → take width (drop start (replace b i payload)) ≡ take width (drop start b)
+keep-earlier b payload i start width fits before = grind (lengths, take-append, drop-append,
+    take-take, drop-drop, take_of_length-le, drop_of_length-le, append-nil, append_assoc,
+    native.List.drop-take)
+
+-- Updating an earlier slot preserves the complete later slot.
+pub keep-later : (b payload : List ℕ) (i start : ℕ)
+    → i + length payload ≤ length b
+    → i + length payload ≤ start
+    → drop start (replace b i payload) ≡ drop start b
+keep-later b payload i start fits after =
+    let rest = (frame b payload i fits).3 in
+    let delta = start - (i + length payload) in
+    grind (drop-drop delta (i + length payload) (replace b i payload),
+      drop-drop delta (i + length payload) b)

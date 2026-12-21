@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0
+// A four-byte guard on each side. For a direct branch the second word is a guard too.
+fn check(slot: Slot, target: u32, reaches: bool, first: u32, second: u32) -> bool {
+    let mut bytes = [0xA5u8; 16];
+    let fixup = Fixup { offset: 4, slot, label: Label { index: 0 } };
+    let ok = fill(&mut bytes, fixup, target);
+    ok == reaches &&
+        u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) == 0xA5A5_A5A5 &&
+        u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) == first &&
+        u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) == second &&
+        u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) == 0xA5A5_A5A5
+}
+
+fn main() -> u8 {
+    let guard: u32 = 0xA5A5_A5A5;
+    let nop: u32 = 0xD503_201F;
+    if !check(Slot::Branch(false), 0, true, 0x17FF_FFFF, guard) { return 1; }
+    if !check(Slot::Branch(true), 12, true, 0x9400_0002, guard) { return 2; }
+    if !check(Slot::Branch(false), 6, false, guard, guard) { return 3; }
+    if !check(Slot::Condition(Cond::Eq), 12, true, 0x5400_0040, nop) { return 4; }
+    if !check(Slot::Condition(Cond::Eq), 1048580, true, 0x5400_0041, 0x1403_FFFF) { return 5; }
+    if !check(Slot::Condition(Cond::Eq), 134217736, false, guard, guard) { return 6; }
+    if !check(Slot::Address(3), 12, true, 0x1000_0043, nop) { return 7; }
+    if !check(Slot::Address(3), 1048580, true, 0x1000_0003, 0x9144_0063) { return 8; }
+    if !check(Slot::Address(3), 16777220, false, guard, guard) { return 9; }
+    0
+}
