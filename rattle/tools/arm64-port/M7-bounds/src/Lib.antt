@@ -1,0 +1,41 @@
+-- SPDX-License-Identifier: Apache-2.0
+from DarwinMemory use Bytes, before, after, roundtrip, store, load
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌^◌, ◌<◌, ◌≤◌
+from native.Bool use ltb
+from std.Bool use cond, true, false
+from std.Path use refl, ◌≡◌
+
+abbrev pub address : ℕ → ℕ → ℕ
+address base i = (base + 8 * i) % (2 ^ 64)
+
+abbrev pub checked : Bytes → ℕ → ℕ → ℕ → ℕ → Bytes
+checked m base n i x = cond (ltb i n) (store 8 m (address base i) x) m
+
+pub fits : (base n i : ℕ) → base % 8 ≡ 0 → base + 8 * n ≤ 2 ^ 64 → i < n →
+    (address base i ≡ base + 8 * i) × (address base i % 8 ≡ 0)
+    × (address base i + 8 ≤ base + 8 * n)
+fits base n i aligned room valid = (omega, omega, omega)
+
+pub rejected : (m : Bytes) (base n i x : ℕ) → n ≤ i → checked m base n i x ≡ m
+rejected m base n i x invalid =
+    let stop : ltb i n ≡ false = grind in
+    rw stop refl
+
+pub accepted : (m : Bytes) (base n i x j : ℕ) → i < n → x < 256 ^ 8 →
+    (load 8 (checked m base n i x) (address base i) ≡ x)
+    × (j < address base i → checked m base n i x j ≡ m j)
+    × (address base i + 8 ≤ j → checked m base n i x j ≡ m j)
+accepted m base n i x j valid small =
+    let go : ltb i n ≡ true = grind in
+    let a = address base i in
+    rw go (roundtrip 8 m a x small, before 8 m a x j, after 8 m a x j)
+
+pub neighbors : (m : Bytes) (base n i x k b : ℕ) →
+    base % 8 ≡ 0 → base + 8 * n ≤ 2 ^ 64 → i < n → k < n → b < 8 → x < 256 ^ 8 →
+    (k < i → checked m base n i x (address base k + b) ≡ m (address base k + b))
+    × (i < k → checked m base n i x (address base k + b) ≡ m (address base k + b))
+neighbors m base n i x k b aligned room valid other byte small =
+    let p = accepted m base n i x (address base k + b) valid small in
+    let left = (fits base n i aligned room valid).0 in
+    let right = (fits base n k aligned room other).0 in
+    (λ h. p.1 (omega (left, right)), λ h. p.2 (omega (left, right)))
