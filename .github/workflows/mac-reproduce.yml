@@ -43,6 +43,19 @@ jobs:
           shasum -a 256 -c SHA256SUMS
           cp BUILDINFO "$RUNNER_TEMP/report"
           shasum -a 256 rattle-aarch64-macos rattle-lib-aarch64-macos.tar.gz >> "$RUNNER_TEMP/report"
+          python3 "$GITHUB_WORKSPACE/rattle/tools/release/test-pack-lib.py" rattle-lib-aarch64-macos.tar.gz
+          python3 - >> "$RUNNER_TEMP/report" <<'PY'
+          import hashlib, tarfile
+          with tarfile.open("rattle-lib-aarch64-macos.tar.gz") as archive:
+              for member in archive:
+                  if member.isfile():
+                      print(hashlib.sha256(archive.extractfile(member).read()).hexdigest(), member.name)
+          PY
+          antt="$RUNNER_TEMP/native/tree/rattle/build/cargo-mac/release/antt"
+          for section in __text __const __cstring; do
+            digest=$(otool -s __TEXT "$section" "$antt" | sed '1,2d' | shasum -a 256)
+            echo "antt_$section $digest" >> "$RUNNER_TEMP/report"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: host-${{ matrix.worker }}

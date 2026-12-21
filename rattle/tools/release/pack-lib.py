@@ -31,6 +31,14 @@ with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as tar:
     tar.addfile(info("MANIFEST.json", len(manifest)), io.BytesIO(manifest))
     for f in files:
         data = open(os.path.join(store, f), "rb").read()
+        if f.endswith("/meta.json"):
+            # Preserve cache verification fields without exporting local paths
+            # or per-run resource measurements. Leave the build store intact.
+            meta = json.loads(data)
+            for step in meta["steps"].values():
+                for field in ("cmd", "maxrss", "sys", "user", "wall"):
+                    step.pop(field, None)
+            data = (json.dumps(meta, sort_keys=True, indent=1) + "\n").encode()
         tar.addfile(info(f, len(data)), io.BytesIO(data))
 with open(out, "wb") as o, gzip.GzipFile(fileobj=o, mode="wb", compresslevel=9, mtime=0, filename="") as g:
     g.write(raw.getvalue())
