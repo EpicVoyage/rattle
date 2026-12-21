@@ -180,3 +180,56 @@ object store and prebuilt library. Unsupported functions fall back to baseline.
 C files use clang with the manifest's cflags. Rust crates are unsupported.
 Run `bash tests/rattle-mac/quick-c/check.sh` to compare a 64-bit C call with baseline.
 This is for unproved development builds. See ../arm64-port/M5-quick/README.md.
+
+### Standalone arm64 static library for C and Rust
+
+On Apple Silicon, with the native compiler on PATH (or set `RATTLE_BIN`),
+rustc 1.82+ and Xcode Command Line Tools, run from the inner `rattle/` directory.
+Use a new output directory. This example builds the existing boundary fixture.
+
+```sh
+tools/rattle-mac/library.sh kit tools/cargo/tests/boundary/rattle/kit/src/lib.rt ./kit-out
+export OUT_DIR="$PWD/kit-out"
+clang -arch arm64 -I"$OUT_DIR" tests/rattle-mac/library/consumer.c \
+  "$OUT_DIR/librattle_build_objects.a" -o "$OUT_DIR/c-test"
+rustc --edition 2021 tests/rattle-mac/library/consumer.rs \
+  -L "$OUT_DIR" -l static=rattle_build_objects -o "$OUT_DIR/rust-test"
+"$OUT_DIR/c-test"
+"$OUT_DIR/rust-test"
+```
+
+Run `tests/rattle-mac/library/check.sh` for a clean external build of both
+consumers against one archive. It checks the arm64 architecture, concurrent
+initialization from C, process arguments, Rattle thread creation, a struct
+passed and returned by value and writes to a subslice with surrounding bytes.
+
+The wrapper takes one crate with std and exported C functions. It uses
+[rattle-build](../cargo/README.md) to generate a host, rename its Mach-O entry
+point and archive the Rattle object and Darwin runtime. A separate archive
+member provides startup for C. Use ordinary archive linking so Rust can
+provide its own startup from the generated bindings. Avoid `-all_load` and
+`-force_load`. This path is unproved and does not change the compiler's
+standalone `rattle link` mode. For multiple crates or a proof check before
+compilation use the Cargo integration. Neither path proves the host ABI.
+
+#### Foreign-call assumptions
+
+- Use one archive and one startup implementation per process. For C, include
+  `rattle.h` and require zero from `rattle_library_init()` before calling any
+  export. Startup is shared across threads. Do not cancel threads during
+  initialization or change argv or the environment concurrently. For Rust,
+  include `rattle_bindings.rs` once and use the generated wrappers. They call
+  the Rust runtime initializer automatically.
+- Startup parks one thread until process exit. Do not unload the library or
+  reuse the initialized runtime in a forked child. Host and library share
+  process state. Exit, panic or stack exhaustion can terminate the host.
+  Neither side may unwind or longjmp through a foreign call.
+- The C header declares startup only. Match each exported symbol and its
+  Apple arm64 C ABI exactly. Check argument order, scalar widths, alignment,
+  struct layout and return type against the generated Rust ffi declarations.
+  A slice uses a pointer and a size_t element count. Pass valid, aligned,
+  non-null pointers even for empty slices and keep allocations alive. Mutable
+  references require exclusive access. Respect all value and lifetime
+  preconditions, synchronize shared state and free owned handles exactly
+  once through their originating allocator. The same requirements apply to
+  callbacks. Symbol checks alone cannot validate them.
