@@ -37,7 +37,9 @@ jobs:
           test "$(uname -m)" = arm64
           brew install bash coreutils findutils gawk gnu-sed grep
           cd antt
-          "$HOME/.cargo/bin/cargo" fetch --locked
+          command -v rustc cargo
+          cargo fetch --locked
+          rustc -V
       - name: Verify the stage 1b bootstrap compiler
         env:
           GH_TOKEN: ${{ github.token }}

@@ -130,14 +130,17 @@ end "$(wc -l < "$work/tree.crates" | tr -d ' ') crates; $(wc -l < "$work/targets
 
 # --- generate ------------------------------------------------------------------------------------------
 begin generate
+cargo=$(command -v cargo)
+rustc=$(command -v rustc)
+rust_env=("CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}")
 antt_tree=$(git -C "$repo" rev-parse "$full:antt")
 if [ -z "$antt" ]; then
   antt=$cache/antt/$antt_tree/antt
   if [ ! -x "$antt" ]; then
     say "building antt (tree $antt_tree) into $cache/antt/$antt_tree"
     take "$cargo_slot"
-    (cd "$work/tree/antt" && env -i PATH="/usr/bin:/bin:/usr/sbin:/sbin" HOME="$HOME" \
-      "$HOME/.cargo/bin/cargo" build --release --offline -p antt -j "$cargo_jobs" \
+    (cd "$work/tree/antt" && env -i PATH="$(dirname "$rustc"):/usr/bin:/bin:/usr/sbin:/sbin" HOME="$HOME" "${rust_env[@]}" RUSTC="$rustc" \
+      "$cargo" build --release --offline -p antt -j "$cargo_jobs" \
       --target-dir "$cache/antt/$antt_tree/target") >> "$work/antt.log" 2>&1 || die "antt's build failed ($work/antt.log)"
     give "$cargo_slot"
     install -m 755 "$cache/antt/$antt_tree/target/release/antt" "$antt"
@@ -190,7 +193,7 @@ src_key_of() { # REV: the key of the image's sources at REV
     for p in antt rattle/compiler/antt-facade rattle/bootstrap/image rattle/bazel/rust.bzl; do
       echo "$p $(git -C "$repo" rev-parse "$1:$p")"
     done
-    (cd "$work/tree/antt" && "$HOME/.cargo/bin/rustc" -vV && "$HOME/.cargo/bin/cargo" -V)
+    (cd "$work/tree/antt" && "$rustc" -vV && "$cargo" -V)
   } | shasum -a 256 | cut -c 1-24
 }
 src_key=$(src_key_of "$full")
@@ -253,8 +256,8 @@ EOF
   source "$R/bootstrap/mac-env.sh"
   RUSTFLAGS=$(grep -o -- '-C[^"]*' "$R/bazel/rust.bzl" | xargs)
   take "$cargo_slot"
-  (cd "$ws/antt" && env -i PATH="$PATH" HOME="$HOME" RUSTC="$HOME/.cargo/bin/rustc" RUSTFLAGS="$RUSTFLAGS" ZERO_AR_DATE=1 \
-    /usr/bin/time -l "$HOME/.cargo/bin/cargo" rustc --release --offline --target aarch64-apple-darwin --target-dir "$target" \
+  (cd "$ws/antt" && env -i PATH="$PATH" HOME="$HOME" "${rust_env[@]}" RUSTC="$rustc" RUSTFLAGS="$RUSTFLAGS" ZERO_AR_DATE=1 \
+    /usr/bin/time -l "$cargo" rustc --release --offline --target aarch64-apple-darwin --target-dir "$target" \
     -j "$cargo_jobs" --manifest-path "$ws/Cargo.toml" -p rattle-image --lib -- --print native-static-libs) \
     > "$work/image.log" 2>&1 || die "Cargo failed on the image ($work/image.log)"
   give "$cargo_slot"
@@ -343,7 +346,7 @@ fi
   echo "librattle_image_sha256 $(sha "$lib/librattle_image.a")"
   echo "native_libs ${native_libs[*]}"
   echo "targets_lines $(wc -l < "$work/targets.txt" | tr -d ' ')"
-  echo "rustc $(cd "$work/tree/antt" && "$HOME/.cargo/bin/rustc" -V)"
+  echo "rustc $(cd "$work/tree/antt" && "$rustc" -V)"
   echo "clang $(clang --version | head -1)"
   echo "macos $(sw_vers -productVersion) $(uname -m)"
 } > "$work/dist/BUILDINFO"
