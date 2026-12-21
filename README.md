@@ -58,11 +58,13 @@ Work in this order. Add a baseline comparison for each new Quick operation.
   on macOS 15 and 26. The workflow runs on relevant changes to main or by manual dispatch.
   Prioritize functional coverage. Keep clean and incremental build times,
   peak memory and executable size as secondary checks.
-- [ ] **Darwin**. Compare proved and unproved file, process, thread and socket
-  operations, including errors. Connect the [call encoding proofs](rattle/tools/arm64-port/M7-darwin/README.md)
-  to the native emitter and test register preservation and stack alignment.
-- [ ] **Libraries and FFI**. Support ARM64 library output, test external Rust
-  and C consumers and specify the assumptions required at foreign calls.
+- [x] **Darwin**. [Compare proved and unproved builds](rattle/tests/rattle-mac/darwin/check.sh)
+  for files, processes, threads and sockets, including errors. Check
+  [native call fragments](rattle/tools/arm64-port/M7-darwin/README.md#native-mach-o-and-darwin-behavior)
+  with AnTT and test register preservation and stack alignment.
+- [x] **Libraries and FFI**. Build an [ARM64 static library](rattle/tools/rattle-mac/README.md#standalone-arm64-static-library-for-c-and-rust)
+  with `library.sh`, test external C and Rust consumers and document foreign-call assumptions.
+  The wrapper supports one crate with `std`. Direct library output from `rattle link` remains open.
 - [ ] **M6**. Extend optimized ARM64 code generation and compare results with
   baseline before enabling it by default.
 - [ ] **M7**. Connect the existing instruction and relocation proofs to the
