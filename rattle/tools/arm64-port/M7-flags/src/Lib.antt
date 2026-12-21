@@ -1,0 +1,34 @@
+-- SPDX-License-Identifier: Apache-2.0
+from A64Branches use holds
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌%◌, ◌^◌, ◌<◌, ◌≤◌
+from std.Bool use Bool, false, xor, ◌&&◌
+from native.Bool use eqb, leb, ltb
+from std.Path use ◌≡◌
+
+abbrev pub diff : ℕ → ℕ → ℕ
+diff x y = (2 ^ 64 + x - y) % 2 ^ 64
+
+abbrev pub sign : ℕ → Bool
+sign x = leb (2 ^ 63) x
+
+abbrev pub overflow : ℕ → ℕ → Bool
+overflow x y = xor (sign x) (sign y) && xor (sign x) (sign (diff x y))
+
+abbrev pub ge : ℕ → ℕ → Bool
+ge x y = holds 10 (sign (diff x y)) (eqb (diff x y) 0)
+    (leb (2 ^ 64) (2 ^ 64 + x - y)) (overflow x y)
+
+pub flags : (x y : ℕ) → x < 2 ^ 63 → y < 2 ^ 63 →
+    (sign (diff x y) ≡ ltb x y) × (eqb (diff x y) 0 ≡ eqb x y)
+    × (leb (2 ^ 64) (2 ^ 64 + x - y) ≡ leb y x)
+    × (overflow x y ≡ false)
+unfolding xor
+flags x y a b = (grind, grind, grind, grind)
+
+pub compare : (x y : ℕ) → x < 2 ^ 63 → y < 2 ^ 63 → ge x y ≡ leb y x
+unfolding xor
+compare x y a b = grind (flags x y a b)
+
+pub guard : (sp limit : ℕ) → 112 ≤ sp → sp < 2 ^ 63 → limit < 2 ^ 63 →
+    ge (sp - 16 - 96) limit ≡ leb (limit + 112) sp
+guard sp limit room low bound = grind (compare (sp - 16 - 96) limit omega bound)

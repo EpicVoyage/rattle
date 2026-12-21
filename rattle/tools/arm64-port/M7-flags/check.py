@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Check signed guard flags, then challenge the proofs in a private copy."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+here = Path(__file__).resolve().parent
+cfg = json.loads((here / "antt-project.json").read_text())
+cfg["mounts"] = {k: str((here / v).resolve()) for k, v in cfg["mounts"].items()}
+source = (here / "src/Lib.antt").read_text()
+cmd = [os.environ["ANTT"], "check", "--no-cache", "-j", "1", "src"]
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    (root / "antt-project.json").write_text(json.dumps(cfg))
+    path = root / "src/Lib.antt"
+    path.parent.mkdir()
+    path.write_text(source)
+    subprocess.run(cmd, cwd=root, check=True)
+    for old, new, theorem in [
+        ("holds 10", "holds 11", "compare"),
+        ("limit + 112", "limit + 111", "guard"),
+        ("sign x = leb (2 ^ 63)", "sign x = leb (2 ^ 62)", "flags"),
+    ]:
+        if source.count(old) != 1:
+            raise ValueError(old)
+        path.write_text(source.replace(old, new))
+        run = subprocess.run(cmd, cwd=root, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if run.returncode != 1 or f"in `{theorem}`" not in run.stdout:
+            raise ValueError(run.stdout[:600])
+        print(f"Rejected {new}", flush=True)
