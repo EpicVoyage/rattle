@@ -34,7 +34,7 @@ impl Encoder {
         if let Some(reg) = leaf_register(word) {
             self.native.quick_bits(load, width, fp_reg(vector), reg);
         } else {
-            self.declined = true;
+            self.decline("unsupported fp_bits operands");
         }
     }
 
@@ -42,7 +42,7 @@ impl Encoder {
         if let Some(address) = leaf_address(place) {
             self.native.quick_fp_memory(load, width, vector, address);
         } else {
-            self.declined = true;
+            self.decline("unsupported fp_memory operands");
         }
     }
 
@@ -63,7 +63,7 @@ impl Encoder {
         } else if opcode == 0x58 || opcode == 0x59 || opcode == 0x5C || opcode == 0x5E {
             self.native.quick_binary(opcode, width, rd, fp_reg(left), src);
         } else {
-            self.declined = true;
+            self.decline("unsupported fp_op operands");
         }
     }
 

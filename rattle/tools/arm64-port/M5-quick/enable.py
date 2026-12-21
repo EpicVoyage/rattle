@@ -15,9 +15,10 @@ for old, new in [
         let is_used = self.is_used(label);"""),
     ("        aim(&mut self.labels, label, here);", """        self.target_word(label, true, ALWAYS);
         aim(&mut self.labels, label, here);"""),
-    ("pub struct Encoder {", "pub struct Encoder {\n    native: assembler::Assembler,\n    declined: bool,\n    returned: bool,\n    floating: bool,\n    framed: bool,\n    compared: bool,\n    open: usize,\n    targets: Vec<Option<Target>>,"),
+    ("pub struct Encoder {", "pub struct Encoder {\n    native: assembler::Assembler,\n    declined: bool,\n    pub(crate) reason: &'static str,\n    returned: bool,\n    floating: bool,\n    framed: bool,\n    compared: bool,\n    open: usize,\n    targets: Vec<Option<Target>>,"),
     ("            bytes: Vec::new(),", """            native: assembler::Assembler::new(),
             declined: false,
+            reason: "code exceeds assembler limits",
             returned: false,
             floating: false,
             framed: false,
@@ -27,6 +28,7 @@ for old, new in [
             bytes: Vec::new(),"""),
     ("        self.bytes.clear();", """        self.native.clear();
         self.declined = false;
+        self.reason = "code exceeds assembler limits";
         self.returned = false;
         self.floating = false;
         self.framed = false;
@@ -40,7 +42,10 @@ for old, new in [
     text = text.replace(old, new)
 start = text.index("        let count = self.jumps.len();", text.index("    pub fn finish<"))
 end = text.index("\n    }", start)
-text = text[:start] + """        if self.declined || !self.returned || self.open != 0 || self.references.len() != 0 {
+text = text[:start] + """        if !self.returned { self.decline("no native return"); }
+        if self.open != 0 { self.decline("unbound branch target"); }
+        if self.references.len() != 0 { self.decline("unhandled reference"); }
+        if self.declined {
             return None;
         }
         match self.native.finish() {
@@ -115,7 +120,7 @@ for module in ("control", "words", "floats", "vectors"):
     def lower(match):
         key = (module, match[2])
         seen.add(key)
-        body = supported.get(key, "out.declined = true;")
+        body = supported.get(key, f'out.decline("unsupported {module}.{match[2]}");')
         return match[1] + "\n    out.bytes.push(0);\n    " + body + "\n}"
     result = re.sub(r"^(pub fn (\w+)<level l>\(out: &mut Encoder.*?^\{).*?^\}", lower, source, flags=re.M | re.S)
     file.write_text(result)
@@ -147,3 +152,15 @@ if body.count(anchor) != 1:
     raise ValueError("review Quick floating-point register map")
 extra = "".join(f"\n    Xmm{i} = {i+8}," for i in range(8, 16))
 instruction.write_text(body.replace(anchor, anchor + extra + "\n    Temporary = 24,"))
+
+# Preserve the first unsupported operation for --notes. Earlier phases still
+# report their own reasons even if the recycled encoder previously declined.
+lib = src / "lib.rt"
+body = lib.read_text()
+old = "        self.reached.cause(self.reader.l.is_supported)"
+if body.count(old) != 1:
+    raise ValueError("review Quick diagnostics")
+lib.write_text(body.replace(old, """        if let Reached::Encoding = self.reached {
+            return Cause { pass: "ARM64 Quick", reason: self.encoder.reason };
+        }
+""" + old))

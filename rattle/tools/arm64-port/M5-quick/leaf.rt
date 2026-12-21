@@ -64,14 +64,14 @@ impl Encoder {
                 return;
             }
         }
-        self.declined = true;
+        self.decline("unsupported access_word operands");
     }
 
     fn literal(&mut self, to: u8, value: u64) {
         if let Some(rd) = leaf_register(to) {
             self.native.emit(Instruction::MovAbs(rd, value));
         } else {
-            self.declined = true;
+            self.decline("unsupported literal operands");
         }
     }
 
@@ -85,7 +85,7 @@ impl Encoder {
         } else if width == 4 || width == 8 {
             self.access_word(true, width, from, to);
         } else {
-            self.declined = true;
+            self.decline("unsupported copy_word operands");
         }
     }
 
@@ -95,7 +95,7 @@ impl Encoder {
         } else if width == 8 && let Some(address) = leaf_address(from) {
             self.arithmetic(op, width, to, Source::Mem(address));
         } else {
-            self.declined = true;
+            self.decline("unsupported binary operands");
         }
     }
 
@@ -103,7 +103,7 @@ impl Encoder {
         if to.scale == DIRECT && word <= 2147483647 {
             self.arithmetic(op, width, to.base, Source::Imm(word as i32));
         } else {
-            self.declined = true;
+            self.decline("unsupported immediate_word operands");
         }
     }
 
@@ -114,7 +114,7 @@ impl Encoder {
                 Source::Reg(rs) => self.native.quick_compare(rd, Some(rs), 0, width),
                 Source::Imm(n) => self.native.quick_compare(rd, None, (n as i64).cast_unsigned(), width),
                 Source::Mem(_) => {
-                    self.declined = true;
+                    self.decline("unsupported arithmetic operands");
                     return;
                 }
             }
@@ -134,7 +134,7 @@ impl Encoder {
             self.native.emit(Instruction::Alu(k, rd, src));
             self.narrow(rd, width);
         } else {
-            self.declined = true;
+            self.decline("unsupported arithmetic operands");
         }
     }
 }
@@ -144,7 +144,7 @@ impl Encoder {
         if width == 4 {
             self.native.emit(Instruction::ZeroExtend(rd, Width::Bits32));
         } else if width != 8 {
-            self.declined = true;
+            self.decline("unsupported narrow operands");
         }
     }
 
@@ -162,7 +162,7 @@ impl Encoder {
                 self.native.emit(Instruction::ZeroExtend(rd, w));
             }
         } else {
-            self.declined = true;
+            self.decline("unsupported extend_word operands");
         }
     }
 
@@ -176,7 +176,7 @@ impl Encoder {
         } else if width == 8 && let Some(address) = leaf_address(from) && let Some(rd) = leaf_register(to) {
             self.native.emit(Instruction::Imul(rd, Source::Mem(address)));
         } else {
-            self.declined = true;
+            self.decline("unsupported product operands");
         }
     }
 
@@ -189,11 +189,11 @@ impl Encoder {
             } else if from.base != RSP && let Some(index) = leaf_register(from.index) {
                 self.native.quick_address(rd, base, index, from.scale, from.offset as i32);
             } else {
-                self.declined = true;
+                self.decline("unsupported address_word operands");
             }
             self.narrow(rd, width);
         } else {
-            self.declined = true;
+            self.decline("unsupported address_word operands");
         }
     }
 }
@@ -234,7 +234,7 @@ impl Encoder {
             self.floating = false;
             self.compared = true;
         } else {
-            self.declined = true;
+            self.decline("unsupported test_word operands");
         }
     }
 
@@ -242,7 +242,7 @@ impl Encoder {
         if let Some(c) = self.condition(code) && let Some(rd) = leaf_register(to) {
             self.native.emit(Instruction::Set(c, rd));
         } else {
-            self.declined = true;
+            self.decline("unsupported set_word operands");
         }
     }
 
@@ -252,7 +252,7 @@ impl Encoder {
         {
             self.native.emit(Instruction::Cmov(c, rd, rs));
         } else {
-            self.declined = true;
+            self.decline("unsupported select_word operands");
         }
     }
 
@@ -272,7 +272,7 @@ impl Encoder {
         } else if let Some(c) = self.condition(code) {
             RelativeOp::JumpIf(c)
         } else {
-            self.declined = true;
+            self.decline("unsupported target_word operands");
             return;
         };
         if let Some(target) = &mut self.targets[at] {
@@ -282,11 +282,20 @@ impl Encoder {
                     self.native.bind(token);
                     self.open -= 1;
                 } else {
-                    self.declined = true;
+                    self.decline("unsupported target_word operands");
                 }
             } else {
                 self.native.jump(op, target.label);
             }
+        }
+    }
+}
+
+impl Encoder {
+    fn decline(&mut self, reason: &'static str) {
+        if !self.declined {
+            self.reason = reason;
+            self.declined = true;
         }
     }
 }

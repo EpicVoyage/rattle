@@ -33,7 +33,7 @@ impl Encoder {
         if let Some(address) = leaf_address(place) {
             self.native.quick_vector_access(load, fp_reg(register), address);
         } else {
-            self.declined = true;
+            self.decline("unsupported vector_access operands");
         }
     }
 
@@ -43,7 +43,7 @@ impl Encoder {
         } else if let Some(word) = neon_word(code, width) {
             self.native.quick_lanes(word, fp_reg(to), fp_reg(from));
         } else {
-            self.declined = true;
+            self.decline("unsupported vector_lanes operands");
         }
     }
 }
