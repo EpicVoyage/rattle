@@ -165,3 +165,18 @@ impl Assembler {
         self.put(base | ((src as u32) << 16) | ((dst as u32) << 5) | dst as u32);
     }
 }
+
+impl Assembler {
+    pub fn quick_shift(&mut self, op: u8, width: u8, reg: Register, count: u8) {
+        let size = if width == 4 { Size::W } else { Size::X };
+        let r = encode::number(reg);
+        let n = count as u32;
+        let word = match op {
+            4 => data::lsl_imm(size, r, r, n),
+            5 => data::lsr_imm(size, r, r, n),
+            7 => data::asr_imm(size, r, r, n),
+            _ => data::ror_imm(size, r, r, (8 * width as u32 - n) % (8 * width as u32)),
+        };
+        self.put(word);
+    }
+}

@@ -100,7 +100,7 @@ impl Encoder {
     }
 
     fn immediate_word(&mut self, op: u8, width: u8, to: Rm, word: u64) {
-        if to.scale == DIRECT && word <= 2147483647 {
+        if to.scale == DIRECT && (width == 4 || fits(word, 32)) {
             self.arithmetic(op, width, to.base, Source::Imm(word as i32));
         } else {
             self.decline("unsupported immediate_word operands");
@@ -296,6 +296,31 @@ impl Encoder {
         if !self.declined {
             self.reason = reason;
             self.declined = true;
+        }
+    }
+}
+
+impl Encoder {
+    fn shift_word(&mut self, op: u8, width: u8, own: u8, count: u8) {
+        self.compared = false;
+        if (width == 4 || width == 8) && count < width * 8
+            && (op == 0 || op == SHL || op == SHR || op == SAR)
+            && let Some(rd) = leaf_register(own)
+        {
+            self.native.quick_shift(op, width, rd, count);
+        } else {
+            self.decline("unsupported shift width or count");
+        }
+    }
+
+    fn product_by(&mut self, width: u8, to: u8, from: Rm, value: u64) {
+        self.compared = false;
+        if (width == 4 || width == 8 && fits(value, 32)) && let Some(rd) = leaf_register(to) {
+            self.copy_word(width, to, from);
+            self.native.emit(Instruction::Imul(rd, Source::Imm(value as i32)));
+            self.narrow(rd, width);
+        } else {
+            self.decline("unsupported constant multiplication");
         }
     }
 }
