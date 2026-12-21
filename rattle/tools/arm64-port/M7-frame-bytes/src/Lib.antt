@@ -1,0 +1,142 @@
+-- SPDX-License-Identifier: Apache-2.0
+from Prim.Native.Nat use ℕ, zero, suc, ◌%◌, ◌-◌, ◌*◌, ◌+◌, ◌^◌, ◌<◌, ◌≤◌
+from DarwinFrame use Memory, put, save, Bank, Saved, slot, Protect, saved_word, across_call, Registers, restore, x6, kept, frame, fp, lr, x0, x1, x2, x4, x5, q0_lo, q0_hi, q1_lo, q1_hi, q2_lo, q2_hi, q3_lo, q3_hi, q4_lo, q4_hi, q5_lo, q5_hi, q6_lo, q6_hi, q7_lo, q7_hi
+from DarwinMemory use Bytes, load, store, load_before, load_after, roundtrip
+from native.Bool use eqb-eq-false_iff, eqb-eq-true_iff
+from std.Path use refl, sym, ◌≡◌, ◌∙◌
+
+abbrev pub Sim : Bytes → Memory → Type 0
+Sim raw words = (i : ℕ) → i % 8 ≡ 0 → load 8 raw i ≡ words i
+
+pub write_sim : (raw : Bytes) (words : Memory) (a x : ℕ) → Sim raw words →
+    a % 8 ≡ 0 → x < 256 ^ 8 → Sim (store 8 raw a x) (put words a x)
+write_sim raw words a x sim aligned fits i at =
+    let left : i < a → load 8 (store 8 raw a x) i ≡ put words a x i =
+          λ h. rw ((eqb-eq-false_iff i a).1 (omega h)) (load_before 8 8 raw a x i omega ∙ sim i at) in
+    let right : a < i → load 8 (store 8 raw a x) i ≡ put words a x i =
+          λ h. rw ((eqb-eq-false_iff i a).1 (omega h)) (load_after 8 8 raw a x i omega ∙ sim i at) in
+    let same : i ≡ a → load 8 (store 8 raw a x) i ≡ put words a x i =
+          λ h. rw (h, (eqb-eq-true_iff a a).1 refl) (roundtrip 8 raw a x fits) in
+    grind (left, right, same)
+
+pub record Image (words : Memory) : Type 0 where
+  pub raw : Bytes
+  pub sim : Sim raw words
+
+abbrev pub initial : Bytes → Memory
+initial m i = load 8 m i
+
+abbrev pub step : {words : Memory} → Image words → (a x : ℕ) →
+    a % 8 ≡ 0 → x < 256 ^ 8 → Image (put words a x)
+step {words} view a x aligned fits = record {
+    raw = store 8 view.raw a x;
+    sim = write_sim view.raw words a x view.sim aligned fits;
+}
+
+abbrev pub Fits : Bank → Type 0
+Fits bank = (r : Saved) → bank r < 256 ^ 8
+
+-- Sequence of aligned eight-byte transfers. STP X gives two, STP Q four.
+abbrev pub spill : (bank : Bank) (m : Bytes) → Fits bank → Image (save bank (initial m))
+spill bank m fit =
+    let v0 : Image (initial m) = record { raw = m; sim = λ i h. refl } in
+    let v1 = step v0 0 (bank fp) refl (fit fp) in
+    let v2 = step v1 8 (bank lr) refl (fit lr) in
+    let v3 = step v2 16 (bank x0) refl (fit x0) in
+    let v4 = step v3 24 (bank x1) refl (fit x1) in
+    let v5 = step v4 32 (bank x2) refl (fit x2) in
+    let v6 = step v5 40 (bank x4) refl (fit x4) in
+    let v7 = step v6 48 (bank x5) refl (fit x5) in
+    let v8 = step v7 64 (bank q0_lo) refl (fit q0_lo) in
+    let v9 = step v8 72 (bank q0_hi) refl (fit q0_hi) in
+    let v10 = step v9 80 (bank q1_lo) refl (fit q1_lo) in
+    let v11 = step v10 88 (bank q1_hi) refl (fit q1_hi) in
+    let v12 = step v11 96 (bank q2_lo) refl (fit q2_lo) in
+    let v13 = step v12 104 (bank q2_hi) refl (fit q2_hi) in
+    let v14 = step v13 112 (bank q3_lo) refl (fit q3_lo) in
+    let v15 = step v14 120 (bank q3_hi) refl (fit q3_hi) in
+    let v16 = step v15 128 (bank q4_lo) refl (fit q4_lo) in
+    let v17 = step v16 136 (bank q4_hi) refl (fit q4_hi) in
+    let v18 = step v17 144 (bank q5_lo) refl (fit q5_lo) in
+    let v19 = step v18 152 (bank q5_hi) refl (fit q5_hi) in
+    let v20 = step v19 160 (bank q6_lo) refl (fit q6_lo) in
+    let v21 = step v20 168 (bank q6_hi) refl (fit q6_hi) in
+    let v22 = step v21 176 (bank q7_lo) refl (fit q7_lo) in
+    let v23 = step v22 184 (bank q7_hi) refl (fit q7_hi) in
+    v23
+
+pub aligned_slot : (r : Saved) → slot r % 8 ≡ 0
+unfolding slot
+aligned_slot fp = refl
+aligned_slot lr = refl
+aligned_slot x0 = refl
+aligned_slot x1 = refl
+aligned_slot x2 = refl
+aligned_slot x4 = refl
+aligned_slot x5 = refl
+aligned_slot q0_lo = refl
+aligned_slot q0_hi = refl
+aligned_slot q1_lo = refl
+aligned_slot q1_hi = refl
+aligned_slot q2_lo = refl
+aligned_slot q2_hi = refl
+aligned_slot q3_lo = refl
+aligned_slot q3_hi = refl
+aligned_slot q4_lo = refl
+aligned_slot q4_hi = refl
+aligned_slot q5_lo = refl
+aligned_slot q5_hi = refl
+aligned_slot q6_lo = refl
+aligned_slot q6_hi = refl
+aligned_slot q7_lo = refl
+aligned_slot q7_hi = refl
+
+-- Equality of the bytes a load will actually observe.
+pub read_same : (n : ℕ) (m m' : Bytes) (a : ℕ) →
+    ((i : ℕ) → a ≤ i → i < a + n → m' i ≡ m i) → load n m' a ≡ load n m a
+unfolding load
+read_same zero m m' a h = refl
+read_same (suc n) m m' a h =
+    let rest = read_same n m m' (a + 1) (λ i l u. h i omega omega) in
+    rw (h a omega omega, rest) refl
+
+abbrev pub ProtectBytes : Bytes → Bytes → Type 0
+ProtectBytes before after = (r : Saved) (i : ℕ) →
+    slot r ≤ i → i < slot r + 8 → after i ≡ before i
+
+pub preserved : (b : Bank) (m after : Bytes) (fit : Fits b) →
+    ProtectBytes (spill b m fit).raw after → Protect (save b (initial m)) (initial after)
+preserved b m after fit guard r =
+    read_same 8 (spill b m fit).raw after (slot r) (guard r) ∙
+    (spill b m fit).sim (slot r) (aligned_slot r)
+
+pub native_call : (b : Bank) (m after : Bytes) (fit : Fits b) (clobber : Registers)
+    (sp returned : ℕ) → frame ≤ sp → sp % 16 ≡ 0 → returned ≡ sp - frame →
+    ProtectBytes (spill b m fit).raw after →
+    ((sp - frame) % 16 ≡ 0) × (returned % 16 ≡ 0) × (returned + frame ≡ sp) ×
+    (restore clobber (initial after) x6 ≡ clobber (kept x0)) ×
+    ((r : Saved) → restore clobber (initial after) (kept r) ≡ b r)
+native_call b m after fit clobber sp returned room aligned same_sp guard =
+    across_call b (initial m) (initial after) clobber sp returned room aligned same_sp
+        (preserved b m after fit guard)
+
+-- The complete 128-bit value read by an LDP Q transfer.
+pub reassemble : (m : Bytes) (a : ℕ) →
+    load 16 m a ≡ load 8 m a + 256 ^ 8 * load 8 m (a + 8)
+unfolding load
+reassemble m a = grind
+
+pub recover_word : (b : Bank) (m after : Bytes) (fit : Fits b) →
+    ProtectBytes (spill b m fit).raw after →
+    (r : Saved) → load 8 after (slot r) ≡ b r
+recover_word b m after fit guard r =
+    preserved b m after fit guard r ∙ saved_word b (initial m) r
+
+pub recover_vector : (b : Bank) (m after : Bytes) (fit : Fits b) →
+    ProtectBytes (spill b m fit).raw after →
+    (lo hi : Saved) → slot hi ≡ slot lo + 8 →
+    load 16 after (slot lo) ≡ b lo + 256 ^ 8 * b hi
+recover_vector b m after fit guard lo hi adjacent =
+    let word = recover_word b m after fit guard in
+    let high : load 8 after (slot lo + 8) ≡ b hi = rw (sym adjacent) (word hi) in
+    rw (reassemble after (slot lo), word lo, high) refl
