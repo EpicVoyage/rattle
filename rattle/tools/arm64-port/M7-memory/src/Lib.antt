@@ -1,0 +1,105 @@
+-- SPDX-License-Identifier: Apache-2.0
+from DarwinFrame use frame, q_offset
+from Prim.Native.Nat use ℕ, suc, zero, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, eqb-eq-false_iff, eqb-eq-true_iff
+from native.Nat use pow-suc
+from std.Bool use cond
+from std.Path use refl, ◌≡◌
+
+abbrev pub Bytes : Type 0
+Bytes = ℕ → ℕ
+
+abbrev pub write_byte : Bytes → ℕ → ℕ → Bytes
+write_byte m a x i = cond (eqb i a) (x % 256) (m i)
+
+unfoldable pub store : ℕ → Bytes → ℕ → ℕ → Bytes
+store zero m a x = m
+store (suc n) m a x = store n (write_byte m a x) (a + 1) (x / 256)
+
+unfoldable pub load : ℕ → Bytes → ℕ → ℕ
+load zero m a = 0
+load (suc n) m a = m a + 256 * load n m (a + 1)
+
+pub before : (n : ℕ) (m : Bytes) (a x i : ℕ) → i < a → store n m a x i ≡ m i
+unfolding store
+before zero m a x i h = refl
+before (suc n) m a x i h =
+    let tail = before n (write_byte m a x) (a + 1) (x / 256) i omega in
+    rw (tail, (eqb-eq-false_iff i a).1 (omega h)) refl
+
+pub after : (n : ℕ) (m : Bytes) (a x i : ℕ) → a + n ≤ i → store n m a x i ≡ m i
+unfolding store
+after zero m a x i h = refl
+after (suc n) m a x i h =
+    let tail = after n (write_byte m a x) (a + 1) (x / 256) i omega in
+    rw (tail, (eqb-eq-false_iff i a).1 (omega h)) refl
+
+pub first_byte : (n : ℕ) (m : Bytes) (a x : ℕ) → store (suc n) m a x a ≡ x % 256
+unfolding store
+first_byte n m a x =
+    let tail = before n (write_byte m a x) (a + 1) (x / 256) a omega in
+    rw (tail, (eqb-eq-true_iff a a).1 refl) refl
+
+pub roundtrip : (n : ℕ) (m : Bytes) (a x : ℕ) → x < 256 ^ n → load n (store n m a x) a ≡ x
+unfolding store load
+roundtrip zero m a x h = omega
+roundtrip (suc n) m a x h =
+    let fit : x / 256 < 256 ^ n = omega (pow-suc 256 n) in
+    let high = roundtrip n (write_byte m a x) (a + 1) (x / 256) fit in
+    omega (high, first_byte n m a x)
+
+abbrev pub Valid : Bytes → Type 0
+Valid m = (i : ℕ) → m i < 256
+
+pub byte_bound : (m : Bytes) (a x : ℕ) → Valid m → Valid (write_byte m a x)
+byte_bound m a x valid i = grind (valid i)
+
+pub store_valid : (n : ℕ) (m : Bytes) (a x : ℕ) → Valid m → Valid (store n m a x)
+unfolding store
+store_valid zero m a x valid = valid
+store_valid (suc n) m a x valid =
+    store_valid n (write_byte m a x) (a + 1) (x / 256) (byte_bound m a x valid)
+
+pub load_before : (k n : ℕ) (m : Bytes) (a x b : ℕ) → b + k ≤ a →
+    load k (store n m a x) b ≡ load k m b
+unfolding load
+load_before zero n m a x b h = refl
+load_before (suc k) n m a x b h =
+    rw (before n m a x b omega, load_before k n m a x (b + 1) omega) refl
+
+pub load_after : (k n : ℕ) (m : Bytes) (a x b : ℕ) → a + n ≤ b →
+    load k (store n m a x) b ≡ load k m b
+unfolding load
+load_after zero n m a x b h = refl
+load_after (suc k) n m a x b h =
+    rw (after n m a x b h, load_after k n m a x (b + 1) omega) refl
+
+-- Save a whole vector inside the 192-byte frame. No byte outside it changes.
+pub frame_vector : (m : Bytes) (sp i x : ℕ) → frame ≤ sp → sp % 16 ≡ 0 →
+    sp < 2 ^ 64 → i < 8 → x < 256 ^ 16 →
+    let base = sp - frame in
+    let a = base + q_offset i in
+    let written = store 16 m a x in
+    (a % 16 ≡ 0) × (a + 16 ≤ sp) × (a + 16 < 2 ^ 64) ×
+    (load 16 written a ≡ x) ×
+    ((b : ℕ) → b < base → written b ≡ m b) ×
+    ((b : ℕ) → sp ≤ b → written b ≡ m b)
+frame_vector m sp i x room aligned fits index bits =
+    let a = sp - frame + q_offset i in
+    (omega, omega, omega, roundtrip 16 m a x bits,
+     λ b h. before 16 m a x b omega, λ b h. after 16 m a x b omega)
+
+-- A 16-byte vector store leaves the whole saved scalar region unchanged.
+pub scalar_preserved : (m : Bytes) (base i j x : ℕ) → j < 7 →
+    load 8 (store 16 m (base + q_offset i) x) (base + 8 * j) ≡ load 8 m (base + 8 * j)
+scalar_preserved m base i j x scalar = load_before 8 16 m (base + q_offset i) x (base + 8 * j) omega
+
+-- M7.3 views a Q register as two words. A low then high save at the
+-- same base recovers both words even though the second write sees the first.
+pub pair_words : (m : Bytes) (a lo hi : ℕ) → lo < 256 ^ 8 → hi < 256 ^ 8 →
+    let written = store 8 (store 8 m a lo) (a + 8) hi in
+    (load 8 written a ≡ lo) × (load 8 written (a + 8) ≡ hi)
+pair_words m a lo hi l h =
+    let saved = store 8 m a lo in
+    let stable = load_before 8 8 saved (a + 8) hi a omega in
+    (rw stable (roundtrip 8 m a lo l), roundtrip 8 saved (a + 8) hi h)
