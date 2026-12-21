@@ -233,3 +233,6 @@ compilation use the Cargo integration. Neither path proves the host ABI.
   preconditions, synchronize shared state and free owned handles exactly
   once through their originating allocator. The same requirements apply to
   callbacks. Symbol checks alone cannot validate them.
+
+The [FFI review and C example](../../docs/FFI-REVIEW.md) describe the startup
+failure tests, reserved symbols and the limits of this evidence.

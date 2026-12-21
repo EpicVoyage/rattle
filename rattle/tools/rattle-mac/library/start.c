@@ -43,9 +43,15 @@ static void launch(void) {
 int rattle_library_init(void) {
     int status = pthread_once(&once, launch);
     if (status) return status;
+    // Cancellation at cond_wait reacquires the mutex before unwinding.
+    // Defer it until after unlock so other initializers cannot be stranded.
+    int previous;
+    status = pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &previous);
+    if (status) return status;
     pthread_mutex_lock(&lock);
     while (!ready) pthread_cond_wait(&changed, &lock);
     status = error;
     pthread_mutex_unlock(&lock);
+    pthread_setcancelstate(previous, NULL);
     return status;
 }
