@@ -92,3 +92,23 @@ condition codes for register and immediate comparisons. Quick can widen
 these inputs before comparing them. The 17-crate object also contains
 direct narrow byte comparisons. Direct halfword lowering still needs a
 fixture that bypasses widening.
+
+## Wide integer operations
+
+wide.rt compares the low and high halves of unsigned register products,
+signed overflow and the low result, plus signed and unsigned quotients and
+remainders. check.sh requires the high multiply before the low multiply,
+so a destination can alias an input. It also checks that MSUB uses the
+original dividend and divisor with the temporary quotient.
+
+The archive rewrite in enable.py distinguishes the ordinary Divide call
+from DivideLong before both become the same unsigned wide opcode. Only
+ordinary 64-bit division can use the baseline assembler's Div and Idiv
+instructions directly. A separate high dividend word must survive, so
+DivideLong still declines the function. The regression divides 2^64 + 5
+by 3, which would give 1 if the high word were dropped.
+
+At e39798b42 the 17-crate run reported 86 fallback notes, including 49
+synchronization operations, 13 immediate operand cases and 7 literal
+stores. No wide operation was the first reason in that run. The separate
+wide.rt fixture still reports the expected fallback for long_division.

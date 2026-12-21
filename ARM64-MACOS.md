@@ -109,7 +109,7 @@ The rules:
 
 ## Next checks
 
-1. Extend Quick to wide arithmetic and remaining memory operands. Review synchronization
+1. Extend Quick to remaining memory operands and long division. Review synchronization
    semantics against the ARM64 baseline before adding atomic operations.
 2. Compare execution and generated code with baseline for each added group.
    Keep the 17-crate regression for C entry points.

@@ -8,7 +8,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/m5.XXXXXXXX")
 echo "Output $work"
 runtime=$root/compiler/backend/runtime/darwin
 "${ANTT:-$root/build/cargo-mac/release/antt}" check -j 1 --no-cache src
-for test in words vectors scalar-test calls memory constant; do
+for test in wide words vectors scalar-test calls memory constant; do
     for mode in baseline quick; do
         out="$work/$test-$mode"
         set --
@@ -116,3 +116,24 @@ for name, patterns in {
         raise SystemExit(f"missing Quick floating-point instructions in {name}")
 PY
 python3 -B check-neon.py "$work/vectors-quick.o"
+# Require Quick's product and quotient/remainder sequences in each leaf.
+python3 - "$work/wide-quick.o" <<'PY'
+import re
+import subprocess
+import sys
+assembly = subprocess.check_output(["otool", "-tv", sys.argv[1]], text=True)
+for name, first, second in (
+    ("signed_product", "smulh", "mul"),
+    ("unsigned_product", "umulh", "mul"),
+    ("signed_division", "sdiv", "msub"),
+    ("unsigned_division", "udiv", "msub"),
+):
+    match = re.search(rf"^app::{name}:\n((?:[0-9a-f]+[ \t]+[^\n]+\n)+)", assembly, re.M)
+    if not match:
+        raise SystemExit(f"missing {name}")
+    body = match[1].split("\tret")[0]
+    pair = rf"\t{first}\s+x16, x6, (x\d+)\n[0-9a-f]+\s+{second}\s+"
+    pair += r"x6, x6, \1\n" if second == "mul" else r"x2, x16, \1, x6\n"
+    if not re.search(pair, body) or "stp\tx29" in body:
+        raise SystemExit(f"unexpected ARM64 Quick sequence in {name}")
+PY

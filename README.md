@@ -83,6 +83,8 @@ Work in this order. Add a baseline comparison for each new Quick operation.
   scalar floating point and a first subset of integer NEON operations.
 - [x] Compare variable register shifts and signed and unsigned comparisons
   of byte and halfword values against baseline.
+- [x] Check signed and unsigned 64-bit register products, overflow,
+  division and remainder. Keep the separate high word in long division.
 - [ ] **M5**. Complete Quick operation and operand coverage for frames, calls,
   integer and floating-point operations and SIMD. Track remaining fallback
   reasons with [compare-std.py](rattle/tools/arm64-port/M5-quick/compare-std.py).

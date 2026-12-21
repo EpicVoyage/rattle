@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: Apache-2.0
+#![targets("aarch64-macos")]
+
+#[inline(never)]
+fn unsigned_product(a: u64, b: u64) -> (u64, u64) { a.carrying_mul(b, 0) }
+
+#[inline(never)]
+fn signed_product(a: i64, b: i64) -> (i64, bool) { a.overflowing_mul(b) }
+
+fn main() -> u8 {
+    let (lo, hi) = unsigned_product(u64::MAX, u64::MAX);
+    if lo != 1 || hi != u64::MAX - 1 { return 1; }
+    let (lo, hi) = unsigned_product(1 << 63, 2);
+    if lo != 0 || hi != 1 { return 2; }
+    let (lo, overflow) = signed_product(i64::MIN, -1);
+    if lo != i64::MIN || !overflow { return 3; }
+    let (lo, overflow) = signed_product(i64::MIN, 1);
+    if lo != i64::MIN || overflow { return 4; }
+    let (lo, overflow) = signed_product(-17, 5);
+    if lo != -85 || overflow { return 5; }
+    let (q, r) = unsigned_division(u64::MAX, 4);
+    if q != 0x3fff_ffff_ffff_ffff || r != 3 { return 6; }
+    let (q, r) = signed_division(-77, 5);
+    if q != -15 || r != -2 { return 7; }
+    let (q, r) = signed_division(77, -5);
+    if q != -15 || r != 2 { return 8; }
+    let (q, r) = signed_division(i64::MIN, 2);
+    if q != -4611686018427387904 || r != 0 { return 9; }
+    if long_division(1, 5, 3) != 6148914691236517207 { return 10; }
+    42
+}
+
+#[inline(never)]
+fn unsigned_division(a: u64, b: u64) -> (u64, u64) { (a / b, a % b) }
+
+#[inline(never)]
+fn signed_division(a: i64, b: i64) -> (i64, i64) { (a / b, a % b) }
+
+#[inline(never)]
+fn long_division(high: u64, low: u64, b: u64) -> u64 {
+    ((((high as u128) << 64) | low as u128) / b as u128) as u64
+}
