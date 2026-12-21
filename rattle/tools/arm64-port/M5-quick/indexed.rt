@@ -361,3 +361,29 @@ impl Assembler {
         }
     }
 }
+
+impl Assembler {
+    // DivideLong's builder guarantees high < divisor. Each step consumes
+    // one dividend bit and leaves the remainder strictly below the divisor.
+    pub fn quick_long_divide(&mut self) {
+        let low = encode::number(Register::Rax);
+        let high = encode::number(Register::Rdx);
+        let divisor = encode::number(Register::R11);
+        let counter = encode::TEMP;
+        let diff = encode::OPERAND;
+        encode::materialize(&mut self.bytes, counter, 64);
+        let start = self.here();
+        self.put(data::arith_reg(Size::X, Arith::Adds, low, low, low, Shift::Lsl, 0));
+        self.put(data::carry(Size::X, Arith::Adds, high, high, high));
+        // If doubling overflowed, the 65-bit remainder is necessarily
+        // >= divisor. Otherwise compare its low 64 bits normally.
+        self.put(data::cond_compare(Size::X, false, high, divisor, false, 2, Cond::Lo));
+        self.put(data::arith_reg(Size::X, Arith::Sub, diff, high, divisor, Shift::Lsl, 0));
+        self.put(data::select(Size::X, data::Select::Csel, high, diff, high, Cond::Hs));
+        self.put(data::carry(Size::X, Arith::Add, low, low, arm64_encode::ZR));
+        self.put(data::arith_imm(Size::X, Arith::Subs, counter, counter, 1));
+        let back = (self.here() - start) / 4;
+        self.put(branch::branch_cond(Cond::Ne, 0x80000 - back));
+        self.flags = Flags::Unknown;
+    }
+}

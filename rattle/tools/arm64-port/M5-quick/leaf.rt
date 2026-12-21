@@ -368,6 +368,10 @@ impl Encoder {
     fn wide_word(&mut self, op: u8, width: u8, from: Rm) {
         self.compared = false;
         if width == 8 && from.scale == DIRECT && let Some(rs) = leaf_register(from.base) {
+            if op == 6 && from.base == R11 {
+                self.native.quick_long_divide();
+                return;
+            }
             if op == 4 {
                 self.native.emit(Instruction::Mul(rs));
                 return;
