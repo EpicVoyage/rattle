@@ -19,30 +19,44 @@ The checker assembles temporary AnTT projects from the existing
 [slide](../M7-path/slide.antt), [relocation](../M7-reloc-compose/Lib.antt),
 [increment](../M7-mir-step/Lib.antt) and [control](../M7-steps/src/Lib.antt)
 proofs. It checks them with one thread and no cache. The trace project
-admits 19 declarations, including nine from the increment module.
+admits 28 declarations, including nine from the increment module.
 
 `internal` obtains a control step from the observed backward BL word via
 the BR26 patch formula. This internal branch is already resolved in the
 object. The formula establishes the instruction's value without requiring
 a relocation record for that site.
 
-`composed` starts at the BL for any common nonnegative image slide with a
-representable continuation and any input whose low byte is below 42. It
-establishes the entry and RET addresses, runs the projected return step,
-and shows that both PC and X30 contain the address after the call.
-The returned payload agrees with the strict MIR u8 addition operator.
-In particular the fixture's input 41 gives 42. A negative control adds
-four bytes to the callee's saved X30. The checker requires AnTT to reject
-the composed theorem for that altered body.
+`composed` starts at the BL for a common nonnegative image slide with a
+representable continuation and any input whose low byte is below 42.
+The incoming SP must be 16-byte aligned, below 2^63, with at least
+112 bytes above the stack limit in X27. The slot contents can be arbitrary.
+
+* `layout` checks the 16-byte save area and 96-byte local allocation,
+  with aligned, separate input and result slots. The compare operands
+  are nonnegative signed values. The room bound establishes the B.GE
+  success condition.
+* `restore` follows X29 and X30 through stores at FP and FP+8, then
+  reconstructs the registers from the updated word memory after both
+  spills. It proves SP restoration and recovers the arithmetic result
+  from FP−32. `outside` preserves aligned words outside the frame.
+* The connected trace reaches the callee, takes the success path and
+  returns via the reloaded X30. PC and X30 both equal the continuation.
+  SP, FP and the stack limit are preserved. The result agrees with
+  strict MIR byte addition. The fixture's 41 gives 42.
+
+The artifact check compares MOV 41, BL and all 16 executed callee words
+with the recorded encodings. AnTT rejects three altered models that read
+X30 from X29's slot, restore only eight bytes of SP, or overwrite the
+saved X30 with the result.
 
 ## Proof boundary
 
-The body is a summary. It assumes the stack check passes, the prologue,
-moves and spills deliver the low byte of X0 to X6, and the epilogue
-reaches RET at entry + 64 with X30 restored and the ADDS result intact.
-The proof uses the projected ADDS result and branch/return semantics.
-It does not model memory, flags, stack faults or intervening instructions.
-The initial MOV is checked as a recorded word. The caller supplies the
-input value in the model. The association of the function with that MIR
-operator, the extraction of code, loader behavior, and execution after
-the continuation remain outside this theorem.
+The frame is a hand-written projection of this straight-line path.
+The encoding proofs and artifact checks do not derive that projection
+from a general ARM64 decoder. The model uses aligned word memory with
+valid, private stack storage and no faults or interference. It summarizes
+the successful control path by its offsets, represents CMP/B.GE as an
+ordered comparison and projects ADDS onto its destination. It omits
+individual NZCV effects and the overflow handler. Initial X0 is supplied
+by the caller. MIR provenance, extraction, loading, execution after the
+continuation and the correspondence to hardware remain trusted.

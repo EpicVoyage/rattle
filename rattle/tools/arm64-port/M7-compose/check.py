@@ -36,7 +36,18 @@ if len(sys.argv) == 2:
                      (fields["entry"] + 64, fields["ret"])]:
         if pc < base or struct.unpack_from("<I", code, pc-base)[0] != word:
             raise ValueError(f"unexpected instruction at {pc:#x}")
-    print("Matched MOV 41, BL, ADDS and RET at the recorded native sites", flush=True)
+    pattern = r"some (0x[0-9A-F]{8})"
+    frame = re.findall(pattern, model.split("pub frame-words :")[1])
+    increment = (here.parent / "M7-mir-step/Lib.antt").read_text()
+    inner = re.findall(pattern, increment.split("pub sequence :")[1])
+    if len(frame) != 9 or len(inner) != 7:
+        raise ValueError("review frame and increment proof layout")
+    # The branch to _overflow at +20 is skipped by B.GE.
+    observed = struct.unpack_from("<17I", code, fields["entry"] - base)
+    expected = frame[:6] + inner + frame[6:]
+    if observed[:5] + observed[6:] != tuple(int(w, 16) for w in expected):
+        raise ValueError("native frame or arithmetic sequence changed")
+    print("Matched MOV 41, BL and all 16 callee instructions on the success path", flush=True)
 
 steps = here.parent / "M7-steps"
 config = json.loads((steps / "antt-project.json").read_text())
@@ -65,8 +76,15 @@ with tempfile.TemporaryDirectory() as tmp:
     path.write_text(body)
     cmd = [os.environ["ANTT"], "check", "--no-cache", "-j", "1", src]
     subprocess.run(cmd, check=True)
-    path.write_text(body.replace("lr = s.lr;", "lr = s.lr + 4;"))
-    bad = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    if bad.returncode != 1 or "in `composed`" not in bad.stdout:
-        raise ValueError(f"expected rejection of incorrect LR: {bad.stdout[:500]}")
-    print("Rejected a callee returning four bytes past its continuation")
+    for label, old, new in [
+        ("load X30 from the X29 slot", "lr = m (fp + 8)", "lr = m fp"),
+        ("post-index SP by 8", "sp = fp + 16", "sp = fp + 8"),
+        ("overwrite saved X30", "put input (fp - 32)", "put input (fp + 8)"),
+    ]:
+        if body.count(old) != 1:
+            raise ValueError(f"review mutation: {label}")
+        path.write_text(body.replace(old, new))
+        bad = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if bad.returncode != 1 or "in `restore`" not in bad.stdout:
+            raise ValueError(f"expected rejection of {label}: {bad.stdout[:500]}")
+        print(f"Rejected mutation: {label}", flush=True)
