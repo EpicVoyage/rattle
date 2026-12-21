@@ -1,0 +1,83 @@
+-- SPDX-License-Identifier: Apache-2.0
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌<◌
+from Rattle.object.specs.Code use Code
+from Rattle.object.types use Settings, WordLow, symbol-Symbol as Symbol
+from RattleMiniA64.Runtime use system_call, assembled, calls_linux, encoded, label_in, settings_literal, with_word
+from RattleMiniA64.A64.Encoding use encode, below_limit, transfer_fields, offset_bits, pair_bits
+from std.List use [], ◌∷◌, ◌++◌
+from std.Option use some, none
+from std.Path use refl, ◌≡◌
+
+-- A test layout with the literal immediately after BLR. The linker fills S - L.
+abbrev pub expected : ℕ → Code
+expected n =
+    with_word (0xD2800000 + 32 * n + 6)
+    (with_word 0x100000D0
+    (with_word 0xB9800211
+    (with_word 0x8B110210
+    (with_word 0xF9402210
+    (with_word 0xF9400210
+    (with_word 0xD63F0200 (record {
+        bytes = [ 0, 0, 0, 0 ];
+        relocations = [ record { offset = 28; field = WordLow; target = Symbol.Runtime Settings } ];
+    })))))))
+
+pub call-bytes : (n : ℕ) → n < 65536 →
+    assembled (calls_linux n ++ [ settings_literal ]) ≡ some (expected n)
+unfolding encoded label_in encode transfer_fields offset_bits
+call-bytes n h =
+    let small : below_limit n 65536 ≡ some n = grind in
+    rw small refl
+
+pub missing-settings : (n : ℕ) → n < 65536 → assembled (calls_linux n) ≡ none
+unfolding encoded label_in encode
+missing-settings n h =
+    let small : below_limit n 65536 ≡ some n = grind in
+    rw small refl
+
+pub bad-number : (n : ℕ) → 65535 < n →
+    assembled (calls_linux n ++ [ settings_literal ]) ≡ none
+unfolding encoded encode
+bad-number n h =
+    let large : below_limit n 65536 ≡ none = grind in
+    rw large refl
+
+-- The real routine includes a frame, the result move and a return.
+abbrev pub stub : ℕ → ℕ → Code
+stub n at =
+    with_word 0xA9BF7BFD
+    (with_word 0x910003FD
+    (with_word (0xD2800000 + 32 * n + 6)
+    (with_word 0x10000130
+    (with_word 0xB9800211
+    (with_word 0x8B110210
+    (with_word 0xF9402210
+    (with_word 0xF9400210
+    (with_word 0xD63F0200
+    (with_word 0xAA0003E6
+    (with_word 0xA8C17BFD
+    (with_word 0xD65F03C0 (record {
+        bytes = [ 0, 0, 0, 0 ];
+        relocations = [ record { offset = at; field = WordLow; target = Symbol.Runtime Settings } ];
+    }))))))))))))
+
+pub wide : (n : ℕ) → n < 65536 → assembled (system_call n 0) ≡ some (stub n 48)
+unfolding encoded label_in encode transfer_fields offset_bits pair_bits
+wide n h =
+    let small : below_limit n 65536 ≡ some n = grind in
+    rw small refl
+
+pub narrow : (n : ℕ) → n < 65536 → assembled (system_call n 63) ≡
+    some (with_word 0x2A0003E0 (with_word 0x2A0103E1 (with_word 0x2A0203E2
+         (with_word 0x2A0303E3 (with_word 0x2A0403E4 (with_word 0x2A0503E5 (stub n 72)))))))
+unfolding encoded label_in encode transfer_fields offset_bits pair_bits
+narrow n h =
+    let small : below_limit n 65536 ≡ some n = grind in
+    rw small refl
+
+pub mixed : (n : ℕ) → n < 65536 → assembled (system_call n 21) ≡
+    some (with_word 0x2A0003E0 (with_word 0x2A0203E2 (with_word 0x2A0403E4 (stub n 60))))
+unfolding encoded label_in encode transfer_fields offset_bits pair_bits
+mixed n h =
+    let small : below_limit n 65536 ≡ some n = grind in
+    rw small refl
