@@ -1,0 +1,167 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- SP-relative memory. A word is an opaque value represented by a natural.
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use eqb
+from std.Bool use cond
+from std.Path use refl, ◌≡◌, ◌∙◌
+
+abbrev pub frame : ℕ
+frame = 192
+
+abbrev pub q_offset : ℕ → ℕ
+q_offset i = 64 + 16 * i
+
+pub scalar_bounds : (i : ℕ) → i < 7 →
+    (8 * i % 8 ≡ 0) × (8 * i + 8 ≤ 56)
+scalar_bounds i h = (omega, omega)
+
+pub vector_bounds : (i : ℕ) → i < 8 →
+    (64 ≤ q_offset i) × (q_offset i % 16 ≡ 0) × (q_offset i + 16 ≤ frame)
+vector_bounds i h = (omega, omega, omega)
+
+pub vector_separate : (i j : ℕ) → i < j → q_offset i + 16 ≤ q_offset j
+vector_separate i j h = omega
+
+pub stack : (incoming returned_sp : ℕ) → frame ≤ incoming → incoming % 16 ≡ 0 →
+    returned_sp ≡ incoming - frame →
+    ((incoming - frame) % 16 ≡ 0) × (returned_sp % 16 ≡ 0) × (returned_sp + frame ≡ incoming)
+stack incoming returned_sp room aligned kept = (omega, omega, omega)
+
+pub data Saved : Type 0 where
+  fp : Saved
+  lr : Saved
+  x0 : Saved
+  x1 : Saved
+  x2 : Saved
+  x4 : Saved
+  x5 : Saved
+  q0_lo : Saved
+  q0_hi : Saved
+  q1_lo : Saved
+  q1_hi : Saved
+  q2_lo : Saved
+  q2_hi : Saved
+  q3_lo : Saved
+  q3_hi : Saved
+  q4_lo : Saved
+  q4_hi : Saved
+  q5_lo : Saved
+  q5_hi : Saved
+  q6_lo : Saved
+  q6_hi : Saved
+  q7_lo : Saved
+  q7_hi : Saved
+
+abbrev pub Bank : Type 0
+Bank = Saved → ℕ
+
+abbrev pub Memory : Type 0
+Memory = ℕ → ℕ
+
+abbrev pub put : Memory → ℕ → ℕ → Memory
+put mem at val index = cond (eqb index at) val (mem index)
+
+abbrev pub save_q : Memory → ℕ → ℕ → ℕ → Memory
+save_q mem i lo hi = put (put mem (q_offset i) lo) (q_offset i + 8) hi
+
+abbrev pub save : Bank → Memory → Memory
+save bank mem =
+    let a = put (put mem 0 (bank fp)) 8 (bank lr) in
+    let b = put (put a 16 (bank x0)) 24 (bank x1) in
+    let c = put (put b 32 (bank x2)) 40 (bank x4) in
+    let d = put c 48 (bank x5) in
+    let v0 = save_q d 0 (bank q0_lo) (bank q0_hi) in
+    let v1 = save_q v0 1 (bank q1_lo) (bank q1_hi) in
+    let v2 = save_q v1 2 (bank q2_lo) (bank q2_hi) in
+    let v3 = save_q v2 3 (bank q3_lo) (bank q3_hi) in
+    let v4 = save_q v3 4 (bank q4_lo) (bank q4_hi) in
+    let v5 = save_q v4 5 (bank q5_lo) (bank q5_hi) in
+    let v6 = save_q v5 6 (bank q6_lo) (bank q6_hi) in
+    let v7 = save_q v6 7 (bank q7_lo) (bank q7_hi) in
+    v7
+
+-- Offsets read by close_frame, given independently of save.
+unfoldable pub slot : Saved → ℕ
+slot fp = 0
+slot lr = 8
+slot x0 = 16
+slot x1 = 24
+slot x2 = 32
+slot x4 = 40
+slot x5 = 48
+slot q0_lo = 64
+slot q0_hi = 72
+slot q1_lo = 80
+slot q1_hi = 88
+slot q2_lo = 96
+slot q2_hi = 104
+slot q3_lo = 112
+slot q3_hi = 120
+slot q4_lo = 128
+slot q4_hi = 136
+slot q5_lo = 144
+slot q5_hi = 152
+slot q6_lo = 160
+slot q6_hi = 168
+slot q7_lo = 176
+slot q7_hi = 184
+
+pub saved_word : (bank : Bank) (mem : Memory) (r : Saved) →
+    save bank mem (slot r) ≡ bank r
+unfolding slot
+saved_word bank mem fp = refl
+saved_word bank mem lr = refl
+saved_word bank mem x0 = refl
+saved_word bank mem x1 = refl
+saved_word bank mem x2 = refl
+saved_word bank mem x4 = refl
+saved_word bank mem x5 = refl
+saved_word bank mem q0_lo = refl
+saved_word bank mem q0_hi = refl
+saved_word bank mem q1_lo = refl
+saved_word bank mem q1_hi = refl
+saved_word bank mem q2_lo = refl
+saved_word bank mem q2_hi = refl
+saved_word bank mem q3_lo = refl
+saved_word bank mem q3_hi = refl
+saved_word bank mem q4_lo = refl
+saved_word bank mem q4_hi = refl
+saved_word bank mem q5_lo = refl
+saved_word bank mem q5_hi = refl
+saved_word bank mem q6_lo = refl
+saved_word bank mem q6_hi = refl
+saved_word bank mem q7_lo = refl
+saved_word bank mem q7_hi = refl
+
+pub untouched_padding : (bank : Bank) (mem : Memory) → save bank mem 56 ≡ mem 56
+untouched_padding bank mem = refl
+
+-- A C call may change arbitrary mapped registers. Its answer arrives in x0.
+pub data Reg : Type 0 where
+  kept : Saved → Reg
+  x6 : Reg
+  scratch : ℕ → Reg
+
+abbrev pub Registers : Type 0
+Registers = Reg → ℕ
+
+unfoldable pub restore : Registers → Memory → Registers
+restore after mem x6 = after (kept x0)
+restore after mem (kept r) = mem (slot r)
+restore after mem (scratch i) = after (scratch i)
+
+-- The unused padding and unrelated memory need not be preserved.
+abbrev pub Protect : Memory → Memory → Type 0
+Protect before after = (r : Saved) → after (slot r) ≡ before (slot r)
+
+pub across_call : (bank : Bank) (mem after_mem : Memory) (clobber : Registers)
+    (incoming returned_sp : ℕ) → frame ≤ incoming → incoming % 16 ≡ 0 →
+    returned_sp ≡ incoming - frame → Protect (save bank mem) after_mem →
+    ((incoming - frame) % 16 ≡ 0) × (returned_sp % 16 ≡ 0) ×
+    (returned_sp + frame ≡ incoming) ×
+    (restore clobber after_mem x6 ≡ clobber (kept x0)) ×
+    ((r : Saved) → restore clobber after_mem (kept r) ≡ bank r)
+unfolding restore
+across_call bank mem after_mem clobber incoming returned_sp room aligned same_sp protected =
+    let s = stack incoming returned_sp room aligned same_sp in
+    (s.0, s.1, s.2, refl, λ r. protected r ∙ saved_word bank mem r)
