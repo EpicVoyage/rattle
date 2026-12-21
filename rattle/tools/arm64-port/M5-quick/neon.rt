@@ -1,0 +1,49 @@
+
+// SPDX-License-Identifier: Apache-2.0
+// Three-register NEON instructions, 128-bit vectors. For integer operations
+// bits 23:22 encode log2(lane bytes). Unsupported combinations decline.
+fn neon_word(code: u8, width: u8) -> Option<u32> {
+    let size = match width {
+        1 => 0u32,
+        2 => 1,
+        4 => 2,
+        8 => 3,
+        _ => return None,
+    };
+    let base = match code {
+        LANE_ADD => 0x4E208400,
+        LANE_SUB => 0x6E208400,
+        LANE_MULTIPLY if width < 8 => 0x4E209C00,
+        LANE_EQUAL => 0x6E208C00,
+        LANE_GREATER => 0x4E203400,
+        LANE_MIN_SIGNED if width < 8 => 0x4E206C00,
+        LANE_MAX_SIGNED if width < 8 => 0x4E206400,
+        LANE_MIN if width < 8 => 0x6E206C00,
+        LANE_MAX if width < 8 => 0x6E206400,
+        LANE_AND => return Some(0x4E201C00),
+        LANE_OR => return Some(0x4EA01C00),
+        LANE_XOR => return Some(0x6E201C00),
+        _ => return None,
+    };
+    Some(base | (size << 22))
+}
+
+impl Encoder {
+    fn vector_access(&mut self, load: bool, register: u8, place: Rm) {
+        if let Some(address) = leaf_address(place) {
+            self.native.quick_vector_access(load, fp_reg(register), address);
+        } else {
+            self.declined = true;
+        }
+    }
+
+    fn vector_lanes(&mut self, code: u8, width: u8, to: u8, from: u8) {
+        if code == LANE_SPREAD && memory_width(width).is_some() {
+            self.native.quick_duplicate(width, fp_reg(to), fp_reg(from));
+        } else if let Some(word) = neon_word(code, width) {
+            self.native.quick_lanes(word, fp_reg(to), fp_reg(from));
+        } else {
+            self.declined = true;
+        }
+    }
+}

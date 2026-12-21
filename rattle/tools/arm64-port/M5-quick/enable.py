@@ -48,7 +48,7 @@ text = text[:start] + """        if self.declined || !self.returned || self.open
             Err(_) => None,
         }""" + text[end:]
 enc.write_text(text + "".join(Path(__file__).with_name(name).read_text()
-                              for name in ("leaf.rt", "frame.rt", "scalar.rt")))
+                              for name in ("leaf.rt", "frame.rt", "scalar.rt", "neon.rt")))
 
 # ARM64 BL leaves LR in a register. Replace the x86 pushes and implicit
 # return-address slot as a unit, including the incoming argument calculation.
@@ -74,6 +74,10 @@ moves.write_text(source.replace(old, "let above = e.frame.size;"))
 # Leave the emitter's label accounting intact. Unknown operations decline the
 # entire function. No bytes from the x86 encoder can reach the returned Code.
 supported = {
+    ("vectors", "lanes"): "out.vector_lanes(code, width, to, from);",
+    ("vectors", "spread"): "out.native.quick_spread(width, super::fp_reg(to), bits);",
+    ("floats", "load_vector"): "out.vector_access(true, to, from);",
+    ("floats", "store_vector"): "out.vector_access(false, from, to);",
     ("floats", "to_xmm"): "out.fp_bits(true, width, to, from);",
     ("floats", "from_xmm"): "out.fp_bits(false, width, from, to);",
     ("floats", "load_float"): "out.fp_memory(true, width, super::fp_reg(to), from);",

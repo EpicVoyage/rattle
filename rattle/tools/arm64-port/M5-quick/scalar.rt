@@ -60,8 +60,10 @@ impl Encoder {
             self.native.emit(Instruction::FloatToFloat(target, rd, src));
         } else if opcode == 0x51 {
             self.native.emit(Instruction::Float(FloatOp::Sqrt, precision(width), rd, src));
-        } else {
+        } else if opcode == 0x58 || opcode == 0x59 || opcode == 0x5C || opcode == 0x5E {
             self.native.quick_binary(opcode, width, rd, fp_reg(left), src);
+        } else {
+            self.declined = true;
         }
     }
 

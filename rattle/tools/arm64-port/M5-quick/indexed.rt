@@ -143,3 +143,25 @@ impl Assembler {
         self.put(float::float_two(fmt, op, dst as u32, left as u32, right as u32));
     }
 }
+
+impl Assembler {
+    pub fn quick_vector_access(&mut self, load: bool, reg: Xmm, address: crate::instruction::Address) {
+        let rn = crate::machine::address(&mut self.bytes, address);
+        let op = if load { 0x3DC00000u32 } else { 0x3D800000u32 };
+        self.put(op | (rn << 5) | reg as u32);
+    }
+
+    pub fn quick_duplicate(&mut self, width: u8, dst: Xmm, src: Xmm) {
+        self.put(0x4E000400 | ((width as u32) << 16) | ((src as u32) << 5) | dst as u32);
+    }
+
+    pub fn quick_spread(&mut self, width: u8, dst: Xmm, bits: u64) {
+        encode::materialize(&mut self.bytes, encode::TEMP, bits);
+        self.quick_transfer(true, width, dst, encode::TEMP);
+        self.quick_duplicate(width, dst, dst);
+    }
+
+    pub fn quick_lanes(&mut self, base: u32, dst: Xmm, src: Xmm) {
+        self.put(base | ((src as u32) << 16) | ((dst as u32) << 5) | dst as u32);
+    }
+}
