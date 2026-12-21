@@ -279,7 +279,7 @@ impl Encoder {
             self.targets[at] = Some(Target { label: token.label(), pending: Some(token) });
             self.open += 1;
         }
-        let op = if bind || code == ALWAYS {
+        let op = if bind || code == ALWAYS || code == ENTRY {
             RelativeOp::Jump
         } else if let Some(c) = self.condition(code) {
             RelativeOp::JumpIf(c)

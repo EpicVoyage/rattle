@@ -109,3 +109,16 @@ impl Encoder {
         }
     }
 }
+
+impl Encoder {
+    fn terminal_symbol(&mut self, symbol: Symbol) {
+        if self.framed {
+            self.native.refer(RelativeOp::Call, symbol);
+            self.native.emit(Instruction::Ud2);
+        } else {
+            self.native.refer(RelativeOp::Jump, symbol);
+        }
+        self.returned = true;
+        self.compared = false;
+    }
+}

@@ -79,6 +79,9 @@ moves.write_text(source.replace(old, "let above = e.frame.size;"))
 # Leave the emitter's label accounting intact. Unknown operations decline the
 # entire function. No bytes from the x86 encoder can reach the returned Code.
 supported = {
+    ("control", "trap"): "out.native.emit(assembler::Instruction::Ud2); out.returned = true;",
+    ("control", "jump_to_symbol"): "out.terminal_symbol(symbol);",
+    ("control", "enter_table"): "out.compared = false; out.native.quick_table();",
     ("control", "pause"): "out.native.emit(assembler::Instruction::Pause);",
     ("words", "count"): "out.count_word(which, width, to, from);",
     ("words", "swap_bytes"): "out.reverse_word(width, own);",
@@ -207,3 +210,21 @@ store = "ATOMIC_STORE => words::store(out, op.width, word, RAX),"
 if body.count(store) != 1:
     raise ValueError("review Quick atomic stores")
 accesses.write_text(body.replace(store, "ATOMIC_STORE => words::sync(out, ATOMIC_STORE, op.width, word, RAX),"))
+
+# Keep the unsigned clamp, but leave the entry number unscaled. ARM64
+# branches occupy four bytes and quick_table scales the index itself.
+tables = src / "emit/tables.rt"
+body = tables.read_text()
+start = body.index("    let five_times = Rm {")
+stop = body.index("    words::constant(out, R11, count as u64);", start)
+scale = "    words::lea(out, 8, RAX, five_times);"
+if body.count(scale) != 1:
+    raise ValueError("review Quick jump table stride")
+tables.write_text((body[:start] + body[stop:]).replace(scale, ""))
+
+# The native prologue never emits individual x86 register pushes.
+body = frame.read_text()
+adjust = "    move_rsp(e.out, ADD, pushed(e.a.used));"
+if body.count(adjust) != 1:
+    raise ValueError("review Quick terminal calls")
+frame.write_text(body.replace(adjust, ""))

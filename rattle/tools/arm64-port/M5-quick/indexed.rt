@@ -273,3 +273,14 @@ impl Assembler {
         self.flags = Flags::Unknown;
     }
 }
+
+impl Assembler {
+    pub fn quick_table(&mut self) {
+        // ADR, ADD and BR are followed by one unconditional B per entry.
+        let base = encode::number(Register::R11);
+        let index = encode::number(Register::Rax);
+        self.put(data::adr(base, 12));
+        self.put(data::arith_reg(Size::X, Arith::Add, base, base, index, Shift::Lsl, 2));
+        self.emit(Instruction::JumpIndirect(Register::R11));
+    }
+}
