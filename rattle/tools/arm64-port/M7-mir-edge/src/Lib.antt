@@ -1,0 +1,32 @@
+-- SPDX-License-Identifier: Apache-2.0
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌%◌, ◌<◌, ◌^◌
+from native.Bool use leb, eqb
+from RattleLanguage.Operators use int_binary
+from RattleLanguage.Syntax use ge, u32
+from RattleLanguage.Value use bool
+from RattleIntegers.Integer use pos, difference
+from RattleMiniA64.A64.Instructions use BCond, Ge
+from RattleMiniA64.Code use bytes_of, emit, number_in
+from A64Flags use compare, diff, sign, overflow
+from A64Steps use Test, State, at, Near, flags, first, near-complete
+from std.Bool use cond
+from std.Option use some
+from std.Path use ◌≡◌
+
+-- X registers hold zero-extended u32 operands at CMP.
+abbrev pub test : ℕ → ℕ → Test
+test x y = flags (sign (diff x y)) (eqb (diff x y) 0)
+    (leb (2 ^ 64) (2 ^ 64 + x - y)) (overflow x y)
+
+abbrev pub branch : ℕ → ℕ → ℕ
+branch pc dst = number_in (bytes_of (emit (BCond Ge (difference dst pc))))
+
+pub edge : {A : Type 0} (s : State A) (x y dst : ℕ) →
+    x < 2 ^ 32 → y < 2 ^ 32 → dst < 2 ^ 64 → Near s.pc dst →
+    (int_binary ge u32 (pos x) (pos y) ≡ some (bool (leb y x)))
+    × (first s (test x y) (branch s.pc dst) ≡
+       some (at s (cond (leb y x) dst ((s.pc + 4) % 2 ^ 64)) s.lr))
+edge s x y dst left right fits reach =
+    let agree : test x y 10 ≡ leb y x = compare x y omega omega in
+    let step = near-complete s (test x y) Ge dst fits reach in
+    (grind, rw (← agree) step)

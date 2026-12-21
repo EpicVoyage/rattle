@@ -22,10 +22,10 @@ layout, so review any changed instructions before updating its expectations.
 | Task | Evidence | Remaining work |
 | --- | --- | --- |
 | M7.1 | [CMP flags and B.GE](../M7-flags/), [branch bytes](../M7-branches/), [instruction steps](../M7-steps/) and [W immediates](../M7-instruction-step/) | Decode and prove the full emitted instruction set, including flags and exceptions. |
-| M7.2 | [Strict byte addition](../M7-mir-step/) matched to one verdict fragment | Relate every emitter input and control-flow edge to verified MIR. |
-| M7.3 | [Register saves](../M7-frame-preservation/) refined to [byte transfers](../M7-frame-bytes/) | Prove arbitrary allocation and spill layouts. |
+| M7.2 | [Strict byte addition](../M7-mir-step/) matched to one verdict fragment and [u32 comparison edges](../M7-mir-edge/) | Relate every emitter input and control-flow edge to verified MIR. |
+| M7.3 | [Register saves](../M7-frame-preservation/) refined to [byte transfers](../M7-frame-bytes/) and [variable frame slots](../M7-slots/) | Prove arbitrary allocation and spill layouts. |
 | M7.4 | [Checked array writes](../M7-bounds/), [memory](../M7-memory/) and [atomics](../M7-atomic/) including a four-event publication example | Justify ordering assumptions and cover arbitrary threads, bounds and faults. |
-| M7.5 | [Writes](../M7-writes/), [relocations](../M7-relocations/) and [branch targets](../M7-reloc-compose/) with [positive addends](../M7-addends/) | Cover all relocation types and image loading. |
+| M7.5 | [Writes](../M7-writes/), [relocations](../M7-relocations/) and [branch targets](../M7-reloc-compose/) with [signed addends](../M7-addends/) | Cover all relocation types and image loading. |
 | M7.6 | [Darwin wrappers](../M7-darwin/) and [foreign calls](../M7-ffi-contract/) | Discharge foreign preconditions at each call site and specify external effects. |
 | M7.7 | [Offset rewrite](../M7-offset/) | Prove the complete Quick and O3 pipelines. |
 | M7.8 | [Native trace](../M7-path/) and [stack restoration](../M7-compose/) | Generalize beyond one successful call and compose the proofs for whole programs. |

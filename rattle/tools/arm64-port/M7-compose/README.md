@@ -19,7 +19,7 @@ The checker assembles temporary AnTT projects from the existing
 [slide](../M7-path/slide.antt), [relocation](../M7-reloc-compose/Lib.antt),
 [increment](../M7-mir-step/Lib.antt) and [control](../M7-steps/src/Lib.antt)
 proofs. It checks them with one thread and no cache. The trace project
-admits 46 declarations, including 12 from the increment module and seven from
+admits 50 declarations, including 12 from the increment module and 11 from
 [the comparison model](../M7-flags/).
 
 `internal` obtains a control step from the observed backward BL word via

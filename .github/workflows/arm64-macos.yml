@@ -84,7 +84,7 @@ jobs:
         run: |
           cd rattle/tools/arm64-port
           export ANTT="$GITHUB_WORKSPACE/rattle/build/cargo-mac/release/antt"
-          for suite in flags bounds addends mir-step compose; do
+          for suite in flags bounds addends mir-step mir-edge slots compose; do
             echo "::group::M7-$suite"
             (cd "M7-$suite" && python3 -B check.py)
             echo "::endgroup::"
