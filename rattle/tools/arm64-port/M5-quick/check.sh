@@ -80,6 +80,10 @@ import subprocess
 import sys
 assembly = subprocess.check_output(["otool", "-tv", sys.argv[1]], text=True)
 for name, pattern in (
+    ("literal_u8", r"strb\s+w16, \[x17, xzr\]"),
+    ("literal_u16", r"strh\s+w\d+, \[x\d+, x\d+, lsl #1\]"),
+    ("literal_u32", r"str\s+w16, \[x17, xzr\]"),
+    ("literal_u64", r"str\s+x16, \[x17, xzr\]"),
     ("pick", r"ldr\s+x\d+, \[x\d+, x\d+, lsl #3\]"),
     ("put_index", r"str\s+x\d+, \[x\d+, x\d+, lsl #3\]"),
     ("signed_less", r"cset\s+w\d+, lt"),
@@ -94,6 +98,12 @@ for name, pattern in (
         jumps = re.findall(r"^([0-9a-f]+)\s+b\.ne\s+0x([0-9a-f]+)", match[1], re.M)
         if not any(int(dest, 16) < int(pc, 16) for pc, dest in jumps):
             raise SystemExit("missing loop back edge")
+# Force a spilled value as each comparison operand. This function has a frame.
+slots = re.search(r"^app::compare_slots:\n((?:[0-9a-f]+[ \t]+[^\n]+\n)+)", assembly, re.M)
+load_slot = r"ldr\s+x16, \[sp[^\]]*\]\n[0-9a-f]+\s+"
+for tail in (r"cmp\s+x\d+, x16", r"mov\s+x17, #0x4\n[0-9a-f]+\s+cmp\s+x16, x17"):
+    if not slots or not re.search(load_slot + tail, slots[1]):
+        raise SystemExit("missing Quick comparison with a spill slot")
 PY
 python3 -B check-frames.py "$work"
 python3 - "$work/scalar-test-quick.o" <<'PY'

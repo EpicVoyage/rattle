@@ -130,17 +130,25 @@ for every interleaving.
 counts.rt checks zero and high-bit inputs, byte reversal and spin hints.
 The population count sequence uses v24 because v16 can be live in Quick.
 
+## Constants and spill slots
+
+memory.rt checks indexed constant stores at all four widths with adjacent
+guards. Halfwords use a register source. The other widths form the address
+in x17 before loading the literal into x16, since a large displacement can
+use x16 as scratch. A 16-argument function forces spills. The object checks
+require comparisons of stack values with both a constant and a register.
+
 ## Remaining M5 work
 
-At 307a0dd97 the 17-crate test reported 44 fallback notes. The atomic
-fixture separately reported 22. A note records the first unsupported
+At a62ab881f the 17-crate test reported 16 fallback notes, down from 44.
+The separate atomic fixture dropped from 22 to 2. Both still exercise
+baseline fallback. A note records the first unsupported
 operation encountered. Neither fixture covers all encoder paths.
 
 | Group | Notes in 17 crates | Next checks |
 | --- | ---: | --- |
-| Constants and stores | 27 | 16 immediate operands and 11 literal stores. Check width, address scale and displacement. |
-| Arithmetic and accesses | 8 | 6 arithmetic operands and 2 accesses. Include aliasing and signed values. |
-| Control flow | 8 | 5 jump tables, 2 traps and 1 symbol jump. Verify targets and termination. |
+| Arithmetic and accesses | 6 | 4 accesses, 1 conditional move and 1 binary operation. Include aliasing and signed values. |
+| Control flow | 9 | 6 jump tables, 2 traps and 1 symbol jump. Verify targets and termination. |
 | SIMD | 1 | Shuffle order and aliasing, then lane shifts and sign masks. |
 | Other paths | 0 | Long division, fused scalar and vector products, integer/float conversions and remaining operand forms. |
 

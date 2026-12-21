@@ -89,7 +89,8 @@ Work in this order. Add a baseline comparison for each new Quick operation.
   baseline, including concurrent increments and release/acquire publication.
 - [x] Check population counts, leading and trailing zeros, byte reversal and spin hints.
 - [ ] **M5**. Complete [Quick coverage](rattle/tools/arm64-port/M5-quick/README.md#remaining-m5-work).
-  - [ ] Handle remaining constants, memory operands and long division.
+  - [x] Test scaled constant stores and comparisons with spilled operands.
+  - [ ] Handle remaining memory operands, conditional moves and long division.
   - [ ] Cover jump tables, symbol jumps and traps.
   - [ ] Complete integer/float conversions, fused arithmetic and SIMD operations.
   - [ ] Check each added path against baseline and inspect generated instructions.
