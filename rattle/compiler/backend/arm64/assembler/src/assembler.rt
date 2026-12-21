@@ -10,7 +10,9 @@
 //! fills with `b.c L; nop` or, beyond 1 MiB, `b.!c +8; b L`, and with `adr; nop` or, beyond 1 MiB, an
 //! adr of the low 12 bits and an add or sub of the 4 KiB pages, which reach 16 MiB. Slots keep every
 //! size fixed once emitted, so code that counts its own bytes stays right. A jump that can't reach
-//! makes `finish` give TooLarge.
+//! makes `finish` give TooLarge. The optional new_compact mode reserves only one word for each
+//! forward label reference and can reuse the preceding conditional symbol jump's unconditional B.
+//! It never moves previously emitted bytes.
 //!
 //! The flags (`flags.rt`) are forgotten at every label, since a jump may arrive from anywhere, after a
 //! call, and after appended code.
@@ -57,9 +59,9 @@ pub struct TooLarge {}
 enum Slot {
     /// One word: `b`, or `bl` where it links.
     Branch(bool),
-    /// Two words for a b.cond.
+    /// A b.cond, one word in compact mode and two otherwise.
     Condition(Cond),
-    /// Two words for an adr into this register.
+    /// An adr into this register, one word in compact mode and two otherwise.
     Address(u32),
 }
 
@@ -79,6 +81,9 @@ pub struct Assembler {
     labels: Vec<Option<u32>>,
     /// A jump back that doesn't reach, which `finish` refuses.
     too_far: bool,
+    compact: bool,
+    /// An unconditional B with its own Branch26 relocation. Never a BL.
+    gateway: Option<(Symbol, u32)>,
 }
 
 impl Assembler {
@@ -91,7 +96,18 @@ impl Assembler {
             fixups: Vec::with_capacity(16),
             labels: Vec::with_capacity(16),
             too_far: false,
+            compact: false,
+            gateway: None,
         }
+    }
+
+    /// Use one word for forward label references. For aligned code smaller than 1 MiB
+    /// all such references fit. For larger code, retry emission with new() if finish()
+    /// returns TooLarge. clear() retains the mode. Symbol jumps may share a relocation.
+    pub fn new_compact() -> Assembler {
+        let mut asm = Assembler::new();
+        asm.compact = true;
+        asm
     }
 
     #[inline(always)]
@@ -111,7 +127,20 @@ impl Assembler {
             }
             RelativeOp::JumpIf(condition) => {
                 let c = self.flags.condition(&mut self.bytes, condition);
+                if self.compact {
+                    if let Some((previous, offset)) = self.gateway {
+                        if symbol == previous {
+                            if let Some(near) = imm::branch19(distance(self.here(), offset)) {
+                                self.put(branch::branch_cond(c, near));
+                                return;
+                            }
+                        }
+                    }
+                }
                 self.put(branch::branch_cond(invert(c), 2));
+                if self.compact {
+                    self.gateway = Some((symbol, self.here()));
+                }
                 self.branch_to(false, symbol);
             }
             RelativeOp::LoadAddress(r) => {
@@ -177,6 +206,7 @@ impl Assembler {
         self.fixups.clear();
         self.labels.clear();
         self.too_far = false;
+        self.gateway = None;
     }
 
     /// Copies the code out and fills in its jumps. Every label that a jump names must be bound.
@@ -185,7 +215,7 @@ impl Assembler {
             return Err(TooLarge {});
         }
         let mut bytes = copied(&self.bytes);
-        if !with_jumps(&mut bytes, &self.fixups, &self.labels) {
+        if !with_jumps(&mut bytes, &self.fixups, &self.labels, self.compact) {
             return Err(TooLarge {});
         }
         Ok(Code::new(bytes, copied(&self.relocations)))
@@ -290,7 +320,9 @@ impl Assembler {
             None => {
                 self.note(Slot::Condition(c), label);
                 self.put(branch::nop());
-                self.put(branch::nop());
+                if !self.compact {
+                    self.put(branch::nop());
+                }
             }
         }
     }
@@ -304,7 +336,9 @@ impl Assembler {
             None => {
                 self.note(Slot::Address(rd), label);
                 self.put(branch::nop());
-                self.put(branch::nop());
+                if !self.compact {
+                    self.put(branch::nop());
+                }
             }
         }
     }
@@ -409,13 +443,42 @@ fn address_words(rd: u32, d: i64, slot: bool) -> Words {
 }
 
 /// Fills in every slot, or gives false where one doesn't reach.
-fn with_jumps(bytes: &mut [u8], fixups: &[Fixup], labels: &[Option<u32>]) -> bool {
+fn with_jumps(bytes: &mut [u8], fixups: &[Fixup], labels: &[Option<u32>], compact: bool) -> bool {
     for fixup in fixups {
-        if !fill(bytes, *fixup, bound_offset(labels, fixup.label)) {
+        let target = bound_offset(labels, fixup.label);
+        let reaches = if compact {
+            fill_compact(bytes, *fixup, target)
+        } else {
+            fill(bytes, *fixup, target)
+        };
+        if !reaches {
             return false;
         }
     }
     true
+}
+
+/// A compact fixup owns exactly four bytes. Never spill into the next instruction.
+fn fill_compact(bytes: &mut [u8], fixup: Fixup, target: u32) -> bool {
+    let d = distance(fixup.offset, target);
+    let word = match fixup.slot {
+        Slot::Branch(link) => branch_word(link, d),
+        Slot::Condition(c) => match imm::branch19(d) {
+            Some(i) => Some(branch::branch_cond(c, i)),
+            None => None,
+        },
+        Slot::Address(rd) => match imm::adr(d) {
+            Some(i) => Some(data::adr(rd, i)),
+            None => None,
+        },
+    };
+    match word {
+        Some(w) => {
+            write(bytes, fixup.offset as usize, w);
+            true
+        }
+        None => false,
+    }
 }
 
 /// Fills in a slot, or gives false where it doesn't reach.

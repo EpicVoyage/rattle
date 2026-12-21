@@ -81,4 +81,17 @@ function(assembler, "fill", """    requires {
         let end : ℕ = fixup.offset + (elim fixup.slot [ types.Branch _ ↦ 4 | types.Condition _ ↦ 8 | types.Address _ ↦ 8 ]) in
         drop end bytes.new ≡ drop end bytes.old
     }""")
+codes, = re.findall(r"specs.select (\(elim c \[.*?\]\))", condition)
+function(assembler, "fill_compact", """    requires { fixup.offset + 4 ≤ length bytes.old }
+    ensures exact {
+        let off = fixup.offset in
+        let d = pos target -ℤ pos off in
+        (result, bytes.new) ≡ specs.put bytes.old off (elim fixup.slot [
+          types.Branch link ↦ specs.direct link (specs.words d 26)
+        | types.Condition c ↦ specs.compact_cond """ + codes + """ (specs.words d 19)
+        | types.Address rd ↦ specs.compact_address rd (specs.immediate d 21) ])
+    }
+    ensures failure { result ≡ false → bytes.new ≡ bytes.old }
+    ensures prefix { take fixup.offset bytes.new ≡ take fixup.offset bytes.old }
+    ensures suffix { drop (fixup.offset + 4) bytes.new ≡ drop (fixup.offset + 4) bytes.old }""")
 print((here / "smoke.rt").read_text())

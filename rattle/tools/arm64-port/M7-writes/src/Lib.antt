@@ -14,9 +14,9 @@ from native.List use
     drop, drop-append, drop-drop, drop_of_length-le, length, lengths, take, take-append, take-take,
     take_of_length-le
 from std.Bool use Bool, cond, false, true
-from std.List use List, append-nil, append_assoc, ◌++◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
 from std.Option use Option, some
-from std.Path use refl, ◌≡◌
+from std.Path use refl, ◌∙◌, ◌≡◌
 
 -- A conditional at the new site has no second word. On the taken edge alone,
 -- execute an existing unconditional B at the gateway address.
@@ -98,3 +98,49 @@ keep-later b payload i start fits after =
     let delta = start - (i + length payload) in
     grind (drop-drop delta (i + length payload) (replace b i payload),
       drop-drop delta (i + length payload) b)
+
+-- Successful fixups, in emission order. A failed finish discards its private copy.
+abbrev pub Patch : Type 0
+Patch = ℕ × List ℕ
+
+abbrev pub Ordered : ℕ → ℕ → List Patch → Type 0
+Ordered start limit [] = start ≤ limit
+Ordered start limit (p ∷ ps) =
+    (start ≤ p.0) × (p.0 + length p.1 ≤ limit) × Ordered (p.0 + length p.1) limit ps
+
+abbrev pub apply-all : List ℕ → List Patch → List ℕ
+apply-all b [] = b
+apply-all b (p ∷ ps) = apply-all (replace b p.0 p.1) ps
+
+abbrev pub Installed : List ℕ → List Patch → Type 0
+Installed b [] = b ≡ b
+Installed b (p ∷ ps) = (take (length p.1) (drop p.0 b) ≡ p.1) × Installed b ps
+
+pub preserve-before : (ps : List Patch) (b : List ℕ) (limit start i width : ℕ)
+    → length b ≡ limit
+    → Ordered start limit ps
+    → i + width ≤ start
+    → take width (drop i (apply-all b ps)) ≡ take width (drop i b)
+preserve-before [] b limit start i width size ordered before = refl
+preserve-before (p ∷ ps) b limit start i width size (lo, hi, tail) before =
+    let f = frame b p.1 p.0 omega in
+    preserve-before ps (replace b p.0 p.1) limit (p.0 + length p.1) i width (f.0 ∙ size) tail omega
+    ∙ keep-earlier b p.1 p.0 i width omega omega
+
+pub all-installed : (ps : List Patch) (b : List ℕ) (start limit : ℕ)
+    → length b ≡ limit
+    → Ordered start limit ps
+    → (length (apply-all b ps) ≡ limit) × Installed (apply-all b ps) ps
+all-installed [] b start limit size ordered = (size, refl)
+all-installed (p ∷ ps) b start limit size (lo, hi, tail) =
+    let f = frame b p.1 p.0 omega in
+    let next = replace b p.0 p.1 in
+    let stop = p.0 + length p.1 in
+    let r = all-installed ps next stop limit (f.0 ∙ size) tail in
+    (r.0, (preserve-before ps next limit stop p.0 (length p.1) (f.0 ∙ size) tail omega ∙ f.2, r.1))
+
+pub relocation-range : (prefix size offset width : ℕ)
+    → prefix + size < 2 ^ 31
+    → offset + width ≤ size
+    → ((prefix + offset) % 2 ^ 32 ≡ prefix + offset) × (prefix + offset + width ≤ prefix + size)
+relocation-range prefix size offset width fits inside = grind

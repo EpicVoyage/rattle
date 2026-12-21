@@ -12,7 +12,7 @@ resulting executable. It prints the temporary directory for inspection.
 
 ## Writes
 
-extract.py builds an isolated crate with 29 production functions, flattening
+extract.py builds an isolated crate with 30 production functions, flattening
 module paths and renaming data::adr to adr_data to distinguish it from imm::adr.
 It adds contracts to the bodies and uses the prior M7 extractors and selectors.
 Extra.antt extends the distance spec with direct jumps, addresses and writes.
@@ -23,6 +23,8 @@ Extra.antt extends the distance spec with direct jumps, addresses and writes.
 * fill requires four bytes for Branch and eight for Condition or Address.
   Its exact clause checks the result and whole output against the slot model.
   Separate clauses cover unchanged prefix, suffix and no writes on failure.
+  fill_compact requires only four bytes for every variant and proves a single
+  little-endian word on success, or a completely unchanged buffer on failure.
   The address model describes the selected encoding. Execution semantics for
   ADR plus ADD/SUB, label binding, allocation and with_jumps remain open.
 * smoke.rt checks nine cases with guards around the slot. Exit codes identify

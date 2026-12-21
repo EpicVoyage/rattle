@@ -33,3 +33,12 @@ put b i (Some w) = (true, take i b ++ (little_endian 4 w ++ drop (i + 4) b))
 abbrev pub pair : List ℕ → ℕ → (ℕ × ℕ × ℕ × Bool) → Bool × List ℕ
 pair b i w = (w.3, cond w.3 (take i b ++ (little_endian 4 w.0 ++
     (little_endian 4 w.1 ++ drop (i + 8) b))) b)
+
+abbrev pub compact_cond : ℕ → Option ℕ → Option ℕ
+compact_cond cc None = None
+compact_cond cc (Some i) =
+    Some (bit_or (bit_or 0x5400_0000 (bit_and i 524287 * 32 % 4294967296)) cc)
+
+abbrev pub compact_address : ℕ → Option ℕ → Option ℕ
+compact_address rd None = None
+compact_address rd (Some i) = Some (pcword 0x1000_0000 rd i)
