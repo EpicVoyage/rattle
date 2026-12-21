@@ -7,7 +7,7 @@ root=$(cd ../../.. && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/m5.XXXXXXXX")
 echo "Output $work"
 runtime=$root/compiler/backend/runtime/darwin
-for test in constant words; do
+for test in memory constant words; do
     for mode in baseline quick; do
         out="$work/$test-$mode"
         set --
@@ -49,4 +49,17 @@ for name, op in (("combine", "eor"), ("mix", "orr"), ("product", "mul"), ("signe
     body = match[1].split("\tret")[0]
     if not re.search(rf"\s{op}\s", body) or "stp\tx29" in body:
         raise SystemExit(f"{name} did not use the expected Quick leaf lowering")
+PY
+# Check the first operation in each memory leaf so fallback cannot hide a gap.
+python3 - "$work/memory-quick.o" <<'PY'
+import re
+import subprocess
+import sys
+assembly = subprocess.check_output(["otool", "-tv", sys.argv[1]], text=True)
+for name, suffix, register in (("byte", "b", "w"), ("half", "h", "w"),
+                               ("word", "", "w"), ("wide", "", "x")):
+    for prefix, op in (("", "ldr"), ("put_", "str")):
+        label = prefix + name
+        if not re.search(rf"^app::{label}:\n[0-9a-f]+\s+{op}{suffix}\s+{register}\d+,", assembly, re.M):
+            raise SystemExit(f"missing native memory operation in {label}")
 PY

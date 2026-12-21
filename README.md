@@ -48,13 +48,12 @@
 > attribute. Then follow **[GETTING-STARTED.md](rattle/tools/release/GETTING-STARTED.md)**: hello, a
 > Rust crate, a proved build, and Rattle inside a Cargo project.
 >
-> Not done yet, plainly: the arm64 backend is not formally verified (Rattle's backend proofs are
-> about x86-64; milestone M7), so on the Mac the proof covers the program's MIR and the executable
-> comes from the tested, unproved baseline generator. `object` and `build` need `--baseline` on the
-> Mac, because the O3 and quick generators still emit x86-64. A proved macOS build reaches Darwin
-> through the runtime's Linux-call shim, which is trusted, not proved. Rattle code that calls Rust or C
-> can't be proved on the Mac yet, and there is no library mode for aarch64-macos. The release notes
-> list every known limit. See
+> **Verification boundary.** On Apple Silicon, Rattle verifies the program's MIR.
+> The ARM64 code generator, linker and Darwin runtime remain trusted. Use
+> `--baseline` for ordinary native builds. For experimental, unproved source
+> builds, use [Quick](rattle/tools/arm64-port/M5-quick/README.md) with a compiler
+> built with `--quick-arm64`. Unsupported functions fall back to baseline.
+> See the release notes for version-specific limits and
 > **[ARM64-MACOS.md](ARM64-MACOS.md)** for the measured results, the plan, the status of each part and how to try it.
 >
 > A design for **live hot swap** between versions of a running Rattle program, with the state
@@ -70,7 +69,30 @@
 > with rRETL tools, verifier-guided search and RFS, the 45° triangle-wave gradient through discrete
 > steps ([arXiv 2612.00568](https://arxiv.org/abs/2612.00568)).
 >
-> The rest of this README is upstream's, unchanged.
+## Apple Silicon TODO
+
+Work in this order. Add a baseline comparison for each new Quick operation.
+
+- [x] Build and run the native compiler and MIR proof driver on Apple Silicon.
+- [x] Emit Quick integer leaf functions and fixed-offset loads and stores for
+  8-, 16-, 32- and 64-bit values. Keep C callbacks reachable during specialization.
+- [x] Compare Quick and baseline on small programs and a 17-crate assembler build.
+- [ ] **M5**. Add indexed addressing, condition flags and branches, then stack
+  frames, calls, floating point and SIMD. Track how often functions fall back.
+- [ ] **Regression tests**. Run the comparisons in CI on macOS 15 and 26.
+  Measure clean and incremental build times, peak memory and executable size.
+- [ ] **Darwin**. Compare proved and unproved file, process, thread and socket
+  operations, including errors. Connect the [call encoding proofs](rattle/tools/arm64-port/M7-darwin/README.md)
+  to the native emitter and test register preservation and stack alignment.
+- [ ] **Libraries and FFI**. Support ARM64 library output, test external Rust
+  and C consumers and specify the assumptions required at foreign calls.
+- [ ] **M6**. Extend optimized ARM64 code generation and compare results with
+  baseline before enabling it by default.
+- [ ] **M7**. Connect the existing instruction and relocation proofs to the
+  full path from MIR through linking and execution. Specify the remaining
+  runtime assumptions.
+
+The rest of this README is upstream's, unchanged.
 
 ---
 

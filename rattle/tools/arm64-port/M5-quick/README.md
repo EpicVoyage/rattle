@@ -21,7 +21,7 @@ build archive. A marker per operation preserves the emitter's empty check.
 Only the native assembler's result can escape finish. A declined operation,
 jump or reference forces the entire function back through the MIR backend.
 The accepted subset covers leaf returns, constants, register moves, integer
-extension, simple addressing and selected arithmetic. In particular assignment
+extension, simple addressing, fixed-offset loads and stores and selected arithmetic. In particular assignment
 to a 32-bit register clears its high half. No instruction in the accepted set
 consumes arithmetic flags.
 

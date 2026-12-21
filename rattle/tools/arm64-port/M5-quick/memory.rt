@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+#![targets("aarch64-macos")]
+
+#[inline(never)]
+fn byte(x: &[i8; 3]) -> i64 { x[1] as i64 }
+#[inline(never)]
+fn half(x: &[u16; 3]) -> u64 { x[1] as u64 }
+#[inline(never)]
+fn word(x: &[u32; 3]) -> u32 { x[1] }
+#[inline(never)]
+fn wide(x: &[u64; 3]) -> u64 { x[1] }
+#[inline(never)]
+fn put_byte(x: &mut [i8; 3], n: i8) { x[1] = n; }
+#[inline(never)]
+fn put_half(x: &mut [u16; 3], n: u16) { x[1] = n; }
+#[inline(never)]
+fn put_word(x: &mut [u32; 3], n: u32) { x[1] = n; }
+#[inline(never)]
+fn put_wide(x: &mut [u64; 3], n: u64) { x[1] = n; }
+
+fn main() -> u8 {
+    let mut a = [11i8, 0, 22];
+    let mut b = [12u16, 0, 23];
+    let mut c = [13u32, 0, 24];
+    let mut d = [14u64, 0, 25];
+    put_byte(&mut a, -109);
+    put_half(&mut b, 65530);
+    put_word(&mut c, 0x8000_0001);
+    put_wide(&mut d, 0x8000_0011_ffee_0055);
+    if a[0] != 11 || byte(&a) != -109 || a[2] != 22 { return 1; }
+    if b[0] != 12 || half(&b) != 65530 || b[2] != 23 { return 2; }
+    if c[0] != 13 || word(&c) != 0x8000_0001 || c[2] != 24 { return 3; }
+    if d[0] != 14 || wide(&d) != 0x8000_0011_ffee_0055 || d[2] != 25 { return 4; }
+    42
+}
