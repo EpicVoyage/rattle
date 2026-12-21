@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: Apache-2.0
+#![targets("aarch64-macos")]
+
+#[inline(never)]
+fn ones(x: u64) -> u32 { x.count_ones() }
+#[inline(never)]
+fn small(x: u32) -> u32 { x.count_ones() }
+#[inline(never)]
+fn leading(x: u32) -> u32 { x.leading_zeros() }
+#[inline(never)]
+fn trailing(x: u64) -> u32 { x.trailing_zeros() }
+#[inline(never)]
+fn reverse(x: u64) -> u64 { x.swap_bytes() }
+#[inline(never)]
+fn reverse32(x: u32) -> u32 { x.swap_bytes() }
+#[inline(never)]
+fn pause() { core::hint::spin_loop(); }
+
+fn main() -> u8 {
+    pause();
+    if ones(u64::MAX) != 64 || ones(0x8000_0000_0000_0001) != 2 { return 1; }
+    if small(u32::MAX) != 32 || small(0) != 0 { return 2; }
+    if leading(0) != 32 || leading(4) != 29 { return 3; }
+    if trailing(0) != 64 || trailing(1 << 63) != 63 { return 4; }
+    if reverse(0x0123456789abcdef) != 0xefcdab8967452301 { return 5; }
+    if reverse32(0x01020304) != 0x04030201 { return 6; }
+    42
+}

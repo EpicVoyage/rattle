@@ -85,10 +85,14 @@ Work in this order. Add a baseline comparison for each new Quick operation.
   of byte and halfword values against baseline.
 - [x] Check signed and unsigned 64-bit register products, overflow,
   division and remainder. Keep the separate high word in long division.
-- [ ] **M5**. Complete Quick operation and operand coverage for frames, calls,
-  integer and floating-point operations and SIMD. Track remaining fallback
-  reasons with [compare-std.py](rattle/tools/arm64-port/M5-quick/compare-std.py).
-  Review atomic memory ordering before enabling synchronization operations.
+- [x] Test atomic loads, stores, swap, fetch-add and compare-exchange against
+  baseline, including concurrent increments and release/acquire publication.
+- [x] Check population counts, leading and trailing zeros, byte reversal and spin hints.
+- [ ] **M5**. Complete [Quick coverage](rattle/tools/arm64-port/M5-quick/README.md#remaining-m5-work).
+  - [ ] Handle remaining constants, memory operands and long division.
+  - [ ] Cover jump tables, symbol jumps and traps.
+  - [ ] Complete integer/float conversions, fused arithmetic and SIMD operations.
+  - [ ] Check each added path against baseline and inspect generated instructions.
 - [ ] **Regression tests**. Run the comparisons in CI on macOS 15 and 26.
   Prioritize functional coverage. Keep clean and incremental build times,
   peak memory and executable size as secondary checks.

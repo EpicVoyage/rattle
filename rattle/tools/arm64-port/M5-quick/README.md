@@ -82,8 +82,7 @@ instruction gains support. The largest remaining groups were words.sync
 (44), arithmetic operands (40) and words.shift_by (17).
 At b5510c255 the same comparison reported 96 notes. Variable register
 shifts no longer appeared. The main remaining groups were words.sync (46),
-words.wide (14) and immediate_word (13). Keep synchronization on baseline
-pending a review of memory ordering and tests with concurrent access.
+words.wide (14) and immediate_word (13). Synchronization was still on baseline at that checkpoint.
 
 words.rt compares wrapping left, logical right and arithmetic right shifts
 at counts N-1, N and N+1 for N = 32 and 64. The object checks require
@@ -112,3 +111,42 @@ At e39798b42 the 17-crate run reported 86 fallback notes, including 49
 synchronization operations, 13 immediate operand cases and 7 literal
 stores. No wide operation was the first reason in that run. The separate
 wide.rt fixture still reports the expected fallback for long_division.
+
+## Atomic operations and bit counts
+
+Run the separate thread comparison with
+
+    python3 -B compare-std.py /absolute/path/to/dist/rattle-aarch64-macos --atomic
+
+Quick must distinguish release stores from ordinary stores before the x86
+emitter merges them. The archive maps release stores to STLR and loads to
+LDAR. Sequentially consistent stores use the existing swap path. Swap,
+fetch-add and compare-exchange use the baseline assembler's acquire-release
+LSE instructions. The fixture checks the Quick objects for those opcodes,
+compares two threads incrementing a shared counter, and tests a payload
+published via a release flag. These executions do not prove memory ordering
+for every interleaving.
+
+counts.rt checks zero and high-bit inputs, byte reversal and spin hints.
+The population count sequence uses v24 because v16 can be live in Quick.
+
+## Remaining M5 work
+
+At 307a0dd97 the 17-crate test reported 44 fallback notes. The atomic
+fixture separately reported 22. A note records the first unsupported
+operation encountered. Neither fixture covers all encoder paths.
+
+| Group | Notes in 17 crates | Next checks |
+| --- | ---: | --- |
+| Constants and stores | 27 | 16 immediate operands and 11 literal stores. Check width, address scale and displacement. |
+| Arithmetic and accesses | 8 | 6 arithmetic operands and 2 accesses. Include aliasing and signed values. |
+| Control flow | 8 | 5 jump tables, 2 traps and 1 symbol jump. Verify targets and termination. |
+| SIMD | 1 | Shuffle order and aliasing, then lane shifts and sign masks. |
+| Other paths | 0 | Long division, fused scalar and vector products, integer/float conversions and remaining operand forms. |
+
+The x86 push, pop and stack-check helpers are superseded by the native
+frame path. Audit the other unhandled encoder entries in enable.py even
+when the fixtures report no fallback. Check direct halfword comparisons
+without widening and preserve baseline fallback for unsupported cases.
+For each new path compare outputs and inspect the Quick object before
+marking it covered.

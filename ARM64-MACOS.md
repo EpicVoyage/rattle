@@ -109,8 +109,8 @@ The rules:
 
 ## Next checks
 
-1. Extend Quick to remaining memory operands and long division. Review synchronization
-   semantics against the ARM64 baseline before adding atomic operations.
+1. Extend Quick to remaining constants, memory operands and long division. See
+   [remaining M5 work](rattle/tools/arm64-port/M5-quick/README.md#remaining-m5-work).
 2. Compare execution and generated code with baseline for each added group.
    Keep the 17-crate regression for C entry points.
 3. Run the same filesystem, process, thread and socket programs through proved and
