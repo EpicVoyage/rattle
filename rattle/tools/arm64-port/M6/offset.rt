@@ -1,0 +1,15 @@
+
+// SPDX-License-Identifier: Apache-2.0
+impl Assembler {
+    // The low 32 bits of base + offset do not depend on the high half.
+    // ADD/SUB W zero the high half without writing NZCV, as required by LEA.
+    pub fn offset32(&mut self, dst: Register, base: Register, offset: i32) -> bool {
+        let rd = encode::number(dst);
+        let rn = encode::number(base);
+        if rd == SP || rn == SP { return false; }
+        let Some(field) = imm::arith(offset.unsigned_abs() as u64) else { return false; };
+        let op = if offset < 0 { Arith::Sub } else { Arith::Add };
+        self.put(data::arith_imm(Size::W, op, rd, rn, field));
+        true
+    }
+}

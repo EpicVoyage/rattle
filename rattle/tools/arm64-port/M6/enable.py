@@ -13,12 +13,20 @@ needle = """            self.copy_word(width, to, from);
             self.native.emit(Instruction::Imul(rd, Source::Imm(value as i32)));"""
 if source.count(needle) != 1:
     raise SystemExit("review Quick product_by")
-encoder.write_text(source.replace(needle, """            if from.scale == DIRECT
+source = source.replace(needle, """            if from.scale == DIRECT
                 && let Some(rs) = leaf_register(from.base)
                 && self.native.scaled_product(width, rd, rs, value)
             {
                 return;
             }
-""" + needle))
+""" + needle)
+lea = "                self.native.emit(Instruction::Lea(rd, Address { base, offset: from.offset as i32 }));"
+if source.count(lea) != 1:
+    raise SystemExit("review Quick address_word")
+encoder.write_text(source.replace(lea, """                if width == 4 && self.native.offset32(rd, base, from.offset as i32) {
+                    return;
+                }
+""" + lea))
 with (backend / "arm64/assembler/src/assembler.rt").open("a") as out:
     out.write(Path(__file__).with_name("product.rt").read_text())
+    out.write(Path(__file__).with_name("offset.rt").read_text())
