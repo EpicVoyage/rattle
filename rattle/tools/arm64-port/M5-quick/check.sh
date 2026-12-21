@@ -7,7 +7,8 @@ root=$(cd ../../.. && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/m5.XXXXXXXX")
 echo "Output $work"
 runtime=$root/compiler/backend/runtime/darwin
-for test in memory constant words; do
+"${ANTT:-$root/build/cargo-mac/release/antt}" check -j 1 --no-cache src
+for test in calls memory constant words; do
     for mode in baseline quick; do
         out="$work/$test-$mode"
         set --
@@ -85,3 +86,4 @@ for name, pattern in (
         if not any(int(dest, 16) < int(pc, 16) for pc, dest in jumps):
             raise SystemExit("missing loop back edge")
 PY
+python3 -B check-frames.py "$work"

@@ -32,7 +32,7 @@ The tests check generated instructions as well as results, including a backward
 conditional branch, signed overflow boundaries and adjacent memory guards.
 Each generated program has a 30-second execution limit in check.sh.
 
-The next groups are stack frames, calls, floating point and vectors. These
+The next groups are floating point and vectors. These
 tests do not establish a speedup or a machine-code proof.
 
 Run the larger comparison with
@@ -43,3 +43,24 @@ It compiles the 17-crate assembler fixture, including std, through both CLI
 levels. The test exercises a Quick root that only C calls, the thread-local
 destructor. The rattle-mac wrapper now accepts --quick to opt into this
 whole-source mode. It does not combine with --prove or --o3.
+
+## Frames and calls
+
+check.sh also requires the AnTT checker at build/cargo-mac/release/antt or
+in ANTT. It checks the arithmetic model in src/Lib.antt without a cache.
+The model proves 16-byte frame alignment, space for spills and up to three
+saved registers, disjoint save slots, the frame bound and the incoming
+argument equation. It does not prove that the compiler implements the model.
+
+The archive reserves x29 for the frame pointer. A framed function checks its
+full depth against x27 before writing the stack. The saved x29/x30 pair sits
+above the aligned local area, including any saves of x19, x20 and x21.
+The incoming stack argument at index i is at new SP + total size + 8*i.
+Outgoing stack arguments start at the current SP. Both direct calls and
+calls through a descriptor invalidate the remembered comparison.
+
+calls.rt exercises nested calls, 2048 recursive steps, a register swap,
+spills, function pointers and nine arguments. check-frames.py inspects the
+Quick object to detect accidental fallback. It also reruns both binaries
+with a 16 KiB stack, where the runtime deliberately traps on overflow.
+A guard-page fault is a test failure.

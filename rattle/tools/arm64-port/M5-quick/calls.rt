@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+#![targets("aarch64-macos")]
+
+#[inline(never)]
+fn inc(n: u64) -> u64 { n.wrapping_add(1) }
+
+#[inline(never)]
+fn twice(n: u64) -> u64 { inc(inc(n)) }
+
+#[inline(never)]
+fn across(n: u64) -> u64 {
+    let a = n.wrapping_add(11);
+    let b = n ^ 0x55;
+    let c = n.wrapping_mul(n);
+    let d = n.wrapping_add(33);
+    let y = twice(n);
+    a.wrapping_add(b).wrapping_add(c).wrapping_add(d).wrapping_add(y)
+}
+
+#[inline(never)]
+fn last(a: u64, b: u64, c: u64, d: u64, e: u64, f: u64, g: u64, h: u64, i: u64) -> u64 {
+    a ^ b ^ c ^ d ^ e ^ f ^ g ^ h ^ i
+}
+
+#[inline(never)]
+fn send(n: u64) -> u64 {
+    last(n, n, n, n, n, n, n.wrapping_add(1), n.wrapping_add(2), n.wrapping_add(4))
+}
+
+#[inline(never)]
+fn apply(f: fn(u64) -> u64, n: u64) -> u64 { f(n) }
+
+fn main() -> u8 {
+    if twice(40) != 42 { return 1; }
+    if across(5) != 166 { return 2; }
+    if send(8) != 15 { return 3; }
+    if apply(inc, 41) != 42 { return 4; }
+    if apply(twice, 40) != 42 { return 5; }
+    if recursive(2048) != 2098176 { return 6; }
+    if reverse(2, 7) != 5 { return 7; }
+    if constants(14) != 7 { return 8; }
+    42
+}
+
+#[inline(never)]
+fn recursive(n: u64) -> u64 {
+    if n == 0 { return 0; }
+    recursive(n.wrapping_sub(1)).wrapping_add(n)
+}
+
+#[inline(never)]
+fn sub(a: u64, b: u64) -> u64 { a.wrapping_sub(b) }
+
+#[inline(never)]
+fn reverse(a: u64, b: u64) -> u64 { sub(b, a) }
+
+#[inline(never)]
+fn constants(a: u64) -> u64 { last(a, a, a, a, a, a, 8, 12, 3) }
