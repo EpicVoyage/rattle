@@ -92,6 +92,12 @@ impl Encoder {
     fn binary(&mut self, op: u8, width: u8, to: u8, from: Rm) {
         if from.scale == DIRECT && let Some(rs) = leaf_register(from.base) {
             self.arithmetic(op, width, to, Source::Reg(rs));
+        } else if op == CMP && let Some(address) = leaf_address(from)
+            && let Some(bits) = memory_width(width) && let Some(rd) = leaf_register(to)
+        {
+            self.native.quick_cmp_slot(Some(rd), address, bits, width, 0);
+            self.floating = false;
+            self.compared = true;
         } else if width == 8 && let Some(address) = leaf_address(from) {
             self.arithmetic(op, width, to, Source::Mem(address));
         } else {
@@ -102,6 +108,12 @@ impl Encoder {
     fn immediate_word(&mut self, op: u8, width: u8, to: Rm, word: u64) {
         if to.scale == DIRECT && (width == 4 || fits(word, 32)) {
             self.arithmetic(op, width, to.base, Source::Imm(word as i32));
+        } else if op == CMP && let Some(address) = leaf_address(to)
+            && let Some(bits) = memory_width(width) && (width < 8 || fits(word, 32))
+        {
+            self.native.quick_cmp_slot(None, address, bits, width, word);
+            self.floating = false;
+            self.compared = true;
         } else {
             self.decline("unsupported immediate_word operands");
         }

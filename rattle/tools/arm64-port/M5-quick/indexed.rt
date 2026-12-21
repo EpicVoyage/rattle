@@ -55,13 +55,31 @@ impl Assembler {
                 encode::TEMP
             }
         };
+        self.quick_cmp_regs(size, encode::number(left), rm, width);
+    }
+
+    pub fn quick_cmp_slot(&mut self, left: Option<Register>, address: crate::instruction::Address,
+                          bits: Width, width: u8, value: u64) {
+        let size = if width == 8 { Size::X } else { Size::W };
+        // Finish the access before using either scratch for the comparison.
+        encode::access(&mut self.bytes, Access::Load, encode::bytes_of(bits), encode::TEMP, address);
+        if let Some(reg) = left {
+            self.quick_cmp_regs(size, encode::number(reg), encode::TEMP, width);
+        } else {
+            encode::materialize(&mut self.bytes, encode::OPERAND, value);
+            self.quick_cmp_regs(size, encode::TEMP, encode::OPERAND, width);
+        }
+    }
+
+    fn quick_cmp_regs(&mut self, size: Size, left: u32, rm: u32, width: u8) {
         // Align both fields at bit 31 so subtraction preserves narrow NZCV.
         let shift = if width == 1 { 24 } else if width == 2 { 16 } else { 0 };
+        let scratch = if rm == encode::TEMP { encode::OPERAND } else { encode::TEMP };
         let rn = if shift == 0 {
-            encode::number(left)
+            left
         } else {
-            self.put(data::lsl_imm(size, encode::OPERAND, encode::number(left), shift));
-            encode::OPERAND
+            self.put(data::lsl_imm(size, scratch, left, shift));
+            scratch
         };
         self.put(data::arith_reg(size, Arith::Subs, arm64_encode::ZR, rn, rm, Shift::Lsl, shift));
         self.flags = Flags::SubLike;
@@ -88,6 +106,17 @@ impl Assembler {
         // access reserves x17 for large displacements. x16 holds the data.
         encode::materialize(&mut self.bytes, encode::TEMP, value);
         encode::access(&mut self.bytes, Access::Store, encode::bytes_of(width), encode::TEMP, address);
+    }
+
+    pub fn quick_store_index(&mut self, width: Width, base: Register, index: Register,
+                             scale: u8, offset: i32, value: u64) {
+        // add_offset can clobber x16, so materialize the literal last.
+        encode::add_offset(&mut self.bytes, encode::OPERAND, encode::number(base), offset);
+        self.put(data::arith_reg(Size::X, Arith::Add, encode::OPERAND, encode::OPERAND,
+            encode::number(index), Shift::Lsl, scale as u32));
+        encode::materialize(&mut self.bytes, encode::TEMP, value);
+        self.put(memory::load_store_reg(Access::Store, encode::bytes_of(width), encode::TEMP,
+            encode::OPERAND, arm64_encode::ZR, Index::Lsl, false));
     }
 
     pub fn quick_swap(&mut self, first: Register, second: Register) {
