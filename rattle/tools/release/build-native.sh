@@ -357,5 +357,6 @@ fi
   echo "clang $(clang --version | head -1)"
   echo "macos $(sw_vers -productVersion) $(uname -m)"
 } > "$work/dist/BUILDINFO"
+(cd "$work/dist" && shasum -a 256 BUILDINFO >> SHA256SUMS)
 cat "$work/dist/SHA256SUMS" | tee -a "$log" >&2
 say "done in $(perl -e "printf '%.0f', $(now) - $t_all") s: $work/dist"

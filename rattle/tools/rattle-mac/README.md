@@ -166,12 +166,17 @@ not given to the driver.
 
 Build a native compiler using tools/release/build-native.sh with --quick-arm64.
 Keep BUILDINFO and SHA256SUMS beside the binary and set RATTLE_BIN to it.
-For a pure Rattle program on Apple Silicon run from rattle/ with a recent bash
+Alternatively, for a release that explicitly includes ARM64 Quick, add `--quick`
+to the installer command. It verifies BUILDINFO and installs it with SHA256SUMS
+under `share/rattle/quick`. The wrapper checks the compiler digest before use.
+
+For a Rattle program with optional C files, run from rattle/ with a recent bash
 
     bash tools/rattle-mac/build.sh tools/arm64-port/M7-compact/test.crates --quick -o /tmp/quick-test
     /tmp/quick-test
 
 Quick compiles all sources together and links with cc. It bypasses the per-crate
-object store and prebuilt library. Supported integer leaf functions use ARM64
-Quick. The other functions use baseline code generation after specialization.
+object store and prebuilt library. Unsupported functions fall back to baseline.
+C files use clang with the manifest's cflags. Rust crates are unsupported.
+Run `bash tests/rattle-mac/quick-c/check.sh` to compare a 64-bit C call with baseline.
 This is for unproved development builds. See ../arm64-port/M5-quick/README.md.

@@ -8,6 +8,9 @@ on:
       - 'rattle/tools/arm64-port/M5-quick/**'
       - 'rattle/tools/arm64-port/M7-compact/**'
       - 'rattle/tools/release/build-native.sh'
+      - 'rattle/tools/release/install.sh'
+      - 'rattle/tools/rattle-mac/**'
+      - 'rattle/tests/rattle-mac/quick-c/**'
       - 'rattle/compiler/backend/arm64/**'
       - 'rattle/compiler/backend/codegen/quick/**'
       - 'rattle/compiler/backend/runtime/darwin/**'
@@ -55,6 +58,12 @@ jobs:
         run: |
           export ANTT="$RUNNER_TEMP/clean/tree/rattle/build/cargo-mac/release/antt"
           rattle/tools/arm64-port/M5-quick/regression.sh "$RUNNER_TEMP/clean/dist/rattle-aarch64-macos"
+      - name: Install Quick and compare a Rattle program calling C
+        run: |
+          prefix="$RUNNER_TEMP/quick-install"
+          rattle/tools/release/install.sh --quick --no-lib --from "$RUNNER_TEMP/clean/dist" --prefix "$prefix"
+          export RATTLE_BIN="$prefix/bin/rattle"
+          /opt/homebrew/bin/bash rattle/tests/rattle-mac/quick-c/check.sh
       - name: Measure incremental rebuild with unchanged sources
         run: python3 rattle/tools/arm64-port/M5-quick/ci-build.py incremental
       - name: Collect native build diagnostics

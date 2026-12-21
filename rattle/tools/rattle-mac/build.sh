@@ -40,7 +40,7 @@
 #   --check-with-rustc     also build the program crate (a dialect .rs crate) with rustc, run both, compare
 #   --run-args "ARGS"      the arguments of both runs of --check-with-rustc
 #   --run-timeout S        seconds that each of those runs may take (default 120; SIGALRM, 142, after)
-#   --quick                experimental ARM64 Quick source build (pure Rattle, unproved)
+#   --quick                experimental ARM64 Quick source build (Rattle with optional C, unproved)
 #   --prove                prove the Rattle crates with the proof driver (RATTLE_PROVE, default this tree's
 #                          tools/prove/rattle-prove; RATTLE_PROVE_ARGS adds words, e.g. "--threads 4"), and build OUT
 #                          from what it proved; it refuses --axiom and another --library, and exits 5 if a proof fails
@@ -155,12 +155,19 @@ say "program $program: $(q 'print(len(p["rattle"]))') Rattle crates, $n_rust Rus
 
 if [ "$quick" = 1 ]; then
   [ "$prove" = 0 ] || die "--quick cannot be combined with --prove or --o3"
-  [ "$n_rust" = 0 ] && [ "$n_c" = 0 ] || die "--quick needs a pure Rattle manifest"
+  [ "$n_rust" = 0 ] || die "--quick does not support Rust crates"
   [ "$self_link" = 0 ] && [ "$check" = 0 ] && [ "$slot" = none ] &&
     [ ${#axioms[@]} = 0 ] && [ ${#link_options[@]} = 0 ] || die "unsupported option with --quick"
-  info=$(dirname "$RATTLE_BIN")/BUILDINFO
-  grep -qx 'quick_arm64 1' "$info" 2>/dev/null &&
-    grep -Fqx "$rsha  rattle-aarch64-macos" "$(dirname "$RATTLE_BIN")/SHA256SUMS" || die "--quick needs a matching --quick-arm64 compiler and BUILDINFO"
+  bindir=$(dirname "$RATTLE_BIN")
+  found=0
+  for meta in "$bindir" "$bindir/../share/rattle/quick"; do
+    if grep -qx 'quick_arm64 1' "$meta/BUILDINFO" 2>/dev/null &&
+       grep -Fqx "$rsha  rattle-aarch64-macos" "$meta/SHA256SUMS" 2>/dev/null; then
+      found=1
+      break
+    fi
+  done
+  [ "$found" = 1 ] || die "--quick needs a matching Quick compiler and BUILDINFO (install.sh --quick)"
   python3 "$here/quick.py" "$RATTLE_BIN" "$plan" "$jobs" "$out" || die "Quick build failed"
   codesign -v "$out" || die "codesign rejected $out"
   say "Quick source build finished in $(since "$t_all") s"

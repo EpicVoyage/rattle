@@ -18,5 +18,12 @@ for crate in plan["rattle"]:
 subprocess.run([binary, "build", "--unproved", "--threads", threads, "--target", "aarch64-macos",
                 "--crate-name", plan["program"], "--output", obj, "--library-crates",
                 "core,os,access,heap,global,alloc,std", *roots], stdin=subprocess.DEVNULL, check=True)
-subprocess.run([os.environ.get("CC", "cc"), "-arch", "arm64", "-O2", obj,
+objects = []
+for crate in plan["c"]:
+    for source in crate["files"]:
+        target = obj.parent / f"quick-c-{len(objects)}.o"
+        subprocess.run(["clang", "-arch", "arm64", "-O2", *crate["cflags"],
+                        "-c", source, "-o", target], check=True)
+        objects.append(target)
+subprocess.run([os.environ.get("CC", "cc"), "-arch", "arm64", "-O2", obj, *objects,
                 runtime / "shim.c", runtime / "threads.c", "-o", output], check=True)
