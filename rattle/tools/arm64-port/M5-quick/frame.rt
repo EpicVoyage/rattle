@@ -46,7 +46,6 @@ impl Encoder {
         if total != 0 {
             let below = total - 16;
             self.saved_native(used, below, true);
-            // RBP may itself hold a value allocated by Quick. Restore via SP.
             if below != 0 {
                 self.native.emit(Instruction::Lea(Register::Rsp, Address { base: Register::Rsp, offset: below as i32 }));
             }
@@ -65,5 +64,44 @@ impl Encoder {
             None => self.native.emit(Instruction::CallIndirect(Register::R10)),
         }
         self.compared = false;
+    }
+}
+
+impl Encoder {
+    fn call_via_descriptor(&mut self) {
+        if !self.framed {
+            self.declined = true;
+            return;
+        }
+        self.native.emit(Instruction::Load(Register::Rax, Width::Bits64, Address {
+            base: Register::R10,
+            offset: tables::CODE,
+        }));
+        self.native.emit(Instruction::CallIndirect(Register::Rax));
+        self.compared = false;
+    }
+
+    fn symbol_address(&mut self, to: u8, symbol: Symbol) {
+        if let Some(rd) = leaf_register(to) {
+            self.native.refer(RelativeOp::LoadAddress(rd), symbol);
+        } else {
+            self.declined = true;
+        }
+    }
+
+    fn store_literal(&mut self, width: u8, to: Rm, word: u64) {
+        if let Some(address) = leaf_address(to) && let Some(bits) = memory_width(width) {
+            self.native.quick_store(bits, address, word);
+        } else {
+            self.declined = true;
+        }
+    }
+
+    fn swap_registers(&mut self, first: u8, second: u8) {
+        if let Some(a) = leaf_register(first) && let Some(b) = leaf_register(second) {
+            self.native.quick_swap(a, b);
+        } else {
+            self.declined = true;
+        }
     }
 }

@@ -74,3 +74,20 @@ impl Assembler {
         self.flags = Flags::Logic;
     }
 }
+
+impl Assembler {
+    pub fn quick_store(&mut self, width: Width, address: crate::instruction::Address, value: u64) {
+        // access reserves x17 for large displacements. x16 holds the data.
+        encode::materialize(&mut self.bytes, encode::TEMP, value);
+        encode::access(&mut self.bytes, Access::Store, encode::bytes_of(width), encode::TEMP, address);
+    }
+
+    pub fn quick_swap(&mut self, first: Register, second: Register) {
+        let a = encode::number(first);
+        let b = encode::number(second);
+        let copy = data::Logic::Orr;
+        self.put(data::logic_reg(Size::X, copy, false, encode::TEMP, arm64_encode::ZR, a, Shift::Lsl, 0));
+        self.put(data::logic_reg(Size::X, copy, false, a, arm64_encode::ZR, b, Shift::Lsl, 0));
+        self.put(data::logic_reg(Size::X, copy, false, b, arm64_encode::ZR, encode::TEMP, Shift::Lsl, 0));
+    }
+}

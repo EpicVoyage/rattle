@@ -74,6 +74,10 @@ moves.write_text(source.replace(old, "let above = e.frame.size;"))
 supported = {
     ("control", "call_symbol"): "out.native_call(Some(symbol));",
     ("control", "call_pointer"): "out.native_call(None);",
+    ("control", "call_descriptor"): "out.call_via_descriptor();",
+    ("control", "address_of"): "out.symbol_address(to, symbol);",
+    ("words", "store_constant"): "out.store_literal(width, to, word);",
+    ("words", "exchange"): "out.swap_registers(first, second);",
     ("control", "ret"): "out.native.emit(assembler::Instruction::Ret); out.returned = true;",
     ("words", "constant"): "out.literal(to, word);",
     ("words", "test"): "out.test_word(width, own);",
@@ -110,3 +114,11 @@ body = encoding.read_text()
 if body.count("\nfn add_offset(") != 1:
     raise ValueError("review ARM64 offset lowering")
 encoding.write_text(body.replace("\nfn add_offset(", "\npub(crate) fn add_offset("))
+
+# RBP maps to x29, which must remain the frame pointer throughout a call.
+allocation = src / "allocate.rt"
+body = allocation.read_text()
+old = "pub const KEPT_WORDS: u32 = 0b11_0000_0010_1000;"
+if body.count(old) != 1:
+    raise ValueError("review Quick register allocation")
+allocation.write_text(body.replace(old, old.replace("0010_1000", "0000_1000")))
