@@ -17,7 +17,10 @@ executing the program. [M7.2](../M7-mir-step/) requires a single matching
 the object and executable. [M7.8](../M7-compose/) checks the successful
 call path in that executable and models stack and return-address restoration.
 These checks pin one lowering and its layout. They leave the rest of the
-verdict and execution inside the overflow handler open. The branch to that handler is checked.
+verdict and Darwin exception delivery open. The checker verifies the branch
+and breakpoint encoding, then tests both stack limits in a separate probe.
+The signed program must return 42 with a 256 KiB stack and report an invalid
+`RATTLE_STACK_BYTES` setting before SIGTRAP in a separate startup test.
 
 | Stage | Evidence | What remains open |
 | --- | --- | --- |

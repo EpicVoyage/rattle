@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import struct
 import sys
 import subprocess
@@ -31,7 +32,8 @@ if len(sys.argv) == 2:
         addr, = re.findall(r"^([0-9a-f]+) [tT] " + re.escape(name) + "$", syms, re.M)
         if int(addr, 16) != start:
             raise ValueError(f"unexpected address of {name}")
-    for pc, word in [(fields["call-pc"] - 4, 0xD2800520),
+    for pc, word in [(fields["handler"], fields["trap-word"]),
+                     (fields["call-pc"] - 4, 0xD2800520),
                      (fields["call-pc"], fields["bl"]),
                      (fields["entry"] + 44, fields["adds"]),
                      (fields["entry"] + 64, fields["ret"])]:
@@ -81,6 +83,7 @@ with tempfile.TemporaryDirectory() as tmp:
         ("load X30 from the X29 slot", "lr = m (fp + 8)", "lr = m fp", "restore"),
         ("post-index SP by 8", "sp = fp + 16", "sp = fp + 8", "restore"),
         ("overwrite saved X30", "put input (fp - 32)", "put input (fp + 8)", "restore"),
+        ("replace breakpoint with NOP", "trap-word = 0xD4200000", "trap-word = 0xD503201F", "trap-encoding"),
         ("wrong overflow target", "handler = 0x1000041A0", "handler = 0x1000041A4", "overflow-edge"),
     ]:
         if body.count(old) != 1:
@@ -90,3 +93,40 @@ with tempfile.TemporaryDirectory() as tmp:
         if bad.returncode != 1 or f"in `{theorem}`" not in bad.stdout:
             raise ValueError(f"expected rejection of {label}: {bad.stdout[:500]}")
         print(f"Rejected mutation: {label}", flush=True)
+
+if len(sys.argv) == 2:
+    # Run only the matched words. Preserve the PC-relative distance to BRK.
+    distance = fields["handler"] - fields["entry"]
+    if not 4 * len(observed) <= distance <= 4096 or distance % 4:
+        raise ValueError("unexpected overflow stub layout")
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "guard.s"
+        probe = Path(tmp) / "guard"
+        words = ", ".join(map(hex, observed))
+        source.write_text(f"""
+.text
+.globl _main
+_main:
+    stp x27, x30, [sp, #-16]!
+    cmp w0, #1
+    mov x9, #112
+    mov x10, #111
+    csel x9, x9, x10, eq
+    mov x27, sp
+    sub x27, x27, x9
+    mov x0, #41
+    bl Lentry
+    mov x0, x6
+    ldp x27, x30, [sp], #16
+    ret
+Lentry:
+    .long {words}
+    .space {distance - 4 * len(observed)}
+    .long {hex(fields["trap-word"])}
+""")
+        subprocess.run(["clang", "-arch", "arm64", source, "-o", probe], check=True)
+        for args, expected_status in [([], 42), (["short"], -signal.SIGTRAP)]:
+            status = subprocess.run([probe, *args], timeout=10).returncode
+            if status != expected_status:
+                raise ValueError(f"guard returned {status}, expected {expected_status}")
+        print("Native guard returned 42 with 112 bytes and raised SIGTRAP with 111")

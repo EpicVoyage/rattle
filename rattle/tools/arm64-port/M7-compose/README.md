@@ -19,7 +19,7 @@ The checker assembles temporary AnTT projects from the existing
 [slide](../M7-path/slide.antt), [relocation](../M7-reloc-compose/Lib.antt),
 [increment](../M7-mir-step/Lib.antt) and [control](../M7-steps/src/Lib.antt)
 proofs. It checks them with one thread and no cache. The trace project
-admits 33 declarations, including nine from the increment module.
+admits 36 declarations, including nine from the increment module.
 
 `internal` obtains a control step from the observed backward BL word via
 the BR26 patch formula. This internal branch is already resolved in the
@@ -49,9 +49,16 @@ and the skipped B to `_overflow` with the recorded encodings.
 For nonnegative signed addresses and SP at least 112, `guard-fails`
 covers insufficient space. `overflow-edge` proves that the branch reaches
 the handler under image slide and preserves LR. The initial stack save
-must be valid even on this edge. AnTT rejects four altered models that read
+must be valid even on this edge. AnTT rejects five altered models that read
 X30 from X29's slot, restore only eight bytes of SP, overwrite the
-saved X30 with the result, or shift the overflow destination by four bytes.
+saved X30 with the result, shift the overflow destination by four bytes, or replace BRK with NOP.
+
+`overflow-stop` combines the failed comparison, the branch destination
+and the encoding of `BRK #0`. When supplied with the fixture, the checker
+also builds a separate ARM64 probe from the matched 17 words and breakpoint
+at the original relative distance. It sets X27 to simulate a stack limit
+112 or 111 bytes below SP. The first child must return 42 and the second
+must terminate with SIGTRAP. This tests the software limit, not a page fault.
 
 ## Proof boundary
 
@@ -61,6 +68,6 @@ from a general ARM64 decoder. The model uses aligned word memory with
 valid, private stack storage and no faults or interference. It summarizes
 the successful control path by its offsets, represents CMP/B.GE as an
 ordered comparison and projects ADDS onto its destination. It omits
-individual NZCV effects and the overflow handler. Initial X0 is supplied
+individual NZCV effects and Darwin exception delivery. Initial X0 is supplied
 by the caller. MIR provenance, extraction, loading, execution after the
 continuation and the correspondence to hardware remain trusted.

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -104,8 +105,18 @@ def check(work):
     subprocess.run([sys.executable, "-B", here.parent/"M7-mir-step/check.py",
                     "--artifacts", work/"mylib.mir", proof/"p.mir", obj, exe], check=True)
     subprocess.run([sys.executable, "-B", here.parent/"M7-compose/check.py", exe], check=True)
-    if subprocess.run([exe], timeout=20).returncode != 42 or end.read_text() != "returned 42\n":
+    check_execution(exe, end)
+
+
+def check_execution(exe, end):
+    if subprocess.run([exe], env=dict(os.environ, RATTLE_STACK_BYTES="262144"),
+                      timeout=20).returncode != 42 or end.read_text() != "returned 42\n":
         raise ValueError("expected 42 from both paths")
+    invalid = subprocess.run([exe], env=dict(os.environ, RATTLE_STACK_BYTES="lots"),
+                             stderr=subprocess.PIPE, timeout=20)
+    if invalid.returncode != -signal.SIGTRAP or b"RATTLE_STACK_BYTES is not a number" not in invalid.stderr:
+        raise ValueError(f"unexpected stack configuration failure: {invalid.returncode}, {invalid.stderr!r}")
+    print("Invalid stack configuration produced the expected diagnostic and SIGTRAP")
     print("Interpreter and signed executable returned 42. Checked three branch encodings plus the relocated calls.")
 
 

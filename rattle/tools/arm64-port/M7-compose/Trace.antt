@@ -13,7 +13,7 @@ from std.Option use Option, some, none
 from std.Bool use cond, true, false
 from native.Bool use eqb, leb
 from RattleMiniA64.A64.Encoding use encode, pair_bits
-from RattleMiniA64.A64.Instructions use B, Pair, Pair64, PreIndexed, PostIndexed, X29, X30, SP, X6, X27, mov, cmp, AddSubImm, Size64, Sub, Ge, BCond, Ret
+from RattleMiniA64.A64.Instructions use B, Brk, Pair, Pair64, PreIndexed, PostIndexed, X29, X30, SP, X6, X27, mov, cmp, AddSubImm, Size64, Sub, Ge, BCond, Ret
 from std.Path use ap, refl, ◌∙◌, ◌≡◌
 
 -- The payload denotes X0 before the body and X6 after it.
@@ -168,3 +168,23 @@ pub guard-fails : (sp limit : ℕ) → 112 ≤ sp → sp < 2 ^ 63 →
     limit < 2 ^ 63 → sp < limit + 112 →
     leb limit (sp - 16 - 96) ≡ false
 guard-fails sp limit valid low bound short = grind
+
+-- The exception is the last observation. Delivery to Darwin is external.
+abbrev pub trap-word : ℕ
+trap-word = 0xD4200000
+
+pub trap-encoding : encode (Brk 0) ≡ some trap-word
+unfolding encode
+trap-encoding = refl
+
+pub overflow-stop : (s : State Frame) (slide : ℕ) →
+    handler + slide < 2 ^ 64 →
+    112 ≤ s.rest.sp → s.rest.sp < 2 ^ 63 →
+    s.rest.limit < 2 ^ 63 → s.rest.sp < s.rest.limit + 112 →
+    (leb s.rest.limit (s.rest.sp - 16 - 96) ≡ false)
+    × (execute (at s (entry + 20 + slide) s.lr) jump ≡
+        some (at s (handler + slide) s.lr))
+    × (encode (Brk 0) ≡ some trap-word)
+overflow-stop s slide fits valid low bound short =
+    (guard-fails s.rest.sp s.rest.limit valid low bound short,
+     overflow-edge s slide fits, trap-encoding)
