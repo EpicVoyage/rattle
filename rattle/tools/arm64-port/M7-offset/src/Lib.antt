@@ -1,0 +1,71 @@
+-- SPDX-License-Identifier: Apache-2.0
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from std.Path use ◌≡◌
+
+-- Split imm::arith into its two accepted branches. The top bit is sh.
+pub direct : (m : ℕ) → m < 4096
+    → (m / 4096 ≡ 0) × (m % 4096 ≡ m)
+direct m small = (omega, omega)
+
+abbrev pub packed : ℕ → ℕ
+packed m = 4096 + m / 4096
+
+pub shifted : (m : ℕ) → 4096 ≤ m → m < 16777216 → m % 4096 ≡ 0
+    → (packed m < 8192) × (packed m / 4096 ≡ 1)
+    × (packed m % 4096 * 4096 ≡ m)
+shifted m lo hi aligned = (omega, omega, omega)
+
+-- Every decodable field lies within the signed positive range.
+pub limit : (u : ℕ) → u < 4096 → u * 4096 ≤ 16773120
+limit u h = omega
+
+-- The magnitude at i32::MIN must be rejected even though unsigned_abs is defined.
+pub negative-limit : (m : ℕ) → m ≡ 2147483648
+    → (16777216 ≤ m) × (4096 ≤ m)
+negative-limit m h = (omega, omega)
+
+abbrev pub w : ℕ → ℕ
+w x = x % 4294967296
+
+abbrev pub xreg : ℕ → ℕ
+xreg x = x % 18446744073709551616
+
+-- The old strategy computes in X, then narrows to W.
+pub add : (x m : ℕ) → w (w x + m) ≡ w (xreg (x + m))
+add x m = omega
+
+pub sub : (x m : ℕ) → m ≤ 16773120
+    → w (w x + 4294967296 - m) ≡ w (xreg (x + 18446744073709551616 - m))
+sub x m bound = omega
+
+pub overflow : (x m : ℕ) → x < 4294967296 → m ≤ 16773120 → 4294967296 ≤ x + m
+    → w (x + m) ≡ x + m - 4294967296
+overflow x m hi small carry = omega
+
+pub underflow : (x m : ℕ) → x < m → m ≤ 16773120
+    → w (x + 4294967296 - m) ≡ x + 4294967296 - m
+underflow x m borrow small = omega
+
+-- Arithmetic layout of arith_imm after assigning sf = S = 0.
+abbrev pub word : ℕ → ℕ → ℕ → ℕ → ℕ
+word op field rn rd = op * 1073741824 + 285212672 + field * 1024 + rn * 32 + rd
+
+pub decode : (op field rn rd : ℕ) → op ≤ 1 → field < 8192 → rn < 31 → rd < 31
+    → (word op field rn rd < 2147483648)
+    × (word op field rn rd / 1073741824 ≡ op)
+    × (word op field rn rd / 536870912 % 2 ≡ 0)
+    × (word op field rn rd / 1024 % 8192 ≡ field)
+    × (word op field rn rd / 32 % 32 ≡ rn)
+    × (word op field rn rd % 32 ≡ rd)
+decode op field rn rd a b c d = (omega, omega, omega, omega, omega, omega)
+
+-- Negative signed offsets enter Quick as their unsigned low 32 bits.
+pub signed-offset : (x m : ℕ) → 0 < m → m ≤ 2147483648
+    → (2147483648 ≤ 4294967296 - m)
+    × (w (x + (4294967296 - m)) ≡ w (x + 4294967296 - m))
+signed-offset x m lo hi = (omega, omega)
+
+pub last-negative : (x : ℕ)
+    → (packed 16773120 ≡ 8191)
+    × (w (w x + 4294967296 - 16773120) ≡ w (x + 4278194176))
+last-negative x = (omega, omega)
