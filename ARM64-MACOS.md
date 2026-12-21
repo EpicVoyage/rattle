@@ -1,8 +1,7 @@
 # Rattle on native arm64 macOS
 
 A fork of [anthropics/rattle](https://github.com/anthropics/rattle) (Apache 2.0) that ports Rattle
-to Apple Silicon Macs: arm64, Mach-O, macOS. No Docker, no Rosetta, no VM. Branch `arm64-macos`;
-`main` is upstream unchanged.
+to Apple Silicon Macs: arm64, Mach-O, macOS. No Docker, no Rosetta, no VM. Development branch `arm64-macos`.
 
 Upstream Rattle builds and runs only on x86-64 Linux. On this branch, **Rattle compiles itself on a
 Mac into a native arm64 compiler, and that compiler reproduces itself exactly.**
@@ -20,16 +19,13 @@ Mac into a native arm64 compiler, and that compiler reproduces itself exactly.**
 | Programs | `std` programs run natively (`hello std`); a ladder test program builds in 7-9 s | `W8.5`, `W8.2` |
 | Prebuilt | release [`stage1b-arm64-macos-2026-12-19`](https://github.com/punnerud/rattle/releases/tag/stage1b-arm64-macos-2026-12-19), sha256-checked | |
 
-What this does **not** give yet, so that nothing above is read as more than it is:
+## Current scope (2026-12-21)
 
-- **No proofs for arm64 code.** Rattle's backend proofs are about x86-64. The arm64 path is tested
-  (C references against clang and ld, an x86 model in a JIT, Rattle's own test programs, and the
-  self-build itself), not proved. Programs built here are unproved builds without Rattle's
-  end-to-end guarantee (milestone M7).
-- **No prover on the Mac yet.** The full `rattle` compiles here, but it has not been linked and
-  run natively, so `theorem` and `verdict` do not run on the Mac (milestone M4, in progress).
-- **Linux system calls through a shim.** `std` still makes Linux system calls, which a C shim
-  answers over libSystem, and programs link through the system `cc`.
+The [native CLI](rattle/tools/release/GETTING-STARTED.md) builds and runs on Apple Silicon.
+The baseline generator emits ARM64. The prover checks MIR, including core and std.
+A proved build relies on the ARM64 backend, linker and Darwin shim. Individual M7
+proofs below cover parts of this path. There is no end-to-end machine code proof.
+Unproved programs can use [Darwin std](rattle/docs/MACOS-STD.md) directly.
 
 ## One build for Apple M1 and newer
 
@@ -93,7 +89,7 @@ The rules:
 | AnTT on macOS | builds and runs natively; its cache reads the build id from Mach-O LC_UUID |
 | Bootstrap scripts (`rattle/bootstrap/mac-env.sh`, `stage0-cache.sh`) | stage0 runs on the Mac with the native AnTT: core plus a tiny app in 7 min, 55 s on a cached base (x86 output so far) |
 | `rattle/bootstrap/backend-a64` | **M1 reached**: stage0 compiles Rattle programs on the Mac to signed arm64 Mach-O that run natively (exit code, a 9-argument call and recursion, hello through a system call). Floats and atomics done (202 harness cases). `std` programs run natively: `println!`, a `Vec`, an exit code |
-| Linux-over-libSystem shim | 212 Linux calls; 2,359 C checks pass, also under ASan and UBSan |
+| Linux-over-libSystem shim | 223 numbers in shim.h. See compiler/backend/runtime/darwin/tests for runtime coverage |
 | Target `aarch64-macos`, `arm64_encode`, arm64 relocations, Mach-O object writer | done: compiled by the native compiler and used by every arm64 build here; tested against clang and ld; Mach-O fixes for recipe relocations (W6.1, W8.4) |
 | A64 assembler for the compiler (x86-shaped API, `compiler/backend/arm64/assembler`) | done: the compiler's own arm64 code comes from it; its C reference passes 216k checks and the x86-shaped lowering 440k sequences against an x86 model in a JIT; the table runtime keeps a virtual x86 stack on A64 (W8.5) |
 | `rattle/tools/x86-oracle` | expected x86 results and flags from the formal x86 model in AnTT: 4,465 vectors, about 30,000 cases a minute |
@@ -106,11 +102,24 @@ The rules:
 | M1 | a tiny Rattle program compiled on the Mac by stage0 with `BACKEND=backend-a64` runs natively: exit 42, then hello | **done** (2026-12-18) |
 | M2 | the whole stage-1 compiler runs natively; `std` programs through the shim | **done** (2026-12-19): stage0 built all 76 crates of stage 1 into a native arm64 executable in 4 h (8.7 GB peak); it compiles `core` and an app and links them (x86 output until M3). 19 of 23 `std` ladder programs pass natively |
 | M3 | the compiler targets `aarch64-macos` (baseline code); stage 1 emits arm64 and rebuilds itself | **done** (2026-12-19): the arm64-emitting compiler, built by Rattle alone (W8.4/W8.5: the native stage 1 built it as an x86-64 program, which compiled it for arm64), rebuilds itself natively to a byte-for-byte fixpoint, stage 1b = stage 2 = stage 3 (`tools/arm64-port/W8.1`); release `stage1b-arm64-macos-2026-12-19` |
-| M4 | the full `rattle` (AnTT linked in) builds itself on the Mac | in progress: all 209 crates of the full CLI build on the Mac (W9.1), also against the A64 assembler; next: build them for aarch64-macos with the native compiler, link with the AnTT image, drive the proof steps |
-| M5 | dev-speed code (quick) on arm64 | later |
-| M6, M7 | O3 and proofs for arm64 | later |
+| M4 | native full CLI and proof driver | Native CLI runs with AnTT. The 210-crate build, proof driver and baseline executable work. Keep the full CLI reproducibility test separate from the M3 bootstrap fixpoint. |
+| M5 | quick ARM64 development builds | Open. Compare outputs and diagnostics with baseline on the same programs. |
+| M6 | optimized ARM64 code | Open. Check optimized results against baseline before measuring speed. |
+| M7 | ARM64 proofs | Partial. Branches, fixup writes, relocation append and Darwin stub encoding have focused checks. Full refinement remains open. |
 
-The estimates are rough. The build times measured so far are much shorter than first assumed.
+## Next checks
+
+1. Run the same filesystem, process, thread and socket programs through proved and
+   unproved builds. Check both successful results and errors on macOS 15 and 26.
+   Exercise the native CLI and the proof driver in CI alongside stage0.
+2. Connect [the Darwin stub model](rattle/tools/arm64-port/M7-darwin/README.md)
+   to the native emitter and loader. Check register preservation, stack alignment,
+   Settings relocation, argument widths and result propagation. Specify shim
+   behavior separately, starting with read, write and close.
+3. Exercise library output and Rust/C boundaries from an external consumer.
+   Document the assumptions for foreign code before extending proof coverage.
+4. Track quick and O3 separately from the [compact baseline experiment](rattle/tools/arm64-port/M7-compact/README.md).
+   Keep comparing generated programs against the baseline and the bootstrap.
 
 ## On a Mac
 
