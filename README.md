@@ -80,35 +80,28 @@ Work in this order. Add a baseline comparison for each new Quick operation.
     Mach-O linking. Check the target and fallback path for every supported build mode.
 - [ ] **M7**. Prove that the linked ARM64 program preserves the behavior of verified MIR.
   Start with baseline. The [first native call trace](rattle/tools/arm64-port/M7-path/README.md)
-  checks one example. See [proof coverage and test commands](rattle/tools/arm64-port/M7/README.md). The end-to-end proof remains open.
+  checks one example. All eight areas have partial results. See the
+  [proofs, remaining work and test commands](rattle/tools/arm64-port/M7/README.md).
   - [ ] **M7.1 — Instructions.** Define the semantics of every ARM64 instruction the
     backend emits and prove that its encoding implements those semantics.
     [Instruction proofs](rattle/tools/arm64-port/M7-steps/README.md)
-    - [x] Prove [CMP flags and B.GE](rattle/tools/arm64-port/M7-flags/) across the signed 64-bit range.
   - [ ] **M7.2 — MIR lowering.** Prove that each MIR operation and control-flow edge
     preserves values, observable effects and traps when lowered to ARM64.
-    - [x] Relate [strict byte addition](rattle/tools/arm64-port/M7-mir-step/) and [u32 comparison edges](rattle/tools/arm64-port/M7-mir-edge/) to ARM64 results.
   - [ ] **M7.3 — Registers and calls.** Prove register allocation, spills, stack alignment,
     argument passing, register preservation and return behavior.
-    - [x] Prove [slot separation and two-register restoration](rattle/tools/arm64-port/M7-slots/) in variable-size frames.
   - [ ] **M7.4 — Memory and concurrency.** Prove loads, stores and bounds checks.
     Relate atomic operations and thread synchronization to the ARM64 memory model.
-    - [x] Prove [checked 64-bit array writes](rattle/tools/arm64-port/M7-bounds/) preserve neighboring bytes.
   - [ ] **M7.5 — Linking.** Prove that [relocations](rattle/tools/arm64-port/M7-relocations/README.md)
     and Mach-O layout preserve code and resolve targets correctly at the loaded address.
-    - [x] Prove direct BL targets with [signed Mach-O addends](rattle/tools/arm64-port/M7-addends/) under a common image slide.
   - [ ] **M7.6 — Darwin and FFI.** Specify the [Darwin calls](rattle/tools/arm64-port/M7-darwin/README.md),
     error paths and foreign-call contracts. Prove the wrappers against those contracts
     and list the assumptions about external code and the OS.
-    - [x] Check the [C library startup contract](rattle/tools/arm64-port/M7-ffi-contract/) and failure paths.
   - [ ] **M7.7 — Optimizations.** Prove that Quick and O3 rewrites, instruction selection
     and fallback paths preserve behavior. Extend the [arithmetic proofs](rattle/tools/arm64-port/M6-proof/README.md)
     to the emitted instructions.
-    - [x] Connect [32-bit immediate ADD and SUB](rattle/tools/arm64-port/M7-instruction-step/) to the offset rewrite model.
   - [ ] **M7.8 — End-to-end proof.** Compose these results from the exact MIR accepted
     by the verifier to the linked bytes and their execution. State the trusted assumptions
     and identify which backends the theorem covers.
-    - [x] Check [one baseline call and return](rattle/tools/arm64-port/M7-compose/) including the stack guard and overflow branch.
 
 ### Before calling the Apple Silicon port complete
 
