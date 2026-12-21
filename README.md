@@ -1,10 +1,10 @@
-# Rattle, self-hosting on Apple Silicon
+# Rattle for macOS on Apple Silicon
 
 > [!IMPORTANT]
 > **Rattle builds itself natively on Apple Silicon, byte for byte.** This is a fork of
 > [anthropics/rattle](https://github.com/anthropics/rattle) that ports Rattle to arm64 macOS
-> (Mach-O), with no Docker, no Rosetta and no VM. The work is on the `arm64-macos` branch (the
-> default here); `main` is upstream unchanged. Status on 2026-12-20:
+> (Mach-O), with no Docker, no Rosetta and no VM. Development takes place on the default branch
+> `arm64-macos`. Tested changes also land on `main`.
 >
 > - **Self-hosting, at a fixpoint.** The arm64-emitting bootstrap compiler, compiled by Rattle's
 >   own arm64 backend, rebuilds all 58 of its crates natively on an M3 Pro in 13-16 minutes, and the
@@ -16,11 +16,11 @@
 >   AnTT reference implementation) and by Rattle itself gave 174 of 174 identical outputs.
 > - **Built with Rattle alone.** The compiler you can download was made by Rattle; stage0 only made
 >   the first native bootstrap compiler. Prebuilt: release
->   [`stage1b-arm64-macos-2026-12-19`](https://github.com/punnerud/rattle/releases/tag/stage1b-arm64-macos-2026-12-19).
+>   [`stage1b-arm64-macos-2026-12-19`](https://github.com/punnerud/rattle-macos/releases/tag/stage1b-arm64-macos-2026-12-19).
 > - **The full `rattle` runs natively.** The whole command (210 crates: the prover, the O3 and quick
 >   generators) is built on the Mac by the native compiler and linked into an arm64 executable. Its
 >   output for `library/core` is byte-identical to the bootstrap compiler's. Download: release
->   [`rattle-native-aarch64-macos-2026-12-20`](https://github.com/punnerud/rattle/releases/tag/rattle-native-aarch64-macos-2026-12-20)
+>   [`rattle-native-aarch64-macos-2026-12-20`](https://github.com/punnerud/rattle-macos/releases/tag/rattle-native-aarch64-macos-2026-12-20)
 >   (one binary for M1 and newer, M1 instructions only; it uses only `libSystem` and `libiconv`), with a
 >   prebuilt standard library and an installer.
 > - **Proved builds on the Mac.** `tools/prove/rattle-prove` proves a program and the library natively,

@@ -10,7 +10,7 @@ can't do something yet, a crate may be Rust instead: the Rattle code calls it th
    `rattle-native-aarch64-macos-2026-12-19`:
 
    ```sh
-   gh release download rattle-native-aarch64-macos-2026-12-19 --repo punnerud/rattle
+   gh release download rattle-native-aarch64-macos-2026-12-19 --repo punnerud/rattle-macos
    shasum -a 256 -c SHA256SUMS && chmod +x rattle-aarch64-macos
    mkdir -p ~/bin && mv rattle-aarch64-macos ~/bin/rattle     # or set RATTLE_BIN=/path/to/it
    ```

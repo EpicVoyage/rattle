@@ -17,7 +17,7 @@ Mac into a native arm64 compiler, and that compiler reproduces itself exactly.**
 | Against the reference route | stage0, the reference route, needed about 4 h and 8.7 GB to build the 76-crate stage 1 | `W6.1`, M2 |
 | The full toolchain | all 209 crates of the full `rattle` (prover, O3 and quick generators) build on the Mac; 210 against the arm64 assembler | `W9.1` |
 | Programs | `std` programs run natively (`hello std`); a ladder test program builds in 7-9 s | `W8.5`, `W8.2` |
-| Prebuilt | release [`stage1b-arm64-macos-2026-12-19`](https://github.com/punnerud/rattle/releases/tag/stage1b-arm64-macos-2026-12-19), sha256-checked | |
+| Prebuilt | release [`stage1b-arm64-macos-2026-12-19`](https://github.com/punnerud/rattle-macos/releases/tag/stage1b-arm64-macos-2026-12-19), sha256-checked | |
 
 ## Current scope (2026-12-21)
 

@@ -8,8 +8,8 @@
 # `brew install USER/rattle/rattle`. It installs a prebuilt binary: Homebrew builds nothing.
 class Rattle < Formula
   desc "Rust-like language whose contracts are proved in AnTT (native arm64 macOS build)"
-  homepage "https://github.com/punnerud/rattle"
-  url "https://github.com/punnerud/rattle/releases/download/rattle-native-aarch64-macos-2026-12-20/rattle-aarch64-macos"
+  homepage "https://github.com/punnerud/rattle-macos"
+  url "https://github.com/punnerud/rattle-macos/releases/download/rattle-native-aarch64-macos-2026-12-20/rattle-aarch64-macos"
   version "2026.12.20"
   sha256 "5b3a72f703b4e45b33d2905344ba993d4a5e89c6a2ac9516c8640ddf89dd7e9d"
   license "Apache-2.0"
@@ -20,7 +20,7 @@ class Rattle < Formula
 
   # core..std built by the same rattle: tools/rattle-mac/build.sh finds it in HOMEBREW_PREFIX/share/rattle.
   resource "lib" do
-    url "https://github.com/punnerud/rattle/releases/download/rattle-native-aarch64-macos-2026-12-20/rattle-lib-aarch64-macos.tar.gz"
+    url "https://github.com/punnerud/rattle-macos/releases/download/rattle-native-aarch64-macos-2026-12-20/rattle-lib-aarch64-macos.tar.gz"
     sha256 "c92329511aea83e013bb29372e4641d89cae61e0d5071bd600dfa579e739a7e3"
   end
 
