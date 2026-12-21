@@ -21,11 +21,11 @@ Mac into a native arm64 compiler, and that compiler reproduces itself exactly.**
 
 ## Current scope (2026-12-21)
 
-The [native CLI](rattle/tools/release/GETTING-STARTED.md) builds and runs on Apple Silicon.
+The [native CLI](../tools/release/GETTING-STARTED.md) builds and runs on Apple Silicon.
 The baseline generator emits ARM64. The prover checks MIR, including core and std.
 A proved build relies on the ARM64 backend, linker and Darwin shim. Individual M7
 proofs below cover parts of this path. There is no end-to-end machine code proof.
-Unproved programs can use [Darwin std](rattle/docs/MACOS-STD.md) directly.
+Unproved programs can use [Darwin std](MACOS-STD.md) directly.
 
 ## Using the macOS port
 
@@ -34,15 +34,15 @@ The [native release](https://github.com/punnerud/rattle-macos/releases/tag/rattl
 includes an installer and a prebuilt standard library. The executable uses only libSystem and libiconv.
 The bootstrap compiler and the full CLI produce the same bytes for `library/core`.
 
-- **Build and prove a program.** Follow the [Mac guide](rattle/tools/release/GETTING-STARTED.md).
+- **Build and prove a program.** Follow the [Mac guide](../tools/release/GETTING-STARTED.md).
   The native proof driver checks the program and library without Bazel. The build wrapper’s
   `--prove` option builds the executable from the checked code.
 - **Choose a backend.** Use `--baseline` for ordinary builds. For experimental unproved
-  development builds, use [Quick](rattle/tools/arm64-port/M5-quick/README.md) with a compiler
+  development builds, use [Quick](../tools/arm64-port/M5-quick/README.md) with a compiler
   built with `--quick-arm64`. Unsupported functions fall back to baseline.
-- **Use existing code.** The [Mac build wrapper](rattle/tools/rattle-mac/build.sh) accepts Rust
-  crates and C files. [rattle-build](rattle/tools/cargo/rattle-build) integrates Rattle with Cargo.
-  [Darwin std](rattle/docs/MACOS-STD.md) covers files, I/O, time, threads, sockets, processes and signals.
+- **Use existing code.** The [Mac build wrapper](../tools/rattle-mac/build.sh) accepts Rust
+  crates and C files. [rattle-build](../tools/cargo/rattle-build) integrates Rattle with Cargo.
+  [Darwin std](MACOS-STD.md) covers files, I/O, time, threads, sockets, processes and signals.
 
 ### What the build checks establish
 
@@ -51,7 +51,7 @@ bootstrap compiler. The native linker can write a signed Mach-O executable witho
 `cc`, `ld` or `codesign`. A compiler linked that way reproduced itself byte for byte.
 A local type check of a 1,700-line crate took about two seconds.
 
-The [x86-64 prover workflow](.github/workflows/stage2-x86.yml) separately checks the CLI
+The [x86-64 prover workflow](../../.github/workflows/stage2-x86.yml) separately checks the CLI
 built on a Mac for Linux. It exercises proof steps, verdicts and counterexamples for invalid
 contracts. The Apple Silicon proof boundary is described above.
 
@@ -140,25 +140,25 @@ The rules:
 | M2 | the whole stage-1 compiler runs natively; `std` programs through the shim | **done** (2026-12-19): stage0 built all 76 crates of stage 1 into a native arm64 executable in 4 h (8.7 GB peak); it compiles `core` and an app and links them (x86 output until M3). 19 of 23 `std` ladder programs pass natively |
 | M3 | the compiler targets `aarch64-macos` (baseline code); stage 1 emits arm64 and rebuilds itself | **done** (2026-12-19): the arm64-emitting compiler, built by Rattle alone (W8.4/W8.5: the native stage 1 built it as an x86-64 program, which compiled it for arm64), rebuilds itself natively to a byte-for-byte fixpoint, stage 1b = stage 2 = stage 3 (`tools/arm64-port/W8.1`); release `stage1b-arm64-macos-2026-12-19` |
 | M4 | native full CLI and proof driver | Native CLI runs with AnTT. The 210-crate build, proof driver and baseline executable work. Keep the full CLI reproducibility test separate from the M3 bootstrap fixpoint. |
-| M5 | quick ARM64 development builds | [Local comparisons passed](rattle/tools/arm64-port/M5-quick/README.md#m5-checkpoint) with no reported fallback across the current fixtures. Quick remains experimental and opt-in. |
+| M5 | quick ARM64 development builds | [Local comparisons passed](../tools/arm64-port/M5-quick/README.md#m5-checkpoint) with no reported fallback across the current fixtures. Quick remains experimental and opt-in. |
 | M6 | optimized ARM64 code | Open. Check optimized results against baseline before measuring speed. |
 | M7 | ARM64 proofs | Partial. Branches, fixup writes, relocation append and Darwin stub encoding have focused checks. Full refinement remains open. |
 
 ## Next checks
 
-1. Confirm the [Quick comparison matrix](.github/workflows/arm64-quick.yml) on macOS 15 and 26.
-2. Keep the local regression command in the [M5 guide](rattle/tools/arm64-port/M5-quick/README.md)
+1. Confirm the [Quick comparison matrix](../../.github/workflows/arm64-quick.yml) on macOS 15 and 26.
+2. Keep the local regression command in the [M5 guide](../tools/arm64-port/M5-quick/README.md)
    green for new operand forms, including the assembler and concurrent atomic tests.
 3. Run the same filesystem, process, thread and socket programs through proved and
    unproved builds. Check both successful results and errors on macOS 15 and 26.
    Exercise the native CLI and the proof driver in CI alongside stage0.
-   Connect [the Darwin stub model](rattle/tools/arm64-port/M7-darwin/README.md)
+   Connect [the Darwin stub model](../tools/arm64-port/M7-darwin/README.md)
    to the native emitter and loader. Check register preservation, stack alignment,
    Settings relocation, argument widths and result propagation. Specify shim
    behavior separately, starting with read, write and close.
 4. Exercise library output and Rust/C boundaries from an external consumer.
    Document the assumptions for foreign code before extending proof coverage.
-5. Track O3 separately from the [compact baseline experiment](rattle/tools/arm64-port/M7-compact/README.md).
+5. Track O3 separately from the [compact baseline experiment](../tools/arm64-port/M7-compact/README.md).
 6. Complete ARM64 refinement through linking and the runtime boundary.
 
 ## On a Mac

@@ -6,8 +6,8 @@
 > inside one model is (the shared prefix paid once, 16 bodies drafted 3x faster than one stream).
 > Whether that gives the large speedups claimed for concept-first writing is still a hypothesis:
 > on the tasks measured so far, one strong model with a good concept was fast enough on its own.
-> Parts exist: the claims check ([tools/arm64-port/graph/](rattle/tools/arm64-port/graph/README.md))
-> and the content-keyed self-build driver ([tools/arm64-port/W6.3/](rattle/tools/arm64-port/W6.3/README.md)). The experiments' harness and tests are described in [tools/agent-experiments/](rattle/tools/agent-experiments/README.md).
+> Parts exist: the claims check ([tools/arm64-port/graph/](../tools/arm64-port/graph/README.md))
+> and the content-keyed self-build driver ([tools/arm64-port/W6.3/](../tools/arm64-port/W6.3/README.md)). The experiments' harness and tests are described in [tools/agent-experiments/](../tools/agent-experiments/README.md).
 
 ## 1. Idea
 
@@ -267,7 +267,7 @@ that experiment:
 
 Rattle itself runs natively on x86-64 Linux, which is upstream's platform, so the checker can run
 beside the model on a GPU cloud such as Modal with no port. The port's Modal tools
-([tools/modal/](rattle/tools/modal/README.md)) already build `antt` and run stage0 there. A first step is
+([tools/modal/](../tools/modal/README.md)) already build `antt` and run stage0 there. A first step is
 a small fine-tune, then measuring on the section 6 task whether it beats the general model on cost
 for the same check-pass rate. Only then is a larger effort worth it.
 

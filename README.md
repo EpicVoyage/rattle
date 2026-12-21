@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/rattle-macos.webp" width="390" alt="Rattle macOS ARM64">
+  <img src="rattle/docs/assets/rattle-macos.webp" width="390" alt="Rattle macOS ARM64">
 </p>
 
 # Rattle for macOS
@@ -20,7 +20,7 @@ rattle/tools/release/install.sh --tag rattle-native-aarch64-macos-2026-12-20 --p
 
 The installer checks the release checksums and removes the macOS quarantine attribute.
 
-**[Build your first program](rattle/tools/release/GETTING-STARTED.md)** · [Release notes](https://github.com/punnerud/rattle-macos/releases/tag/rattle-native-aarch64-macos-2026-12-20) · [How the port works](ARM64-MACOS.md)
+**[Build your first program](rattle/tools/release/GETTING-STARTED.md)** · [Release notes](https://github.com/punnerud/rattle-macos/releases/tag/rattle-native-aarch64-macos-2026-12-20) · [How the port works](rattle/docs/ARM64-MACOS.md)
 
 **What’s verified?** On macOS, Rattle checks proofs against the program’s intermediate representation (MIR).
 The ARM64 code generator, linker and runtime are still trusted.

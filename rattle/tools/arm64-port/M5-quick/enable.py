@@ -5,7 +5,7 @@ import re
 import sys
 
 tree = Path(sys.argv[1]).resolve() / "tree"
-if (tree / ".git").exists() or not (tree / "ARM64-MACOS.md").is_file():
+if (tree / ".git").exists() or not (tree / "rattle/tools/release/build-native.sh").is_file():
     raise SystemExit("expected a fresh native build archive")
 src = tree / "rattle/compiler/backend/codegen/quick/src"
 enc = src / "encode.rt"

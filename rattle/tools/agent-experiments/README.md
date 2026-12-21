@@ -1,6 +1,6 @@
 # Agent experiments: concept first, bodies in parallel
 
-The harness and the record of the experiments in [PARALLEL-AGENTS.md](../../../PARALLEL-AGENTS.md),
+The harness and the record of the experiments in [PARALLEL-AGENTS.md](../../docs/PARALLEL-AGENTS.md),
 section 6 ("Result 1", "Result 2") and section 10 (the Y-combinator loop). The discussion of the
 results is there; this file describes the tasks, the checks, the arms and how to run them again.
 

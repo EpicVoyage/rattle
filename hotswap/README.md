@@ -113,7 +113,7 @@ nice -n 10 ../rattle/build/cargo-mac/release/antt check -j 1 --no-cache src
 ```
 
 `../rattle/build/cargo-mac/release/antt` is the native AnTT built as in
-[ARM64-MACOS.md](../ARM64-MACOS.md); any AnTT build of this repository works. The check takes about
+[ARM64-MACOS.md](../rattle/docs/ARM64-MACOS.md); any AnTT build of this repository works. The check takes about
 0.5 s and exits 0 with 126 declarations admitted, no holes and no axioms. Without `--no-cache`, it
 uses AnTT's cache. `antt-project.json` mounts `std` and `native` from `../antt/lib` and enables the
 `nat` extension.
