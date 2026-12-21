@@ -44,3 +44,33 @@ impl Assembler {
         }
     }
 }
+
+impl Assembler {
+    pub fn quick_compare(&mut self, left: Register, right: Option<Register>, value: u64, width: u8) {
+        let size = if width == 8 { Size::X } else { Size::W };
+        let rm = match right {
+            Some(reg) => encode::number(reg),
+            None => {
+                encode::materialize(&mut self.bytes, encode::TEMP, value);
+                encode::TEMP
+            }
+        };
+        self.put(data::arith_reg(size, Arith::Subs, arm64_encode::ZR, encode::number(left), rm, Shift::Lsl, 0));
+        self.flags = Flags::SubLike;
+    }
+
+    pub fn quick_test(&mut self, reg: Register, width: u8) {
+        let rn = encode::number(reg);
+        let size = if width == 8 { Size::X } else { Size::W };
+        let shift = if width == 1 { 24 } else if width == 2 { 16 } else { 0 };
+        // Shift the tested field into the high bits so N is the correct sign.
+        let src = if shift == 0 {
+            rn
+        } else {
+            self.put(data::arith_reg(size, Arith::Add, encode::TEMP, arm64_encode::ZR, rn, Shift::Lsl, shift));
+            encode::TEMP
+        };
+        self.put(data::logic_reg(size, data::Logic::Ands, false, arm64_encode::ZR, src, src, Shift::Lsl, 0));
+        self.flags = Flags::Logic;
+    }
+}

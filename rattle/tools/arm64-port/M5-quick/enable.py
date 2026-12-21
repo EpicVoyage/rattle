@@ -11,14 +11,24 @@ src = tree / "rattle/compiler/backend/codegen/quick/src"
 enc = src / "encode.rt"
 text = enc.read_text()
 for old, new in [
-    ("pub struct Encoder {", "pub struct Encoder {\n    native: assembler::Assembler,\n    declined: bool,\n    returned: bool,"),
+    ("        let is_used = self.is_used(label);", """        self.target_word(label, false, condition);
+        let is_used = self.is_used(label);"""),
+    ("        aim(&mut self.labels, label, here);", """        self.target_word(label, true, ALWAYS);
+        aim(&mut self.labels, label, here);"""),
+    ("pub struct Encoder {", "pub struct Encoder {\n    native: assembler::Assembler,\n    declined: bool,\n    returned: bool,\n    compared: bool,\n    open: usize,\n    targets: Vec<Option<Target>>,"),
     ("            bytes: Vec::new(),", """            native: assembler::Assembler::new(),
             declined: false,
             returned: false,
+            compared: false,
+            targets: Vec::new(),
+            open: 0,
             bytes: Vec::new(),"""),
     ("        self.bytes.clear();", """        self.native.clear();
         self.declined = false;
         self.returned = false;
+        self.compared = false;
+        self.open = 0;
+        self.targets.clear();
         self.bytes.clear();"""),
 ]:
     if text.count(old) != 1:
@@ -26,7 +36,7 @@ for old, new in [
     text = text.replace(old, new)
 start = text.index("        let count = self.jumps.len();", text.index("    pub fn finish<"))
 end = text.index("\n    }", start)
-text = text[:start] + """        if self.declined || !self.returned || self.jumps.len() != 0 || self.references.len() != 0 {
+text = text[:start] + """        if self.declined || !self.returned || self.open != 0 || self.references.len() != 0 {
             return None;
         }
         match self.native.finish() {
@@ -40,6 +50,10 @@ enc.write_text(text + Path(__file__).with_name("leaf.rt").read_text())
 supported = {
     ("control", "ret"): "out.native.emit(assembler::Instruction::Ret); out.returned = true;",
     ("words", "constant"): "out.literal(to, word);",
+    ("words", "test"): "out.test_word(width, own);",
+    ("words", "set_byte"): "out.set_word(condition, to);",
+    ("words", "move_if"): "out.select_word(condition, to, from);",
+    ("words", "move_unless_below"): "out.select_word(3, to, from);",
     ("words", "store"): "out.access_word(false, width, to, from);",
     ("words", "mov"): "out.copy_word(width, to, from);",
     ("words", "lea"): "out.address_word(width, to, from);",

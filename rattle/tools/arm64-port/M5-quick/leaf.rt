@@ -104,6 +104,19 @@ impl Encoder {
     }
 
     fn arithmetic(&mut self, op: u8, width: u8, to: u8, src: Source) {
+        self.compared = false;
+        if op == CMP && (width == 4 || width == 8) && let Some(rd) = leaf_register(to) {
+            match src {
+                Source::Reg(rs) => self.native.quick_compare(rd, Some(rs), 0, width),
+                Source::Imm(n) => self.native.quick_compare(rd, None, (n as i64).cast_unsigned(), width),
+                Source::Mem(_) => {
+                    self.declined = true;
+                    return;
+                }
+            }
+            self.compared = true;
+            return;
+        }
         let kind = match op {
             ADD => Some(AluOp::Add),
             OR => Some(AluOp::Or),
@@ -149,6 +162,7 @@ impl Encoder {
     }
 
     fn product(&mut self, width: u8, to: u8, from: Rm) {
+        self.compared = false;
         if from.scale == DIRECT && let Some(rd) = leaf_register(to)
             && let Some(rs) = leaf_register(from.base)
         {
@@ -175,6 +189,96 @@ impl Encoder {
             self.narrow(rd, width);
         } else {
             self.declined = true;
+        }
+    }
+}
+
+use assembler::{Condition, RelativeOp};
+
+// A forward reference has exactly one binding token. The label remains
+// available for back edges after binding.
+#[derive(Drop)]
+struct Target {
+    label: assembler::Label,
+    pending: Option<assembler::Unbound>,
+}
+
+impl Encoder {
+    fn condition(&self, code: u8) -> Option<Condition> {
+        if !self.compared || self.declined { return None; }
+        match code {
+            BELOW => Some(Condition::Below),
+            ABOVE_OR_EQUAL => Some(Condition::AboveOrEqual),
+            EQUAL => Some(Condition::Equal),
+            NOT_EQUAL => Some(Condition::NotEqual),
+            BELOW_OR_EQUAL => Some(Condition::BelowOrEqual),
+            ABOVE => Some(Condition::Above),
+            LESS => Some(Condition::Less),
+            GREATER_OR_EQUAL => Some(Condition::GreaterOrEqual),
+            LESS_OR_EQUAL => Some(Condition::LessOrEqual),
+            GREATER => Some(Condition::Greater),
+            _ => None,
+        }
+    }
+
+    fn test_word(&mut self, width: u8, own: u8) {
+        if memory_width(width).is_some() && let Some(reg) = leaf_register(own) {
+            self.native.quick_test(reg, width);
+            self.compared = true;
+        } else {
+            self.declined = true;
+        }
+    }
+
+    fn set_word(&mut self, code: u8, to: u8) {
+        if let Some(c) = self.condition(code) && let Some(rd) = leaf_register(to) {
+            self.native.emit(Instruction::Set(c, rd));
+        } else {
+            self.declined = true;
+        }
+    }
+
+    fn select_word(&mut self, code: u8, to: u8, from: Rm) {
+        if from.scale == DIRECT && let Some(c) = self.condition(code)
+            && let Some(rd) = leaf_register(to) && let Some(rs) = leaf_register(from.base)
+        {
+            self.native.emit(Instruction::Cmov(c, rd, rs));
+        } else {
+            self.declined = true;
+        }
+    }
+
+    fn target_word(&mut self, id: Label, bind: bool, code: u8) {
+        if self.declined { return; }
+        let at = id as usize;
+        while self.targets.len() <= at {
+            self.targets.push(None);
+        }
+        if self.targets[at].is_none() {
+            let token = self.native.new_label();
+            self.targets[at] = Some(Target { label: token.label(), pending: Some(token) });
+            self.open += 1;
+        }
+        let op = if bind || code == ALWAYS {
+            RelativeOp::Jump
+        } else if let Some(c) = self.condition(code) {
+            RelativeOp::JumpIf(c)
+        } else {
+            self.declined = true;
+            return;
+        };
+        if let Some(target) = &mut self.targets[at] {
+            if bind {
+                self.compared = false;
+                if let Some(token) = target.pending.take() {
+                    self.native.bind(token);
+                    self.open -= 1;
+                } else {
+                    self.declined = true;
+                }
+            } else {
+                self.native.jump(op, target.label);
+            }
         }
     }
 }
