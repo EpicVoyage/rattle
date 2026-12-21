@@ -55,7 +55,15 @@ impl Assembler {
                 encode::TEMP
             }
         };
-        self.put(data::arith_reg(size, Arith::Subs, arm64_encode::ZR, encode::number(left), rm, Shift::Lsl, 0));
+        // Align both fields at bit 31 so subtraction preserves narrow NZCV.
+        let shift = if width == 1 { 24 } else if width == 2 { 16 } else { 0 };
+        let rn = if shift == 0 {
+            encode::number(left)
+        } else {
+            self.put(data::lsl_imm(size, encode::OPERAND, encode::number(left), shift));
+            encode::OPERAND
+        };
+        self.put(data::arith_reg(size, Arith::Subs, arm64_encode::ZR, rn, rm, Shift::Lsl, shift));
         self.flags = Flags::SubLike;
     }
 

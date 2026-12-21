@@ -109,7 +109,7 @@ impl Encoder {
 
     fn arithmetic(&mut self, op: u8, width: u8, to: u8, src: Source) {
         self.compared = false;
-        if op == CMP && (width == 4 || width == 8) && let Some(rd) = leaf_register(to) {
+        if op == CMP && (width == 1 || width == 2 || width == 4 || width == 8) && let Some(rd) = leaf_register(to) {
             match src {
                 Source::Reg(rs) => self.native.quick_compare(rd, Some(rs), 0, width),
                 Source::Imm(n) => self.native.quick_compare(rd, None, (n as i64).cast_unsigned(), width),
