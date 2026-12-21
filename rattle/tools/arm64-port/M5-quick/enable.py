@@ -243,3 +243,10 @@ temp = "const FLOAT_TEMP: u32 = 16;"
 if body.count(temp) != 1:
     raise ValueError("review ARM64 conversion scratch")
 machine.write_text(body.replace(temp, "const FLOAT_TEMP: u32 = 25;"))
+
+# Compile the fixed packed sequences once, during the opt-in archive build.
+# The installed compiler needs neither Python nor clang to emit them.
+sys.dont_write_bytecode = True
+from packed import generate
+with enc.open("a") as out:
+    out.write(generate())

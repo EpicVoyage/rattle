@@ -49,7 +49,7 @@ impl Encoder {
         } else if let Some(word) = neon_word(code, width) {
             self.native.quick_lanes(word, fp_reg(to), fp_reg(from));
         } else {
-            self.decline("unsupported vector_lanes operands");
+            self.packed_lanes(code, width, to, from);
         }
     }
 }

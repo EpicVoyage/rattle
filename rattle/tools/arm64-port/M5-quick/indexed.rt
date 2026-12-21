@@ -387,3 +387,18 @@ impl Assembler {
         self.flags = Flags::Unknown;
     }
 }
+
+impl Assembler {
+    pub fn quick_packed_inputs(&mut self, first: Xmm, second: Xmm) {
+        self.put(float::vector_orr(24, first as u32, first as u32));
+        self.put(float::vector_orr(25, second as u32, second as u32));
+    }
+
+    pub fn quick_packed_word(&mut self, word: u32) {
+        self.put(word);
+    }
+
+    pub fn quick_packed_output(&mut self, dst: Xmm) {
+        self.put(float::vector_orr(dst as u32, 26, 26));
+    }
+}
