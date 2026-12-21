@@ -1,5 +1,22 @@
 # Getting started with Rattle on an Apple silicon Mac
 
+## Homebrew
+
+On an Apple Silicon Mac with macOS 13 or newer, Python 3 and Xcode Command Line Tools, run
+
+```sh
+brew install punnerud/rattle/rattle-macos
+brew test rattle-macos
+```
+
+The [tap](https://github.com/punnerud/homebrew-rattle#run-your-first-program) includes
+the native compiler, standard library and build tools. Use `rattle-mac` in place of
+`tools/rattle-mac/build.sh` in the examples below. The package is named `rattle-macos`
+and the compiler is named `rattle`. The tap currently ships the December 20 preview.
+For the examples that use a checkout, follow the instructions below.
+
+## Manual installation and examples
+
 This guide installs the native `rattle` for arm64 macOS, builds a first program, calls a Rust crate,
 and proves a program. Every command below was run as shown, on an M3 Pro with macOS 26.7, and the output
 is the real output (a long line is cut with `…`; the paths are those of that run).
@@ -65,8 +82,6 @@ The bundle holds `core`, `os`, `access`, `global`, `alloc`, `heap` and `std`, co
 finds it beside `bin/` and copies it into the store, so the standard library is not compiled again. Here
 hello's first build took 9 to 11 s with the bundle and 138 s without it (521 s in a busier run), and the
 program was the same, byte for byte. `RATTLE_LIB=none` (or `--lib none`) turns it off.
-
-With Homebrew: `tools/release/rattle.rb` is a draft formula for a tap of your own (not published).
 
 ## 2. Hello, world
 
