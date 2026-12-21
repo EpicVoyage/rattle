@@ -79,7 +79,7 @@ Work in this order. Add a baseline comparison for each new Quick operation.
     Mach-O linking. Check the target and fallback path for every supported build mode.
 - [ ] **M7**. Prove that the linked ARM64 program preserves the behavior of verified MIR.
   Start with baseline. The [first native call trace](rattle/tools/arm64-port/M7-path/README.md)
-  checks one example. The end-to-end proof remains open.
+  checks one example. See [proof coverage and test commands](rattle/tools/arm64-port/M7/README.md). The end-to-end proof remains open.
   - [ ] **M7.1 — Instructions.** Define the semantics of every ARM64 instruction the
     backend emits and prove that its encoding implements those semantics.
     [Instruction proofs](rattle/tools/arm64-port/M7-steps/README.md)

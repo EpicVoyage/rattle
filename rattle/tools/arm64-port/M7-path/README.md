@@ -11,6 +11,14 @@ The [fixture](../M4.3/crates/) calls `mylib::next(41)` from `app::main`.
 The precondition requires an input below 42 and the contract bounds the
 result by 42. The expected exact result comes from the implementation.
 
+The same run now passes its artifacts to two additional checks before
+executing the program. [M7.2](../M7-mir-step/) requires a single matching
+71-byte MIR fragment in the verdict plus seven instruction words in both
+the object and executable. [M7.8](../M7-compose/) checks the successful
+call path in that executable and models stack and return-address restoration.
+These checks pin one lowering and its layout. They leave the rest of the
+verdict and the stack overflow path open.
+
 | Stage | Evidence | What remains open |
 | --- | --- | --- |
 | Source → MIR | The Mac proof driver checks contracts, typing and the program verdict. The test requires its MIR output and identical driver and wrapper executables. | The verdict covers MIR. The baseline emitter compiles the same sources separately. Establish that its input agrees with that exact verdict MIR. |

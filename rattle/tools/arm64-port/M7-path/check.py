@@ -53,6 +53,17 @@ unfolding call_at emit encode
     subprocess.run([os.environ["ANTT"], "check", "--no-cache", "-j", "1", src], check=True)
 
 
+def replay_arg(word):
+    # A copied proof cache records paths from the original checkout.
+    cache = os.getenv("RATTLE_PROVE_CACHE") or Path(os.getenv("XDG_CACHE_HOME") or Path.home()/".cache")/"rattle-prove"
+    for key, actual in (("RATTLE_PROVE_KEY_CACHE", cache),
+                        ("RATTLE_PROVE_KEY_SOURCE", os.getenv("RATTLE_SOURCE") or root)):
+        old = os.getenv(key)
+        if old and Path(word).is_relative_to(old):
+            return str(Path(actual).resolve() / Path(word).relative_to(old))
+    return word
+
+
 def check(work):
     compiler = os.environ["RATTLE_BIN"]
     exe = work/"p"
@@ -68,6 +79,7 @@ def check(work):
             _, name, directory = line.split("\t")
             args = (Path(directory)/f"{name}.object.words").read_text().splitlines()
             args.remove("--baseline")
+            args = [replay_arg(arg) for arg in args]
             roots.append(work/f"{name}.mir")
             args[args.index("--output")+1] = roots[-1]
             subprocess.run([compiler, "mir", *args], check=True)
@@ -89,10 +101,14 @@ def check(work):
     prove(work, [("object-call", *before[:3]), ("linked-call", *after[:3]),
                  ("shim-call", after[5]+at, after[3]["_rattle_linux_call"], foreign)])
     subprocess.run(["codesign", "-v", exe], check=True)
+    subprocess.run([sys.executable, "-B", here.parent/"M7-mir-step/check.py",
+                    "--artifacts", work/"mylib.mir", proof/"p.mir", obj, exe], check=True)
+    subprocess.run([sys.executable, "-B", here.parent/"M7-compose/check.py", exe], check=True)
     if subprocess.run([exe], timeout=20).returncode != 42 or end.read_text() != "returned 42\n":
         raise ValueError("expected 42 from both paths")
     print("Interpreter and signed executable returned 42. Checked three branch encodings plus the relocated calls.")
 
 
-with tempfile.TemporaryDirectory() as tmp:
-    check(Path(tmp))
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        check(Path(tmp))
