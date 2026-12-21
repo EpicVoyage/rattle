@@ -46,6 +46,7 @@
 #   --jobs N            compiler processes (default 4); --cargo-jobs N (default 4)
 #   --slot DIR          a lock folder held while compiler processes run (selfbuild's --slot; default none)
 #   --cargo-slot DIR    a lock folder held while Cargo runs (default none)
+#   --quick-arm64       experimental Quick integer leaves and ARM64 baseline fallback
 #   --compact           experimental ARM64 function bodies with one wide retry on LargeCode
 #   --no-bundle         don't build the library bundle
 # The caller is expected to run it under nice -n 10.
@@ -54,7 +55,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 usage() { sed -n '5,/^# The caller/p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 repo= commit=HEAD work= compiler= cache=${RATTLE_RELEASE_CACHE:-$HOME/Library/Caches/rattle-release}
-antt= seed_cargo= seed_commit= jobs=4 cargo_jobs=4 slot= cargo_slot= bundle=1 compact=0
+antt= seed_cargo= seed_commit= jobs=4 cargo_jobs=4 slot= cargo_slot= bundle=1 compact=0 quick_arm64=0
 while [ $# -gt 0 ]; do
   case $1 in
     --work) work=$2; shift 2 ;;
@@ -69,6 +70,7 @@ while [ $# -gt 0 ]; do
     --cargo-jobs) cargo_jobs=$2; shift 2 ;;
     --slot) slot=$2; shift 2 ;;
     --cargo-slot) cargo_slot=$2; shift 2 ;;
+    --quick-arm64) quick_arm64=1; shift ;;
     --compact) compact=1; shift ;;
     --no-bundle) bundle=0; shift ;;
     -h | --help) usage ;;
@@ -113,6 +115,10 @@ say "commit $full; compiler $compiler (sha256 $csha)"
 M42=$R/tools/arm64-port/M4.2
 [ -x "$M42/gen-crates.sh" ] || die "the commit has no tools/arm64-port/M4.2/gen-crates.sh"
 "$M42/gen-crates.sh" "$R" > "$work/tree.crates"
+if [ "$quick_arm64" = 1 ]; then
+  say "experimental ARM64 Quick leaf emission"
+  python3 "$R/tools/arm64-port/M5-quick/enable.py" "$work"
+fi
 if [ "$compact" = 1 ]; then
   say "experimental compact baseline with wide retry"
   python3 "$R/tools/arm64-port/M7-compact/enable.py" "$work"
@@ -327,6 +333,7 @@ fi
 { echo "commit $full"
   echo "compiler_source $source_hash"
   echo "compact_baseline $compact"
+  echo "quick_arm64 $quick_arm64"
   echo "bootstrap_compiler_sha256 $csha"
   echo "antt_sha256 $(sha "$antt")"
   echo "image_key $image_key"

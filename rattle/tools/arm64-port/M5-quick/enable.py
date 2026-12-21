@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Route Quick's flat leaf instructions to the ARM64 assembler in a build archive."""
+from pathlib import Path
+import re
+import sys
+
+tree = Path(sys.argv[1]).resolve() / "tree"
+if (tree / ".git").exists() or not (tree / "ARM64-MACOS.md").is_file():
+    raise SystemExit("expected a fresh native build archive")
+src = tree / "rattle/compiler/backend/codegen/quick/src"
+enc = src / "encode.rt"
+text = enc.read_text()
+for old, new in [
+    ("pub struct Encoder {", "pub struct Encoder {\n    native: assembler::Assembler,\n    declined: bool,\n    returned: bool,"),
+    ("            bytes: Vec::new(),", """            native: assembler::Assembler::new(),
+            declined: false,
+            returned: false,
+            bytes: Vec::new(),"""),
+    ("        self.bytes.clear();", """        self.native.clear();
+        self.declined = false;
+        self.returned = false;
+        self.bytes.clear();"""),
+]:
+    if text.count(old) != 1:
+        raise ValueError(old)
+    text = text.replace(old, new)
+start = text.index("        let count = self.jumps.len();", text.index("    pub fn finish<"))
+end = text.index("\n    }", start)
+text = text[:start] + """        if self.declined || !self.returned || self.jumps.len() != 0 || self.references.len() != 0 {
+            return None;
+        }
+        match self.native.finish() {
+            Ok(code) => Some(code),
+            Err(_) => None,
+        }""" + text[end:]
+enc.write_text(text + Path(__file__).with_name("leaf.rt").read_text())
+
+# Leave the emitter's label accounting intact. Unknown operations decline the
+# entire function. No bytes from the x86 encoder can reach the returned Code.
+supported = {
+    ("control", "ret"): "out.native.emit(assembler::Instruction::Ret); out.returned = true;",
+    ("words", "constant"): "out.literal(to, word);",
+    ("words", "mov"): "out.copy_word(width, to, from);",
+    ("words", "lea"): "out.address_word(width, to, from);",
+    ("words", "multiply"): "out.product(width, to, from);",
+    ("words", "extend"): "out.extend_word(to, from, width, is_signed);",
+    ("words", "alu"): "out.binary(operator, width, to, from);",
+    ("words", "immediate"): "out.immediate_word(operator, width, to, word);",
+}
+seen = set()
+for module in ("control", "words", "floats", "vectors"):
+    file = src / "encode" / (module + ".rt")
+    source = file.read_text()
+    def lower(match):
+        key = (module, match[2])
+        seen.add(key)
+        body = supported.get(key, "out.declined = true;")
+        return match[1] + "\n    out.bytes.push(0);\n    " + body + "\n}"
+    result = re.sub(r"^(pub fn (\w+)<level l>\(out: &mut Encoder.*?^\{).*?^\}", lower, source, flags=re.M | re.S)
+    file.write_text(result)
+if len(seen) != 55 or not supported.keys() <= seen:
+    raise ValueError("review Quick encoder entry points")

@@ -1,0 +1,139 @@
+
+// SPDX-License-Identifier: Apache-2.0
+use assembler::{Address, Width, AluOp, Instruction, Register, Source};
+
+fn leaf_register(n: u8) -> Option<Register> {
+    match n {
+        0 => Some(Register::Rax),
+        1 => Some(Register::Rcx),
+        2 => Some(Register::Rdx),
+        3 => Some(Register::Rbx),
+        6 => Some(Register::Rsi),
+        7 => Some(Register::Rdi),
+        8 => Some(Register::R8),
+        9 => Some(Register::R9),
+        10 => Some(Register::R10),
+        11 => Some(Register::R11),
+        12 => Some(Register::R12),
+        13 => Some(Register::R13),
+        14 => Some(Register::R14),
+        15 => Some(Register::R15),
+        _ => None,
+    }
+}
+
+impl Encoder {
+    fn literal(&mut self, to: u8, value: u64) {
+        if let Some(rd) = leaf_register(to) {
+            self.native.emit(Instruction::MovAbs(rd, value));
+        } else {
+            self.declined = true;
+        }
+    }
+
+    fn copy_word(&mut self, width: u8, to: u8, from: Rm) {
+        if from.scale == DIRECT
+            && let Some(rd) = leaf_register(to)
+            && let Some(rs) = leaf_register(from.base)
+        {
+            self.native.emit(Instruction::Mov(rd, Source::Reg(rs)));
+            self.narrow(rd, width);
+        } else {
+            self.declined = true;
+        }
+    }
+
+    fn binary(&mut self, op: u8, width: u8, to: u8, from: Rm) {
+        if from.scale == DIRECT && let Some(rs) = leaf_register(from.base) {
+            self.arithmetic(op, width, to, Source::Reg(rs));
+        } else {
+            self.declined = true;
+        }
+    }
+
+    fn immediate_word(&mut self, op: u8, width: u8, to: Rm, word: u64) {
+        if to.scale == DIRECT && word <= 2147483647 {
+            self.arithmetic(op, width, to.base, Source::Imm(word as i32));
+        } else {
+            self.declined = true;
+        }
+    }
+
+    fn arithmetic(&mut self, op: u8, width: u8, to: u8, src: Source) {
+        let kind = match op {
+            ADD => Some(AluOp::Add),
+            OR => Some(AluOp::Or),
+            AND => Some(AluOp::And),
+            SUB => Some(AluOp::Sub),
+            XOR => Some(AluOp::Xor),
+            _ => None,
+        };
+        if let Some(rd) = leaf_register(to) && let Some(k) = kind {
+            self.native.emit(Instruction::Alu(k, rd, src));
+            self.narrow(rd, width);
+        } else {
+            self.declined = true;
+        }
+    }
+}
+
+impl Encoder {
+    fn narrow(&mut self, rd: Register, width: u8) {
+        if width == 4 {
+            self.native.emit(Instruction::ZeroExtend(rd, Width::Bits32));
+        } else if width != 8 {
+            self.declined = true;
+        }
+    }
+
+    fn extend_word(&mut self, to: u8, from: Rm, width: u8, signed: bool) {
+        self.copy_word(8, to, from);
+        let bits = match width {
+            1 => Some(Width::Bits8),
+            2 => Some(Width::Bits16),
+            4 => Some(Width::Bits32),
+            8 => Some(Width::Bits64),
+            _ => None,
+        };
+        if let Some(rd) = leaf_register(to) && let Some(w) = bits {
+            if signed {
+                self.native.emit(Instruction::SignExtend(rd, w));
+            } else {
+                self.native.emit(Instruction::ZeroExtend(rd, w));
+            }
+        } else {
+            self.declined = true;
+        }
+    }
+
+    fn product(&mut self, width: u8, to: u8, from: Rm) {
+        if from.scale == DIRECT && let Some(rd) = leaf_register(to)
+            && let Some(rs) = leaf_register(from.base)
+        {
+            self.native.emit(Instruction::Imul(rd, Source::Reg(rs)));
+            self.narrow(rd, width);
+        } else {
+            self.declined = true;
+        }
+    }
+
+    fn address_word(&mut self, width: u8, to: u8, from: Rm) {
+        if from.scale == 0 && let Some(rd) = leaf_register(to)
+            && let Some(base) = leaf_register(from.base)
+        {
+            if from.index == NO_INDEX {
+                self.native.emit(Instruction::Lea(rd, Address { base, offset: from.offset as i32 }));
+            } else if from.offset == 0 && from.index != to
+                && let Some(index) = leaf_register(from.index)
+            {
+                self.native.emit(Instruction::Mov(rd, Source::Reg(base)));
+                self.native.emit(Instruction::Alu(AluOp::Add, rd, Source::Reg(index)));
+            } else {
+                self.declined = true;
+            }
+            self.narrow(rd, width);
+        } else {
+            self.declined = true;
+        }
+    }
+}

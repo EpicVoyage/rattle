@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+#![targets("aarch64-macos")]
+#[inline(never)]
+fn mix(a: u64, b: u64) -> u64 {
+    ((a ^ b).wrapping_add(11) & 255) | 1
+}
+
+#[inline(never)]
+fn choose(a: u64, b: u64) -> u64 {
+    if a < b { mix(a, b) } else { a.wrapping_mul(b) }
+}
+
+fn main() -> u8 {
+    if choose(7, 12) != 23 { return 1; }
+    if choose(12, 7) != 84 { return 2; }
+    if mix(0xffff_ffff_ffff_ffff, 0) != 11 { return 3; }
+    42
+}
