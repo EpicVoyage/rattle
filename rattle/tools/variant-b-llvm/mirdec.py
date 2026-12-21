@@ -357,6 +357,69 @@ def load_bytes(data):
             "end": end, "size": len(data)}
 
 
+def checksum(data):
+    """encoding/src/checksum.rt, including its final zero-padded block."""
+    mask = (1 << 64) - 1
+    for_word = 0xd6b14c937e25a8f7
+    for_state = 0x8f3ad52c69e41b7d
+
+    def mix(state, word):
+        value = state ^ ((word * for_word) & mask)
+        rotated = ((value << 29) | (value >> 35)) & mask
+        return (rotated * for_state) & mask
+
+    lanes = [for_state] * 4
+    for start in range(0, len(data) + 1, 32):
+        block = data[start:start + 32].ljust(32, b"\0")
+        for index in range(4):
+            word = int.from_bytes(block[index * 8:index * 8 + 8], "little")
+            lanes[index] = mix(lanes[index], word)
+    state = len(data)
+    for lane in lanes:
+        state = mix(state, lane)
+    return state.to_bytes(8, "little")
+
+
+def load_verdict(path):
+    """Read the exact whole-program MIR emitted by `rattle verdict --mir`.
+
+    compiler/cli/src/mir_file.rt defines the file as the limits and entry ID,
+    a list of Units, and a Rope of optional optimizer hints. LLVM lowers the
+    original Units and has no use for the hints. Check the entire file's
+    native checksum and consume every field without searching for a header.
+    The caller is responsible for obtaining the file from a successful verdict.
+    """
+    import hashlib
+    with open(path, "rb") as stream:
+        data = stream.read()
+    payload, stored = data[:-8], data[-8:]
+    if checksum(payload) != stored:
+        raise Bad("invalid verdict MIR checksum")
+    r = R(payload)
+    max_type_depth = r.le(4)
+    main_id = r.le(8)
+    count = compact(r)
+    if count == 0:
+        raise Bad("verdict contains no crates")
+    functions, declarations = [], []
+    for _ in range(count):
+        crate_functions, crate_declarations = unit(r)
+        functions.extend(crate_functions)
+        declarations.extend(crate_declarations)
+    # Rope = list of (u64-counted bytes, u64 zero-fill count). Hints are not
+    # used by this backend, so skip the runs without expanding their zeros.
+    for _ in range(compact(r)):
+        r.take(r.le(8))
+        r.le(8)
+    if not r.done():
+        raise Bad("trailing bytes in verdict MIR")
+    if main_id not in {item_id for item_id, _, _ in functions}:
+        raise Bad("verdict entry is missing from its MIR")
+    return {"functions": functions, "declarations": declarations, "foreign": [],
+            "main_id": main_id, "max_type_depth": max_type_depth, "crate_count": count,
+            "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+
+
 # ---- text
 
 def show(v):

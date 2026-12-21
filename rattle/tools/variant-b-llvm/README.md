@@ -1,5 +1,17 @@
 # Variant B: Rattle MIR to LLVM IR
 
+## Experimental ARM64 verdict route
+
+On native ARM64 macOS, `tools/rattle-mac/build.sh app.crates -o app --o3` now runs the usual proofs,
+requests the whole-program MIR from the successful verdict, and compiles it through this prototype and
+clang `-O3`. The `--verdict` command-line mode of `mir2ll.py` consumes the complete verified file (all
+crates and the entry point), validates its native checksum, and requires strict lowering. The target
+must match the target of the verdict. It also handles explicit large array constants using their
+uniform element layout. See [the native driver](../rattle-mac/README.md#commands) for usage and limitations.
+The LLVM translation and generated machine code still do not have a formal proof. A successful
+Rattle verdict establishes the source program's MIR-level guarantees, and the build consumes that exact
+MIR. The rest of this document records the original prototype study.
+
 This folder is a study, not a backend. It asks whether a backend that turns Rattle's MIR into LLVM IR is worth building, so that a Rattle program could reach every target LLVM has. The study uses a prototype to answer with evidence.
 
 MIR's meaning stays as it is. What a program built this way loses is the backend's proof: nothing is proved of `mir2ll.py`, LLVM, `rt/` or the C library. That is where the arm64 port's own backend already stands.
