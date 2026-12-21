@@ -22,7 +22,38 @@ fn leaf_register(n: u8) -> Option<Register> {
     }
 }
 
+fn memory_width(width: u8) -> Option<Width> {
+    match width {
+        1 => Some(Width::Bits8),
+        2 => Some(Width::Bits16),
+        4 => Some(Width::Bits32),
+        8 => Some(Width::Bits64),
+        _ => None,
+    }
+}
+
+// Quick stores a signed displacement as its low 32 bits. No frame or
+// stack references until the ARM64 frame layout has been selected.
+fn leaf_address(place: Rm) -> Option<Address> {
+    if place.scale != 0 || place.index != NO_INDEX {
+        return None;
+    }
+    let base = leaf_register(place.base)?;
+    Some(Address { base, offset: place.offset as i32 })
+}
+
 impl Encoder {
+    fn store_word(&mut self, width: u8, to: Rm, from: u8) {
+        if let Some(address) = leaf_address(to)
+            && let Some(bits) = memory_width(width)
+            && let Some(rs) = leaf_register(from)
+        {
+            self.native.emit(Instruction::Store(bits, address, rs));
+        } else {
+            self.declined = true;
+        }
+    }
+
     fn literal(&mut self, to: u8, value: u64) {
         if let Some(rd) = leaf_register(to) {
             self.native.emit(Instruction::MovAbs(rd, value));
@@ -38,6 +69,12 @@ impl Encoder {
         {
             self.native.emit(Instruction::Mov(rd, Source::Reg(rs)));
             self.narrow(rd, width);
+        } else if (width == 4 || width == 8)
+            && let Some(address) = leaf_address(from)
+            && let Some(bits) = memory_width(width)
+            && let Some(rd) = leaf_register(to)
+        {
+            self.native.emit(Instruction::Load(rd, bits, address));
         } else {
             self.declined = true;
         }
@@ -46,6 +83,8 @@ impl Encoder {
     fn binary(&mut self, op: u8, width: u8, to: u8, from: Rm) {
         if from.scale == DIRECT && let Some(rs) = leaf_register(from.base) {
             self.arithmetic(op, width, to, Source::Reg(rs));
+        } else if width == 8 && let Some(address) = leaf_address(from) {
+            self.arithmetic(op, width, to, Source::Mem(address));
         } else {
             self.declined = true;
         }
@@ -87,15 +126,16 @@ impl Encoder {
     }
 
     fn extend_word(&mut self, to: u8, from: Rm, width: u8, signed: bool) {
-        self.copy_word(8, to, from);
-        let bits = match width {
-            1 => Some(Width::Bits8),
-            2 => Some(Width::Bits16),
-            4 => Some(Width::Bits32),
-            8 => Some(Width::Bits64),
-            _ => None,
-        };
-        if let Some(rd) = leaf_register(to) && let Some(w) = bits {
+        if let Some(rd) = leaf_register(to) && let Some(w) = memory_width(width) {
+            if from.scale == DIRECT {
+                self.copy_word(8, to, from);
+            } else if let Some(address) = leaf_address(from) {
+                self.native.emit(Instruction::Load(rd, w, address));
+                if !signed { return; }
+            } else {
+                self.declined = true;
+                return;
+            }
             if signed {
                 self.native.emit(Instruction::SignExtend(rd, w));
             } else {
@@ -112,6 +152,8 @@ impl Encoder {
         {
             self.native.emit(Instruction::Imul(rd, Source::Reg(rs)));
             self.narrow(rd, width);
+        } else if width == 8 && let Some(address) = leaf_address(from) && let Some(rd) = leaf_register(to) {
+            self.native.emit(Instruction::Imul(rd, Source::Mem(address)));
         } else {
             self.declined = true;
         }

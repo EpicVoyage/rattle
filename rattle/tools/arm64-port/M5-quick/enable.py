@@ -40,6 +40,7 @@ enc.write_text(text + Path(__file__).with_name("leaf.rt").read_text())
 supported = {
     ("control", "ret"): "out.native.emit(assembler::Instruction::Ret); out.returned = true;",
     ("words", "constant"): "out.literal(to, word);",
+    ("words", "store"): "out.store_word(width, to, from);",
     ("words", "mov"): "out.copy_word(width, to, from);",
     ("words", "lea"): "out.address_word(width, to, from);",
     ("words", "multiply"): "out.product(width, to, from);",
