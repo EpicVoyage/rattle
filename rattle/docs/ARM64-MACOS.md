@@ -144,22 +144,53 @@ The rules:
 | M6 | optimized ARM64 code | Open. Check optimized results against baseline before measuring speed. |
 | M7 | ARM64 proofs | Partial. Branches, fixup writes, relocation append and Darwin stub encoding have focused checks. Full refinement remains open. |
 
-## Next checks
+## When is the Mac port complete?
 
-1. Confirm the [Quick comparison matrix](../../.github/workflows/arm64-quick.yml) on macOS 15 and 26.
-2. Keep the local regression command in the [M5 guide](../tools/arm64-port/M5-quick/README.md)
-   green for new operand forms, including the assembler and concurrent atomic tests.
-3. Run the same filesystem, process, thread and socket programs through proved and
-   unproved builds. Check both successful results and errors on macOS 15 and 26.
-   Exercise the native CLI and the proof driver in CI alongside stage0.
-   Connect [the Darwin stub model](../tools/arm64-port/M7-darwin/README.md)
-   to the native emitter and loader. Check register preservation, stack alignment,
-   Settings relocation, argument widths and result propagation. Specify shim
-   behavior separately, starting with read, write and close.
-4. Exercise library output and Rust/C boundaries from an external consumer.
-   Document the assumptions for foreign code before extending proof coverage.
-5. Track O3 separately from the [compact baseline experiment](../tools/arm64-port/M7-compact/README.md).
-6. Complete ARM64 refinement through linking and the runtime boundary.
+The native baseline compiler can already build itself and run programs on Apple Silicon.
+Use three separate milestones when deciding what to ship. Keep the default backend
+unchanged until a replacement passes the same functional tests.
+
+### 1. Ship a tested Mac preview
+
+- [ ] Run the [Quick matrix](../../.github/workflows/arm64-quick.yml) on macOS 15 and 26.
+  Compare behavior and fallback notes first. Record time, peak child RSS and size separately.
+- [ ] Test the exact release archive from a fresh install with an empty compiler cache.
+  Compile hello, a proved program, a Quick program calling C and the external C and Rust
+  [library consumers](../tests/rattle-mac/library/check.sh). Verify the compiler and
+  bundle hashes and test installation over the previous release in a disposable prefix.
+- [ ] Verify each advertised command produces an ARM64 Mach-O file or clearly rejects
+  unsupported flags. In particular, distinguish direct CLI `-O3` from the experimental
+  LLVM path in `build.sh --o3`. Never accept Linux output for the Mac target.
+- [ ] Publish the source revision, bootstrap digest, checksums, supported flags, tested
+  macOS versions, known failures and instructions to reinstall the previous build.
+
+### 2. Reach functional parity for the supported Mac toolchain
+
+- [ ] Run the [Darwin comparison](../tests/rattle-mac/darwin/check.sh) and external
+  library tests in CI. Extend socket coverage to data exchange and shutdown. Test
+  process exit status, interrupted I/O, file permissions and thread cleanup.
+- [ ] Exercise real multi-crate clients, C callbacks and Rust dependencies. Extend
+  [static libraries](../tools/rattle-mac/README.md#standalone-arm64-static-library-for-c-and-rust)
+  beyond one crate. Decide which packaging operations belong in `rattle link`.
+- [ ] Compare baseline, Quick and each optimized route on the same real programs,
+  including errors and traps. Rebuild the compiler with the candidate and rerun
+  self-hosting and negative prover tests before promoting a new default.
+- [ ] Test the minimum advertised macOS version and M1 hardware or narrow the
+  compatibility claim. Keep a repeatable clean bootstrap and upgrade test for releases.
+
+### 3. Close the machine-code proof gaps
+
+- [ ] Follow a concrete verified MIR function through lowering, encoding, relocations,
+  final linked bytes and execution. Record which steps still rely on tests.
+- [ ] Generalize to control flow, memory, stack frames, callbacks, atomics and floating
+  point. Cover both ordinary and fallback paths for each backend claimed as verified.
+- [ ] Extend the [native Darwin fragment proofs](../tools/arm64-port/M7-darwin/README.md)
+  to register saves, direct calls and linked targets. Specify the shim, loader, foreign
+  code and OS assumptions. Start with read, write and close, including failures.
+
+A stable developer release can retain an explicit trust boundary around machine code.
+Only claim end-to-end verification for paths covered by a composed proof. Live updates
+remain a separate experiment and are outside the Mac port's completion criteria.
 
 ## On a Mac
 

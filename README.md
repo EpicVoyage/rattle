@@ -71,6 +71,8 @@ Work in this order. Add a baseline comparison for each new Quick operation.
   full path from MIR through linking and execution. Specify the remaining
   runtime assumptions.
 
+[Mac release plan and completion criteria](rattle/docs/ARM64-MACOS.md#when-is-the-mac-port-complete)
+
 The rest of this README is upstream's, unchanged.
 
 ---
