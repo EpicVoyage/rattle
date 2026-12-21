@@ -46,6 +46,7 @@
 #   --jobs N            compiler processes (default 4); --cargo-jobs N (default 4)
 #   --slot DIR          a lock folder held while compiler processes run (selfbuild's --slot; default none)
 #   --cargo-slot DIR    a lock folder held while Cargo runs (default none)
+#   --compact           experimental ARM64 function bodies with one wide retry on LargeCode
 #   --no-bundle         don't build the library bundle
 # The caller is expected to run it under nice -n 10.
 set -euo pipefail
@@ -53,7 +54,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 usage() { sed -n '5,/^# The caller/p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 repo= commit=HEAD work= compiler= cache=${RATTLE_RELEASE_CACHE:-$HOME/Library/Caches/rattle-release}
-antt= seed_cargo= seed_commit= jobs=4 cargo_jobs=4 slot= cargo_slot= bundle=1
+antt= seed_cargo= seed_commit= jobs=4 cargo_jobs=4 slot= cargo_slot= bundle=1 compact=0
 while [ $# -gt 0 ]; do
   case $1 in
     --work) work=$2; shift 2 ;;
@@ -68,6 +69,7 @@ while [ $# -gt 0 ]; do
     --cargo-jobs) cargo_jobs=$2; shift 2 ;;
     --slot) slot=$2; shift 2 ;;
     --cargo-slot) cargo_slot=$2; shift 2 ;;
+    --compact) compact=1; shift ;;
     --no-bundle) bundle=0; shift ;;
     -h | --help) usage ;;
     *) echo "error: unknown argument $1" >&2; usage ;;
@@ -111,6 +113,10 @@ say "commit $full; compiler $compiler (sha256 $csha)"
 M42=$R/tools/arm64-port/M4.2
 [ -x "$M42/gen-crates.sh" ] || die "the commit has no tools/arm64-port/M4.2/gen-crates.sh"
 "$M42/gen-crates.sh" "$R" > "$work/tree.crates"
+if [ "$compact" = 1 ]; then
+  say "experimental compact baseline with wide retry"
+  python3 "$R/tools/arm64-port/M7-compact/enable.py" "$work"
+fi
 # The generated roots (build/...) don't exist yet; they name no targets of their own.
 while read -r line; do set -- $line; [ ! -f "${2:-}" ] || echo "$line"; done < "$work/tree.crates" > "$work/tree.sources.crates"
 python3 "$M42/add-a64-targets.py" "$R" "$work/tree.sources.crates" "$work/targets.txt"
@@ -320,6 +326,7 @@ fi
 (cd "$work/dist" && shasum -a 256 rattle-aarch64-macos $( [ $bundle = 0 ] || echo rattle-lib-aarch64-macos.tar.gz ) > SHA256SUMS)
 { echo "commit $full"
   echo "compiler_source $source_hash"
+  echo "compact_baseline $compact"
   echo "bootstrap_compiler_sha256 $csha"
   echo "antt_sha256 $(sha "$antt")"
   echo "image_key $image_key"
