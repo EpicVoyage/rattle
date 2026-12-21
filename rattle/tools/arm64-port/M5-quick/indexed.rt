@@ -203,3 +203,15 @@ impl Assembler {
             | (encode::number(src) << 5) | encode::number(dst));
     }
 }
+
+impl Assembler {
+    pub fn quick_signed_product(&mut self, src: Register) {
+        let a = encode::number(Register::Rax);
+        let b = encode::number(src);
+        // Save high before overwriting either input, including RAX and RDX.
+        self.put(data::three_source(Size::X, data::ThreeSource::Smulh, encode::TEMP, a, b, arm64_encode::ZR));
+        self.put(data::mul(Size::X, a, a, b));
+        self.put(data::mov_reg(Size::X, encode::number(Register::Rdx), encode::TEMP));
+        self.flags = Flags::Unknown;
+    }
+}

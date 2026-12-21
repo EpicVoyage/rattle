@@ -112,6 +112,7 @@ supported = {
     ("words", "shift_by"): "out.variable_shift(operator, width, to, from, count);",
     ("words", "multiply_by"): "out.product_by(width, to, from, word);",
     ("words", "multiply"): "out.product(width, to, from);",
+    ("words", "wide"): "out.wide_word(operator, width, from);",
     ("words", "extend"): "out.extend_word(to, from, width, is_signed);",
     ("words", "alu"): "out.binary(operator, width, to, from);",
     ("words", "immediate"): "out.immediate_word(operator, width, to, word);",
