@@ -29,3 +29,12 @@ operands and an ordinary MUL for 23. On the first native build the body of
 This is an experimental optimization of unproved source builds. Full
 `-O3` support and formal verification remain open. Use the test commands
 above with the dedicated compiler to exercise this path.
+
+## Folding 32-bit immediate offsets
+
+The same opt-in mode handles Quick LEA with a 32-bit result, one general
+register base and no index. A single ADD or SUB writing W keeps the low
+32 bits and clears the high half without changing flags. This removes the
+separate zero extension. SP and constants outside the immediate field keep
+their original path. The check exercises +4095, −12288 (shifted by 12)
+and +4097 (two instructions followed by narrowing), including wraparound.

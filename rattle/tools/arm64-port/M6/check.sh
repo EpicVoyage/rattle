@@ -42,5 +42,14 @@ for name, opcode, reg, amount in [
 ordinary = assembly.split("app::ordinary:\n")[1].split("\tret")[0]
 if "\tmul\t" not in ordinary:
     raise SystemExit("missing control multiply")
-print("Verified five shifted ARM64 products and a control MUL")
+offsets = assembly.split("app::offsets:\n")[1].split("\tret")[0]
+for pattern in [
+    r"\sadd\s+w\d+, w\d+, #0xfff\b",
+    r"\ssub\s+w\d+, w\d+, #0x3, lsl #12\b",
+    # 4097 has two nonzero fields. It still needs the wide sequence.
+    r"\sadd\s+(x\d+), x\d+, #0x1, lsl #12\n[0-9a-f]+\s+add\s+\1, \1, #0x1\b",
+]:
+    if not re.search(pattern, offsets):
+        raise SystemExit(f"unexpected native offsets: {offsets}")
+print("Verified five shifted products, two W offsets and both control sequences")
 PY
