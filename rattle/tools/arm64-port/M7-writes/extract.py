@@ -29,6 +29,7 @@ def definition(text, pattern):
 
 base = subprocess.check_output([sys.executable, here.parent / "M7-conditions/extract.py"], text=True)
 print(base[:base.index("// SPDX-License-Identifier: Apache-2.0")])
+print("ghost { from native.List use get_elem? as item_at };")
 print("#[derive(Clone, Copy, PartialEq, Eq)]")
 print(block(lib, "pub enum Size "))
 definition(data, "pub enum Arith ")
@@ -62,36 +63,23 @@ function(assembler, "write_words", """    requires { at + 8 ≤ length bytes.old
         (take at bytes.old ++ (specs.little_endian 4 words.first ++
            (specs.little_endian 4 words.second ++ drop (at + 8) bytes.old))) bytes.old
     }""")
-condition, = re.findall(r"specs.select .*?\(specs.words \(d -ℤ pos 4\) 26\)", base, re.S)
-condition = condition.replace(" slot", " true").replace("\n", " ")
 function(assembler, "fill", """    requires {
         fixup.offset + (elim fixup.slot [ types.Branch _ ↦ 4 | types.Condition _ ↦ 8 | types.Address _ ↦ 8 ]) ≤ length bytes.old
     }
-    ensures exact {
-        let off = fixup.offset in
-        let d = pos target -ℤ pos off in
-        (result, bytes.new) ≡ elim fixup.slot [
-          types.Branch link ↦ specs.put bytes.old off (specs.direct link (specs.words d 26))
-        | types.Condition c ↦ specs.pair bytes.old off (""" + condition + """)
-        | types.Address rd ↦ specs.pair bytes.old off (specs.address rd d true) ]
-    }
+    ensures exact { (result, bytes.new) ≡ specs.step bytes.old fixup target false }
     ensures failure { result ≡ false → bytes.new ≡ bytes.old }
     ensures prefix { take fixup.offset bytes.new ≡ take fixup.offset bytes.old }
     ensures suffix {
         let end : ℕ = fixup.offset + (elim fixup.slot [ types.Branch _ ↦ 4 | types.Condition _ ↦ 8 | types.Address _ ↦ 8 ]) in
         drop end bytes.new ≡ drop end bytes.old
     }""")
-codes, = re.findall(r"specs.select (\(elim c \[.*?\]\))", condition)
 function(assembler, "fill_compact", """    requires { fixup.offset + 4 ≤ length bytes.old }
-    ensures exact {
-        let off = fixup.offset in
-        let d = pos target -ℤ pos off in
-        (result, bytes.new) ≡ specs.put bytes.old off (elim fixup.slot [
-          types.Branch link ↦ specs.direct link (specs.words d 26)
-        | types.Condition c ↦ specs.compact_cond """ + codes + """ (specs.words d 19)
-        | types.Address rd ↦ specs.compact_address rd (specs.immediate d 21) ])
-    }
+    ensures exact { (result, bytes.new) ≡ specs.step bytes.old fixup target true }
     ensures failure { result ≡ false → bytes.new ≡ bytes.old }
     ensures prefix { take fixup.offset bytes.new ≡ take fixup.offset bytes.old }
     ensures suffix { drop (fixup.offset + 4) bytes.new ≡ drop (fixup.offset + 4) bytes.old }""")
+function(assembler, "bound_offset", """    requires { specs.Bound labels.now label.index }
+    ensures { item_at labels.now label.index ≡ Some (Some result) }""")
+function(assembler, "with_jumps", """    requires { specs.Ready fixups.now labels.now compact (length bytes.old) }
+    ensures { (result, bytes.new) ≡ specs.run specs.step bytes.old fixups.now labels.now compact }""")
 print((here / "smoke.rt").read_text())

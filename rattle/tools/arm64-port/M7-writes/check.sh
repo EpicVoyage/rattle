@@ -13,13 +13,18 @@ mkdir -p "$w/crate/src"
 mkdir -p "$w/crate/specs"
 {
     echo 'pub mod Selector'
+    echo "pub mod Batch"
+    echo "from Rattle.writes.types use Cond, Fixup, Branch, Condition, Address, Eq, Ne, Hs, Lo, Mi, Pl, Vs, Vc, Hi, Ls, Ge, Lt, Gt, Le, Al, Nv"
+    echo "pub from Rattle.writes.specs.Batch use Bound, Ready, run"
     echo 'pub from Rattle.writes.specs.Selector use select'
     echo "pub from Rattle.core.specs.Numbers.Bits use little_endian"
     echo "from RattleGenerated.Prelude use bit_or, true, false, ◌*◌, ◌/◌, ◌-ℤ◌, ◌+◌, List, take, drop, ◌++◌"
     cat "$here/../M7-distances/src/Contract.antt"
     cat "$here/Extra.antt"
+    cat "$here/Step.antt"
 } > "$w/crate/specs/Lib.antt"
 cp "$here/../M7-conditions/src/Selector.antt" "$w/crate/specs/"
+cp "$here/Batch.antt" "$w/crate/specs/"
 cp -R "$here/proofs" "$w/crate/"
 python3 "$here/extract.py" > "$w/crate/src/main.rt"
 cd "$root"

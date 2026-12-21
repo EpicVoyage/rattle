@@ -12,6 +12,8 @@ fn check(slot: Slot, target: u32, reaches: bool, first: u32, second: u32) -> boo
 }
 
 fn main() -> u8 {
+    if !batch(false) { return 10; }
+    if !batch(true) { return 11; }
     let guard: u32 = 0xA5A5_A5A5;
     let nop: u32 = 0xD503_201F;
     if !check(Slot::Branch(false), 0, true, 0x17FF_FFFF, guard) { return 1; }
@@ -24,4 +26,25 @@ fn main() -> u8 {
     if !check(Slot::Address(3), 1048580, true, 0x1000_0003, 0x9144_0063) { return 8; }
     if !check(Slot::Address(3), 16777220, false, guard, guard) { return 9; }
     0
+}
+
+// In compact mode the first write succeeds and the second is out of range.
+// The normal two-word slot reaches the same address.
+fn batch(compact: bool) -> bool {
+    let mut bytes = [0xA5u8; 16];
+    let fixups = [
+        Fixup { offset: 0, slot: Slot::Branch(false), label: Label { index: 0 } },
+        Fixup { offset: 4, slot: Slot::Condition(Cond::Eq), label: Label { index: 1 } },
+        Fixup { offset: 12, slot: Slot::Branch(true), label: Label { index: 0 } },
+    ];
+    let labels = [Some(8u32), Some(1048580u32)];
+    let ok = with_jumps(&mut bytes, &fixups, &labels, compact);
+    let first = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+    let middle = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+    let last = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]);
+    first == 0x1400_0002 && if compact {
+        !ok && middle == 0xA5A5_A5A5 && last == 0xA5A5_A5A5
+    } else {
+        ok && middle == 0x5400_0041 && last == 0x97FF_FFFF
+    }
 }

@@ -12,7 +12,7 @@ resulting executable. It prints the temporary directory for inspection.
 
 ## Writes
 
-extract.py builds an isolated crate with 30 production functions, flattening
+extract.py builds an isolated crate with 32 production functions, flattening
 module paths and renaming data::adr to adr_data to distinguish it from imm::adr.
 It adds contracts to the bodies and uses the prior M7 extractors and selectors.
 Extra.antt extends the distance spec with direct jumps, addresses and writes.
@@ -26,8 +26,13 @@ Extra.antt extends the distance spec with direct jumps, addresses and writes.
   fill_compact requires only four bytes for every variant and proves a single
   little-endian word on success, or a completely unchanged buffer on failure.
   The address model describes the selected encoding. Execution semantics for
-  ADR plus ADD/SUB, label binding, allocation and with_jumps remain open.
-* smoke.rt checks nine cases with guards around the slot. Exit codes identify
+  ADR plus ADD/SUB, label allocation and binding remain open.
+* bound_offset and with_jumps require each referenced label to be present
+  and bound, with space for its slot. Batch.run checks the boolean and all
+  bytes in list order, including overlapping writes. Failure stops the loop
+  and keeps earlier writes. The caller must discard a failed trial buffer.
+  Inverting the reaches test in the generated crate fails the proof.
+* smoke.rt checks nine slot cases and two three-fixup batches. Exit codes identify
   cases. For a negative control change the second write's offset from at + 4
   to at in the generated crate before rattle-prove. Expect a failure at
   write_words-returns-clause-buffer.
