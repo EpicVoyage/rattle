@@ -45,7 +45,14 @@ import sys
 assembly = subprocess.check_output(["otool", "-tv", sys.argv[1]], text=True)
 for name, op in (("combine", "eor"), ("mix", "orr"), ("product", "mul"), ("signed", "sxtb"),
                  ("shifts", "lsr"), ("shifts", "lsl"), ("negative", "asr"),
-                 ("times", "mul"), ("rotate", "ror")):
+                 ("times", "mul"), ("rotate", "ror"),
+                 *((f"{name}_{kind}{bits}", rf"cset\s+w\d+, {cond}")
+                   for name in ("less", "below")
+                   for kind, cond in (("i", "lt"), ("u", "lo"))
+                   for bits in (8, 16)),
+                 *((f"{name}{width}", op + r"\s+[wx]\d+, [wx]\d+, [wx]\d+")
+                   for name, op in (("left", "lsl"), ("right", "lsr"), ("signed_right", "asr"))
+                   for width in (32, 64))):
     match = re.search(rf"^app::{name}:\n((?:[0-9a-f]+\s+[^\n]+\n)+)", assembly, re.M)
     if not match:
         raise SystemExit(f"missing {name}")

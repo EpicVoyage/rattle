@@ -81,11 +81,15 @@ Work in this order. Add a baseline comparison for each new Quick operation.
   branches and loop back edges for supported Quick leaf functions.
 - [x] Test Quick frames, recursion, direct and indirect calls, constant shifts,
   scalar floating point and a first subset of integer NEON operations.
-- [ ] **M5**. Extend variable shifts and arithmetic operand coverage. Check
-  atomic memory ordering before enabling synchronization operations. Track
-  fallback reasons and code size with [compare-std.py](rattle/tools/arm64-port/M5-quick/compare-std.py).
+- [x] Compare variable register shifts and signed and unsigned comparisons
+  of byte and halfword values against baseline.
+- [ ] **M5**. Complete Quick operation and operand coverage for frames, calls,
+  integer and floating-point operations and SIMD. Track remaining fallback
+  reasons with [compare-std.py](rattle/tools/arm64-port/M5-quick/compare-std.py).
+  Review atomic memory ordering before enabling synchronization operations.
 - [ ] **Regression tests**. Run the comparisons in CI on macOS 15 and 26.
-  Measure clean and incremental build times, peak memory and executable size.
+  Prioritize functional coverage. Keep clean and incremental build times,
+  peak memory and executable size as secondary checks.
 - [ ] **Darwin**. Compare proved and unproved file, process, thread and socket
   operations, including errors. Connect the [call encoding proofs](rattle/tools/arm64-port/M7-darwin/README.md)
   to the native emitter and test register preservation and stack alignment.

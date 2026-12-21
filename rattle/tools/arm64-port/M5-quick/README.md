@@ -79,6 +79,16 @@ The two builds produced identical output in each comparison.
 Quick fallback diagnostics fell from 160 to 127. These count notes, not
 unique functions. The first reported reason can change when an earlier
 instruction gains support. The largest remaining groups were words.sync
-(44), arithmetic operands (40) and words.shift_by (17). Extend variable
-shifts and arithmetic first. Keep synchronization on baseline pending a
-review of memory ordering and tests with concurrent access.
+(44), arithmetic operands (40) and words.shift_by (17).
+At b5510c255 the same comparison reported 96 notes. Variable register
+shifts no longer appeared. The main remaining groups were words.sync (46),
+words.wide (14) and immediate_word (13). Keep synchronization on baseline
+pending a review of memory ordering and tests with concurrent access.
+
+words.rt compares wrapping left, logical right and arithmetic right shifts
+at counts N-1, N and N+1 for N = 32 and 64. The object checks require
+register shifts. Signed and unsigned byte and halfword tests check the
+condition codes for register and immediate comparisons. Quick can widen
+these inputs before comparing them. The 17-crate object also contains
+direct narrow byte comparisons. Direct halfword lowering still needs a
+fixture that bypasses widening.
