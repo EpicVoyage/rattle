@@ -27,6 +27,43 @@ A proved build relies on the ARM64 backend, linker and Darwin shim. Individual M
 proofs below cover parts of this path. There is no end-to-end machine code proof.
 Unproved programs can use [Darwin std](rattle/docs/MACOS-STD.md) directly.
 
+## Using the macOS port
+
+Development happens on `arm64-macos`, the default branch. Tested changes also land on `main`.
+The [native release](https://github.com/punnerud/rattle-macos/releases/tag/rattle-native-aarch64-macos-2026-12-20)
+includes an installer and a prebuilt standard library. The executable uses only libSystem and libiconv.
+The bootstrap compiler and the full CLI produce the same bytes for `library/core`.
+
+- **Build and prove a program.** Follow the [Mac guide](rattle/tools/release/GETTING-STARTED.md).
+  The native proof driver checks the program and library without Bazel. The build wrapper’s
+  `--prove` option builds the executable from the checked code.
+- **Choose a backend.** Use `--baseline` for ordinary builds. For experimental unproved
+  development builds, use [Quick](rattle/tools/arm64-port/M5-quick/README.md) with a compiler
+  built with `--quick-arm64`. Unsupported functions fall back to baseline.
+- **Use existing code.** The [Mac build wrapper](rattle/tools/rattle-mac/build.sh) accepts Rust
+  crates and C files. [rattle-build](rattle/tools/cargo/rattle-build) integrates Rattle with Cargo.
+  [Darwin std](rattle/docs/MACOS-STD.md) covers files, I/O, time, threads, sockets, processes and signals.
+
+### What the build checks establish
+
+Rattle built the downloadable compiler. The reference implementation produced the first
+bootstrap compiler. The native linker can write a signed Mach-O executable without invoking
+`cc`, `ld` or `codesign`. A compiler linked that way reproduced itself byte for byte.
+A local type check of a 1,700-line crate took about two seconds.
+
+The [x86-64 prover workflow](.github/workflows/stage2-x86.yml) separately checks the CLI
+built on a Mac for Linux. It exercises proof steps, verdicts and counterexamples for invalid
+contracts. The Apple Silicon proof boundary is described above.
+
+### Design notes
+
+- [Live migration](HOTSWAP.md) explores moving state gradually between running versions
+  with reversible [rRETL](https://github.com/punnerud/mpedb) transformations. It also discusses
+  [migrating existing programs and combining services](HOTSWAP.md#10-beyond-one-program).
+- [Parallel development with agents](PARALLEL-AGENTS.md) proposes agreeing on signatures
+  and contracts before implementing functions independently. Related research includes
+  [rretl-llm](https://github.com/punnerud/rretl-llm) and [RFS](https://arxiv.org/abs/2612.00568).
+
 ## One build for Apple M1 and newer
 
 One version of the port runs on every Apple Silicon Mac. Its baseline is **Apple M1**: ARMv8.4-A

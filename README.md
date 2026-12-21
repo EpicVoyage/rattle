@@ -2,77 +2,29 @@
   <img src="assets/rattle-macos.webp" width="390" alt="Rattle macOS ARM64">
 </p>
 
-# Rattle for macOS on Apple Silicon
+# Rattle for macOS
 
-> [!IMPORTANT]
-> **Rattle builds itself natively on Apple Silicon, byte for byte.** This is a fork of
-> [anthropics/rattle](https://github.com/anthropics/rattle) that ports Rattle to arm64 macOS
-> (Mach-O), with no Docker, no Rosetta and no VM. Development takes place on the default branch
-> `arm64-macos`. Tested changes also land on `main`.
->
-> - **Self-hosting, at a fixpoint.** The arm64-emitting bootstrap compiler, compiled by Rattle's
->   own arm64 backend, rebuilds all 58 of its crates natively on an M3 Pro in 13-16 minutes, and the
->   result is the same compiler: stage 1b = stage 2 = stage 3, byte for byte, in all 174 crate
->   outputs, the linked object and the signed executable (sha256 `ed04ae30…d891`).
-> - **Independent of the host.** Stage 1b was cross-built on x86-64 Linux and stage 2 natively on
->   the Mac. They are identical, so the fixpoint is reached at the first step.
-> - **Two unrelated routes agree.** Diverse double-compiling: the same compiler built by stage0 (the
->   AnTT reference implementation) and by Rattle itself gave 174 of 174 identical outputs.
-> - **Built with Rattle alone.** The compiler you can download was made by Rattle; stage0 only made
->   the first native bootstrap compiler. Prebuilt: release
->   [`stage1b-arm64-macos-2026-12-19`](https://github.com/punnerud/rattle-macos/releases/tag/stage1b-arm64-macos-2026-12-19).
-> - **The full `rattle` runs natively.** The whole command (210 crates: the prover, the O3 and quick
->   generators) is built on the Mac by the native compiler and linked into an arm64 executable. Its
->   output for `library/core` is byte-identical to the bootstrap compiler's. Download: release
->   [`rattle-native-aarch64-macos-2026-12-20`](https://github.com/punnerud/rattle-macos/releases/tag/rattle-native-aarch64-macos-2026-12-20)
->   (one binary for M1 and newer, M1 instructions only; it uses only `libSystem` and `libiconv`), with a
->   prebuilt standard library and an installer.
-> - **Proved builds on the Mac.** `tools/prove/rattle-prove` proves a program and the library natively,
->   without Bazel, and `tools/rattle-mac/build.sh --prove` ships the executable built from what was
->   proved. `library/core` and `std` are proved on aarch64-macos.
-> - **std on macOS.** Unproved programs call Darwin's libSystem directly for files, IO, time, threads,
->   sockets, processes and signals ([docs/MACOS-STD.md](rattle/docs/MACOS-STD.md)).
-> - **Rust as a fallback.** `build.sh` links Rust crates and C files with Rattle code, and
->   `tools/cargo/rattle-build` puts Rattle crates inside an ordinary Cargo project.
-> - **The prover works, publicly checked.** The same CLI, built on the Mac for x86-64 Linux, passes
->   upstream's prover tests on GitHub's runner (`stage2-x86.yml`): the proof steps, the verdicts,
->   and the refusal of wrong contracts with counterexamples. `library/core` is proved in full.
-> - **Its own linker.** `rattle link --executable` writes the signed arm64 Mach-O executable itself,
->   with no `cc`, `ld` or `codesign`; a compiler linked that way reproduces itself byte for byte.
-> - **Fast to work with.** Natively, a test program builds in 7-9 s where stage0 took minutes, and
->   a full type check of a 1,700-line crate takes about 2 s.
->
-> Try it, from a checkout of this branch:
->
-> ```sh
-> rattle/tools/release/install.sh --tag rattle-native-aarch64-macos-2026-12-20 --prefix ~/.local
-> ```
->
-> It downloads the binary and the library bundle, checks their sha256 and removes the quarantine
-> attribute. Then follow **[GETTING-STARTED.md](rattle/tools/release/GETTING-STARTED.md)**: hello, a
-> Rust crate, a proved build, and Rattle inside a Cargo project.
->
-> **Verification boundary.** On Apple Silicon, Rattle verifies the program's MIR.
-> The ARM64 code generator, linker and Darwin runtime remain trusted. Use
-> `--baseline` for ordinary native builds. For experimental, unproved source
-> builds, use [Quick](rattle/tools/arm64-port/M5-quick/README.md) with a compiler
-> built with `--quick-arm64`. Unsupported functions fall back to baseline.
-> See the release notes for version-specific limits and
-> **[ARM64-MACOS.md](ARM64-MACOS.md)** for the measured results, the plan, the status of each part and how to try it.
->
-> A design for **live hot swap** between versions of a running Rattle program, with the state
-> migrated gradually in memory through proved [rRETL](https://github.com/punnerud/mpedb) lens pairs
-> (transform, residual, inverse) and no downtime, is in
-> **[HOTSWAP.md](HOTSWAP.md)**. The same method can move existing programs to Rattle and merge
-> microservices into one system ([section 10](HOTSWAP.md#10-beyond-one-program)).
->
-> A design for **many agents working on one program at once**, with the concept (signatures and
-> contracts) written first and the function bodies filled in parallel, each checked by Rattle
-> against its own boundary, is in **[PARALLEL-AGENTS.md](PARALLEL-AGENTS.md)**. It builds on
-> [rretl-llm](https://github.com/punnerud/rretl-llm), a research notebook on a small reasoning model
-> with rRETL tools, verifier-guided search and RFS, the 45° triangle-wave gradient through discrete
-> steps ([arXiv 2612.00568](https://arxiv.org/abs/2612.00568)).
->
+This is the **macOS port of [Anthropic’s Rattle](https://github.com/anthropics/rattle)** for Apple Silicon (M1 and newer).
+
+Rattle is a Rust-like language that lets you state what a function should do and prove that it does it.
+On a Mac, you can build a program, check its proofs and run it natively. The compiler can even rebuild itself byte for byte.
+
+## Try it on your Mac
+
+You’ll need macOS 13 or later, Xcode Command Line Tools and Python 3.
+From the root of this checkout, install the compiler and standard library with
+
+```sh
+rattle/tools/release/install.sh --tag rattle-native-aarch64-macos-2026-12-20 --prefix ~/.local
+```
+
+The installer checks the release checksums and removes the macOS quarantine attribute.
+
+**[Build your first program](rattle/tools/release/GETTING-STARTED.md)** · [Release notes](https://github.com/punnerud/rattle-macos/releases/tag/rattle-native-aarch64-macos-2026-12-20) · [How the port works](ARM64-MACOS.md)
+
+**What’s verified?** On macOS, Rattle checks proofs against the program’s intermediate representation (MIR).
+The ARM64 code generator, linker and runtime are still trusted.
+
 ## Apple Silicon TODO
 
 Work in this order. Add a baseline comparison for each new Quick operation.
