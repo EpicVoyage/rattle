@@ -357,3 +357,27 @@ impl Encoder {
         self.decline("unsupported wide operands");
     }
 }
+
+impl Encoder {
+    fn atomic_word(&mut self, which: u8, width: u8, word: Rm, own: u8) {
+        self.compared = false;
+        if let Some(addr) = leaf_address(word) && let Some(bits) = memory_width(width)
+            && let Some(reg) = leaf_register(own)
+        {
+            let inst = match which {
+                ATOMIC_LOAD => Instruction::LoadAcquire(reg, bits, addr),
+                ATOMIC_STORE => Instruction::StoreRelease(bits, addr, reg),
+                SWAP => Instruction::Locked(assembler::LockedOp::Swap, bits, addr, reg),
+                FETCH_ADD => Instruction::Locked(assembler::LockedOp::Add, bits, addr, reg),
+                COMPARE_SWAP => Instruction::Locked(assembler::LockedOp::CompareSwap, bits, addr, reg),
+                _ => {
+                    self.decline("unsupported atomic operation");
+                    return;
+                }
+            };
+            self.native.emit(inst);
+        } else {
+            self.decline("unsupported atomic operands");
+        }
+    }
+}

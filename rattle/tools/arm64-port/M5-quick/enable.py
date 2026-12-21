@@ -113,6 +113,7 @@ supported = {
     ("words", "multiply_by"): "out.product_by(width, to, from, word);",
     ("words", "multiply"): "out.product(width, to, from);",
     ("words", "wide"): "out.wide_word(operator, width, from);",
+    ("words", "sync"): "out.atomic_word(which, width, word, own);",
     ("words", "spread_sign"): "out.native.emit(assembler::Instruction::Cqo);",
     ("words", "extend"): "out.extend_word(to, from, width, is_signed);",
     ("words", "alu"): "out.binary(operator, width, to, from);",
@@ -195,3 +196,11 @@ pub fn ordinary_divide(out: &mut Encoder, width: u8, signed: bool) {
     }
 }
 """)
+
+# x86 can implement a release store with MOV. Preserve its identity on ARM64.
+accesses = src / "emit/accesses.rt"
+body = accesses.read_text()
+store = "ATOMIC_STORE => words::store(out, op.width, word, RAX),"
+if body.count(store) != 1:
+    raise ValueError("review Quick atomic stores")
+accesses.write_text(body.replace(store, "ATOMIC_STORE => words::sync(out, ATOMIC_STORE, op.width, word, RAX),"))
