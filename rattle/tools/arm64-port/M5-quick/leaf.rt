@@ -1,0 +1,457 @@
+
+// SPDX-License-Identifier: Apache-2.0
+use assembler::{Address, Width, AluOp, Instruction, Register, Source};
+
+// Mirrored from Quick emit/choosing.rt, checked by enable.py.
+const ADD_WITH_CARRY: u8 = 2;
+
+fn leaf_register(n: u8) -> Option<Register> {
+    match n {
+        0 => Some(Register::Rax),
+        1 => Some(Register::Rcx),
+        2 => Some(Register::Rdx),
+        3 => Some(Register::Rbx),
+        6 => Some(Register::Rsi),
+        7 => Some(Register::Rdi),
+        8 => Some(Register::R8),
+        9 => Some(Register::R9),
+        10 => Some(Register::R10),
+        11 => Some(Register::R11),
+        12 => Some(Register::R12),
+        13 => Some(Register::R13),
+        14 => Some(Register::R14),
+        15 => Some(Register::R15),
+        _ => None,
+    }
+}
+
+fn memory_width(width: u8) -> Option<Width> {
+    match width {
+        1 => Some(Width::Bits8),
+        2 => Some(Width::Bits16),
+        4 => Some(Width::Bits32),
+        8 => Some(Width::Bits64),
+        _ => None,
+    }
+}
+
+// SP can be an address base, never an allocated integer register.
+fn address_base(n: u8) -> Option<Register> {
+    if n == RSP { Some(Register::Rsp) } else { leaf_register(n) }
+}
+
+// Quick stores a signed displacement as its low 32 bits.
+fn leaf_address(place: Rm) -> Option<Address> {
+    if place.scale != 0 || place.index != NO_INDEX {
+        return None;
+    }
+    let base = address_base(place.base)?;
+    Some(Address { base, offset: place.offset as i32 })
+}
+
+impl Encoder {
+    fn access_word(&mut self, load: bool, width: u8, place: Rm, register: u8) {
+        if let Some(bits) = memory_width(width) && let Some(reg) = leaf_register(register) {
+            if let Some(address) = leaf_address(place) {
+                if load {
+                    self.native.emit(Instruction::Load(reg, bits, address));
+                } else {
+                    self.native.emit(Instruction::Store(bits, address, reg));
+                }
+                return;
+            }
+            if place.scale < DIRECT && let Some(base) = address_base(place.base)
+                && let Some(index) = leaf_register(place.index)
+            {
+                self.native.quick_access(load, reg, bits, base, index, place.scale, place.offset as i32);
+                return;
+            }
+        }
+        self.decline("unsupported access_word operands");
+    }
+
+    fn literal(&mut self, to: u8, value: u64) {
+        if let Some(rd) = leaf_register(to) {
+            self.native.emit(Instruction::MovAbs(rd, value));
+        } else {
+            self.decline("unsupported literal operands");
+        }
+    }
+
+    fn copy_word(&mut self, width: u8, to: u8, from: Rm) {
+        if from.scale == DIRECT
+            && let Some(rd) = leaf_register(to)
+            && let Some(rs) = leaf_register(from.base)
+        {
+            self.native.emit(Instruction::Mov(rd, Source::Reg(rs)));
+            self.narrow(rd, width);
+        } else if width == 4 || width == 8 {
+            self.access_word(true, width, from, to);
+        } else {
+            self.decline("unsupported copy_word operands");
+        }
+    }
+
+    fn binary(&mut self, op: u8, width: u8, to: u8, from: Rm) {
+        if from.scale == DIRECT && let Some(rs) = leaf_register(from.base) {
+            self.arithmetic(op, width, to, Source::Reg(rs));
+        } else if op == CMP && let Some(address) = leaf_address(from)
+            && let Some(bits) = memory_width(width) && let Some(rd) = leaf_register(to)
+        {
+            self.native.quick_cmp_slot(Some(rd), address, bits, width, 0);
+            self.floating = false;
+            self.compared = true;
+        } else if width == 8 && let Some(address) = leaf_address(from) {
+            self.arithmetic(op, width, to, Source::Mem(address));
+        } else {
+            if width == 4 && (op == ADD || op == SUB || op == OR || op == AND || op == XOR)
+                && let Some(address) = leaf_address(from) && let Some(rd) = leaf_register(to)
+            {
+                self.compared = false;
+                self.native.quick_binary32(op, rd, address);
+                return;
+            }
+            self.decline("unsupported binary operands");
+        }
+    }
+
+    fn immediate_word(&mut self, op: u8, width: u8, to: Rm, word: u64) {
+        if op == ADD_WITH_CARRY && width == 8 && word == 0 && to.scale == DIRECT
+            && self.compared && !self.floating && let Some(rd) = leaf_register(to.base)
+        {
+            self.native.quick_add_below(rd);
+            self.compared = false;
+        } else if to.scale == DIRECT && (width == 4 || fits(word, 32)) {
+            self.arithmetic(op, width, to.base, Source::Imm(word as i32));
+        } else if op == CMP && let Some(address) = leaf_address(to)
+            && let Some(bits) = memory_width(width) && (width < 8 || fits(word, 32))
+        {
+            self.native.quick_cmp_slot(None, address, bits, width, word);
+            self.floating = false;
+            self.compared = true;
+        } else {
+            self.decline("unsupported immediate_word operands");
+        }
+    }
+
+    fn arithmetic(&mut self, op: u8, width: u8, to: u8, src: Source) {
+        self.compared = false;
+        if op == CMP && (width == 1 || width == 2 || width == 4 || width == 8) && let Some(rd) = leaf_register(to) {
+            match src {
+                Source::Reg(rs) => self.native.quick_compare(rd, Some(rs), 0, width),
+                Source::Imm(n) => self.native.quick_compare(rd, None, (n as i64).cast_unsigned(), width),
+                Source::Mem(_) => {
+                    self.decline("unsupported arithmetic operands");
+                    return;
+                }
+            }
+            self.floating = false;
+            self.compared = true;
+            return;
+        }
+        let kind = match op {
+            ADD => Some(AluOp::Add),
+            OR => Some(AluOp::Or),
+            AND => Some(AluOp::And),
+            SUB => Some(AluOp::Sub),
+            XOR => Some(AluOp::Xor),
+            _ => None,
+        };
+        if let Some(rd) = leaf_register(to) && let Some(k) = kind {
+            self.native.emit(Instruction::Alu(k, rd, src));
+            self.narrow(rd, width);
+        } else {
+            self.decline("unsupported arithmetic operands");
+        }
+    }
+}
+
+impl Encoder {
+    fn narrow(&mut self, rd: Register, width: u8) {
+        if width == 4 {
+            self.native.emit(Instruction::ZeroExtend(rd, Width::Bits32));
+        } else if width != 8 {
+            self.decline("unsupported narrow operands");
+        }
+    }
+
+    fn extend_word(&mut self, to: u8, from: Rm, width: u8, signed: bool) {
+        if let Some(rd) = leaf_register(to) && let Some(w) = memory_width(width) {
+            if from.scale == DIRECT {
+                self.copy_word(8, to, from);
+            } else {
+                self.access_word(true, width, from, to);
+                if !signed { return; }
+            }
+            if signed {
+                self.native.emit(Instruction::SignExtend(rd, w));
+            } else {
+                self.native.emit(Instruction::ZeroExtend(rd, w));
+            }
+        } else {
+            self.decline("unsupported extend_word operands");
+        }
+    }
+
+    fn product(&mut self, width: u8, to: u8, from: Rm) {
+        self.compared = false;
+        if from.scale == DIRECT && let Some(rd) = leaf_register(to)
+            && let Some(rs) = leaf_register(from.base)
+        {
+            self.native.emit(Instruction::Imul(rd, Source::Reg(rs)));
+            self.narrow(rd, width);
+        } else if width == 8 && let Some(address) = leaf_address(from) && let Some(rd) = leaf_register(to) {
+            self.native.emit(Instruction::Imul(rd, Source::Mem(address)));
+        } else if width == 4 && let Some(address) = leaf_address(from) && let Some(rd) = leaf_register(to) {
+            self.native.quick_product32(rd, address);
+        } else {
+            self.decline("unsupported product operands");
+        }
+    }
+
+    fn address_word(&mut self, width: u8, to: u8, from: Rm) {
+        if from.scale < DIRECT && let Some(rd) = leaf_register(to)
+            && let Some(base) = address_base(from.base)
+        {
+            if from.index == NO_INDEX {
+                self.native.emit(Instruction::Lea(rd, Address { base, offset: from.offset as i32 }));
+            } else if let Some(index) = leaf_register(from.index) {
+                self.native.quick_address(rd, base, index, from.scale, from.offset as i32);
+            } else {
+                self.decline("unsupported address_word operands");
+            }
+            self.narrow(rd, width);
+        } else {
+            self.decline("unsupported address_word operands");
+        }
+    }
+}
+
+use assembler::{Condition, RelativeOp};
+
+// A forward reference has exactly one binding token. The label remains
+// available for back edges after binding.
+#[derive(Drop)]
+struct Target {
+    label: assembler::Label,
+    pending: Option<assembler::Unbound>,
+}
+
+impl Encoder {
+    fn condition(&self, code: u8) -> Option<Condition> {
+        if !self.compared || self.declined { return None; }
+        match code {
+            PARITY if self.floating => Some(Condition::Parity),
+            NO_PARITY if self.floating => Some(Condition::NoParity),
+            BELOW => Some(Condition::Below),
+            ABOVE_OR_EQUAL => Some(Condition::AboveOrEqual),
+            EQUAL => Some(Condition::Equal),
+            NOT_EQUAL => Some(Condition::NotEqual),
+            BELOW_OR_EQUAL => Some(Condition::BelowOrEqual),
+            ABOVE => Some(Condition::Above),
+            LESS => Some(Condition::Less),
+            GREATER_OR_EQUAL => Some(Condition::GreaterOrEqual),
+            LESS_OR_EQUAL => Some(Condition::LessOrEqual),
+            GREATER => Some(Condition::Greater),
+            _ => None,
+        }
+    }
+
+    fn test_word(&mut self, width: u8, own: u8) {
+        if memory_width(width).is_some() && let Some(reg) = leaf_register(own) {
+            self.native.quick_test(reg, width);
+            self.floating = false;
+            self.compared = true;
+        } else {
+            self.decline("unsupported test_word operands");
+        }
+    }
+
+    fn set_word(&mut self, code: u8, to: u8) {
+        if let Some(c) = self.condition(code) && let Some(rd) = leaf_register(to) {
+            self.native.emit(Instruction::Set(c, rd));
+        } else {
+            self.decline("unsupported set_word operands");
+        }
+    }
+
+    fn select_word(&mut self, code: u8, to: u8, from: Rm) {
+        if from.scale == DIRECT && let Some(c) = self.condition(code)
+            && let Some(rd) = leaf_register(to) && let Some(rs) = leaf_register(from.base)
+        {
+            self.native.emit(Instruction::Cmov(c, rd, rs));
+        } else if let Some(address) = leaf_address(from)
+            && let Some(c) = self.condition(code) && let Some(rd) = leaf_register(to)
+        {
+            self.native.quick_select_slot(c, rd, address);
+        } else {
+            self.decline("unsupported select_word operands");
+        }
+    }
+
+    fn target_word(&mut self, id: Label, bind: bool, code: u8) {
+        if self.declined { return; }
+        let at = id as usize;
+        while self.targets.len() <= at {
+            self.targets.push(None);
+        }
+        if self.targets[at].is_none() {
+            let token = self.native.new_label();
+            self.targets[at] = Some(Target { label: token.label(), pending: Some(token) });
+            self.open += 1;
+        }
+        let op = if bind || code == ALWAYS || code == ENTRY {
+            RelativeOp::Jump
+        } else if let Some(c) = self.condition(code) {
+            RelativeOp::JumpIf(c)
+        } else {
+            self.decline("unsupported target_word operands");
+            return;
+        };
+        if let Some(target) = &mut self.targets[at] {
+            if bind {
+                self.compared = false;
+                if let Some(token) = target.pending.take() {
+                    self.native.bind(token);
+                    self.open -= 1;
+                } else {
+                    self.decline("unsupported target_word operands");
+                }
+            } else {
+                self.native.jump(op, target.label);
+            }
+        }
+    }
+}
+
+impl Encoder {
+    fn decline(&mut self, reason: &'static str) {
+        if !self.declined {
+            self.reason = reason;
+            self.declined = true;
+        }
+    }
+}
+
+impl Encoder {
+    fn shift_word(&mut self, op: u8, width: u8, own: u8, count: u8) {
+        self.compared = false;
+        if (width == 4 || width == 8) && count < width * 8
+            && (op == 0 || op == SHL || op == SHR || op == SAR)
+            && let Some(rd) = leaf_register(own)
+        {
+            self.native.quick_shift(op, width, rd, count);
+        } else {
+            self.decline("unsupported shift width or count");
+        }
+    }
+
+    fn product_by(&mut self, width: u8, to: u8, from: Rm, value: u64) {
+        self.compared = false;
+        if (width == 4 || width == 8 && fits(value, 32)) && let Some(rd) = leaf_register(to) {
+            self.copy_word(width, to, from);
+            self.native.emit(Instruction::Imul(rd, Source::Imm(value as i32)));
+            self.narrow(rd, width);
+        } else {
+            self.decline("unsupported constant multiplication");
+        }
+    }
+}
+
+impl Encoder {
+    fn variable_shift(&mut self, op: u8, width: u8, to: u8, from: Rm, count: u8) {
+        self.compared = false;
+        if (width == 4 || width == 8) && (op == SHL || op == SHR || op == SAR)
+            && from.scale == DIRECT
+            && let Some(rd) = leaf_register(to)
+            && let Some(rn) = leaf_register(from.base)
+            && let Some(rm) = leaf_register(count)
+        {
+            self.native.quick_variable_shift(op, width, rd, rn, rm);
+        } else if (width == 4 || width == 8) && (op == SHL || op == SHR || op == SAR)
+            && let Some(at) = leaf_address(from) && let Some(rd) = leaf_register(to)
+            && let Some(rm) = leaf_register(count)
+        {
+            self.native.quick_shift_slot(op, width, rd, at, rm);
+        } else {
+            self.decline("unsupported variable shift operands");
+        }
+    }
+}
+
+impl Encoder {
+    fn wide_word(&mut self, op: u8, width: u8, from: Rm) {
+        self.compared = false;
+        if width == 8 && from.scale == DIRECT && let Some(rs) = leaf_register(from.base) {
+            if op == 6 && from.base == R11 {
+                self.native.quick_long_divide();
+                return;
+            }
+            if op == 4 {
+                self.native.emit(Instruction::Mul(rs));
+                return;
+            }
+            if op == 5 {
+                self.native.quick_signed_product(rs);
+                return;
+            }
+        }
+        if width == 8 && (op == 4 || op == 5) && let Some(at) = leaf_address(from) {
+            self.native.quick_product_slot(op == 5, at);
+            return;
+        }
+        self.decline("unsupported wide operands");
+    }
+}
+
+impl Encoder {
+    fn atomic_word(&mut self, which: u8, width: u8, word: Rm, own: u8) {
+        self.compared = false;
+        if let Some(addr) = leaf_address(word) && let Some(bits) = memory_width(width)
+            && let Some(reg) = leaf_register(own)
+        {
+            let inst = match which {
+                ATOMIC_LOAD => Instruction::LoadAcquire(reg, bits, addr),
+                ATOMIC_STORE => Instruction::StoreRelease(bits, addr, reg),
+                SWAP => Instruction::Locked(assembler::LockedOp::Swap, bits, addr, reg),
+                FETCH_ADD => Instruction::Locked(assembler::LockedOp::Add, bits, addr, reg),
+                COMPARE_SWAP => Instruction::Locked(assembler::LockedOp::CompareSwap, bits, addr, reg),
+                _ => {
+                    self.decline("unsupported atomic operation");
+                    return;
+                }
+            };
+            self.native.emit(inst);
+        } else {
+            self.decline("unsupported atomic operands");
+        }
+    }
+}
+
+impl Encoder {
+    fn count_word(&mut self, which: u8, width: u8, to: u8, from: Rm) {
+        self.compared = false;
+        if (width == 4 || width == 8) && (which == 0xB8 || which == 0xBC || which == 0xBD)
+            && let Some(rd) = leaf_register(to)
+        {
+            if from.scale == DIRECT && let Some(rs) = leaf_register(from.base) {
+                self.native.quick_count(which, width, rd, rs);
+                return;
+            }
+            if let Some(addr) = leaf_address(from) && let Some(bits) = memory_width(width) {
+                self.native.emit(Instruction::Load(rd, bits, addr));
+                self.native.quick_count(which, width, rd, rd);
+                return;
+            }
+        }
+        self.decline("unsupported bit count operands");
+    }
+
+    fn reverse_word(&mut self, width: u8, own: u8) {
+        if (width == 4 || width == 8) && let Some(rd) = leaf_register(own) {
+            self.native.quick_reverse(width, rd);
+        } else {
+            self.decline("unsupported byte swap operands");
+        }
+    }
+}

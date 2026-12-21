@@ -1,0 +1,128 @@
+
+// SPDX-License-Identifier: Apache-2.0
+use assembler::{FloatOp, Precision, Rounding, Xmm};
+
+// XMM operands are numbered from 16. direct() has already stripped that
+// bit for Rm operands. Avoid the partially preserved v8-v15 on Darwin.
+fn fp_reg(n: u8) -> Xmm {
+    match n % 16 {
+        0 => Xmm::Xmm0,
+        1 => Xmm::Xmm1,
+        2 => Xmm::Xmm2,
+        3 => Xmm::Xmm3,
+        4 => Xmm::Xmm4,
+        5 => Xmm::Xmm5,
+        6 => Xmm::Xmm6,
+        7 => Xmm::Xmm7,
+        8 => Xmm::Xmm8,
+        9 => Xmm::Xmm9,
+        10 => Xmm::Xmm10,
+        11 => Xmm::Xmm11,
+        12 => Xmm::Xmm12,
+        13 => Xmm::Xmm13,
+        14 => Xmm::Xmm14,
+        _ => Xmm::Xmm15,
+    }
+}
+
+fn precision(width: u8) -> Precision {
+    if width == 4 { Precision::Single } else { Precision::Double }
+}
+
+impl Encoder {
+    fn fp_bits(&mut self, load: bool, width: u8, vector: u8, word: u8) {
+        if let Some(reg) = leaf_register(word) {
+            self.native.quick_bits(load, width, fp_reg(vector), reg);
+        } else {
+            self.decline("unsupported fp_bits operands");
+        }
+    }
+
+    fn fp_memory(&mut self, load: bool, width: u8, vector: Xmm, place: Rm) {
+        if let Some(address) = leaf_address(place) {
+            self.native.quick_fp_memory(load, width, vector, address);
+        } else if place.scale < DIRECT && let Some(base) = address_base(place.base)
+            && let Some(index) = leaf_register(place.index)
+        {
+            self.native.quick_indexed_fp(load, width, vector, base, index, place.scale, place.offset as i32);
+        } else {
+            self.decline("unsupported fp_memory operands");
+        }
+    }
+
+    fn fp_operand(&mut self, width: u8, from: Rm) -> Xmm {
+        if from.scale == DIRECT { return fp_reg(from.base); }
+        self.fp_memory(true, width, Xmm::Temporary, from);
+        Xmm::Temporary
+    }
+
+    fn fp_op(&mut self, opcode: u8, width: u8, to: u8, left: u8, right: Rm) {
+        let src = self.fp_operand(width, right);
+        let rd = fp_reg(to);
+        if opcode == 0x5A {
+            let target = if width == 4 { Precision::Double } else { Precision::Single };
+            self.native.emit(Instruction::FloatToFloat(target, rd, src));
+        } else if opcode == 0x51 {
+            self.native.emit(Instruction::Float(FloatOp::Sqrt, precision(width), rd, src));
+        } else if opcode == 0x58 || opcode == 0x59 || opcode == 0x5C || opcode == 0x5E {
+            self.native.quick_binary(opcode, width, rd, fp_reg(left), src);
+        } else {
+            self.decline("unsupported fp_op operands");
+        }
+    }
+
+    fn fp_compare(&mut self, width: u8, left: u8, right: Rm) {
+        let src = self.fp_operand(width, right);
+        self.native.emit(Instruction::Ucomis(precision(width), fp_reg(left), src));
+        self.compared = true;
+        self.floating = true;
+    }
+
+    fn fp_round(&mut self, way: u8, width: u8, own: u8) {
+        let kind = match way {
+            TO_EVEN => Rounding::TiesEven,
+            DOWN => Rounding::TowardNegative,
+            UP => Rounding::TowardPositive,
+            _ => Rounding::TowardZero,
+        };
+        self.native.emit(Instruction::Float(FloatOp::Round(kind), precision(width), fp_reg(own), fp_reg(own)));
+    }
+}
+
+impl Encoder {
+    fn quick_to_float(&mut self, width: u8, to: u8, from: Rm) {
+        if from.scale == DIRECT && let Some(r) = leaf_register(from.base) {
+            self.native.emit(Instruction::IntToFloat(precision(width), fp_reg(to), r));
+        } else if let Some(address) = leaf_address(from) {
+            self.native.quick_slot_to_float(width, fp_reg(to), address);
+        } else {
+            self.decline("unsupported int to float source");
+        }
+    }
+
+    fn quick_to_integer(&mut self, width: u8, to: u8, from: Rm) {
+        if let Some(rd) = leaf_register(to) {
+            let input = self.fp_operand(width, from);
+            self.native.emit(Instruction::FloatToInt(precision(width), rd, input));
+        } else {
+            self.decline("unsupported float to int destination");
+        }
+    }
+
+    fn quick_fma(&mut self, packed: bool, width: u8, to: u8, left: u8, right: Rm) {
+        let src = if packed && right.scale != DIRECT {
+            if let Some(address) = leaf_address(right) {
+                self.native.quick_vector_access(true, Xmm::Temporary, address);
+            } else {
+                self.decline("unsupported packed product source");
+                return;
+            }
+            Xmm::Temporary
+        } else { self.fp_operand(width, right) };
+        if packed {
+            self.native.quick_fmla(width, fp_reg(to), fp_reg(left), src);
+        } else {
+            self.native.emit(Instruction::MulAdd(precision(width), fp_reg(to), fp_reg(left), src));
+        }
+    }
+}

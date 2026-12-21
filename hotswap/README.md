@@ -3,8 +3,57 @@
 A small model of in-memory hot swapping between two versions of a program. State is moved from
 v1 to v2 a unit at a time while requests keep coming in, and it can be rolled back the same way.
 It is a design prototype for later Rattle programs. There is no database: everything is in memory.
-Everything here is checked by AnTT, the proof checker in Rattle, natively on the Mac (arm64).
-The Rattle compiler is not used.
+AnTT checks the model in `src/`. The separate [live demo](live/) runs native Rattle code on macOS.
+
+## Try a live upgrade
+
+Install the [native Mac compiler](../rattle/tools/release/GETTING-STARTED.md) and put `rattle`
+on PATH or set `RATTLE_BIN`. From the repository root run `python3 hotswap/live/live.py`.
+Use Python 3.9 or newer and Homebrew Bash. In another editor, change the increment in
+`hotswap/live/v2.rt` whenever you want to try a new version.
+
+```text
+tick ada
+build
+tick ada
+switch
+tick ada
+rows
+surname grace Hopper
+rollback
+get grace
+get ada
+quit
+```
+
+Wait for the build to finish before `switch`. With the supplied files Ada's count goes
+1 → 2 → 4. At `rows`, Ada has split name fields while Grace still has one name.
+The surname edit sets the missing separator bit, so v1 reads “Grace Hopper” after rollback.
+Repeat `build` and `switch` to load another edit without restarting the host.
+
+A Python host serializes requests per session. Different sessions can run concurrently. Each tick runs a fresh
+native Rattle child with the count as input. A request selects its executable after acquiring the session lock.
+A switch changes the selection for subsequent requests, including ones still waiting for that lock. A failed build or startup check leaves the
+active binary unchanged. Failed requests and counts outside u32 leave the row untouched.
+Run only trusted local code. The host provides no sandbox or durable storage.
+
+Run `python3 -B hotswap/live/test_live.py` for native switching, rollback, failure cases
+and 341 name round trips. The demo deliberately changes counter behavior between versions.
+The trace refinement theorem below requires equivalent behavior and does not cover that change.
+
+### Requests in flight
+
+Run `python3 -B hotswap/live/concurrent_demo.py` from the repository root.
+The demo pauses an Ada request after it selects v1. It switches to v2 and
+edits Grace while Ada is still busy. A second Ada request waits, then migrates
+the result of the first. The demo repeats the schedule during rollback and
+checks that Grace keeps her surname. Sixteen competing increments of Ada
+must then return each count from 7 through 22 exactly once.
+
+The switch is global but each request pins its version independently.
+Old binaries stay available until the host exits. The AnTT model assumes
+atomic per-key steps. The lock protocol and its progress are tested here
+and remain outside the model. The demo covers a fixed set of keys.
 
 ## The design
 
@@ -91,6 +140,9 @@ name is empty. `down` guesses the bit and clamps the count to u32, so it is loss
 - `demo-refused`, `demo-dropped`: for "Grace" (no space), setting a last name does not fit, and a
   rollback by the residual would drop it. A runtime must check `fits` before accepting such an
   edit, or before rolling back.
+- `repair-stable`, `repair-complete`, `surname-survives` and `demo-repaired` show how to
+  update the residual for a surname edit. The edit survives ordinary requests and rollback.
+  This cannot fix overflow or a space inside the first name.
 - `born-rollback`, `down-exact`, `down-lossy`: a born unit rolls back to `down y`. Its v2 view is
   `fwd (down y)`. In the example that equals `y` when the count fits u32 and the first name has no
   space, and it differs for a count of 2^32.
@@ -113,8 +165,8 @@ nice -n 10 ../rattle/build/cargo-mac/release/antt check -j 1 --no-cache src
 ```
 
 `../rattle/build/cargo-mac/release/antt` is the native AnTT built as in
-[ARM64-MACOS.md](../ARM64-MACOS.md); any AnTT build of this repository works. The check takes about
-0.5 s and exits 0 with 126 declarations admitted, no holes and no axioms. Without `--no-cache`, it
+[ARM64-MACOS.md](../rattle/docs/ARM64-MACOS.md); any AnTT build of this repository works. The check takes about
+0.5 s and exits 0 with 132 declarations admitted, no holes and no axioms. Without `--no-cache`, it
 uses AnTT's cache. `antt-project.json` mounts `std` and `native` from `../antt/lib` and enables the
 `nat` extension.
 
@@ -136,8 +188,5 @@ uses AnTT's cache. `antt-project.json` mounts `std` and `native` from `../antt/l
 - **Born units in refinement.** `outputs-refine` and `trace-refines` relate stores without `born`
   units (a v1-only run has nothing to compare them with). Born units are covered only by the
   rollback and invariant theorems.
-- **Residual repair.** When a v2 edit leaves the image (the "Grace Hopper" case), the model only
-  shows that `fits` detects it. Rebasing the residual (setting the bit to "space") is not modelled.
-- **The Rattle runtime and code loading.** Nothing here is Rattle code. How both versions' code
-  ends up in one process, and how the switch is triggered, is not modelled. The proofs are about
-  these AnTT functions, not about any machine code.
+- **The live host.** The proofs cover the AnTT functions. Process execution, the Python
+  implementation and the compiled Rattle binaries remain outside that proof.

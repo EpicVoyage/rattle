@@ -1,76 +1,125 @@
-# Rattle, self-hosting on Apple Silicon
+<p align="center">
+  <img src="rattle/docs/assets/rattle-macos.webp" width="390" alt="Rattle macOS ARM64">
+</p>
 
-> [!IMPORTANT]
-> **Rattle builds itself natively on Apple Silicon, byte for byte.** This is a fork of
-> [anthropics/rattle](https://github.com/anthropics/rattle) that ports Rattle to arm64 macOS
-> (Mach-O), with no Docker, no Rosetta and no VM. The work is on the `arm64-macos` branch (the
-> default here); `main` is upstream unchanged. Status on 2026-12-20:
->
-> - **Self-hosting, at a fixpoint.** The arm64-emitting bootstrap compiler, compiled by Rattle's
->   own arm64 backend, rebuilds all 58 of its crates natively on an M3 Pro in 13-16 minutes, and the
->   result is the same compiler: stage 1b = stage 2 = stage 3, byte for byte, in all 174 crate
->   outputs, the linked object and the signed executable (sha256 `ed04ae30…d891`).
-> - **Independent of the host.** Stage 1b was cross-built on x86-64 Linux and stage 2 natively on
->   the Mac. They are identical, so the fixpoint is reached at the first step.
-> - **Two unrelated routes agree.** Diverse double-compiling: the same compiler built by stage0 (the
->   AnTT reference implementation) and by Rattle itself gave 174 of 174 identical outputs.
-> - **Built with Rattle alone.** The compiler you can download was made by Rattle; stage0 only made
->   the first native bootstrap compiler. Prebuilt: release
->   [`stage1b-arm64-macos-2026-12-19`](https://github.com/punnerud/rattle/releases/tag/stage1b-arm64-macos-2026-12-19).
-> - **The full `rattle` runs natively.** The whole command (210 crates: the prover, the O3 and quick
->   generators) is built on the Mac by the native compiler and linked into an arm64 executable. Its
->   output for `library/core` is byte-identical to the bootstrap compiler's. Download: release
->   [`rattle-native-aarch64-macos-2026-12-20`](https://github.com/punnerud/rattle/releases/tag/rattle-native-aarch64-macos-2026-12-20)
->   (one binary for M1 and newer, M1 instructions only; it uses only `libSystem` and `libiconv`), with a
->   prebuilt standard library and an installer.
-> - **Proved builds on the Mac.** `tools/prove/rattle-prove` proves a program and the library natively,
->   without Bazel, and `tools/rattle-mac/build.sh --prove` ships the executable built from what was
->   proved. `library/core` and `std` are proved on aarch64-macos.
-> - **std on macOS.** Unproved programs call Darwin's libSystem directly for files, IO, time, threads,
->   sockets, processes and signals ([docs/MACOS-STD.md](rattle/docs/MACOS-STD.md)).
-> - **Rust as a fallback.** `build.sh` links Rust crates and C files with Rattle code, and
->   `tools/cargo/rattle-build` puts Rattle crates inside an ordinary Cargo project.
-> - **The prover works, publicly checked.** The same CLI, built on the Mac for x86-64 Linux, passes
->   upstream's prover tests on GitHub's runner (`stage2-x86.yml`): the proof steps, the verdicts,
->   and the refusal of wrong contracts with counterexamples. `library/core` is proved in full.
-> - **Its own linker.** `rattle link --executable` writes the signed arm64 Mach-O executable itself,
->   with no `cc`, `ld` or `codesign`; a compiler linked that way reproduces itself byte for byte.
-> - **Fast to work with.** Natively, a test program builds in 7-9 s where stage0 took minutes, and
->   a full type check of a 1,700-line crate takes about 2 s.
->
-> Try it, from a checkout of this branch:
->
-> ```sh
-> rattle/tools/release/install.sh --tag rattle-native-aarch64-macos-2026-12-20 --prefix ~/.local
-> ```
->
-> It downloads the binary and the library bundle, checks their sha256 and removes the quarantine
-> attribute. Then follow **[GETTING-STARTED.md](rattle/tools/release/GETTING-STARTED.md)**: hello, a
-> Rust crate, a proved build, and Rattle inside a Cargo project.
->
-> Not done yet, plainly: the arm64 backend is not formally verified (Rattle's backend proofs are
-> about x86-64; milestone M7), so on the Mac the proof covers the program's MIR and the executable
-> comes from the tested, unproved baseline generator. `object` and `build` need `--baseline` on the
-> Mac, because the O3 and quick generators still emit x86-64. A proved macOS build reaches Darwin
-> through the runtime's Linux-call shim, which is trusted, not proved. Rattle code that calls Rust or C
-> can't be proved on the Mac yet, and there is no library mode for aarch64-macos. The release notes
-> list every known limit. See
-> **[ARM64-MACOS.md](ARM64-MACOS.md)** for the measured results, the plan, the status of each part and how to try it.
->
-> A design for **live hot swap** between versions of a running Rattle program, with the state
-> migrated gradually in memory through proved [rRETL](https://github.com/punnerud/mpedb) lens pairs
-> (transform, residual, inverse) and no downtime, is in
-> **[HOTSWAP.md](HOTSWAP.md)**. The same method can move existing programs to Rattle and merge
-> microservices into one system ([section 10](HOTSWAP.md#10-beyond-one-program)).
->
-> A design for **many agents working on one program at once**, with the concept (signatures and
-> contracts) written first and the function bodies filled in parallel, each checked by Rattle
-> against its own boundary, is in **[PARALLEL-AGENTS.md](PARALLEL-AGENTS.md)**. It builds on
-> [rretl-llm](https://github.com/punnerud/rretl-llm), a research notebook on a small reasoning model
-> with rRETL tools, verifier-guided search and RFS, the 45° triangle-wave gradient through discrete
-> steps ([arXiv 2612.00568](https://arxiv.org/abs/2612.00568)).
->
-> The rest of this README is upstream's, unchanged.
+# Rattle for macOS
+
+This is the **macOS port of [Anthropic’s Rattle](https://github.com/anthropics/rattle)** for Apple Silicon (M1 and newer).
+
+Rattle is a Rust-like language that lets you state what a function should do and prove that it does it.
+On a Mac, you can build a program, check its proofs and run it natively. The compiler can even rebuild itself byte for byte.
+
+## Try it on your Mac
+
+You’ll need macOS 13 or later and Xcode Command Line Tools.
+Install the compiler, standard library and build command with [Homebrew](https://github.com/punnerud/homebrew-rattle).
+
+```sh
+brew install punnerud/rattle/rattle-macos
+echo 'fn main() -> u8 { println!("Hello from Rattle"); 0 }' > hello.rt
+rattle-mac hello.rt -o hello
+./hello
+```
+
+The [Homebrew package](https://github.com/punnerud/homebrew-rattle#run-your-first-program)
+uses the prebuilt December 20 compiler and standard library. Single-file builds use Rattle’s own linker.
+Homebrew installs Bash and Python for project builds and proofs. No checkout is needed.
+Quick is still a source-build option.
+
+**[Build your first program](rattle/tools/release/GETTING-STARTED.md)** · [Release notes](https://github.com/punnerud/rattle-macos/releases/tag/rattle-native-aarch64-macos-2026-12-20) · [How the port works](rattle/docs/ARM64-MACOS.md)
+
+**What’s verified?** On macOS, Rattle checks proofs against the program’s intermediate representation (MIR).
+The ARM64 code generator, linker and runtime are still trusted.
+
+**[Try live code updates](hotswap/README.md#try-a-live-upgrade)** · Build a new Rattle handler while
+the old one serves requests, migrate sessions one at a time and roll back. This experimental
+demo runs in a separate host. AnTT checks the [migration model](hotswap/README.md#the-theorems).
+
+## Apple Silicon TODO
+
+Work in this order. Add a baseline comparison for each new Quick operation.
+
+- [x] Build and run the native compiler and MIR proof driver on Apple Silicon.
+- [x] Emit Quick integer leaf functions and fixed-offset loads and stores for
+  8-, 16-, 32- and 64-bit values. Keep C callbacks reachable during specialization.
+- [x] Compare Quick and baseline on small programs and a 17-crate assembler build.
+- [x] Emit scaled indexed loads and stores, integer comparisons, conditional
+  branches and loop back edges for supported Quick leaf functions.
+- [x] Test Quick frames, recursion, direct and indirect calls, constant shifts,
+  scalar floating point and a first subset of integer NEON operations.
+- [x] Compare variable register shifts and signed and unsigned comparisons
+  of byte and halfword values against baseline.
+- [x] Check signed and unsigned 64-bit register products, overflow,
+  division and remainder. Keep the separate high word in long division.
+- [x] Test atomic loads, stores, swap, fetch-add and compare-exchange against
+  baseline, including concurrent increments and release/acquire publication.
+- [x] Check population counts, leading and trailing zeros, byte reversal and spin hints.
+- [x] **M5**. Implement the [Quick ARM64 development backend](rattle/tools/arm64-port/M5-quick/README.md#m5-checkpoint)
+  and pass the local baseline comparisons without reported fallback.
+  - [x] Test scaled stores, spill slots, conditional moves and long division.
+  - [x] Emit jump tables, terminal symbol transfers and traps.
+  - [x] Implement integer/float conversions, fused arithmetic and packed SIMD.
+  - [x] Compare generated programs with baseline and inspect ARM64 instructions.
+- [x] **Regression tests**. The [Quick matrix](https://github.com/punnerud/rattle-macos/actions/runs/50776368138)
+  passed on macOS 15 and 26. The workflow runs on relevant changes to main or by manual dispatch.
+  Prioritize functional coverage. Keep clean and incremental build times,
+  peak memory and executable size as secondary checks.
+- [x] **Darwin**. [Compare proved and unproved builds](rattle/tests/rattle-mac/darwin/check.sh)
+  for files, processes, threads and sockets, including errors. Check
+  [native call fragments](rattle/tools/arm64-port/M7-darwin/README.md#native-mach-o-and-darwin-behavior)
+  with AnTT and test register preservation and stack alignment.
+- [x] **Libraries and FFI**. Build an [ARM64 static library](rattle/tools/rattle-mac/README.md#standalone-arm64-static-library-for-c-and-rust)
+  with `library.sh`, test external C and Rust consumers and document foreign-call assumptions.
+  The wrapper supports one crate with `std`. Direct library output from `rattle link` remains open.
+- [ ] **M6**. Extend optimized ARM64 code generation and compare results with
+  baseline before enabling it by default.
+  - [x] Test [660 wrapping products](rattle/tools/arm64-port/M6-boundary/README.md) and
+    [prove the arithmetic](rattle/tools/arm64-port/M6-proof/README.md) of the opt-in optimization.
+  - [x] Reject direct native `-O3` builds for `aarch64-macos` in either flag order before writing an executable.
+  - [ ] Implement [native ARM64 O3](rattle/tools/arm64-port/M6/OPTIMIZING.md) through
+    Mach-O linking. Check the target and fallback path for every supported build mode.
+- [ ] **M7**. Prove that the linked ARM64 program preserves the behavior of verified MIR.
+  Start with baseline. The [first native call trace](rattle/tools/arm64-port/M7-path/README.md)
+  checks one example. All eight areas have partial results. See the
+  [proofs, remaining work and test commands](rattle/tools/arm64-port/M7/README.md).
+  - [ ] **M7.1 — Instructions.** Define the semantics of every ARM64 instruction the
+    backend emits and prove that its encoding implements those semantics.
+    [Instruction proofs](rattle/tools/arm64-port/M7-steps/README.md)
+  - [ ] **M7.2 — MIR lowering.** Prove that each MIR operation and control-flow edge
+    preserves values, observable effects and traps when lowered to ARM64.
+  - [ ] **M7.3 — Registers and calls.** Prove register allocation, spills, stack alignment,
+    argument passing, register preservation and return behavior.
+  - [ ] **M7.4 — Memory and concurrency.** Prove loads, stores and bounds checks.
+    Relate atomic operations and thread synchronization to the ARM64 memory model.
+  - [ ] **M7.5 — Linking.** Prove that [relocations](rattle/tools/arm64-port/M7-relocations/README.md)
+    and Mach-O layout preserve code and resolve targets correctly at the loaded address.
+  - [ ] **M7.6 — Darwin and FFI.** Specify the [Darwin calls](rattle/tools/arm64-port/M7-darwin/README.md),
+    error paths and foreign-call contracts. Prove the wrappers against those contracts
+    and list the assumptions about external code and the OS.
+  - [ ] **M7.7 — Optimizations.** Prove that Quick and O3 rewrites, instruction selection
+    and fallback paths preserve behavior. Extend the [arithmetic proofs](rattle/tools/arm64-port/M6-proof/README.md)
+    to the emitted instructions.
+  - [ ] **M7.8 — End-to-end proof.** Compose these results from the exact MIR accepted
+    by the verifier to the linked bytes and their execution. State the trusted assumptions
+    and identify which backends the theorem covers.
+
+### Before calling the Apple Silicon port complete
+
+- [ ] **Upstream tests**. Run the [original suites](rattle/tests) on Apple Silicon.
+  Publish pass, fail and skip counts by suite. Explain each Linux-only exclusion.
+- [ ] **Everyday development**. Test clean, incremental and watch builds after edits
+  to dependencies, contracts and compiler versions. Check diagnostics and rejected proofs.
+- [ ] **Darwin and FFI**. Run the proved and unproved comparisons in CI. Cover process
+  exit, socket data transfer and thread cleanup. Extend library output to multiple crates.
+- [ ] **Compatibility**. Check the oldest supported macOS and M1 hardware, plus current
+  SDKs. Verify architecture, deployment target, linked libraries and code signatures.
+- [ ] **Releases**. Reproduce the compiler from a clean bootstrap. Test the exact release
+  and [Homebrew package](https://github.com/punnerud/homebrew-rattle) on a clean Mac,
+  then upgrade from the previous version and rebuild a project with an existing cache.
+
+[Mac release plan and completion criteria](rattle/docs/ARM64-MACOS.md#when-is-the-mac-port-complete)
+
+The rest of this README is upstream's, unchanged.
 
 ---
 

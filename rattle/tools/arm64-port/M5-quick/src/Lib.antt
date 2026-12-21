@@ -1,0 +1,37 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Arithmetic model of enter_native. Offsets measured from the new SP.
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from std.Path use ◌≡◌
+
+abbrev pub below : ℕ → ℕ → ℕ
+below local saves = (local + 8 * saves + 15) / 16 * 16
+
+abbrev pub total : ℕ → ℕ → ℕ
+total local saves = below local saves + 16
+
+pub room : (local saves : ℕ)
+    → (total local saves % 16 ≡ 0)
+      × (local + 8 * saves ≤ below local saves)
+      × (below local saves ≤ local + 8 * saves + 15)
+room local saves = (omega, omega, omega)
+
+pub bounded : (local saves : ℕ) → local ≤ 2097152 → saves ≤ 3
+    → total local saves ≤ 2097200
+bounded local saves h k = omega
+
+abbrev pub slot : ℕ → ℕ → ℕ → ℕ
+slot local saves i = below local saves - 8 * (i + 1)
+
+pub separate : (local saves i : ℕ) → i < saves
+    → (local ≤ slot local saves i)
+      × (slot local saves i + 8 ≤ below local saves)
+      × (slot local saves i % 8 ≡ 0)
+separate local saves i h = (omega, omega, omega)
+
+pub disjoint : (local saves i j : ℕ) → i < j → j < saves
+    → slot local saves j + 8 ≤ slot local saves i
+disjoint local saves i j h k = omega
+
+pub incoming : (sp local saves i : ℕ) → total local saves ≤ sp
+    → sp - total local saves + (total local saves + 8 * i) ≡ sp + 8 * i
+incoming sp local saves i h = omega

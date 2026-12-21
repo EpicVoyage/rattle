@@ -46,6 +46,9 @@
 #   --jobs N            compiler processes (default 4); --cargo-jobs N (default 4)
 #   --slot DIR          a lock folder held while compiler processes run (selfbuild's --slot; default none)
 #   --cargo-slot DIR    a lock folder held while Cargo runs (default none)
+#   --m6-arm64          experimental ARM64 scaled products (implies --quick-arm64)
+#   --quick-arm64       experimental ARM64 Quick with baseline fallback
+#   --compact           experimental ARM64 function bodies with one wide retry on LargeCode
 #   --no-bundle         don't build the library bundle
 # The caller is expected to run it under nice -n 10.
 set -euo pipefail
@@ -53,7 +56,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 usage() { sed -n '5,/^# The caller/p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 repo= commit=HEAD work= compiler= cache=${RATTLE_RELEASE_CACHE:-$HOME/Library/Caches/rattle-release}
-antt= seed_cargo= seed_commit= jobs=4 cargo_jobs=4 slot= cargo_slot= bundle=1
+antt= seed_cargo= seed_commit= jobs=4 cargo_jobs=4 slot= cargo_slot= bundle=1 compact=0 quick_arm64=0 m6_arm64=0
 while [ $# -gt 0 ]; do
   case $1 in
     --work) work=$2; shift 2 ;;
@@ -68,6 +71,9 @@ while [ $# -gt 0 ]; do
     --cargo-jobs) cargo_jobs=$2; shift 2 ;;
     --slot) slot=$2; shift 2 ;;
     --cargo-slot) cargo_slot=$2; shift 2 ;;
+    --m6-arm64) m6_arm64=1; quick_arm64=1; shift ;;
+    --quick-arm64) quick_arm64=1; shift ;;
+    --compact) compact=1; shift ;;
     --no-bundle) bundle=0; shift ;;
     -h | --help) usage ;;
     *) echo "error: unknown argument $1" >&2; usage ;;
@@ -111,6 +117,18 @@ say "commit $full; compiler $compiler (sha256 $csha)"
 M42=$R/tools/arm64-port/M4.2
 [ -x "$M42/gen-crates.sh" ] || die "the commit has no tools/arm64-port/M4.2/gen-crates.sh"
 "$M42/gen-crates.sh" "$R" > "$work/tree.crates"
+if [ "$quick_arm64" = 1 ]; then
+  say "experimental ARM64 Quick emission"
+  python3 "$R/tools/arm64-port/M5-quick/enable.py" "$work"
+fi
+if [ "$m6_arm64" = 1 ]; then
+  say "experimental ARM64 scaled products"
+  python3 "$R/tools/arm64-port/M6/enable.py" "$work"
+fi
+if [ "$compact" = 1 ]; then
+  say "experimental compact baseline with wide retry"
+  python3 "$R/tools/arm64-port/M7-compact/enable.py" "$work"
+fi
 # The generated roots (build/...) don't exist yet; they name no targets of their own.
 while read -r line; do set -- $line; [ ! -f "${2:-}" ] || echo "$line"; done < "$work/tree.crates" > "$work/tree.sources.crates"
 python3 "$M42/add-a64-targets.py" "$R" "$work/tree.sources.crates" "$work/targets.txt"
@@ -118,14 +136,24 @@ end "$(wc -l < "$work/tree.crates" | tr -d ' ') crates; $(wc -l < "$work/targets
 
 # --- generate ------------------------------------------------------------------------------------------
 begin generate
+# Prefer rustup proxies so the archive's nightly wins over Homebrew stable.
+rust_bin=${CARGO_HOME:-$HOME/.cargo}/bin
+if [ -x "$rust_bin/rustc" ] && [ -x "$rust_bin/cargo" ]; then
+  rustc=$rust_bin/rustc
+  cargo=$rust_bin/cargo
+else
+  rustc=$(command -v rustc)
+  cargo=$(command -v cargo)
+fi
+rust_env=("CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}")
 antt_tree=$(git -C "$repo" rev-parse "$full:antt")
 if [ -z "$antt" ]; then
   antt=$cache/antt/$antt_tree/antt
   if [ ! -x "$antt" ]; then
     say "building antt (tree $antt_tree) into $cache/antt/$antt_tree"
     take "$cargo_slot"
-    (cd "$work/tree/antt" && env -i PATH="/usr/bin:/bin:/usr/sbin:/sbin" HOME="$HOME" \
-      "$HOME/.cargo/bin/cargo" build --release --offline -p antt -j "$cargo_jobs" \
+    (cd "$work/tree/antt" && env -i PATH="$(dirname "$rustc"):/usr/bin:/bin:/usr/sbin:/sbin" HOME="$HOME" "${rust_env[@]}" RUSTC="$rustc" \
+      "$cargo" build --release --offline -p antt -j "$cargo_jobs" \
       --target-dir "$cache/antt/$antt_tree/target") >> "$work/antt.log" 2>&1 || die "antt's build failed ($work/antt.log)"
     give "$cargo_slot"
     install -m 755 "$cache/antt/$antt_tree/target/release/antt" "$antt"
@@ -178,7 +206,7 @@ src_key_of() { # REV: the key of the image's sources at REV
     for p in antt rattle/compiler/antt-facade rattle/bootstrap/image rattle/bazel/rust.bzl; do
       echo "$p $(git -C "$repo" rev-parse "$1:$p")"
     done
-    (cd "$work/tree/antt" && "$HOME/.cargo/bin/rustc" -vV && "$HOME/.cargo/bin/cargo" -V)
+    (cd "$work/tree/antt" && "$rustc" -vV && "$cargo" -V)
   } | shasum -a 256 | cut -c 1-24
 }
 src_key=$(src_key_of "$full")
@@ -241,8 +269,8 @@ EOF
   source "$R/bootstrap/mac-env.sh"
   RUSTFLAGS=$(grep -o -- '-C[^"]*' "$R/bazel/rust.bzl" | xargs)
   take "$cargo_slot"
-  (cd "$ws/antt" && env -i PATH="$PATH" HOME="$HOME" RUSTC="$HOME/.cargo/bin/rustc" RUSTFLAGS="$RUSTFLAGS" ZERO_AR_DATE=1 \
-    /usr/bin/time -l "$HOME/.cargo/bin/cargo" rustc --release --offline --target aarch64-apple-darwin --target-dir "$target" \
+  (cd "$ws/antt" && env -i PATH="$PATH" HOME="$HOME" "${rust_env[@]}" RUSTC="$rustc" RUSTFLAGS="$RUSTFLAGS" ZERO_AR_DATE=1 \
+    /usr/bin/time -l "$cargo" rustc --release --offline --target aarch64-apple-darwin --target-dir "$target" \
     -j "$cargo_jobs" --manifest-path "$ws/Cargo.toml" -p rattle-image --lib -- --print native-static-libs) \
     > "$work/image.log" 2>&1 || die "Cargo failed on the image ($work/image.log)"
   give "$cargo_slot"
@@ -320,6 +348,9 @@ fi
 (cd "$work/dist" && shasum -a 256 rattle-aarch64-macos $( [ $bundle = 0 ] || echo rattle-lib-aarch64-macos.tar.gz ) > SHA256SUMS)
 { echo "commit $full"
   echo "compiler_source $source_hash"
+  echo "compact_baseline $compact"
+  echo "quick_arm64 $quick_arm64"
+  echo "m6_arm64 $m6_arm64"
   echo "bootstrap_compiler_sha256 $csha"
   echo "antt_sha256 $(sha "$antt")"
   echo "image_key $image_key"
@@ -329,9 +360,10 @@ fi
   echo "librattle_image_sha256 $(sha "$lib/librattle_image.a")"
   echo "native_libs ${native_libs[*]}"
   echo "targets_lines $(wc -l < "$work/targets.txt" | tr -d ' ')"
-  echo "rustc $(cd "$work/tree/antt" && "$HOME/.cargo/bin/rustc" -V)"
+  echo "rustc $(cd "$work/tree/antt" && "$rustc" -V)"
   echo "clang $(clang --version | head -1)"
   echo "macos $(sw_vers -productVersion) $(uname -m)"
 } > "$work/dist/BUILDINFO"
+(cd "$work/dist" && shasum -a 256 BUILDINFO >> SHA256SUMS)
 cat "$work/dist/SHA256SUMS" | tee -a "$log" >&2
 say "done in $(perl -e "printf '%.0f', $(now) - $t_all") s: $work/dist"

@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: Apache-2.0
+fn main() -> u8 {
+    let mut out = Vec::new();
+    out.push(Relocation::new(4, Field::Abs64, Symbol::Runtime(Runtime::Panic)));
+    let more = [
+        Relocation::new(0, Field::Branch26, Symbol::Runtime(Runtime::Overflow)),
+        Relocation::new(2147483631, Field::AdrpAdd, Symbol::Marker(Marker::LoadAddress)),
+    ];
+    push_shifted(&mut out, &[], 32);
+    push_shifted(&mut out, &more, 16);
+    if out.len() != 3 { return 1; }
+    if out[0].offset() != 4 || out[1].offset() != 16 || out[2].offset() != 2147483647 {
+        return 2;
+    }
+    if let Field::Branch26 = out[1].field() {} else { return 3; }
+    if let Symbol::Runtime(Runtime::Overflow) = out[1].target() {} else { return 4; }
+    if let Symbol::Marker(Marker::LoadAddress) = out[2].target() {} else { return 5; }
+    0
+}

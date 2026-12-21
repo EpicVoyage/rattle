@@ -1,0 +1,2 @@
+native c:combine.c cflag=-DFACTOR=6
+app main.rt std

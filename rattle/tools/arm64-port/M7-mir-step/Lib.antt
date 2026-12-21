@@ -1,0 +1,84 @@
+-- SPDX-License-Identifier: Apache-2.0
+from Prim.Native.Nat use ℕ, ◌*◌, ◌%◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌
+from RattleLanguage.Operators use int_binary
+from RattleLanguage.Syntax use add, strict, u8
+from RattleLanguage.Value use Value, fits, int
+from RattleIntegers.Integer use pos, negsuc
+from RattleMiniA64.A64.Instructions use AddSubImm, Add, Size64, X6, X0, X29, mov, Bitfield, Ubfm, LoadStore, Ldr, Str, Unscaled, Bytes8
+from RattleMiniA64.A64.Encoding use encode, offset_bits, transfer_fields
+from native.Bool use ltb
+from std.Bool use true, false
+from std.Option use some, none, Option
+from std.Path use refl, ◌≡◌
+
+abbrev pub mir : ℕ → Option Value
+mir x = int_binary (add strict) u8 (pos x) (pos 1)
+
+-- Result projection for ADDS X6, X6, #imm12 (unshifted).
+abbrev pub result : ℕ → ℕ → ℕ
+result w x = (x + (w / 1024) % 4096) % (2 ^ 64)
+
+pub encoding : encode (AddSubImm Add true Size64 X6 X6 1) ≡ some 0xB10004C6
+unfolding encode
+encoding = refl
+
+pub agrees : (x : ℕ) → x < 255 →
+    mir x ≡ some (int u8 (pos (result 0xB10004C6 x)))
+agrees x safe =
+    let ok : fits u8 (pos (x + 1)) ≡ true = grind in
+    let exact : result 0xB10004C6 x ≡ x + 1 = omega in
+    rw (ok, exact) refl
+
+pub overflow : mir 255 ≡ none
+overflow = refl
+
+-- The source precondition is stricter than the safe byte addition domain.
+pub next : (x0 : ℕ) → x0 % 256 < 42 →
+    mir (x0 % 256) ≡ some (int u8 (pos (result 0xB10004C6 (x0 % 256))))
+next x0 within = agrees (x0 % 256) (omega within)
+
+pub example : mir 41 ≡ some (int u8 (pos 42))
+example = next 41 omega
+
+-- The input spill uses FP-24 and the result uses FP-32.
+pub sequence :
+    (encode (mov Size64 X6 X0) ≡ some 0xAA0003E6)
+    × (encode (Bitfield Ubfm Size64 X6 X6 0 7) ≡ some 0xD3401CC6)
+    × (encode (LoadStore (Str Bytes8) X6 X29 (Unscaled (negsuc 23))) ≡ some 0xF81E83A6)
+    × (encode (LoadStore (Ldr Bytes8) X6 X29 (Unscaled (negsuc 23))) ≡ some 0xF85E83A6)
+    × (encode (AddSubImm Add true Size64 X6 X6 1) ≡ some 0xB10004C6)
+    × (encode (LoadStore (Str Bytes8) X6 X29 (Unscaled (negsuc 31))) ≡ some 0xF81E03A6)
+    × (encode (LoadStore (Ldr Bytes8) X6 X29 (Unscaled (negsuc 31))) ≡ some 0xF85E03A6)
+unfolding encode transfer_fields offset_bits
+sequence = (refl, refl, refl, refl, encoding, refl, refl)
+
+-- At the producer-consumer boundary, read back the actual instruction.
+pub checked-add : (w x : ℕ) → x < 255 →
+    encode (AddSubImm Add true Size64 X6 X6 1) ≡ some w →
+    mir x ≡ some (int u8 (pos (result w x)))
+checked-add w x safe observed =
+    let eq : w ≡ 0xB10004C6 = grind (observed, encoding) in
+    rw eq (agrees x safe)
+
+-- Every byte literal fits the unshifted immediate field.
+pub byte-word : (k : ℕ) → k < 256 →
+    encode (AddSubImm Add true Size64 X6 X6 k) ≡ some (0xB1000000 + 1024 * k + 198)
+unfolding encode
+byte-word k small =
+    let direct : ltb k 4096 ≡ true = grind in
+    rw direct refl
+
+pub byte-add : (x k w : ℕ) → x + k < 256 →
+    encode (AddSubImm Add true Size64 X6 X6 k) ≡ some w →
+    int_binary (add strict) u8 (pos x) (pos k) ≡ some (int u8 (pos (result w x)))
+byte-add x k w safe observed =
+    let eq : w ≡ 0xB1000000 + 1024 * k + 198 = grind (observed, byte-word k omega) in
+    let ok : fits u8 (pos (x + k)) ≡ true = grind in
+    let exact : result w x ≡ x + k = omega eq in
+    rw (ok, exact) refl
+
+pub byte-overflow : (x k : ℕ) → x < 256 → k < 256 → 255 < x + k →
+    int_binary (add strict) u8 (pos x) (pos k) ≡ none
+byte-overflow x k left right too-big =
+    let bad : fits u8 (pos (x + k)) ≡ false = grind in
+    rw bad refl

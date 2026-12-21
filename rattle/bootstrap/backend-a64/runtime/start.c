@@ -61,6 +61,6 @@ int main(void) {
   }
 
   signal(SIGPIPE, SIG_IGN);
-  static void *const table[2] = {(void *)rattle_linux_call, (void *)rattle_linux_syscall};
+  static void *const table[2] = {(void *)rattle_linux_call, NULL};  // retired slot
   exit(((image_entry *)(base + header->entry))(NULL, table, NULL, NULL) & 0xff);
 }

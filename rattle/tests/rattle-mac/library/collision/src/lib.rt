@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+#[unsafe(no_mangle)]
+pub extern "C" fn rattle_library_init(c: bool) -> bool {
+    !c
+}

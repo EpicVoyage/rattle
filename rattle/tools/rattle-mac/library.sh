@@ -1,0 +1,36 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# library.sh NAME PATH/TO/src/lib.rt NEW_OUTPUT_DIRECTORY
+set -euo pipefail
+if [[ $# != 3 ]]; then
+  echo "usage: $0 NAME PATH/TO/src/lib.rt NEW_OUTPUT_DIRECTORY" >&2
+  exit 2
+fi
+here=$(cd "$(dirname "$0")" && pwd)
+RATTLE_SRC=$(cd "$here/../.." && pwd)
+export RATTLE_SRC
+if [[ -e $3 || -L $3 ]]; then
+  echo "library.sh: output already exists: $3" >&2
+  exit 2
+fi
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+rustc=${RUSTC:-rustc}
+"$rustc" --edition 2021 --crate-type rlib --crate-name rattle_build \
+  "$here/../cargo/rattle-build/src/lib.rs" -o "$tmp/librattle_build.rlib"
+"$rustc" --edition 2021 "$here/library/driver.rs" \
+  --extern "rattle_build=$tmp/librattle_build.rlib" -o "$tmp/driver"
+"$tmp/driver" "$1" "$2" "$tmp" >"$tmp/build.log"
+# An archive can contain duplicate strong symbols. If the linker takes
+# the user's export instead of startup, the runtime is never initialized.
+nm -gUj "$tmp/librattle_build_objects.a" >"$tmp/exports"
+if grep -Ex '_rattle_(library_init|build_park)' "$tmp/exports" >&2; then
+  echo "library.sh: reserved runtime symbol exported by the crate" >&2
+  exit 1
+fi
+clang -arch arm64 -Wall -Werror -O2 -c "$here/library/start.c" -o "$tmp/start.o"
+ar rcs "$tmp/librattle_build_objects.a" "$tmp/start.o"
+mkdir -- "$3"
+out=$(cd -- "$3" && pwd)
+cp "$tmp/build.log" "$tmp/rattle_bindings.rs" "$here/library/rattle.h" "$out/"
+cp "$tmp/librattle_build_objects.a" "$out/"

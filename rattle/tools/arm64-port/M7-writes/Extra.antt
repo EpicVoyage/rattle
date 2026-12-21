@@ -1,0 +1,44 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Appended to the distance specification by check.sh.
+
+abbrev pub direct : Bool → Option ℕ → Option ℕ
+direct link None = None
+direct link (Some i) = Some (bit_or (cond link 0x9400_0000 0x1400_0000) (bit_and i 67108863))
+
+abbrev pub pcword : ℕ → ℕ → ℕ → ℕ
+pcword op rd i = bit_or (bit_or (bit_or op (bit_and i 3 * 536870912 % 4294967296))
+    (bit_and (i / 4) 524287 * 32 % 4294967296)) (bit_and rd 31)
+
+abbrev pub arith : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+arith size op rd rn i = bit_or (bit_or (bit_or (bit_or (bit_or size op) 0x1100_0000)
+    (bit_and i 8191 * 1024 % 4294967296)) (bit_and rn 31 * 32 % 4294967296)) (bit_and rd 31)
+
+abbrev pub address : ℕ → ℤ → Bool → ℕ × ℕ × ℕ × Bool
+address rd d slot =
+    let low = bit_and (modulo d (2 ^ 64)) 4095 in
+    let pages = (d -ℤ pos low) /ℤ pos 4096 in
+    let first = pcword 0x1000_0000 rd low in
+    let add = arith 0x8000_0000 0 rd rd (bit_or 4096 (modulo pages (2 ^ 32))) in
+    let sub = arith 0x8000_0000 0x4000_0000 rd rd (bit_or 4096 (modulo (neg_ℤ pages) (2 ^ 32))) in
+    elim (immediate d 21) [
+      Some i ↦ (pcword 0x1000_0000 rd i, 0xD503_201F, cond slot 2 1, true)
+    | None ↦ cond (leb_ℤ (pos 0) pages && ltb_ℤ pages (pos 4096)) (first, add, 2, true)
+        (cond (ltb_ℤ pages (pos 0) && ltb_ℤ (neg_ℤ (pos 4096)) pages)
+          (first, sub, 2, true) (first, 0xD503_201F, 2, false)) ]
+
+abbrev pub put : List ℕ → ℕ → Option ℕ → Bool × List ℕ
+put b i None = (false, b)
+put b i (Some w) = (true, take i b ++ (little_endian 4 w ++ drop (i + 4) b))
+
+abbrev pub pair : List ℕ → ℕ → (ℕ × ℕ × ℕ × Bool) → Bool × List ℕ
+pair b i w = (w.3, cond w.3 (take i b ++ (little_endian 4 w.0 ++
+    (little_endian 4 w.1 ++ drop (i + 8) b))) b)
+
+abbrev pub compact_cond : ℕ → Option ℕ → Option ℕ
+compact_cond cc None = None
+compact_cond cc (Some i) =
+    Some (bit_or (bit_or 0x5400_0000 (bit_and i 524287 * 32 % 4294967296)) cc)
+
+abbrev pub compact_address : ℕ → Option ℕ → Option ℕ
+compact_address rd None = None
+compact_address rd (Some i) = Some (pcword 0x1000_0000 rd i)

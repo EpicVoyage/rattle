@@ -270,7 +270,7 @@ assemble.sh ends with `bash "$here/backend-a64/container/link.sh" executable "$o
    2001.
 5. Stack: S = `RATTLE_STACK_BYTES` (if set), else 64 MiB, rounded up to 16384. mmap S + 16384,
    with the lowest 16384 bytes PROT_NONE. stack_low = map + 16384 and stack_top = stack_low + S.
-6. `static void *table[2] = { rattle_linux_call, rattle_linux_syscall };` (from shim.h; new slots
+6. `static void *table[2] = { rattle_linux_call, NULL };` (slot 1 is retired; new slots
    may only be appended). Then `exit(((int (*)(const uint64_t *, void *const *, char *, char *))
    (base + entry))(in, table, stack_top, stack_low));`.
 

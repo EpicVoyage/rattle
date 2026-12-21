@@ -1,0 +1,233 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- The RATTLEA6 bootstrap image inside its Mach-O container.
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.link.types use Bss, Data, Pointers, Rodata, Tables, Text, ThreadLocals
+from Rattle.object.specs.Contents use pointers_of
+from Rattle.object.specs.Object use Definition, symbol_of
+from Rattle.object.specs.Types.Contents use Contents
+from Rattle.object.types use Start, contents-Pointer as Pointer, symbol-Symbol as Symbol
+from RattleLanguage.Options use bind, only_if
+from RattleLemmas.Digits use read_le, to_le_bytes
+from RattleLemmas.Lists use flat_map
+from RattleLemmas.Widths use w64
+from RattleMiniA64.Item use Item
+from RattleMiniA64.Linker use batches_in, bytes_for, header, is_whole, pointer_bytes, pointers
+from RattleMiniA64.Linker.Directory use
+    Batch, Entry, Hints, Sizes, end_of_image, entries_of, offset_of, start_of
+from RattleMiniA64.Linker.Header use header_page, header_words
+from RattleMiniA64.Linker.Slots use definition_at, pointer_list, pointers_in, slot_for
+from native.Bool use eqb
+from native.List use drop, length, length-append, length-replicate, replicate, take
+from std.Bool use true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, ◌≡◌
+
+pub no-overlap : (s : Sizes)
+    → (start_of s Pointers ≡ 16384)
+      × (start_of s Pointers + s.pointers < start_of s Rodata)
+      × (start_of s Rodata + s.rodata < start_of s Text)
+      × (start_of s Text + s.text < start_of s Data)
+      × (start_of s Data + s.variables < start_of s Bss)
+      × (start_of s Bss + s.bss < start_of s Tables)
+      × (start_of s Tables + 16384 ≡ start_of s ThreadLocals)
+      × (start_of s ThreadLocals + s.locals < end_of_image s)
+no-overlap s = (refl, omega, omega, omega, omega, omega, omega, omega)
+
+pub aligned : (s : Sizes)
+    → (start_of s Pointers % 16384 ≡ 0)
+      × (start_of s Rodata % 16384 ≡ 0)
+      × (start_of s Text % 16384 ≡ 0)
+      × (start_of s Data % 16384 ≡ 0)
+      × (start_of s Bss % 16384 ≡ 0)
+      × (start_of s Tables % 16384 ≡ 0)
+      × (start_of s ThreadLocals % 16384 ≡ 0)
+      × (end_of_image s % 16384 ≡ 0)
+aligned s = (refl, omega, omega, omega, omega, omega, omega, omega)
+
+pub record-size : (a b c d e f : ℕ) → length (header_words a b c d e f) ≡ 56
+record-size a b c d e f = refl
+
+pub padding : (s : Sizes) (entry : ℕ) → drop 56 (header_page s entry) ≡ replicate 16328 0
+unfolding header_page
+padding s entry = refl
+
+pub page-length : (s : Sizes) (entry : ℕ) → length (header_page s entry) ≡ 16384
+unfolding header_page
+page-length s entry = rw (length-append, length-replicate) refl
+
+pub read-back : (x : ℕ) (rest : List ℕ) → x < 2 ^ 64 → read_le w64 (to_le_bytes w64 x ++ rest) 0 ≡ x
+read-back x rest h = omega
+
+pub signature : (s : Sizes) (e : ℕ) → take 8 (header_page s e) ≡ [ 82, 65, 84, 84, 76, 69, 65, 54 ]
+unfolding header_page
+signature s e = refl
+
+-- Read the six u64s at the byte offsets of container/image.h.
+pub fields : (s : Sizes) (e : ℕ)
+    → e < 2 ^ 64
+    → end_of_image s < 2 ^ 64
+    → let h = header_page s e in
+      (read_le w64 h 8 ≡ e)
+      × (read_le w64 h 16 ≡ start_of s Data)
+      × (read_le w64 h 24 ≡ start_of s Bss)
+      × (read_le w64 h 32 ≡ end_of_image s)
+      × (read_le w64 h 40 ≡ 16384)
+      × (read_le w64 h 48 ≡ 16384 + s.pointers)
+unfolding header_page
+fields s e entry fits = (omega, omega, omega, omega, refl, omega)
+
+-- Numeric part of rattle_layout_error, excluding external segment placement.
+abbrev pub Layout : List ℕ → Type 0
+Layout h =
+    let entry = read_le w64 h 8 in
+    let variables = read_le w64 h 16 in
+    let bss = read_le w64 h 24 in
+    let end = read_le w64 h 32 in
+    let lo = read_le w64 h 40 in
+    let hi = read_le w64 h 48 in
+    (variables % 16384 ≡ 0)
+    × (variables ≤ bss)
+    × (bss ≤ end)
+    × (16384 ≤ lo)
+    × (lo ≤ hi)
+    × (hi ≤ variables)
+    × (16384 ≤ entry)
+    × (entry < variables)
+    × (entry % 4 ≡ 0)
+    × ((hi - lo) % 24 ≡ 0)
+
+pub layout-ok : (s : Sizes) (e : ℕ)
+    → end_of_image s < 2 ^ 63
+    → start_of s Text ≤ e
+    → e < start_of s Text + s.text
+    → e % 4 ≡ 0
+    → s.pointers % 24 ≡ 0
+    → Layout (header_page s e)
+layout-ok s e fits lo hi aligned-entry rows =
+    let f = fields s e omega omega in
+    rw (f.0, f.1, f.2, f.3, f.4, f.5)
+      (omega, omega, omega, omega, omega, omega, omega, omega, aligned-entry, omega)
+
+-- Every slot consumes space, even when the item's payload is empty.
+pub slot-room : (size align : ℕ)
+    → (16 ≤ slot_for size align)
+      × (slot_for size align % 16 ≡ 0)
+      × (size + (align - 1) ≤ slot_for size align)
+      × (slot_for size align ≤ size + (align - 1) + 16)
+unfolding slot_for
+slot-room size align = (omega, omega, omega, omega)
+
+pub pointer-count : (h : Hints) (base : ℕ) (ps : List Pointer)
+    → length (
+        flat_map
+          (λ (p : Pointer).
+            flat_map (to_le_bytes w64) [ base + p.offset, 8, offset_of h p.target + p.addend ])
+          ps)
+      ≡ 24 * length ps
+pointer-count h base [] = refl
+pointer-count h base (p ∷ ps) = omega (pointer-count h base ps)
+
+pub pointer-bytes : (h : Hints) (it : Definition)
+    → length (pointers_in h it) ≡ 24 * length (pointers_of it.contents)
+pointer-bytes h it = pointer-count h (offset_of h (symbol_of it)) (pointers_of it.contents)
+
+pub pointer-fields : (dest target : ℕ) (rest : List ℕ)
+    → dest < 2 ^ 64
+    → target < 2 ^ 64
+    → let row = flat_map (to_le_bytes w64) [ dest, 8, target ] ++ rest in
+      (read_le w64 row 0 ≡ dest)
+      × (read_le w64 row 8 ≡ 8)
+      × (read_le w64 row 16 ≡ target)
+      × (drop 24 row ≡ rest)
+pointer-fields dest target rest hd ht = (omega, refl, omega, refl)
+
+-- Remaining bytes in the table are a multiple of 24. This justifies
+-- reading an entire row, even though the C loop tests only at < end.
+pub pointer-step :
+    (lo hi j : ℕ) → lo ≤ hi → (hi - lo) % 24 ≡ 0 → lo + 24 * j < hi → lo + 24 * j + 24 ≤ hi
+pointer-step lo hi j h aligned live = omega
+
+pub bind-witness : {A B : Type 0} (a : Option A) (f : A → Option B) (b : B)
+    → bind a f ≡ some b
+    → (x : A) × (a ≡ some x) × (f x ≡ some b)
+bind-witness none f b h = grind
+bind-witness (some x) f b h = (x, refl, h)
+
+mod _ (h : Hints) (runtime : Unit {0} → List Definition) (define : Item → ℕ → Option Contents) where
+  pub table-aligned : (es : List Entry) (bs : List ℕ)
+      → pointer_list h runtime define es ≡ some bs
+      → length bs % 24 ≡ 0
+  unfolding pointer_list
+  table-aligned [] bs eq = grind
+  table-aligned (e ∷ es) bs eq =
+      let x =
+        bind-witness (definition_at h runtime define e)
+          (λ it. bind (pointer_list h runtime define es) λ tail. some (pointers_in h it ++ tail)) bs
+          eq in
+      let y =
+        bind-witness (pointer_list h runtime define es) (λ tail. some (pointers_in h x.0 ++ tail))
+          bs x.2 in
+      grind
+        (table-aligned es y.0 y.1, y.2, length-append (pointers_in h x.0) y.0, pointer-bytes h x.0)
+
+  pub layout-from-table : (es : List Entry) (bs : List ℕ) (s : Sizes) (e : ℕ)
+      → pointer_list h runtime define es ≡ some bs
+      → s.pointers ≡ length bs
+      → end_of_image s < 2 ^ 63
+      → start_of s Text ≤ e
+      → e < start_of s Text + s.text
+      → e % 4 ≡ 0
+      → Layout (header_page s e)
+  layout-from-table es bs s e ok count fits lo hi align =
+      layout-ok s e fits lo hi align (rw count (table-aligned es bs ok))
+
+  pub batch-ok : (b : Batch) (bs : List ℕ)
+      → bytes_for h runtime define (pointers b) ≡ some bs
+      → b.pointers % 24 ≡ 0
+  unfolding bytes_for
+  batch-ok b bs ok =
+      let p =
+        bind-witness (pointer_list h runtime define (entries_of b))
+          (λ xs. only_if (eqb (length xs) b.pointers) xs) bs ok in
+      grind (p.2, table-aligned (entries_of b) p.0 p.1)
+
+  abbrev pub AllBatches : List Batch → Type 0
+  AllBatches [] = Unit {0}
+  AllBatches (b ∷ rest) =
+      ((bs : List ℕ) × (bytes_for h runtime define (pointers b) ≡ some bs)) × AllBatches rest
+
+  pub all-aligned : (bs : List Batch) → AllBatches bs → pointer_bytes bs % 24 ≡ 0
+  all-aligned [] ok = refl
+  all-aligned (b ∷ rest) ok = omega (batch-ok b ok.0.0 ok.0.1, all-aligned rest ok.1)
+
+  pub header-checked : (bs : List ℕ)
+      → bytes_for h runtime define header ≡ some bs
+      → (is_whole h (runtime tt) ≡ true)
+        × (bs ≡ header_page h.sizes (offset_of h (Symbol.Runtime Start)))
+  unfolding bytes_for
+  header-checked bs ok = grind
+
+  pub checked-size :
+      is_whole h (runtime tt) ≡ true
+      → (end_of_image h.sizes < 2 ^ 31) × (pointer_bytes (batches_in h Data) ≡ h.sizes.pointers)
+  unfolding is_whole
+  checked-size ok = (grind, grind)
+
+  -- Combine the actual linker header and all data pointer jobs. Entry
+  -- placement and alignment are explicit obligations of the caller.
+  pub loader-layout : (bs : List ℕ)
+      → bytes_for h runtime define header ≡ some bs
+      → AllBatches (batches_in h Data)
+      → let e = offset_of h (Symbol.Runtime Start) in
+        start_of h.sizes Text ≤ e
+        → e < start_of h.sizes Text + h.sizes.text
+        → e % 4 ≡ 0
+        → (length bs ≡ 16384) × (take 8 bs ≡ [ 82, 65, 84, 84, 76, 69, 65, 54 ]) × Layout bs
+  loader-layout bs ok all lo hi aligned-entry =
+      let a = header-checked bs ok in
+      let b = checked-size a.0 in
+      let e = offset_of h (Symbol.Runtime Start) in
+      let rows = all-aligned (batches_in h Data) all in
+      rw a.1 (page-length h.sizes e, signature h.sizes e,
+        layout-ok h.sizes e (omega b.0) lo hi aligned-entry (omega b.1))

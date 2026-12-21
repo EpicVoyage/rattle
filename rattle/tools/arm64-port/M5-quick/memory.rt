@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: Apache-2.0
+#![targets("aarch64-macos")]
+
+#[inline(never)]
+fn byte(x: &[i8; 3]) -> i64 { x[1] as i64 }
+#[inline(never)]
+fn half(x: &[u16; 3]) -> u64 { x[1] as u64 }
+#[inline(never)]
+fn word(x: &[u32; 3]) -> u32 { x[1] }
+#[inline(never)]
+fn wide(x: &[u64; 3]) -> u64 { x[1] }
+#[inline(never)]
+fn put_byte(x: &mut [i8; 3], n: i8) { x[1] = n; }
+#[inline(never)]
+fn put_half(x: &mut [u16; 3], n: u16) { x[1] = n; }
+#[inline(never)]
+fn put_word(x: &mut [u32; 3], n: u32) { x[1] = n; }
+#[inline(never)]
+fn put_wide(x: &mut [u64; 3], n: u64) { x[1] = n; }
+
+fn main() -> u8 {
+    let mut a = [11i8, 0, 22];
+    let mut b = [12u16, 0, 23];
+    let mut c = [13u32, 0, 24];
+    let mut d = [14u64, 0, 25];
+    put_byte(&mut a, -109);
+    put_half(&mut b, 65530);
+    put_word(&mut c, 0x8000_0001);
+    put_wide(&mut d, 0x8000_0011_ffee_0055);
+    if a[0] != 11 || byte(&a) != -109 || a[2] != 22 { return 1; }
+    if b[0] != 12 || half(&b) != 65530 || b[2] != 23 { return 2; }
+    if c[0] != 13 || word(&c) != 0x8000_0001 || c[2] != 24 { return 3; }
+    if d[0] != 14 || wide(&d) != 0x8000_0011_ffee_0055 || d[2] != 25 { return 4; }
+    let mut values = [10u64, 20, 30, 40];
+    put_index(&mut values, 6, 0x1234_5678_9abc_def0);
+    if pick(&values, 2) != 0x1234_5678_9abc_def0 { return 5; }
+    if values[0] != 10 || values[1] != 20 || values[3] != 40 { return 6; }
+    if !signed_less(-9, 1) || signed_less(7, -1) || signed_less(3, 3) { return 7; }
+    if !lower(0, 0xffff_ffff) || lower(0xffff_ffff, 0) || !lower(7, 7) { return 8; }
+    if branch(11, 3) != 33 || branch(3, 11) != 8 || branch(6, 6) != 0 { return 9; }
+    if loop_sum(0) != 0 || loop_sum(10) != 55 { return 10; }
+    let min = 0x8000_0000_0000_0000u64 as i64;
+    let max = 0x7fff_ffff_ffff_ffffi64;
+    if !signed_less(min, max) || signed_less(max, min) { return 11; }
+    if !lower(0x7fff_ffff, 0x8000_0000) || lower(0x8000_0000, 0x7fff_ffff) { return 12; }
+    if branch(0xffff_ffff_ffff_ffff, 2) != 0xffff_ffff_ffff_fffe { return 13; }
+    if branch(1, 0x8000_0000_0000_0000) != 0x8000_0000_0000_0001 { return 14; }
+    if loop_sum(1) != 1 || loop_sum(1000) != 500500 { return 15; }
+    put_index(&mut values, 0xffff_ffff_ffff_ffffusize, 99);
+    if pick(&values, 3) != 99 || pick(&values, 0) != 10 { return 16; }
+    let mut buf0 = [11u8, 22, 33, 44];
+    literal_u8(&mut buf0, 6);
+    if buf0[0] != 11 || buf0[1] != 22 || buf0[2] != 0xe7 || buf0[3] != 44 { return 17; }
+    let mut buf1 = [11u16, 22, 33, 44];
+    literal_u16(&mut buf1, 6);
+    if buf1[0] != 11 || buf1[1] != 22 || buf1[2] != 0xff01 || buf1[3] != 44 { return 18; }
+    let mut buf2 = [11u32, 22, 33, 44];
+    literal_u32(&mut buf2, 6);
+    if buf2[0] != 11 || buf2[1] != 22 || buf2[2] != 0x8000_0001 || buf2[3] != 44 { return 19; }
+    let mut buf3 = [11u64, 22, 33, 44];
+    literal_u64(&mut buf3, 6);
+    if buf3[0] != 11 || buf3[1] != 22 || buf3[2] != 0xffff_ffff_8000_0001 || buf3[3] != 44 { return 20; }
+    if !compare_slots(1, 2, 3, 4, 5, 6, 7, 8, 99, 10, 11, 12, 13, 14, 15, 16) { return 21; }
+    if compare_slots(1, 2, 3, 4, 5, 6, 7, 8, 98, 10, 11, 12, 13, 14, 15, 16) { return 22; }
+    if compare_slots(8, 2, 3, 4, 5, 6, 7, 8, 99, 10, 11, 12, 13, 14, 15, 16) { return 23; }
+    if compare_slots(1, 2, 3, 4, 5, 6, 7, 8, 99, 10, 11, 12, 13, 14, 15, 17) { return 24; }
+    if compare_slots(1, 2, 3, 4, 5, 6, 7, 8, 99, 10, 11, 12, 13, 14, 10, 16) { return 25; }
+    if compare_slots(1, 2, 3, 5, 5, 6, 7, 8, 99, 10, 11, 12, 13, 14, 15, 16) { return 26; }
+    42
+}
+
+#[inline(never)]
+fn pick(values: &[u64; 4], i: usize) -> u64 { values[i & 3] }
+
+#[inline(never)]
+fn put_index(values: &mut [u64; 4], i: usize, value: u64) { values[i & 3] = value; }
+
+#[inline(never)]
+fn signed_less(a: i64, b: i64) -> bool { a < b }
+
+#[inline(never)]
+fn lower(a: u32, b: u32) -> bool { a <= b }
+
+#[inline(never)]
+fn branch(a: u64, b: u64) -> u64 {
+    if a > b { a.wrapping_mul(b) } else { a ^ b }
+}
+
+#[inline(never)]
+fn loop_sum(mut n: u64) -> u64 {
+    let mut sum = 0u64;
+    while n != 0 {
+        sum = sum.wrapping_add(n);
+        n = n.wrapping_sub(1);
+    }
+    sum
+}
+
+#[inline(never)]
+fn literal_u8(a: &mut [u8; 4], index: usize) { a[index & 3] = 0xe7; }
+
+#[inline(never)]
+fn literal_u16(a: &mut [u16; 4], index: usize) { a[index & 3] = 0xff01; }
+
+#[inline(never)]
+fn literal_u32(a: &mut [u32; 4], index: usize) { a[index & 3] = 0x8000_0001; }
+
+#[inline(never)]
+fn literal_u64(a: &mut [u64; 4], index: usize) { a[index & 3] = 0xffff_ffff_8000_0001; }
+
+#[inline(never)]
+fn compare_slots(a: u64, b: u64, c: u64, d: u64, e: u64, f: u64, g: u64, h: u64,
+                 i: u64, j: u64, k: u64, l: u64, m: u64, n: u64, o: u64, p: u64) -> bool {
+    p == 16 && j < o && k < n && l < m && i == 99 && a < h && b < g && c < f && d == 4 && e > c
+}

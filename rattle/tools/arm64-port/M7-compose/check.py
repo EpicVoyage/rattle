@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Check against the same slide model used in the native Mach-O fixture."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import struct
+import sys
+import subprocess
+import tempfile
+
+here = Path(__file__).resolve().parent
+if len(sys.argv) > 2:
+    raise SystemExit("usage: check.py [executable]")
+if len(sys.argv) == 2:
+    sys.path.insert(0, str(here.parent / "M7-writes"))
+    from measure import section
+
+    exe = Path(sys.argv[1])
+    model = (here / "Trace.antt").read_text()
+    fields = {name: int(n, 16) for name, n in
+              re.findall(r"^([a-z-]+) = (0x[0-9A-F]+)$", model, re.M)}
+    syms = subprocess.check_output(["nm", exe], text=True)
+    layout = subprocess.check_output(["otool", "-l", exe], text=True)
+    base = int(re.search(r"sectname __text\s+segname __TEXT\s+addr (0x\w+)", layout)[1], 16)
+    code = section(exe.read_bytes())
+    for name, start in [("app::main.thunk", fields["call-pc"] - 32),
+                        ("mylib::next.thunk", fields["entry"]),
+                        ("_overflow", fields["handler"])]:
+        addr, = re.findall(r"^([0-9a-f]+) [tT] " + re.escape(name) + "$", syms, re.M)
+        if int(addr, 16) != start:
+            raise ValueError(f"unexpected address of {name}")
+    for pc, word in [(fields["handler"], fields["trap-word"]),
+                     (fields["call-pc"] - 4, 0xD2800520),
+                     (fields["call-pc"], fields["bl"]),
+                     (fields["entry"] + 44, fields["adds"]),
+                     (fields["entry"] + 64, fields["ret"])]:
+        if pc < base or struct.unpack_from("<I", code, pc-base)[0] != word:
+            raise ValueError(f"unexpected instruction at {pc:#x}")
+    pattern = r"some (0x[0-9A-F]{8})"
+    frame = re.findall(pattern, model.split("pub frame-words :")[1])
+    increment = (here.parent / "M7-mir-step/Lib.antt").read_text()
+    inner = re.findall(pattern, increment.split("pub sequence :")[1])
+    if len(frame) != 9 or len(inner) != 7:
+        raise ValueError("review frame and increment proof layout")
+    # B.GE skips this direct branch only when the stack guard succeeds.
+    observed = struct.unpack_from("<17I", code, fields["entry"] - base)
+    expected = frame[:5] + [hex(fields["jump"])] + frame[5:6] + inner + frame[6:]
+    if observed != tuple(int(w, 16) for w in expected):
+        raise ValueError("native frame or arithmetic sequence changed")
+    print("Matched MOV 41, BL and 17 callee instructions including the overflow branch", flush=True)
+
+steps = here.parent / "M7-steps"
+config = json.loads((steps / "antt-project.json").read_text())
+config["name"] = "RelocCompose"
+config["mounts"]["A64Steps"] = "."
+config["mounts"] = {k: str((steps / v).resolve()) for k, v in config["mounts"].items()}
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    (folder / "antt-project.json").write_text(json.dumps(config))
+    src = folder / "src"
+    src.mkdir()
+    shutil.copyfile(here.parent / "M7-path/slide.antt", src / "Slide.antt")
+
+    common = (here.parent / "M7-reloc-compose/Lib.antt").read_text()
+    body = (here / "Trace.antt").read_text()
+    (src / "Lib.antt").write_text(common)
+    config["mounts"]["RelocCompose"] = str(folder)
+    config["name"] = "Composed"
+    project = folder / "trace"
+    project.mkdir()
+    (project / "antt-project.json").write_text(json.dumps(config))
+    src = project / "src"
+    src.mkdir()
+    shutil.copyfile(here.parent / "M7-mir-step/Lib.antt", src / "Increment.antt")
+    shutil.copyfile(here.parent / "M7-flags/src/Lib.antt", src / "Flags.antt")
+    path = src / "Lib.antt"
+    path.write_text(body)
+    cmd = [os.environ["ANTT"], "check", "--no-cache", "-j", "1", src]
+    subprocess.run(cmd, check=True)
+    for label, old, new, theorem in [
+        ("load X30 from the X29 slot", "lr = m (fp + 8)", "lr = m fp", "restore"),
+        ("post-index SP by 8", "sp = fp + 16", "sp = fp + 8", "restore"),
+        ("overwrite saved X30", "put input (fp - 32)", "put input (fp + 8)", "restore"),
+        ("replace breakpoint with NOP", "trap-word = 0xD4200000", "trap-word = 0xD503201F", "trap-encoding"),
+        ("wrong overflow target", "handler = 0x1000041A0", "handler = 0x1000041A4", "overflow-edge"),
+    ]:
+        if body.count(old) != 1:
+            raise ValueError(f"review mutation: {label}")
+        path.write_text(body.replace(old, new))
+        bad = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if bad.returncode != 1 or f"in `{theorem}`" not in bad.stdout:
+            raise ValueError(f"expected rejection of {label}: {bad.stdout[:500]}")
+        print(f"Rejected mutation: {label}", flush=True)
+
+if len(sys.argv) == 2:
+    # Run only the matched words. Preserve the PC-relative distance to BRK.
+    distance = fields["handler"] - fields["entry"]
+    if not 4 * len(observed) <= distance <= 4096 or distance % 4:
+        raise ValueError("unexpected overflow stub layout")
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "guard.s"
+        probe = Path(tmp) / "guard"
+        words = ", ".join(map(hex, observed))
+        source.write_text(f"""
+.text
+.globl _main
+_main:
+    stp x27, x30, [sp, #-16]!
+    cmp w0, #1
+    mov x9, #112
+    mov x10, #111
+    csel x9, x9, x10, eq
+    mov x27, sp
+    sub x27, x27, x9
+    mov x0, #41
+    bl Lentry
+    mov x0, x6
+    ldp x27, x30, [sp], #16
+    ret
+Lentry:
+    .long {words}
+    .space {distance - 4 * len(observed)}
+    .long {hex(fields["trap-word"])}
+""")
+        subprocess.run(["clang", "-arch", "arm64", source, "-o", probe], check=True)
+        for args, expected_status in [([], 42), (["short"], -signal.SIGTRAP)]:
+            status = subprocess.run([probe, *args], timeout=10).returncode
+            if status != expected_status:
+                raise ValueError(f"guard returned {status}, expected {expected_status}")
+        print("Native guard returned 42 with 112 bytes and raised SIGTRAP with 111")

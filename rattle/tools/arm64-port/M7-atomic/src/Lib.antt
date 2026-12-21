@@ -1,0 +1,141 @@
+-- SPDX-License-Identifier: Apache-2.0
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌
+from native.Bool use eqb
+from std.Bool use Bool, cond, true, false
+from std.Path use refl, ◌≡◌
+
+abbrev pub bits : ℕ
+bits = 0x08F0FC03
+
+-- CASALB Ws, Wt, [Xn]. Size and both ordering bits are checked.
+pub fields :
+    (bits / 2097152 ≡ 71) × (bits / 65536 % 32 ≡ 16)
+    × (bits / 1024 % 64 ≡ 63) × (bits / 32 % 32 ≡ 0) × (bits % 32 ≡ 3)
+fields = (refl, refl, refl, refl, refl)
+
+pub record State : Type 0 where
+  pub regs : ℕ → ℕ
+  pub mem : ℕ → ℕ
+
+abbrev pub byte : ℕ → ℕ
+byte x = x % 256
+
+abbrev pub old : State → ℕ
+old s = byte (s.mem (s.regs 0))
+
+-- Pre-state immediately before CASALB. Its comparison register is destructive.
+abbrev pub cas : State → State
+cas s = record {
+    regs = λ i. cond (eqb i 16) (old s) (s.regs i);
+    mem = λ p. cond (eqb p (s.regs 0))
+        (cond (eqb (byte (s.regs 16)) (old s)) (byte (s.regs 3)) (s.mem p))
+        (s.mem p)
+}
+
+pub successful : (s : State) → byte (s.regs 16) ≡ old s
+    → (cas s).mem (s.regs 0) ≡ byte (s.regs 3)
+successful s h = grind
+
+pub failed : (s : State) → ¬ (byte (s.regs 16) ≡ old s)
+    → (p : ℕ) → (cas s).mem p ≡ s.mem p
+failed s h p = grind
+
+pub untouched : (s : State) (p : ℕ) → ¬ (p ≡ s.regs 0)
+    → (cas s).mem p ≡ s.mem p
+untouched s p h = grind
+
+pub returned : (s : State)
+    → ((cas s).regs 16 ≡ old s) × ((cas s).regs 16 < 256)
+returned s = (refl, omega)
+
+pub preserved : (s : State) (i : ℕ) → ¬ (i ≡ 16) → (cas s).regs i ≡ s.regs i
+preserved s i h = grind
+
+-- LSL by 56 followed by CMP against the returned byte shifted left 56.
+abbrev pub top : ℕ → ℕ
+top x = (x * 72057594037927936) % 18446744073709551616
+
+abbrev pub zero : State → Bool
+zero s = eqb (top (s.regs 6)) (top ((cas s).regs 16))
+
+-- BFXIL x6,x16,#0,#8 after the comparison.
+abbrev pub merged : State → ℕ
+merged s = (s.regs 6 / 256) * 256 + byte ((cas s).regs 16)
+
+pub low-and-high : (s : State)
+    → (byte (merged s) ≡ old s) × (merged s / 256 ≡ s.regs 6 / 256)
+low-and-high s = (omega, omega)
+
+pub shift : (x : ℕ) → top x ≡ byte x * 72057594037927936
+shift x = omega
+
+pub success-flag : (s : State) → s.regs 16 ≡ s.regs 6 → byte (s.regs 16) ≡ old s
+    → (zero s ≡ true) × (merged s ≡ s.regs 6)
+success-flag s copy h = (grind (shift (s.regs 6), shift (old s)), omega)
+
+pub failure-flag : (s : State) → s.regs 16 ≡ s.regs 6 → ¬ (byte (s.regs 16) ≡ old s)
+    → zero s ≡ false
+failure-flag s copy h = grind (shift (s.regs 6), shift (old s))
+
+-- atomic::attempt returns is_ok by comparing the returned byte against w1.
+abbrev pub observed : State → Bool
+observed s = eqb (byte (merged s)) (s.regs 1)
+
+pub attempt-ok : (s : State) → s.regs 1 ≡ s.regs 16 → s.regs 1 < 256 → s.regs 3 ≡ 17
+    → old s ≡ s.regs 1
+    → ((cas s).mem (s.regs 0) ≡ 17) × (observed s ≡ true)
+attempt-ok s copy size desired match = (grind, grind (low-and-high s))
+
+pub attempt-fails : (s : State) → s.regs 1 ≡ s.regs 16 → s.regs 1 < 256
+    → ¬ (old s ≡ s.regs 1)
+    → ((p : ℕ) → (cas s).mem p ≡ s.mem p) × (observed s ≡ false)
+attempt-fails s copy size mismatch = ((λ p. grind), grind (low-and-high s))
+
+-- Message passing. Fix the final flag read to the value 1 read from
+-- the publishing core. Ranks witness acyclicity of the required edges.
+abbrev pub publish : ℕ
+publish = 0xC89FFC06
+
+abbrev pub observe : ℕ
+observe = 0xC8DFFC06
+
+abbrev pub release : ℕ → ℕ
+release ins = ins / 1024
+
+abbrev pub acquire : ℕ → ℕ
+acquire ins = ins / 1024
+
+pub flag-registers :
+    (publish % 32 ≡ 6) × (observe % 32 ≡ 6)
+    × (publish / 32 % 32 ≡ 0) × (observe / 32 % 32 ≡ 0)
+flag-registers = (refl, refl, refl, refl)
+
+-- wp, wf, rf, rp rank the payload write, flag write, flag read, payload read.
+-- Each flag instruction adds a local edge only if the opcode matches.
+-- The inter-core read of 1 supplies wf < rf. If the payload read takes
+-- the initial value, its from-read edge points back to the payload write.
+abbrev pub allowed : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+allowed st ld wp wf rf rp stale =
+    (release st ≡ 0x3227FF → wp < wf)
+    × (wf < rf)
+    × (acquire ld ≡ 0x3237FF → rf < rp)
+    × (stale ≡ true → rp < wp)
+    × (stale ≡ false → wp < rp)
+
+abbrev pub payload : Bool → ℕ
+payload stale = cond stale 0 42
+
+pub message : (wp wf rf rp : ℕ) (stale : Bool)
+    → allowed publish observe wp wf rf rp stale → payload stale ≡ 42
+message wp wf rf rp true (a, b, c, d, e) = omega (a refl, c refl, d refl)
+message wp wf rf rp false h = refl
+
+pub delivered : allowed publish observe 0 1 2 3 false
+delivered = ((λ h. omega), omega, (λ h. omega), (λ h. grind), (λ h. omega))
+
+-- STR x6,[x0] loses the local writer edge. LDR loses the reader edge.
+pub weak-store : allowed 0xF9000006 observe 3 0 1 2 true
+weak-store = ((λ h. omega), omega, (λ h. omega), (λ h. omega), (λ h. grind))
+
+pub weak-load : allowed publish 0xF9400006 1 2 3 0 true
+weak-load = ((λ h. omega), omega, (λ h. omega), (λ h. omega), (λ h. grind))

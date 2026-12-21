@@ -1,0 +1,15 @@
+-- SPDX-License-Identifier: Apache-2.0
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.writes.crate.given use with_jumps-given
+from Rattle.writes.specs use Ready, run, step
+from native.List use length
+from std.Path use ◌≡◌
+
+abbrev pub with_jumps {𝓁} : with_jumps-given {𝓁, _}
+with_jumps = record {
+  loop-fixup = λ now.
+      Ready now.fixup-iterator now.labels.now now.compact (length now.bytes.old)
+      × (run step now.bytes.old now.fixup-iterator now.labels.now now.compact
+          ≡ run step now.args.bytes.old now.args.fixups.now now.args.labels.now now.args.compact);
+}

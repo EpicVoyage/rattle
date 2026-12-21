@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: Apache-2.0
+// Drive the same u32 -> i64 -> Words path as the assembler's label and fixup callers.
+fn matches_words(from: u32, to: u32, slot: bool, first: u32, second: u32, count: u32, reaches: bool) -> bool {
+    let w = condition_words(Cond::Eq, distance(from, to), slot);
+    w.first == first && w.second == second && w.count == count && w.reaches == reaches
+}
+
+fn main() -> u8 {
+    let nop: u32 = 0xD503_201F;
+    if !matches_words(0, 1048572, false, 0x547F_FFE0, nop, 1, true) { return 1; }
+    if !matches_words(1048576, 0, true, 0x5480_0000, nop, 2, true) { return 2; }
+    if !matches_words(0, 1048576, true, 0x5400_0041, 0x1403_FFFF, 2, true) { return 3; }
+    if !matches_words(1048580, 0, false, 0x5400_0041, 0x17FB_FFFE, 2, true) { return 4; }
+    if !matches_words(0, 134217728, false, 0x5400_0041, 0x15FF_FFFF, 2, true) { return 5; }
+    if !matches_words(134217724, 0, true, 0x5400_0041, 0x1600_0000, 2, true) { return 6; }
+    if !matches_words(0, 134217732, true, nop, nop, 2, false) { return 7; }
+    if !matches_words(134217728, 0, false, nop, nop, 2, false) { return 8; }
+    if !matches_words(8, 10, true, nop, nop, 2, false) { return 9; }
+    if !matches_words(4294967295, 0, false, nop, nop, 2, false) { return 10; }
+    if !matches_words(0, 4294967295, true, nop, nop, 2, false) { return 11; }
+    0
+}

@@ -1,0 +1,448 @@
+-- SPDX-License-Identifier: Apache-2.0
+pub mod Header
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.object.specs.Code use little_endian
+from RattleIntegers.Integer use difference, negative as minus, negsuc, pos, ℤ
+from RattleMiniA64.A64.Encoding use branch_field, condition_code, encode, signed_field, zr_form
+from RattleMiniA64.A64.Instructions use
+    Al, B, BCond, Bl, Condition, Eq, Ge, Gt, Hi, Hs, Instruction, Le, Lo, Ls, Lt, Mi, Ne, Pl,
+    Register, SP, Vc, Vs, ZR, invert
+from RattleMiniA64.Code use
+    Code, before, branch_at, branch_if_at, bytes_before, bytes_of, call_at, emit, given, image_base,
+    is_always, is_valid, number_in, parts_of, piece, size_of, ◌++◌
+from RattleMiniA64.Linker.Directory use header_bytes, in_pages, page_size
+from std.Bool use Bool, cond, false, not, not-not, true, xor, ◌&&◌
+from std.Option use none, some
+from std.Path use refl, ◌≡◌
+
+pub positive : (k n : ℕ) → n < 2 ^ (k - 1) → branch_field k (pos (4 * n)) ≡ some n
+positive k n h = grind
+
+pub negative :
+    (k n : ℕ) → n < 2 ^ (k - 1) → branch_field k (negsuc (4 * n + 3)) ≡ some (2 ^ k - 1 - n)
+negative k n h = grind
+
+pub too-high : (k n : ℕ) → 2 ^ (k - 1) ≤ n → branch_field k (pos (4 * n)) ≡ none
+too-high k n h = grind
+
+pub too-low : (k n : ℕ) → 2 ^ (k - 1) ≤ n → branch_field k (negsuc (4 * n + 3)) ≡ none
+too-low k n h = grind
+
+pub unaligned-pos : (k n : ℕ) → 0 < n % 4 → branch_field k (pos n) ≡ none
+unaligned-pos k n h = grind
+
+pub unaligned-neg : (k n : ℕ) → 0 < (n + 1) % 4 → branch_field k (negsuc n) ≡ none
+unaligned-neg k n h = grind
+
+pub b-word : (d : ℤ) (i : ℕ) → branch_field 26 d ≡ some i → encode (B d) ≡ some (0x1400_0000 + i)
+unfolding encode
+b-word d i h = rw h refl
+
+pub emit-ok : (ins : Instruction) (w : ℕ) → encode ins ≡ some w → emit ins ≡ piece 4 w
+unfolding emit
+emit-ok ins w ok = rw ok refl
+
+pub bytes-roundtrip : (w : ℕ) → w < 2 ^ 32 → number_in (bytes_of (piece 4 w)) ≡ w
+unfolding bytes_before little_endian
+bytes-roundtrip w small = omega
+
+pub bl-word : (d : ℤ) (i : ℕ) → branch_field 26 d ≡ some i → encode (Bl d) ≡ some (0x9400_0000 + i)
+unfolding encode
+bl-word d i h = rw h refl
+
+-- Independently read bits 31:26 and sign-extend bits 25:0, in units of 4 bytes.
+-- Use an equality instead of subtracting a negative displacement in ℕ.
+abbrev pub Reaches : (op pc target : ℕ) → Code → Type 0
+Reaches op pc target c =
+    let w = number_in (bytes_of c) in
+    let i = w % 67108864 in
+    (is_valid c ≡ true)
+    × (size_of c ≡ 4)
+    × (w / 67108864 ≡ op)
+    × (pc + 4 * i ≡ target + 268435456 * (i / 33554432))
+
+pub reaches-piece : (op pc target i : ℕ)
+    → op < 64
+    → i < 67108864
+    → pc + 4 * i ≡ target + 268435456 * (i / 33554432)
+    → Reaches op pc target (piece 4 (op * 67108864 + i))
+unfolding is_valid
+reaches-piece op pc target i h k eq =
+    let ok = bytes-roundtrip (op * 67108864 + i) omega in (refl, refl, omega ok, omega ok)
+
+pub branch-code : (pc target i : ℕ)
+    → branch_field 26 (difference target pc) ≡ some i
+    → branch_at pc target ≡ piece 4 (0x1400_0000 + i)
+unfolding branch_at
+branch-code pc target i ok = emit-ok (B (difference target pc)) _ (b-word _ i ok)
+
+pub call-code : (pc target i : ℕ)
+    → branch_field 26 (difference target pc) ≡ some i
+    → call_at pc target ≡ piece 4 (0x9400_0000 + i)
+unfolding call_at
+call-code pc target i ok = emit-ok (Bl (difference target pc)) _ (bl-word _ i ok)
+
+pub field-forward :
+    (pc n : ℕ) → n < 33554432 → branch_field 26 (difference (pc + 4 * n) pc) ≡ some n
+field-forward pc n h = grind (positive 26 n h)
+
+pub field-backward : (target n : ℕ)
+    → n < 33554432
+    → branch_field 26 (difference target (target + 4 * n + 4)) ≡ some (67108863 - n)
+field-backward target n h = grind (negative 26 n h)
+
+pub direct-forward : (pc n : ℕ)
+    → n < 33554432
+    → Reaches 5 pc (pc + 4 * n) (branch_at pc (pc + 4 * n))
+      × Reaches 37 pc (pc + 4 * n) (call_at pc (pc + 4 * n))
+direct-forward pc n h =
+    let f = field-forward pc n h in
+    (rw (branch-code pc _ n f) (reaches-piece 5 pc _ n omega omega omega),
+      rw (call-code pc _ n f) (reaches-piece 37 pc _ n omega omega omega))
+
+pub direct-backward : (target n : ℕ)
+    → n < 33554432
+    → Reaches 5 (target + 4 * n + 4) target (branch_at (target + 4 * n + 4) target)
+      × Reaches 37 (target + 4 * n + 4) target (call_at (target + 4 * n + 4) target)
+direct-backward target n h =
+    let f = field-backward target n h in
+    (rw (branch-code _ target _ f) (reaches-piece 5 _ target (67108863 - n) omega omega omega),
+      rw (call-code _ target _ f) (reaches-piece 37 _ target (67108863 - n) omega omega omega))
+
+pub direct-invalid : (pc target : ℕ)
+    → branch_field 26 (difference target pc) ≡ none
+    → (is_valid (branch_at pc target) ≡ false) × (is_valid (call_at pc target) ≡ false)
+unfolding encode branch_at call_at emit is_valid
+direct-invalid pc target bad = rw bad (refl, refl)
+
+pub reject-forward : (pc n : ℕ) → 33554432 ≤ n → branch_field 26 (difference (pc + 4 * n) pc) ≡ none
+reject-forward pc n h = grind (too-high 26 n h)
+
+pub reject-backward :
+    (target n : ℕ) → 33554432 ≤ n → branch_field 26 (difference target (target + 4 * n + 4)) ≡ none
+reject-backward target n h = grind (too-low 26 n h)
+
+-- All condition codes, including the special always condition.
+pub condition-range : (c : Condition) → condition_code c < 15
+condition-range Eq = omega
+condition-range Ne = omega
+condition-range Hs = omega
+condition-range Lo = omega
+condition-range Mi = omega
+condition-range Pl = omega
+condition-range Vs = omega
+condition-range Vc = omega
+condition-range Hi = omega
+condition-range Ls = omega
+condition-range Ge = omega
+condition-range Lt = omega
+condition-range Gt = omega
+condition-range Le = omega
+condition-range Al = omega
+
+pub flipped : (c : Condition)
+    → is_always c ≡ false
+    → (condition_code (invert c) / 2 ≡ condition_code c / 2)
+      × (condition_code (invert c) % 2 + condition_code c % 2 ≡ 1)
+flipped Eq h = (refl, refl)
+flipped Ne h = (refl, refl)
+flipped Hs h = (refl, refl)
+flipped Lo h = (refl, refl)
+flipped Mi h = (refl, refl)
+flipped Pl h = (refl, refl)
+flipped Vs h = (refl, refl)
+flipped Vc h = (refl, refl)
+flipped Hi h = (refl, refl)
+flipped Ls h = (refl, refl)
+flipped Ge h = (refl, refl)
+flipped Lt h = (refl, refl)
+flipped Gt h = (refl, refl)
+flipped Le h = (refl, refl)
+flipped Al h = grind
+
+pub cond-code : (c : Condition) (d : ℤ) (i : ℕ)
+    → branch_field 19 d ≡ some i
+    → emit (BCond c d) ≡ piece 4 (0x5400_0000 + 32 * i + condition_code c)
+unfolding encode emit
+cond-code c d i h = rw h refl
+
+pub bytes-eight : (w : ℕ) → w < 2 ^ 64 → number_in (bytes_of (piece 8 w)) ≡ w
+unfolding bytes_before little_endian
+bytes-eight w small = omega
+
+pub pack-two : (x y : ℕ)
+    → x < 2 ^ 32
+    → y < 2 ^ 32
+    → number_in (bytes_of (piece 4 x ++ piece 4 y)) ≡ x + 4294967296 * y
+unfolding ◌++◌ parts_of before
+pack-two x y lo hi = omega (bytes-eight (x % 4294967296 + 4294967296 * y) omega)
+
+pub far-code : (c : Condition) (pc target i : ℕ)
+    → is_always c ≡ false
+    → branch_field 26 (difference target (pc + 4)) ≡ some i
+    → branch_if_at c pc target
+      ≡ (piece 4 (0x5400_0040 + condition_code (invert c)) ++ piece 4 (0x1400_0000 + i))
+unfolding branch_if_at given
+far-code c pc target i h ok =
+    rw (h, cond-code (invert c) (pos 8) 2 refl,
+        emit-ok (B (difference target (pc + 4))) _ (b-word _ i ok))
+      refl
+
+-- Decode both words out of the actual eight emitted bytes. The second
+-- displacement is measured from pc + 4, not the start of the sequence.
+pub far-bytes : (c : Condition) (pc target i : ℕ)
+    → is_always c ≡ false
+    → branch_field 26 (difference target (pc + 4)) ≡ some i
+    → i < 67108864
+    → let code = branch_if_at c pc target in
+      let w = number_in (bytes_of code) in
+      (is_valid code ≡ true)
+      × (size_of code ≡ 8)
+      × (w % 4294967296 ≡ 0x5400_0040 + condition_code (invert c))
+      × (w / 4294967296 ≡ 0x1400_0000 + i)
+unfolding ◌++◌ parts_of before is_valid
+far-bytes c pc target i h ok small =
+    let bound = condition-range (invert c) in
+    let p = pack-two (0x5400_0040 + condition_code (invert c)) (0x1400_0000 + i) omega omega in
+    rw (far-code c pc target i h ok) (refl, refl, omega p, omega p)
+
+pub no-inverse-always : (pc target : ℕ) → is_valid (branch_if_at Al pc target) ≡ false
+unfolding branch_if_at given is_valid
+no-inverse-always pc target = refl
+
+pub field-misaligned :
+    (pc target : ℕ) → 0 < (target + 3 * pc) % 4 → branch_field 26 (difference target pc) ≡ none
+field-misaligned pc target h = grind
+
+pub short-fields : (c : Condition) (d : ℤ) (i : ℕ)
+    → branch_field 19 d ≡ some i
+    → i < 524288
+    → let w = number_in (bytes_of (emit (BCond c d))) in
+      (w / 16777216 ≡ 84) × (w / 32 % 524288 ≡ i) × (w % 32 ≡ condition_code c)
+short-fields c d i ok small =
+    let bound = condition-range c in
+    rw (cond-code c d i ok, bytes-roundtrip (0x5400_0000 + 32 * i + condition_code c) omega)
+      (omega, omega, omega)
+
+-- Independent byte-space statement of the exact reachability interval.
+abbrev pub InRange : ℕ → ℕ → Type 0
+InRange pc target =
+    (target < pc + 134217728) × (pc ≤ target + 134217728) × ((target + 3 * pc) % 4 ≡ 0)
+
+pub direct-complete : (pc target : ℕ)
+    → InRange pc target
+    → Reaches 5 pc target (branch_at pc target) × Reaches 37 pc target (call_at pc target)
+direct-complete pc target (hi, lo, aligned) =
+    grind (direct-forward pc ((target - pc) / 4), direct-backward target ((pc - target - 4) / 4))
+
+pub direct-reject : (pc target : ℕ)
+    → (InRange pc target → ⊥)
+    → (is_valid (branch_at pc target) ≡ false) × (is_valid (call_at pc target) ≡ false)
+direct-reject pc target outside = direct-invalid pc target (
+    grind (reject-forward pc ((target - pc) / 4), reject-backward target ((pc - target - 4) / 4),
+      field-misaligned pc target))
+
+pub arbitrary-ins : (ins : Instruction) (w : ℕ)
+    → encode ins ≡ some w
+    → w < 2 ^ 32
+    → (is_valid (emit ins) ≡ true)
+      × (size_of (emit ins) ≡ 4)
+      × (number_in (bytes_of (emit ins)) ≡ w)
+unfolding is_valid
+arbitrary-ins ins w ok bound = rw (emit-ok ins w ok) (refl, refl, bytes-roundtrip w bound)
+
+pub invalid-ins : (ins : Instruction) → encode ins ≡ none → is_valid (emit ins) ≡ false
+unfolding is_valid emit
+invalid-ins ins h = rw h refl
+
+-- The base condition selected by bits 3:1, and the low-bit complement.
+-- Only codes 0..13 can be used for a conditional skip.
+abbrev pub base-test : ℕ → Bool → Bool → Bool → Bool → Bool
+base-test zero n z c v = z
+base-test (suc zero) n z c v = c
+base-test (suc (suc zero)) n z c v = n
+base-test (suc (suc (suc zero))) n z c v = v
+base-test (suc (suc (suc (suc zero)))) n z c v = c && not z
+base-test (suc (suc (suc (suc (suc zero))))) n z c v = not (xor n v)
+base-test (suc (suc (suc (suc (suc (suc zero)))))) n z c v = not z && not (xor n v)
+base-test _ n z c v = true
+
+abbrev pub holds : ℕ → Bool → Bool → Bool → Bool → Bool
+holds k n z c v = let b = base-test (k / 2) n z c v in elim (k % 2) [ zero ↦ b | suc _ ↦ not b ]
+
+pub opposite : (cc : Condition) (n z c v : Bool)
+    → is_always cc ≡ false
+    → holds (condition_code (invert cc)) n z c v ≡ not (holds (condition_code cc) n z c v)
+opposite Eq n z c v ok = refl
+opposite Hs n z c v ok = refl
+opposite Mi n z c v ok = refl
+opposite Vs n z c v ok = refl
+opposite Hi n z c v ok = refl
+opposite Ge n z c v ok = refl
+opposite Gt n z c v ok = refl
+opposite Ne n z c v ok = grind not-not
+opposite Lo n z c v ok = grind not-not
+opposite Pl n z c v ok = grind not-not
+opposite Vc n z c v ok = grind not-not
+opposite Ls n z c v ok = grind not-not
+opposite Lt n z c v ok = grind not-not
+opposite Le n z c v ok = grind not-not
+opposite Al n z c v ok = grind
+
+pub field-exists : (pc target : ℕ)
+    → InRange pc target
+    → (i : ℕ) × (branch_field 26 (difference target pc) ≡ some i)
+      × (i < 67108864)
+      × (pc + 4 * i ≡ target + 268435456 * (i / 33554432))
+field-exists pc target (hi, lo, aligned) =
+    let i = ((target + 268435456 - pc) / 4) % 67108864 in
+    (i, grind (field-forward pc ((target - pc) / 4), field-backward target ((pc - target - 4) / 4)),
+      omega, omega)
+
+-- A small decoder for this two-instruction sequence. Check opcode fields
+-- separately. The second branch is relative to the second instruction.
+abbrev pub next-pc : (pc w : ℕ) → Bool → Bool → Bool → Bool → ℕ
+next-pc pc w n z c v =
+    let low = w % 4294967296 in
+    let i = w / 4294967296 % 67108864 in
+    cond (holds (low % 16) n z c v) (pc + 4 * (low / 32 % 524288))
+      (pc + 4 + 4 * i - 268435456 * (i / 33554432))
+
+abbrev pub Far : Condition → ℕ → ℕ → ℕ → Type 0
+Far cc pc target w =
+    (w % 4294967296 / 16777216 ≡ 84)
+    × (w / 4294967296 / 67108864 ≡ 5)
+    × (w % 4294967296 / 16 % 2 ≡ 0)
+    × ((n z c v : Bool)
+        → next-pc pc w n z c v ≡ cond (holds (condition_code cc) n z c v) target (pc + 8))
+
+pub switch : (b : Bool) (x y : ℕ) → cond (not b) x y ≡ cond b y x
+switch true x y = refl
+switch false x y = refl
+
+pub decode-far : (cc : Condition) (pc target i w : ℕ)
+    → is_always cc ≡ false
+    → i < 67108864
+    → pc + 4 + 4 * i ≡ target + 268435456 * (i / 33554432)
+    → w % 4294967296 ≡ 0x5400_0040 + condition_code (invert cc)
+    → w / 4294967296 ≡ 0x1400_0000 + i
+    → Far cc pc target w
+decode-far cc pc target i w valid small reaches first second =
+    let bound = condition-range (invert cc) in
+    let code : w % 4294967296 % 16 ≡ condition_code (invert cc) = omega in
+    let skip : pc + 4 * (w % 4294967296 / 32 % 524288) ≡ pc + 8 = omega in
+    let field : w / 4294967296 % 67108864 ≡ i = omega in
+    let taken : pc + 4 + 4 * i - 268435456 * (i / 33554432) ≡ target = omega in
+    (omega, omega, omega,
+      λ n z c v.
+        rw (code, opposite cc n z c v valid, skip, field, taken)
+          (switch (holds (condition_code cc) n z c v) (pc + 8) target))
+
+pub conditional-complete : (cc : Condition) (pc target : ℕ)
+    → is_always cc ≡ false
+    → InRange (pc + 4) target
+    → let code = branch_if_at cc pc target in
+      (is_valid code ≡ true) × (size_of code ≡ 8) × Far cc pc target (number_in (bytes_of code))
+conditional-complete cc pc target valid range =
+    let f = field-exists (pc + 4) target range in
+    let result = far-bytes cc pc target f.0 valid f.1 f.2 in
+    (result.0, result.1, decode-far cc pc target f.0 _ valid f.2 f.3 result.2 result.3)
+
+-- Distinguish Darwin image layout from ADRP address arithmetic.
+pub layout-pages : (n : ℕ)
+    → (page_size ≡ 16384)
+      × (header_bytes ≡ 16384)
+      × (n < in_pages n)
+      × (in_pages n ≤ n + 16384)
+      × (in_pages n % 16384 ≡ 0)
+layout-pages n = (refl, refl, omega, omega, omega)
+
+pub image-field : (pages : ℕ)
+    → pages ≤ 1048576
+    → signed_field 21 (minus pages) ≡ some ((2097152 - pages) % 2097152)
+image-field zero h = refl
+image-field (suc n) h = grind
+
+pub image-too-far : (pages : ℕ) → 1048576 < pages → signed_field 21 (minus pages) ≡ none
+image-too-far zero h = absurd omega
+image-too-far (suc n) h = grind
+
+abbrev pub adrp-word : ℕ → ℕ → ℕ
+adrp-word d i = 0x9000_0000 + 0x2000_0000 * (i % 4) + 32 * (i / 4) + d
+
+pub image-code : (rd : Register) (d pc : ℕ)
+    → zr_form rd ≡ some d
+    → pc / 4096 ≤ 1048576
+    → image_base rd pc ≡ piece 4 (adrp-word d ((2097152 - pc / 4096) % 2097152))
+unfolding image_base emit encode
+image-code rd d pc reg ok = rw (reg, image-field (pc / 4096) ok) refl
+
+pub image-invalid : (rd : Register) (d pc : ℕ)
+    → zr_form rd ≡ some d
+    → 1048576 < pc / 4096
+    → is_valid (image_base rd pc) ≡ false
+unfolding image_base emit encode is_valid
+image-invalid rd d pc reg bad = rw (reg, image-too-far (pc / 4096) bad) refl
+
+abbrev pub adrp-imm : ℕ → ℕ
+adrp-imm w = (w / 536870912) % 4 + 4 * (w / 32 % 524288)
+
+pub split-imm : (d i : ℕ)
+    → d < 31
+    → i < 2097152
+    → let w = adrp-word d i in
+      (w < 4294967296)
+      × (w / 2147483648 ≡ 1)
+      × (w / 16777216 % 32 ≡ 16)
+      × (w % 32 ≡ d)
+      × (adrp-imm w ≡ i)
+split-imm d i reg small = (omega, omega, omega, omega, omega)
+
+-- The equation below avoids natural-number truncation on a backwards step.
+-- Base is the load address. pc is an offset into the image.
+pub image-address : (base pc : ℕ)
+    → base % page_size ≡ 0
+    → pc / 4096 ≤ 1048576
+    → let i = (2097152 - pc / 4096) % 2097152 in
+      (base + pc) / 4096 * 4096 + 4096 * i ≡ base + 8589934592 * (i / 1048576)
+image-address base pc aligned range = omega
+
+pub image-complete : (base pc d : ℕ) (rd : Register)
+    → base % page_size ≡ 0
+    → pc / 4096 ≤ 1048576
+    → zr_form rd ≡ some d
+    → d < 31
+    → let code = image_base rd pc in
+      let w = number_in (bytes_of code) in
+      let i = adrp-imm w in
+      (is_valid code ≡ true)
+      × (size_of code ≡ 4)
+      × (w / 2147483648 ≡ 1)
+      × (w / 16777216 % 32 ≡ 16)
+      × (w % 32 ≡ d)
+      × ((base + pc) / 4096 * 4096 + 4096 * i ≡ base + 8589934592 * (i / 1048576))
+unfolding is_valid
+image-complete base pc d rd aligned range reg usable =
+    let i = (2097152 - pc / 4096) % 2097152 in
+    let p = split-imm d i usable omega in
+    rw (image-code rd d pc reg range, bytes-roundtrip (adrp-word d i) p.0, p.4)
+      (refl, refl, p.1, p.2, p.3, image-address base pc aligned range)
+
+pub image-sp-invalid : (pc : ℕ) → is_valid (image_base SP pc) ≡ false
+unfolding image_base emit encode is_valid
+image-sp-invalid pc = refl
+
+-- ZR is encodable but discards the address. It is deliberately excluded above.
+pub image-zr : zr_form ZR ≡ some 31
+image-zr = refl
+
+pub conditional-reject : (cc : Condition) (pc target : ℕ)
+    → is_always cc ≡ false
+    → (InRange (pc + 4) target → ⊥)
+    → is_valid (branch_if_at cc pc target) ≡ false
+unfolding branch_if_at given emit encode is_valid ◌++◌ parts_of before
+conditional-reject cc pc target h outside =
+    let bad : branch_field 26 (difference target (pc + 4)) ≡ none =
+      grind (reject-forward (pc + 4) ((target - (pc + 4)) / 4),
+        reject-backward target ((pc + 4 - target - 4) / 4), field-misaligned (pc + 4) target) in
+    rw (h, bad) refl

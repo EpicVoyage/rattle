@@ -5,7 +5,7 @@ name: arm64-macos
 
 on:
   push:
-    branches: [arm64-macos]
+    branches: [main, arm64-macos]
   workflow_dispatch:
 
 concurrency:
@@ -22,6 +22,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Link and run both bootstrap entry points against the Darwin shim
+        run: bash rattle/tools/a64-harness/m1/check-start.sh
       - name: Shim tests
         run: bash rattle/compiler/backend/runtime/darwin/tests/run.sh "$RUNNER_TEMP/shim"
       - name: Diagnostics
@@ -78,6 +80,15 @@ jobs:
           cd rattle
           source bootstrap/mac-env.sh
           bash bootstrap/mounts/generate.sh
+      - name: M7 ARM64 proofs and negative tests
+        run: |
+          cd rattle/tools/arm64-port
+          export ANTT="$GITHUB_WORKSPACE/rattle/build/cargo-mac/release/antt"
+          for suite in flags bounds addends mir-step mir-edge slots compose; do
+            echo "::group::M7-$suite"
+            (cd "M7-$suite" && python3 -B check.py)
+            echo "::endgroup::"
+          done
       - name: A64 harness cases
         run: |
           cd rattle

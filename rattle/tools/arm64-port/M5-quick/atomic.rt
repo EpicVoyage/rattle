@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: Apache-2.0
+#![targets("aarch64-macos")]
+use std::sync::atomic::{AtomicU8, AtomicU16, AtomicU32, AtomicU64, Ordering};
+use std::thread;
+
+#[inline(never)]
+fn publish(a: &AtomicU64, value: u64) { a.store(value, Ordering::Release); }
+
+#[inline(never)]
+fn sequential(a: &AtomicU64, value: u64) { a.store(value, Ordering::SeqCst); }
+
+#[inline(never)]
+fn observe(a: &AtomicU64) -> u64 { a.load(Ordering::Acquire) }
+
+#[inline(never)]
+fn add(a: &AtomicU32) -> u32 { a.fetch_add(1, Ordering::AcqRel) }
+
+#[inline(never)]
+fn replace(a: &AtomicU16) -> u16 { a.swap(42, Ordering::SeqCst) }
+
+#[inline(never)]
+fn attempt(a: &AtomicU8, expected: u8) -> bool {
+    a.compare_exchange(expected, 17, Ordering::AcqRel, Ordering::Acquire).is_ok()
+}
+
+fn bump(a: &AtomicU32) {
+    let mut i = 0;
+    while i < 10000 {
+        let _ = add(a);
+        i += 1;
+    }
+}
+
+fn main() -> u8 {
+    let value = AtomicU64::new(0);
+    publish(&value, u64::MAX);
+    if observe(&value) != u64::MAX { return 1; }
+    sequential(&value, 123);
+    if observe(&value) != 123 { return 7; }
+    let word = AtomicU16::new(65535);
+    if replace(&word) != 65535 || replace(&word) != 42 { return 2; }
+    let byte = AtomicU8::new(255);
+    if attempt(&byte, 0) || !attempt(&byte, 255) || byte.load(Ordering::Acquire) != 17 { return 3; }
+    let counter = AtomicU32::new(u32::MAX);
+    if add(&counter) != u32::MAX { return 4; }
+    let shared = &counter;
+    thread::join(|| bump(shared), || bump(shared));
+    if counter.load(Ordering::Acquire) != 20000 { return 5; }
+    let data = AtomicU64::new(0);
+    let ready = AtomicU64::new(0);
+    let payload = &data;
+    let flag = &ready;
+    let (_, seen) = thread::join(|| {
+        payload.store(42, Ordering::Relaxed);
+        publish(flag, 1);
+    }, || {
+        while observe(flag) == 0 { std::hint::spin_loop(); }
+        payload.load(Ordering::Relaxed)
+    });
+    if seen != 42 { return 6; }
+    0
+}

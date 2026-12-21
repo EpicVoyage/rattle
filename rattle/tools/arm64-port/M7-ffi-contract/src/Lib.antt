@@ -1,0 +1,66 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- A serialized model of the C archive's initialization gate.
+from Prim.Native.Nat use ℕ, suc
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, ap, ◌≡◌
+
+-- A failed pthread_create carries a positive errno (encoded as suc e).
+-- A returned start carries the raw return code, even when it was zero.
+pub data Outcome : Type 0 where
+  parked : Outcome
+  create_failed : ℕ → Outcome
+  returned : ℕ → Outcome
+
+-- EIO is represented as suc io. Its numeric value is a platform parameter.
+unfoldable pub status : ℕ → Outcome → ℕ
+status io parked = 0
+status io (create_failed e) = suc e
+status io (returned code) = suc io
+
+-- Select the first launch result. Later callers propose an arbitrary
+-- counterfactual result that pthread_once prevents them from computing.
+unfoldable pub resolve : ℕ → Option ℕ → Outcome → ℕ
+resolve io none proposed = status io proposed
+resolve io (some saved) proposed = saved
+
+unfoldable pub observe : ℕ → Option ℕ → List Outcome → List ℕ
+observe io state [] = []
+observe io state (o ∷ os) =
+    resolve io state o ∷ observe io (some (resolve io state o)) os
+
+unfoldable pub repeat_status : ℕ → List Outcome → List ℕ
+repeat_status n [] = []
+repeat_status n (o ∷ os) = n ∷ repeat_status n os
+
+pub sticky : (io saved : ℕ) (os : List Outcome) →
+    observe io (some saved) os ≡ repeat_status saved os
+unfolding observe resolve repeat_status
+sticky io saved [] = refl
+sticky io saved (o ∷ os) = ap (λ rest. saved ∷ rest) (sticky io saved os)
+
+pub first_result : (io : ℕ) (o : Outcome) (os : List Outcome) →
+    observe io none (o ∷ os) ≡ repeat_status (status io o) (o ∷ os)
+unfolding observe resolve repeat_status
+first_result io o os = ap (λ rest. status io o ∷ rest) (sticky io (status io o) os)
+
+pub parked_ready : (io : ℕ) (os : List Outcome) →
+    observe io none (parked ∷ os) ≡ repeat_status 0 (parked ∷ os)
+unfolding status
+parked_ready io os = first_result io parked os
+
+pub creation_error : (io e : ℕ) (os : List Outcome) →
+    observe io none (create_failed e ∷ os) ≡ repeat_status (suc e) (create_failed e ∷ os)
+unfolding status
+creation_error io e os = first_result io (create_failed e) os
+
+pub premature_return : (io code : ℕ) (os : List Outcome) →
+    observe io none (returned code ∷ os) ≡ repeat_status (suc io) (returned code ∷ os)
+unfolding status
+premature_return io code os = first_result io (returned code) os
+
+pub success_only_parked : (io : ℕ) (o : Outcome) → status io o ≡ 0 → o ≡ parked
+unfolding status
+success_only_parked io parked h = refl
+success_only_parked io (create_failed e) h = absurd (omega h)
+success_only_parked io (returned code) h = absurd (omega h)

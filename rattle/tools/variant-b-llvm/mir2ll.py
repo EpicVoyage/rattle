@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-"""Variant B's prototype: Rattle MIR (as `rattle mir` writes it) to textual LLVM IR.
+"""Variant B's prototype: Rattle MIR to textual LLVM IR.
 
     mir2ll.py [--target TRIPLE] [--proved] -o OUT.ll CRATE.mir... [--main NAME]
+    mir2ll.py --verdict -o OUT.ll PROGRAM.mir
 
 It reads every crate's MIR, starts at the program's `main` (a function that takes nothing and returns
 a `u8`, as compiler/backend/runtime requires), and lowers every function it reaches, specialized for
@@ -85,11 +86,12 @@ def show_c(c):
 
 
 class Program:
-    def __init__(self, paths):
+    def __init__(self, paths, verdict=None):
         self.functions, self.types, self.impls, self.statics, self.tls, self.names = {}, {}, {}, {}, {}, {}
         self.foreign = set()
-        for p in paths:
-            m = mirdec.load(p)
+        self.max_type_depth = verdict["max_type_depth"] if verdict else MAX_TYPE_DEPTH
+        modules = [verdict] if verdict is not None else (mirdec.load(p) for p in paths)
+        for m in modules:
             for item_id, name, f in m["functions"]:
                 self.functions[item_id] = f
                 self.names[item_id] = name
@@ -187,7 +189,9 @@ class Program:
             raise Unsupported("term %d has no value" % i)
         return env[i]
 
-    def environment(self, generics, args, depth=MAX_TYPE_DEPTH):
+    def environment(self, generics, args, depth=None):
+        if depth is None:
+            depth = self.max_type_depth
         if len(args) != generics["parameter_count"]:
             raise Unsupported("generic arity %d != %d" % (len(args), generics["parameter_count"]))
         env = list(args)
@@ -218,7 +222,9 @@ class Program:
 
     # ---- Layout.antt
 
-    def layout(self, c, depth=MAX_TYPE_DEPTH + 1):
+    def layout(self, c, depth=None):
+        if depth is None:
+            depth = self.max_type_depth + 1
         key = c
         if key in self.layouts:
             return self.layouts[key]
@@ -389,6 +395,16 @@ class Module:
             if fields[0] == "Bytes":
                 data = fields[1]
                 out.append((at, bytes(data)))
+                return
+            if c[0] == "arr":
+                # Large arrays deliberately omit their per-element variant
+                # layout. Their elements still have a uniform byte stride.
+                element, count = c[1:]
+                stride = self.p.layout(element)["size"]
+                if variant != 0 or fields[0] != "List" or len(fields[1]) != count or stride * count != lay["size"]:
+                    raise Unsupported("inconsistent array constant")
+                for index, field in enumerate(fields[1]):
+                    self.encode_constant(env, element, field, at + index * stride, out)
                 return
             vfields = shape["variants"][variant]
             for (off, fc), fk in zip(vfields, fields[1]):
@@ -2012,20 +2028,29 @@ def main():
     ap.add_argument("--main", help="the program's main, by its full name (default: the last crate's ::main)")
     ap.add_argument("--target", default="arm64-apple-macosx13.0.0")
     ap.add_argument("--cpu", help="target-cpu for every function, as rustc and clang set it (so that LTO may inline across)")
+    ap.add_argument("--verdict", action="store_true", help="read one whole-program MIR from a successful verdict --mir; implies --proved and --strict")
     ap.add_argument("--proved", action="store_true", help="the program has a verdict: emit nsw/nuw and unreachable")
     ap.add_argument("--strict", action="store_true", help="fail on anything unsupported")
     ap.add_argument("--export-all", action="store_true")
     ap.add_argument("--report", help="write a JSON report of what was lowered")
     ap.add_argument("--sys-c", help="write the C wrappers of the system calls that the program makes")
     args = ap.parse_args()
-    prog = Program(args.mir)
-    last = mirdec.load(args.mir[-1])
-    main_id = None
-    for item_id, name, f in last["functions"]:
-        if (args.main and name == args.main) or (not args.main and name.endswith("::main") and name.count("::") == 1):
-            main_id = item_id
+    verdict = None
+    if args.verdict:
+        if len(args.mir) != 1 or args.main or args.export_all:
+            ap.error("--verdict takes one MIR file and uses its own entry point")
+        verdict = mirdec.load_verdict(args.mir[0])
+        args.proved = args.strict = True
+        main_id = verdict["main_id"]
+    else:
+        last = mirdec.load(args.mir[-1])
+        main_id = None
+        for item_id, name, f in last["functions"]:
+            if (args.main and name == args.main) or (not args.main and name.endswith("::main") and name.count("::") == 1):
+                main_id = item_id
     if main_id is None:
         sys.exit("mir2ll: no main in %s" % args.mir[-1])
+    prog = Program(args.mir, verdict)
     mod = Module(prog, args)
     entry = mod.run(main_id)
     with open(args.output, "w") as out:
@@ -2050,8 +2075,12 @@ def main():
         sys.stderr.write("mir2ll: %s\n" % n)
     if args.report:
         import json
-        json.dump({"functions": len(mod.done), "unsupported": mod.unsupported, "notes": mod.notes,
-                   "syscalls": sorted(getattr(mod, "syscalls", set()))}, open(args.report, "w"), indent=1)
+        report = {"functions": len(mod.done), "unsupported": mod.unsupported, "notes": mod.notes,
+                  "syscalls": sorted(getattr(mod, "syscalls", set()))}
+        if verdict is not None:
+            report["verdict_mir"] = {key: verdict[key] for key in ("sha256", "crate_count", "main_id", "max_type_depth")}
+        with open(args.report, "w") as stream:
+            json.dump(report, stream, indent=1)
     sys.stderr.write("mir2ll: %d functions, %d unsupported\n" % (len(mod.done), len(mod.unsupported)))
 
 

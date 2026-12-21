@@ -1,0 +1,72 @@
+-- SPDX-License-Identifier: Apache-2.0
+pub mod Contract
+from A64Branches use InRange
+from A64Distances.Contract use field, fits, immediate, words
+from A64Steps use Near, far-selected, raw, raw19, words19 as model19, words26 as model26
+from Prim.Native.Nat use bit_and, suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌
+from RattleIntegers.Integer use difference, modulo, negsuc, pos, ℤ, ◌-ℤ◌, ◌/ℤ◌
+from RattleMiniA64.A64.Encoding use branch_field, condition_code, signed_field
+from RattleMiniA64.A64.Instructions use Condition, invert
+from RattleMiniA64.Code use branch_if_at, bytes_of, is_always, number_in
+from native.Bits use bit_and-two-pow-sub-one
+from std.Bool use false
+from std.Option use none, some
+from std.Path use refl, ◌≡◌
+
+pub adr-field : (d : ℤ) → immediate d 21 ≡ signed_field 21 d
+adr-field (pos n) = rw (bit_and-two-pow-sub-one 21 (modulo (pos n) (2 ^ 64))) grind
+adr-field (negsuc n) = rw (bit_and-two-pow-sub-one 21 (modulo (negsuc n) (2 ^ 64))) grind
+
+page-difference : (m n : ℕ) → pos m -ℤ pos n ≡ difference m n
+page-difference m zero = grind
+page-difference m (suc n) = refl
+
+pub adrp-field : (base dest : ℕ)
+    → immediate (pos (dest / 4096) -ℤ pos (base / 4096)) 21
+      ≡ signed_field 21 (difference (dest / 4096) (base / 4096))
+adrp-field base dest =
+    rw (page-difference (dest / 4096) (base / 4096))
+      (adr-field (difference (dest / 4096) (base / 4096)))
+
+pub words14 : (d : ℤ) → words d 14 ≡ branch_field 14 d
+words14 (pos n) =
+    rw (bit_and-two-pow-sub-one 2 (n % 2 ^ 64), bit_and-two-pow-sub-one 14 ((n / 4) % 2 ^ 64)) grind
+words14 (negsuc n) =
+    rw (bit_and-two-pow-sub-one 2 (modulo (negsuc n) (2 ^ 64)),
+        bit_and-two-pow-sub-one 14 (modulo (negsuc n /ℤ pos 4) (2 ^ 64)))
+      grind
+
+pub words19 : (d : ℤ) → words d 19 ≡ branch_field 19 d
+words19 (pos n) =
+    rw (bit_and-two-pow-sub-one 2 (n % 2 ^ 64), bit_and-two-pow-sub-one 19 ((n / 4) % 2 ^ 64)) grind
+words19 (negsuc n) =
+    rw (bit_and-two-pow-sub-one 2 (modulo (negsuc n) (2 ^ 64)),
+        bit_and-two-pow-sub-one 19 (modulo (negsuc n /ℤ pos 4) (2 ^ 64)))
+      grind
+
+pub words26 : (d : ℤ) → words d 26 ≡ branch_field 26 d
+words26 (pos n) =
+    rw (bit_and-two-pow-sub-one 2 (n % 2 ^ 64), bit_and-two-pow-sub-one 26 ((n / 4) % 2 ^ 64)) grind
+words26 (negsuc n) =
+    rw (bit_and-two-pow-sub-one 2 (modulo (negsuc n) (2 ^ 64)),
+        bit_and-two-pow-sub-one 26 (modulo (negsuc n /ℤ pos 4) (2 ^ 64)))
+      grind
+
+pub next-pc : (pc dst : ℕ) → difference dst pc -ℤ pos 4 ≡ difference dst (pc + 4)
+next-pc pc dst = grind
+
+pub long-fields : (pc dst : ℕ) (cc : Condition)
+    → is_always cc ≡ false
+    → (Near pc dst → ⊥)
+    → InRange (pc + 4) dst
+    → let w = number_in (bytes_of (branch_if_at cc pc dst)) in
+      (i : ℕ) × (words (difference dst pc) 19 ≡ none)
+      × (words (difference dst pc -ℤ pos 4) 26 ≡ some i)
+      × (raw19 (condition_code (invert cc)) 2 ≡ w % 4294967296)
+      × (raw false i ≡ w / 4294967296)
+long-fields pc dst cc valid outside range =
+    let f = far-selected pc dst cc valid outside range in
+    (f.0, rw (words19 (difference dst pc), ← model19 (difference dst pc)) f.1,
+      rw (next-pc pc dst, words26 (difference dst (pc + 4)), ← model26 (difference dst (pc + 4)))
+        f.2,
+      f.3, f.4)

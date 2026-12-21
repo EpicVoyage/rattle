@@ -10,7 +10,7 @@ can't do something yet, a crate may be Rust instead: the Rattle code calls it th
    `rattle-native-aarch64-macos-2026-12-19`:
 
    ```sh
-   gh release download rattle-native-aarch64-macos-2026-12-19 --repo punnerud/rattle
+   gh release download rattle-native-aarch64-macos-2026-12-19 --repo punnerud/rattle-macos
    shasum -a 256 -c SHA256SUMS && chmod +x rattle-aarch64-macos
    mkdir -p ~/bin && mv rattle-aarch64-macos ~/bin/rattle     # or set RATTLE_BIN=/path/to/it
    ```
@@ -69,6 +69,7 @@ tools/rattle-mac/build.sh app.crates -o app --jobs 4           # more processes 
 tools/rattle-mac/build.sh app.crates -o app --check-with-rustc # also build the program with rustc, run both, compare
 tools/rattle-mac/build.sh app.crates -o app --self-link        # P5.1's own Mach-O writer instead of cc (see below)
 tools/rattle-mac/build.sh app.crates -o app --prove            # prove, and build what was proved (see below)
+tools/rattle-mac/build.sh app.crates -o app --o3              # prove, then optimize the verdict MIR with LLVM O3
 tests/rattle-mac/run.sh /tmp/rattle-mac-tests                  # the examples, with expected outputs
 ```
 
@@ -83,8 +84,22 @@ block, rustc and cargo for the Rust crates, one staticlib (`librattle_foreign.a`
 `rattle link --unproved`, and `cc -arch arm64` with the runtime's C half (`shim.o`, `threads.o`) and the
 staticlib. The result passes `codesign -v`.
 
-`--o3` is refused: the port's O3 and quick generators still write x86-64, so on the Mac every object is
-`--baseline`.
+**`--o3` (`-O3`)** enables the experimental LLVM ARM64 backend and implies `--prove`. The proof driver
+runs its normal interface, contracts, theorem, typing and verdict steps, passing `--mir` to the last step.
+The resulting whole-program MIR is passed directly to `tools/variant-b-llvm/mir2ll.py --verdict` and
+compiled by clang at `-O3`, allowing LLVM to specialize, inline, allocate registers and optimize loops
+across Rattle crates. The build proceeds directly from the verdict to LLVM. The driver removes a previous OUT before
+the proof, and a failed proof leaves no OUT; unsupported LLVM lowering also fails the build. The regular
+`--prove` command continues to use the native baseline generator.
+
+The LLVM route uses the installed Xcode clang by default (Homebrew LLVM if present; set `LLVM` to a
+directory containing `clang` to override it). Its proof log is `OUT.build/prove.log`, the exact verified
+MIR is `OUT.build/prove/OUT.mir`, and `OUT.build/llvm/OUT.report.json` records the MIR's SHA-256, the
+crate count and any lowering notes. `OUT.build/llvm.log` records lowering and linking. This experimental
+route does not currently link additional Rust or C crates, use `--self-link`, or accept baseline-only
+`--link-option` arguments. Other LLVM prototype limitations are in [Variant B's README](../variant-b-llvm/README.md).
+The LLVM translator, optimizer and machine code are unproved and trusted, as is the ARM64 baseline
+machine-code generator. The checked theorem and verdict cover the MIR.
 
 **`--self-link`** links with Rattle's own Mach-O writer (P5.1) instead of `cc`: no cc, ld or codesign runs. If
 your `rattle` has `link --executable`, build.sh uses it; the release of 2026-12-19 predates P5.1 and does not,
@@ -125,6 +140,9 @@ not given to the driver.
   and build.sh exits 5 and says so. Rust or C that the Rattle crates don't call (constructors, for example)
   can be linked to a proved program; `tests/rattle-mac/prove.sh`'s case `c` does that.
 - `tests/rattle-mac/prove.sh` checks that `--prove`'s OUT is the proved build.
+- `tests/rattle-mac/prove-llvm.sh WORK` checks the proved LLVM route with a two-crate program and a large
+  array constant, rejects a corrupted verdict MIR, and verifies that an invalid contract fails before a
+  reused output is optimized.
 
 ## What is proved and what is trusted
 
@@ -143,3 +161,78 @@ not given to the driver.
 - **C files** are trusted in the same way.
 - **The machine code is trusted too.** The arm64 baseline generator, `cc`/ld, rustc and LLVM have no proof
   (Rattle's backend proofs are about x86-64). `--check-with-rustc` is a test, not a proof.
+
+### Experimental Quick source builds
+
+Build a native compiler using tools/release/build-native.sh with --quick-arm64.
+Keep BUILDINFO and SHA256SUMS beside the binary and set RATTLE_BIN to it.
+Alternatively, for a release that explicitly includes ARM64 Quick, add `--quick`
+to the installer command. It verifies BUILDINFO and installs it with SHA256SUMS
+under `share/rattle/quick`. The wrapper checks the compiler digest before use.
+
+For a Rattle program with optional C files, run from rattle/ with a recent bash
+
+    bash tools/rattle-mac/build.sh tools/arm64-port/M7-compact/test.crates --quick -o /tmp/quick-test
+    /tmp/quick-test
+
+Quick compiles all sources together and links with cc. It bypasses the per-crate
+object store and prebuilt library. Unsupported functions fall back to baseline.
+C files use clang with the manifest's cflags. Rust crates are unsupported.
+Run `bash tests/rattle-mac/quick-c/check.sh` to compare a 64-bit C call with baseline.
+This is for unproved development builds. See ../arm64-port/M5-quick/README.md.
+
+### Standalone arm64 static library for C and Rust
+
+On Apple Silicon, with the native compiler on PATH (or set `RATTLE_BIN`),
+rustc 1.82+ and Xcode Command Line Tools, run from the inner `rattle/` directory.
+Use a new output directory. This example builds the existing boundary fixture.
+
+```sh
+tools/rattle-mac/library.sh kit tools/cargo/tests/boundary/rattle/kit/src/lib.rt ./kit-out
+export OUT_DIR="$PWD/kit-out"
+clang -arch arm64 -I"$OUT_DIR" tests/rattle-mac/library/consumer.c \
+  "$OUT_DIR/librattle_build_objects.a" -o "$OUT_DIR/c-test"
+rustc --edition 2021 tests/rattle-mac/library/consumer.rs \
+  -L "$OUT_DIR" -l static=rattle_build_objects -o "$OUT_DIR/rust-test"
+"$OUT_DIR/c-test"
+"$OUT_DIR/rust-test"
+```
+
+Run `tests/rattle-mac/library/check.sh` for a clean external build of both
+consumers against one archive. It checks the arm64 architecture, concurrent
+initialization from C, process arguments, Rattle thread creation, a struct
+passed and returned by value and writes to a subslice with surrounding bytes.
+
+The wrapper takes one crate with std and exported C functions. It uses
+[rattle-build](../cargo/README.md) to generate a host, rename its Mach-O entry
+point and archive the Rattle object and Darwin runtime. A separate archive
+member provides startup for C. Use ordinary archive linking so Rust can
+provide its own startup from the generated bindings. Avoid `-all_load` and
+`-force_load`. This path is unproved and does not change the compiler's
+standalone `rattle link` mode. For multiple crates or a proof check before
+compilation use the Cargo integration. Neither path proves the host ABI.
+
+#### Foreign-call assumptions
+
+- Use one archive and one startup implementation per process. For C, include
+  `rattle.h` and require zero from `rattle_library_init()` before calling any
+  export. Startup is shared across threads. Do not cancel threads during
+  initialization or change argv or the environment concurrently. For Rust,
+  include `rattle_bindings.rs` once and use the generated wrappers. They call
+  the Rust runtime initializer automatically.
+- Startup parks one thread until process exit. Do not unload the library or
+  reuse the initialized runtime in a forked child. Host and library share
+  process state. Exit, panic or stack exhaustion can terminate the host.
+  Neither side may unwind or longjmp through a foreign call.
+- The C header declares startup only. Match each exported symbol and its
+  Apple arm64 C ABI exactly. Check argument order, scalar widths, alignment,
+  struct layout and return type against the generated Rust ffi declarations.
+  A slice uses a pointer and a size_t element count. Pass valid, aligned,
+  non-null pointers even for empty slices and keep allocations alive. Mutable
+  references require exclusive access. Respect all value and lifetime
+  preconditions, synchronize shared state and free owned handles exactly
+  once through their originating allocator. The same requirements apply to
+  callbacks. Symbol checks alone cannot validate them.
+
+The [FFI review and C example](../../docs/FFI-REVIEW.md) describe the startup
+failure tests, reserved symbols and the limits of this evidence.

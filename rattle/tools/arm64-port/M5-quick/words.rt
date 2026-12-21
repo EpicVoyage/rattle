@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: Apache-2.0
+#![targets("aarch64-macos")]
+#[inline(never)]
+fn mix(a: u64, b: u64) -> u64 {
+    ((a ^ b).wrapping_add(11) & 255) | 1
+}
+
+#[inline(never)]
+fn choose(a: u64, b: u64) -> u64 {
+    if a < b { mix(a, b) } else { a.wrapping_mul(b) }
+}
+
+fn main() -> u8 {
+    if choose(7, 12) != 23 { return 1; }
+    if choose(12, 7) != 84 { return 2; }
+    if mix(0xffff_ffff_ffff_ffff, 0) != 11 { return 3; }
+    if combine(0xffff_ffff_ffff_ffff, 3) != 9 { return 4; }
+    if product(0xffff_ffff, 3) != 0xffff_fffd { return 5; }
+    if signed(-77) != -77 { return 6; }
+    if shifts(512) != 16385 { return 7; }
+    if negative(-17) != -3 { return 8; }
+    if times(17) != 629 { return 9; }
+    if rotate(0x8000_0001) != 192 { return 10; }
+    if left32(1, 31) != 2147483648 { return 11; }
+    if left32(1, 32) != 1 { return 12; }
+    if left32(1, 33) != 2 { return 13; }
+    if right32(2147483648, 31) != 1 { return 14; }
+    if right32(2147483648, 32) != 2147483648 { return 15; }
+    if right32(2147483648, 33) != 1073741824 { return 16; }
+    if signed_right32(-17, 31) != -1 { return 17; }
+    if signed_right32(-17, 32) != -17 { return 18; }
+    if signed_right32(-17, 33) != -9 { return 19; }
+    if left64(1, 63) != 9223372036854775808 { return 20; }
+    if left64(1, 64) != 1 { return 21; }
+    if left64(1, 65) != 2 { return 22; }
+    if right64(9223372036854775808, 63) != 1 { return 23; }
+    if right64(9223372036854775808, 64) != 9223372036854775808 { return 24; }
+    if right64(9223372036854775808, 65) != 4611686018427387904 { return 25; }
+    if signed_right64(-17, 63) != -1 { return 26; }
+    if signed_right64(-17, 64) != -17 { return 27; }
+    if signed_right64(-17, 65) != -9 { return 28; }
+    if !less_i8(-128, 127) || less_i8(127, -128) || less_i8(-128, -128) { return 29; }
+    if !less_u8(127, 255) || less_u8(255, 127) || less_u8(127, 127) { return 30; }
+    if !less_i16(-32768, 32767) || less_i16(32767, -32768) || less_i16(-32768, -32768) { return 31; }
+    if !less_u16(32767, 65535) || less_u16(65535, 32767) || less_u16(32767, 32767) { return 32; }
+    if !below_i8(&-128) || below_i8(&127) { return 33; }
+    if !below_u8(&127) || below_u8(&255) { return 34; }
+    if !below_i16(&-32768) || below_i16(&32767) { return 35; }
+    if !below_u16(&32767) || below_u16(&65535) { return 36; }
+    42
+}
+
+#[inline(never)]
+fn combine(x: u64, y: u64) -> u64 { (x ^ y).wrapping_add(13) }
+
+#[inline(never)]
+fn product(x: u32, y: u32) -> u32 { x.wrapping_mul(y) }
+
+#[inline(never)]
+fn signed(x: i8) -> i64 { x as i64 }
+
+#[inline(never)]
+fn shifts(x: u64) -> u64 { (x >> 9) ^ (x << 5) }
+
+#[inline(never)]
+fn negative(x: i32) -> i32 { x >> 3 }
+
+#[inline(never)]
+fn times(x: u64) -> u64 { x.wrapping_mul(37) }
+
+#[inline(never)]
+fn rotate(x: u32) -> u32 { x.rotate_left(7) }
+
+#[inline(never)]
+fn left32(x: u32, n: u32) -> u32 { x.wrapping_shl(n) }
+
+#[inline(never)]
+fn right32(x: u32, n: u32) -> u32 { x.wrapping_shr(n) }
+
+#[inline(never)]
+fn signed_right32(x: i32, n: u32) -> i32 { x.wrapping_shr(n) }
+
+#[inline(never)]
+fn left64(x: u64, n: u32) -> u64 { x.wrapping_shl(n) }
+
+#[inline(never)]
+fn right64(x: u64, n: u32) -> u64 { x.wrapping_shr(n) }
+
+#[inline(never)]
+fn signed_right64(x: i64, n: u32) -> i64 { x.wrapping_shr(n) }
+
+#[inline(never)]
+fn less_i8(a: i8, b: i8) -> bool { a < b }
+
+#[inline(never)]
+fn less_u8(a: u8, b: u8) -> bool { a < b }
+
+#[inline(never)]
+fn less_i16(a: i16, b: i16) -> bool { a < b }
+
+#[inline(never)]
+fn less_u16(a: u16, b: u16) -> bool { a < b }
+
+#[inline(never)]
+fn below_i8(a: &i8) -> bool { *a < 127 }
+
+#[inline(never)]
+fn below_u8(a: &u8) -> bool { *a < 255 }
+
+#[inline(never)]
+fn below_i16(a: &i16) -> bool { *a < 32767 }
+
+#[inline(never)]
+fn below_u16(a: &u16) -> bool { *a < 65535 }

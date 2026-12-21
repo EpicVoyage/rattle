@@ -1,0 +1,11 @@
+-- SPDX-License-Identifier: Apache-2.0
+from Rattle.shift.types use Relocation, Symbol
+from RattleGenerated.Prelude use List, [], ◌∷◌, ℕ, ◌+◌, ◌≤◌, ◌≡◌
+
+abbrev pub Fits : ℕ → List (Relocation Symbol) → Type 0
+Fits start [] = start ≡ start
+Fits start (r ∷ rs) = (start + r.offset ≤ 2147483647) × Fits start rs
+
+abbrev pub shift_all : ℕ → List (Relocation Symbol) → List (Relocation Symbol)
+shift_all start [] = []
+shift_all start (r ∷ rs) = record r { offset = start + r.offset } ∷ shift_all start rs

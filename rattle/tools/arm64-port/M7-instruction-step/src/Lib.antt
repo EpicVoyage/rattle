@@ -1,0 +1,100 @@
+-- SPDX-License-Identifier: Apache-2.0
+from Prim.Native.Nat use bit_or, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from native.Bits use bit_and-eq-zero, bit_or-add-bit_and
+from native.Bool use eqb
+from std.Bool use cond
+from std.Path use refl, ◌≡◌
+from A64Offset use word, w, xreg, packed, shifted, direct, add, sub
+
+-- W arithmetic, no flags. op = 0 selects ADD, op = 1 selects SUB.
+abbrev pub raw : ℕ → ℕ → ℕ → ℕ → ℕ
+raw op f n d = bit_or (bit_or (bit_or (bit_or (op * 1073741824) 0x11000000)
+    (f * 1024)) (n * 32)) d
+
+pub raw-eq : (op f n d : ℕ) → op ≤ 1 → f < 8192 → n < 31 → d < 31
+    → raw op f n d ≡ word op f n d
+raw-eq op f n d a b c e =
+    let x = op * 1073741824 in
+    let y = bit_or x 0x11000000 in
+    let z = bit_or y (f * 1024) in
+    let t = bit_or z (n * 32) in
+    let h : y ≡ x + 0x11000000 = omega (bit_or-add-bit_and x 0x11000000,
+        bit_and-eq-zero 30 x 0x11000000 omega omega) in
+    let i : z ≡ y + f * 1024 = omega (bit_or-add-bit_and y (f * 1024),
+        bit_and-eq-zero 23 y (f * 1024) omega omega) in
+    let j : t ≡ z + n * 32 = omega (bit_or-add-bit_and z (n * 32),
+        bit_and-eq-zero 10 z (n * 32) omega omega) in
+    omega (bit_or-add-bit_and t d, bit_and-eq-zero 5 t d omega omega)
+
+abbrev pub dst : ℕ → ℕ
+dst bits = bits % 32
+
+abbrev pub base : ℕ → ℕ
+base bits = bits / 32 % 32
+
+abbrev pub imm : ℕ → ℕ
+imm bits = cond (eqb (bits / 4194304 % 2) 0)
+    (bits / 1024 % 4096) (bits / 1024 % 4096 * 4096)
+
+abbrev pub alu : ℕ → ℕ → ℕ
+alu bits x = cond (eqb (bits / 1073741824 % 2) 0)
+    (w (w x + imm bits)) (w (w x + 4294967296 - imm bits))
+
+pub record State : Type 0 where
+  pub regs : ℕ → ℕ
+  pub pc : ℕ
+  pub sp : ℕ
+  pub nzcv : ℕ
+
+abbrev pub step : ℕ → State → State
+step bits s = record {
+    regs = λ k. cond (eqb k (dst bits)) (alu bits (s.regs (base bits))) (s.regs k);
+    pc = xreg (s.pc + 4); sp = s.sp; nzcv = s.nzcv
+}
+
+abbrev pub magnitude : ℕ → ℕ
+magnitude f = cond (eqb (f / 4096) 0) (f % 4096) (f % 4096 * 4096)
+
+pub plain : (m : ℕ) → m < 4096 → magnitude m ≡ m
+plain m h = grind (direct m h)
+
+pub scaled : (m : ℕ) → 4096 ≤ m → m < 16777216 → m % 4096 ≡ 0
+    → magnitude (packed m) ≡ m
+scaled m a b c = grind (shifted m a b c)
+
+pub classify : (op f n d : ℕ) → op ≤ 1 → f < 8192 → n < 31 → d < 31
+    → raw op f n d / 8388608 ≡ op * 128 + 34
+classify op f n d a b c e = omega (raw-eq op f n d a b c e)
+
+pub unchanged : (s : State) (bits : ℕ)
+    → ((step bits s).pc ≡ xreg (s.pc + 4))
+    × ((step bits s).sp ≡ s.sp)
+    × ((step bits s).nzcv ≡ s.nzcv)
+unchanged s bits = (refl, refl, refl)
+
+pub preserve : (s : State) (op f n d k : ℕ) → op ≤ 1 → f < 8192 → n < 31 → d < 31
+    → ¬ (k ≡ d) → (step (raw op f n d) s).regs k ≡ s.regs k
+preserve s op f n d k a b c e h = grind (raw-eq op f n d a b c e)
+
+pub result : (s : State) (op f n d : ℕ) → op ≤ 1 → f < 8192 → n < 31 → d < 31
+    → (step (raw op f n d) s).regs d ≡ cond (eqb op 0)
+        (w (w (s.regs n) + magnitude f)) (w (w (s.regs n) + 4294967296 - magnitude f))
+result s op f n d a b c e = grind (raw-eq op f n d a b c e)
+
+pub zero-extended : (s : State) (op f n d : ℕ) → op ≤ 1 → f < 8192 → n < 31 → d < 31
+    → (step (raw op f n d) s).regs d / 4294967296 ≡ 0
+zero-extended s op f n d a b c e = grind (result s op f n d a b c e)
+
+pub addition : (s : State) (f n d m : ℕ) → f < 8192 → n < 31 → d < 31 → magnitude f ≡ m
+    → (step (raw 0 f n d) s).regs d ≡ w (xreg (s.regs n + m))
+addition s f n d m a b c h = grind (result s 0 f n d omega a b c, add (s.regs n) m)
+
+pub subtraction : (s : State) (f n d m : ℕ) → f < 8192 → n < 31 → d < 31 → magnitude f ≡ m
+    → (step (raw 1 f n d) s).regs d ≡ w (xreg (s.regs n + 18446744073709551616 - m))
+subtraction s f n d m a b c h =
+    let small : m ≤ 16773120 = grind in
+    grind (result s 1 f n d omega a b c, sub (s.regs n) m small)
+
+pub aliased : (s : State) (n : ℕ) → n < 31
+    → (step (raw 1 4099 n n) s).regs n ≡ w (xreg (s.regs n + 18446744073709551616 - 12288))
+aliased s n h = subtraction s 4099 n n 12288 omega h h refl

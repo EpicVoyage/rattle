@@ -1,0 +1,43 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Imported into RelocCompose after its patch-executes theorem.
+abbrev pub adjusted : ℕ → ℕ → ℕ → ℕ
+adjusted pc sym extra = patch 0x94000000 pc (sym + extra)
+
+pub positive-call : (A : Type 0) (pc sym extra : ℕ) →
+    0 < extra → extra < 8388608 → extra % 4 ≡ 0 →
+    (sym + 3 * pc) % 4 ≡ 0 →
+    sym + extra < pc + 134217728 → pc < sym + extra + 134217729 →
+    Linked A 0x94000000 pc (sym + extra) (adjusted pc sym extra)
+positive-call A pc sym extra positive width aligned base high low =
+    patch-executes A pc (sym + extra) _ (high, omega, omega) refl
+
+pub backward-adjusted : adjusted 256 128 12 ≡ 0x97FFFFE3
+backward-adjusted = refl
+
+pub upper-adjusted : adjusted 0 134217712 12 ≡ 0x95FFFFFF
+upper-adjusted = refl
+
+-- Sign-extend a negative 24-bit ADDEND by subtracting its magnitude.
+abbrev pub magnitude : ℕ → ℕ
+magnitude field = 16777216 - field
+
+abbrev pub reduced : ℕ → ℕ → ℕ → ℕ
+reduced pc sym field = patch 0x94000000 pc (sym - magnitude field)
+
+pub exact-subtraction : (sym field : ℕ) →
+    8388607 < field → field < 16777216 → magnitude field < sym + 1 →
+    (0 < magnitude field) × (magnitude field < 8388609)
+    × (sym - magnitude field + 16777216 ≡ sym + field)
+exact-subtraction sym field sign width safe = (omega, omega, omega)
+
+pub negative-call : (A : Type 0) (pc sym field : ℕ) →
+    8388607 < field → field < 16777216 → magnitude field < sym + 1 →
+    field % 4 ≡ 0 → (sym + 3 * pc) % 4 ≡ 0 →
+    sym < pc + 134217728 + magnitude field →
+    pc + magnitude field < sym + 134217729 →
+    Linked A 0x94000000 pc (sym - magnitude field) (reduced pc sym field)
+negative-call A pc sym field sign width safe aligned base high low =
+    patch-executes A pc (sym - magnitude field) _ (omega, omega, omega) refl
+
+pub negative-limit : (A : Type 0) → Linked A 0x94000000 134217728 0 0x96000000
+negative-limit A = negative-call A 134217728 8388608 8388608 omega omega omega refl refl omega omega

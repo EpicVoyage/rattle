@@ -1,0 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+from Rattle.core.specs.Lemmas.Auto use with_powers
+from native.List use
+    drop-append, drop-drop, drop_of_length-le, take-append, take-take, take_of_length-le
+from std.List use append-nil, append_assoc
+
+pub ruleset default_tactic = (with_powers, take-take, append_assoc, take-append, drop-append,
+    drop-drop, take_of_length-le, drop_of_length-le, append-nil)

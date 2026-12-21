@@ -117,7 +117,14 @@ fn specialize(
 ) -> Result<Object, String> {
     let (name, limits) = (arguments.crate_name, arguments.limits);
     let (own, below) = build.shelve_and_read(pool)?;
-    let (imported, afterward) = (stored::imported_items(&build.objects), Afterward::Exits);
+    let (mut imported, afterward) = (stored::imported_items(&build.objects), Afterward::Exits);
+    // Native adapters can call functions that no MIR call reaches, including
+    // the thread-local destructor. Keep the same roots as a whole program.
+    let mut crossings = Vec::new();
+    for bodies in &build.bodies {
+        driver::add_crossings(bodies.functions(), bodies.declarations(), &mut crossings);
+    }
+    imported.extend(crossings);
     match objects::compile_shelved(name, imported, own, &below, policy, limits, afterward, pool) {
         Ok(compiled) => bodies::noted(compiled, arguments.wants_notes()),
         Err(error) => Err(format!("error: {}", messages::build_error(&error, "main"))),

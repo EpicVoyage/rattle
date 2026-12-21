@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+#![targets("aarch64-macos")]
+#[inline(never)]
+fn keep(x: u64) -> u64 { x }
+
+#[inline(never)]
+fn choose(x: u64) -> u64 {
+    match x {
+        7 => keep(19),
+        8 => keep(4),
+        9 => keep(91),
+        10 => keep(5),
+        11 => keep(11),
+        12 => keep(78),
+        13 => keep(9),
+        14 => keep(3),
+        _ => keep(55),
+    }
+}
+
+fn main() -> u8 {
+    let answers = [19u64, 4, 91, 5, 11, 78, 9, 3];
+    let mut i = 0;
+    while i < 8 {
+        if choose(7 + i as u64) != answers[i] { return 1; }
+        i += 1;
+    }
+    if choose(6) != 55 || choose(15) != 55 || choose(u64::MAX) != 55 { return 2; }
+    42
+}

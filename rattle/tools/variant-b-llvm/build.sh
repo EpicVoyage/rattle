@@ -4,11 +4,15 @@
 #   TARGET: macos-arm64 (native, linked here), linux-x86_64 or windows-x86_64 (objects only: link there)
 #   OPT:    O0, O1, O2 or O3, given to clang
 # Writes OUT.ll, OUT.sys.c, OUT.report.json, OUT.o, and OUT (the executable, macOS only).
-# MIR2LL_FLAGS adds flags to mir2ll.py (such as --proved).
+# MIR2LL_FLAGS adds flags to mir2ll.py (such as --proved). Pass --verdict
+# and the program's verified MIR in place of the per-crate MIR files.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 out=$1 target=$2 opt=$3; shift 3
-LLVM=${LLVM:-/opt/homebrew/opt/llvm/bin}
+if [ -z "${LLVM:-}" ]; then
+  if [ -x /opt/homebrew/opt/llvm/bin/clang ]; then LLVM=/opt/homebrew/opt/llvm/bin
+  else LLVM=$(dirname "$(command -v clang)"); fi
+fi
 case $target in
   macos-arm64) triple=arm64-apple-macosx13.0.0 sys=sys_darwin.c cpu=apple-m1 ;;
   linux-x86_64) triple=x86_64-unknown-linux-gnu sys=sys_linux_x86_64.c cpu=x86-64 ;;
@@ -28,7 +32,7 @@ if [ "$target" = macos-arm64 ]; then
   rt=$here/rt
   shim=$here/../../compiler/backend/runtime/darwin/shim.c
   key=$(cat "$rt/rt.c" "$rt/$sys" "$shim" | shasum -a 256 | cut -c1-16)
-  cache=${RT_CACHE:-/Volumes/StorSSD/rattle/scratch/variant-b/work/cache/rt-macos-arm64}/$key
+  cache=${RT_CACHE:-$(dirname "$out")/cache/rt-macos-arm64}/$key
   if [ ! -f "$cache/shim.o" ]; then
     tmp=$cache.tmp.$$; mkdir -p "$tmp"
     clang -arch arm64 -mmacosx-version-min=13.0 -O2 -c "$rt/rt.c" -o "$tmp/rt.o"

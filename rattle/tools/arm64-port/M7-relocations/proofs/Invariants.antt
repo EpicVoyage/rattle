@@ -1,0 +1,15 @@
+-- SPDX-License-Identifier: Apache-2.0
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.shift.crate.given use push_shifted-given
+from Rattle.shift.specs use Fits, shift_all
+from std.Path use ◌≡◌
+from std.List use ◌++◌
+
+abbrev pub push_shifted {𝓁} : push_shifted-given {𝓁, _}
+push_shifted = record {
+  loop-relocation = λ now.
+      Fits now.start now.relocation-iterator
+      × (now.out.old ++ shift_all now.start now.relocation-iterator
+          ≡ now.args.out.old ++ shift_all now.start now.args.relocations.now);
+}

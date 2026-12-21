@@ -1,0 +1,27 @@
+-- SPDX-License-Identifier: Apache-2.0
+from Rattle.writes.types use Fixup, Branch, Condition, Address
+from RattleGenerated.Prelude use true, Bool, List, Option, Some, None, ℕ, length, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, cond
+from native.List use get_elem?
+from std.List use [], ◌∷◌
+
+abbrev pub Bound : List (Option ℕ) → ℕ → Type 0
+Bound labels i = (i < length labels) × ((v : ℕ) × (get_elem? labels i ≡ Some (Some v)))
+
+abbrev pub width : Fixup → Bool → ℕ
+width f compact = cond compact 4 (elim f.slot [ Branch _ ↦ 4 | Condition _ ↦ 8 | Address _ ↦ 8 ])
+
+abbrev pub Ready : List Fixup → List (Option ℕ) → Bool → ℕ → Type 0
+Ready [] labels compact size = size ≡ size
+Ready (f ∷ fs) labels compact size = Bound labels f.label.index ×
+    (f.offset + width f compact ≤ size) × Ready fs labels compact size
+
+abbrev pub target_of : Option (Option ℕ) → ℕ
+target_of (Some (Some v)) = v
+target_of _ = 0
+
+abbrev pub run : (List ℕ → Fixup → ℕ → Bool → Bool × List ℕ) →
+    List ℕ → List Fixup → List (Option ℕ) → Bool → Bool × List ℕ
+run step b [] labels compact = (true, b)
+run step b (f ∷ fs) labels compact =
+    let r = step b f (target_of (get_elem? labels f.label.index)) compact in
+    cond r.0 (run step r.1 fs labels compact) r

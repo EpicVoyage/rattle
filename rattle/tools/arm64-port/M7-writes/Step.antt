@@ -1,0 +1,26 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Appended after the distance and word encoding functions.
+abbrev pub code : Cond → ℕ
+code c = elim c [
+    Eq ↦ 0 | Ne ↦ 1 | Hs ↦ 2 | Lo ↦ 3 | Mi ↦ 4 | Pl ↦ 5 | Vs ↦ 6 | Vc ↦ 7
+  | Hi ↦ 8 | Ls ↦ 9 | Ge ↦ 10 | Lt ↦ 11 | Gt ↦ 12 | Le ↦ 13 | Al ↦ 14 | Nv ↦ 15 ]
+
+abbrev pub inverted : Cond → ℕ
+inverted c = elim c [
+    Eq ↦ 1 | Ne ↦ 0 | Hs ↦ 3 | Lo ↦ 2 | Mi ↦ 5 | Pl ↦ 4 | Vs ↦ 7 | Vc ↦ 6
+  | Hi ↦ 9 | Ls ↦ 8 | Ge ↦ 11 | Lt ↦ 10 | Gt ↦ 13 | Le ↦ 12 | Al ↦ 15 | Nv ↦ 14 ]
+
+abbrev pub step : List ℕ → Fixup → ℕ → Bool → Bool × List ℕ
+step b f target compact =
+    let off = f.offset in
+    let d = pos target -ℤ pos off in
+    cond compact
+      (put b off (elim f.slot [
+          Branch link ↦ direct link (words d 26)
+        | Condition c ↦ compact_cond (code c) (words d 19)
+        | Address rd ↦ compact_address rd (immediate d 21) ]))
+      (elim f.slot [
+          Branch link ↦ put b off (direct link (words d 26))
+        | Condition c ↦ pair b off (select (code c) (inverted c) true (words d 19)
+            (words (d -ℤ pos 4) 26))
+        | Address rd ↦ pair b off (address rd d true) ])

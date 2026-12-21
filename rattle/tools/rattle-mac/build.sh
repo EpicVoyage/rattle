@@ -40,10 +40,12 @@
 #   --check-with-rustc     also build the program crate (a dialect .rs crate) with rustc, run both, compare
 #   --run-args "ARGS"      the arguments of both runs of --check-with-rustc
 #   --run-timeout S        seconds that each of those runs may take (default 120; SIGALRM, 142, after)
+#   --quick                experimental ARM64 Quick source build (Rattle with optional C, unproved)
 #   --prove                prove the Rattle crates with the proof driver (RATTLE_PROVE, default this tree's
 #                          tools/prove/rattle-prove; RATTLE_PROVE_ARGS adds words, e.g. "--threads 4"), and build OUT
 #                          from what it proved; it refuses --axiom and another --library, and exits 5 if a proof fails
-#   --o3                   refused: the port's O3 and quick generators emit x86-64 only
+#   --o3, -O3              imply --prove; compile the verdict's exact MIR with the experimental LLVM
+#                          ARM64 backend at O3. Unsupported lowering fails instead of producing a stub.
 # Environment: RATTLE_BIN (default: `rattle` on PATH), RUSTC (default Homebrew's rustc), CARGO, CC, OBJCOPY,
 #   MACHO_EXEC (the writer's driver, for --self-link with a `rattle` that has no `link --executable`),
 #   RATTLE_STORE and RATTLE_LIB (above),
@@ -55,7 +57,7 @@ tree=$(cd "$here/../.." && pwd)
 LIBS=core,os,access,heap,global,alloc,std
 
 usage() { sed -n '5,/^#   RATTLE_PROVE\./p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
-crates= out= jobs=2 store= lib=${RATTLE_LIB:-} work= library=$tree/library slot=none self_link=0 check=0 prove=0 run_args= run_timeout=120
+crates= out= jobs=2 store= lib=${RATTLE_LIB:-} work= library=$tree/library slot=none self_link=0 check=0 prove=0 quick=0 o3=0 run_args= run_timeout=120
 axioms=() link_options=()
 while [ $# -gt 0 ]; do
   case $1 in
@@ -72,9 +74,9 @@ while [ $# -gt 0 ]; do
     --check-with-rustc) check=1; shift ;;
     --run-args) run_args=$2; shift 2 ;;
     --run-timeout) run_timeout=$2; shift 2 ;;
+    --quick) quick=1; shift ;;
     --prove) prove=1; shift ;;
-    --o3) echo "error: --o3: the port's O3 and quick generators write x86-64 code; on aarch64-macos only" \
-                "the baseline generator (object --baseline) writes arm64, so build.sh always uses it" >&2; exit 2 ;;
+    --o3 | -O3) prove=1; o3=1; shift ;;
     -h | --help) usage ;;
     -*) echo "error: unknown option $1" >&2; usage ;;
     *) [ -z "$crates" ] || { echo "error: one CRATES file only" >&2; exit 2; }; crates=$1; shift ;;
@@ -151,6 +153,27 @@ n_rust=$(q 'print(len(p["rust"]))')
 n_c=$(q 'print(len(p["c"]))')
 say "program $program: $(q 'print(len(p["rattle"]))') Rattle crates, $n_rust Rust, $n_c C"
 
+if [ "$quick" = 1 ]; then
+  [ "$prove" = 0 ] || die "--quick cannot be combined with --prove or --o3"
+  [ "$n_rust" = 0 ] || die "--quick does not support Rust crates"
+  [ "$self_link" = 0 ] && [ "$check" = 0 ] && [ "$slot" = none ] &&
+    [ ${#axioms[@]} = 0 ] && [ ${#link_options[@]} = 0 ] || die "unsupported option with --quick"
+  bindir=$(dirname "$RATTLE_BIN")
+  found=0
+  for meta in "$bindir" "$bindir/../share/rattle/quick"; do
+    if grep -qx 'quick_arm64 1' "$meta/BUILDINFO" 2>/dev/null &&
+       grep -Fqx "$rsha  rattle-aarch64-macos" "$meta/SHA256SUMS" 2>/dev/null; then
+      found=1
+      break
+    fi
+  done
+  [ "$found" = 1 ] || die "--quick needs a matching Quick compiler and BUILDINFO (install.sh --quick)"
+  python3 "$here/quick.py" "$RATTLE_BIN" "$plan" "$jobs" "$out" || die "Quick build failed"
+  codesign -v "$out" || die "codesign rejected $out"
+  say "Quick source build finished in $(since "$t_all") s"
+  exit 0
+fi
+
 if [ $check = 1 ] || [ "$n_rust" -gt 0 ] || grep -rlqs 'extern "Rust"' $(q 'print(" ".join(__import__("os").path.dirname(r["root"]) for r in p["rattle"] if not r["library"]))'); then
   RUSTC=${RUSTC:-$( [ -x /opt/homebrew/bin/rustc ] && echo /opt/homebrew/bin/rustc || command -v rustc)}
   [ -n "$RUSTC" ] || die "no rustc: brew install rust, or set RUSTC"
@@ -176,10 +199,20 @@ if [ $prove = 1 ]; then
     done
   fi
   [ -n "${RATTLE_PROVE:-}" ] && [ -x "$RATTLE_PROVE" ] || fail_prove "no proof driver (tools/prove/rattle-prove; or set RATTLE_PROVE)"
-  "$RATTLE_PROVE" --help 2>/dev/null | grep -q -- '--no-link' ||
-    fail_prove "$RATTLE_PROVE has no --objects and --no-link, so build.sh can't build from what it proved; use this tree's tools/prove/rattle-prove"
+  if [ "$o3" = 1 ]; then
+    "$RATTLE_PROVE" --help 2>/dev/null | grep -q -- '--mir' ||
+      fail_prove "$RATTLE_PROVE cannot export verdict MIR; use this tree's tools/prove/rattle-prove"
+  else
+    "$RATTLE_PROVE" --help 2>/dev/null | grep -q -- '--no-link' ||
+      fail_prove "$RATTLE_PROVE has no --objects and --no-link, so build.sh can't build from what it proved; use this tree's tools/prove/rattle-prove"
+  fi
   foreign=0
   [ "$n_rust" = 0 ] && [ "$n_c" = 0 ] && [ -z "$rust_importers" ] || foreign=1
+  if [ "$o3" = 1 ]; then
+    [ "$foreign" = 0 ] || die "--o3 cannot link Rust or C crates; use --prove for the baseline build"
+    [ "$self_link" = 0 ] || die "--o3 uses LLVM and clang's native linker; --self-link is not supported"
+    [ ${#link_options[@]} = 0 ] || die "--o3 does not support baseline --link-option arguments"
+  fi
   pdir=$work/prove
   mkdir -p "$pdir/stage"
   specs=()
@@ -194,11 +227,24 @@ if [ $prove = 1 ]; then
   # under OUT's name, since an ad hoc signature names the file. OUT is removed first: a refused proof leaves none.
   proved=$pdir/$(basename "$out") proved_objects=$pdir/objects.tsv
   rm -f "$out" "$proved" "$proved_objects"
-  pargs=(--rattle "$RATTLE_BIN" --source "$tree" --output "$proved" --work "$pdir/work" --objects "$proved_objects")
-  [ $foreign = 0 ] || pargs+=(--no-link)
+  proof_mode_args=()
+  if [ "$o3" = 1 ]; then
+    # The successful verdict is the only input to the optimizer. Request MIR
+    # directly so the proof driver never needs to compile baseline objects.
+    proved_mir=$proved.mir
+    llvm_dir=$work/llvm
+    optimized=$llvm_dir/$(basename "$out")
+    rm -f "$proved_mir" "$optimized" "$optimized.ll" "$optimized.o" "$optimized.sys.c" \
+      "$optimized.wrap.o" "$optimized.report.json" "$work/llvm.log"
+    pargs=(--rattle "$RATTLE_BIN" --source "$tree" --work "$pdir/work")
+    proof_mode_args=(--target aarch64-macos --output "$proved_mir" --mir)
+  else
+    pargs=(--rattle "$RATTLE_BIN" --source "$tree" --output "$proved" --work "$pdir/work" --objects "$proved_objects")
+    [ $foreign = 0 ] || pargs+=(--no-link)
+  fi
   t=$(now)
   # shellcheck disable=SC2086
-  "$RATTLE_PROVE" "${pargs[@]}" ${link_options[@]+"${link_options[@]}"} ${RATTLE_PROVE_ARGS:-} "${specs[@]}" > "$work/prove.log" 2>&1
+  "$RATTLE_PROVE" "${pargs[@]}" ${link_options[@]+"${link_options[@]}"} ${RATTLE_PROVE_ARGS:-} ${proof_mode_args[@]+"${proof_mode_args[@]}"} "${specs[@]}" > "$work/prove.log" 2>&1
   st=$?
   say "phase prove $(since "$t") s ($RATTLE_PROVE exit $st; $work/prove.log)"
   if [ $st != 0 ]; then
@@ -208,6 +254,29 @@ if [ $prove = 1 ]; then
       echo "error: --prove: a verdict for aarch64-macos takes no foreign code, so a program whose Rattle crates call" \
         "Rust or C can't be proved yet (its Rattle libraries can); build it without --prove" >&2
     exit 5
+  fi
+  if [ "$o3" = 1 ]; then
+    [ -s "$proved_mir" ] || fail_prove "the driver wrote no verdict MIR $proved_mir"
+    mkdir -p "$llvm_dir" || die "cannot create $llvm_dir"
+    t=$(now)
+    if ! MIR2LL_FLAGS= RT_CACHE="$llvm_dir/runtime" "$tree/tools/variant-b-llvm/build.sh" \
+         "$optimized" macos-arm64 O3 --verdict "$proved_mir" > "$work/llvm.log" 2>&1; then
+      tail -20 "$work/llvm.log" >&2
+      die "LLVM O3 could not compile the verified MIR; see $work/llvm.log"
+    fi
+    say "phase llvm O3 $(since "$t") s ($work/llvm.log)"
+    # Publish only after lowering, linking and signature validation succeed.
+    [ -x "$optimized" ] || die "LLVM wrote no executable $optimized"
+    tmp_out=$(mktemp "${out}.tmp.XXXXXXXX") || die "cannot create temporary output beside $out"
+    if ! cp -p "$optimized" "$tmp_out" || ! codesign -v "$tmp_out" 2> "$work/codesign.log" || ! mv -f "$tmp_out" "$out"; then
+      rm -f "$tmp_out"
+      die "could not publish the LLVM executable $out; see $work/codesign.log"
+    fi
+    say "proved: $out was compiled from verdict MIR $proved_mir by experimental LLVM O3 (machine code not formally proved)"
+    say "built $out in $(since "$t_all") s; LLVM report: $optimized.report.json"
+    [ $check = 1 ] || exit 0
+    check_with_rustc
+    exit 0
   fi
   [ -s "$proved_objects" ] || fail_prove "the driver listed no objects ($proved_objects)"
   std_note=

@@ -1,0 +1,47 @@
+-- SPDX-License-Identifier: Apache-2.0
+pub mod Slide
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌
+from RelocCompose.Slide use Linked, patch, slide-step
+from A64Branches use InRange, field-exists, direct-complete
+from A64Steps use raw-word, raw, same-bl
+from RattleMiniA64.Code use bytes_of, call_at, number_in
+from std.Bool use true
+from std.Path use ◌≡◌, refl
+
+pub patch-encoding : (pc dst : ℕ) → InRange pc dst →
+    patch 0x94000000 pc dst ≡ number_in (bytes_of (call_at pc dst))
+patch-encoding pc dst range =
+    let field = field-exists pc dst range in
+    let shifted = (268435456 + dst - pc) / 4 in
+    let aligned : shifted % 67108864 ≡ field.0 =
+        omega (range.1, field.2, field.3) in
+    let raw-form : patch 0x94000000 pc dst ≡ raw true shifted = refl in
+    rw (raw-form, raw-word true shifted, aligned, ← same-bl pc dst field.0 field.2 field.1,
+        raw-word true field.0) (omega field.2)
+
+pub patch-executes : (A : Type 0) (pc dst w : ℕ) → InRange pc dst →
+    patch 0x94000000 pc dst ≡ w → Linked A 0x94000000 pc dst w
+patch-executes A pc dst w range observed =
+    let p = (direct-complete pc dst range).1 in
+    let word : w ≡ number_in (bytes_of (call_at pc dst)) =
+        rw (← observed) (patch-encoding pc dst range) in
+    (refl, range.0, omega range.1, range.2, observed,
+        λ s slide. slide-step s pc dst w slide (rw word p.2) (rw word p.3))
+
+-- No premise about the decoded opcode or target is needed.
+pub resolved-call : (A : Type 0) (obj pc dst : ℕ) →
+    obj ≡ 0x94000000 → InRange pc dst →
+    Linked A obj pc dst (patch obj pc dst)
+resolved-call A obj pc dst placeholder range =
+    rw placeholder (patch-executes A pc dst _ range refl)
+
+-- One concrete relocation recorded by M7-path on the native baseline build.
+pub shim : (A : Type 0) → Linked A 0x94000000 4294984908 4295055992 2483045739
+shim A = patch-executes A 4294984908 4295055992 2483045739 (omega, omega, refl) refl
+
+-- Both signed endpoints (byte differences -2^27 and 2^27 - 4).
+pub lowest : (A : Type 0) → Linked A 0x94000000 134217728 0 0x96000000
+lowest A = patch-executes A 134217728 0 0x96000000 (omega, omega, refl) refl
+
+pub highest : (A : Type 0) → Linked A 0x94000000 0 134217724 0x95FFFFFF
+highest A = patch-executes A 0 134217724 0x95FFFFFF (omega, omega, refl) refl

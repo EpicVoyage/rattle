@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: Apache-2.0
+unsafe extern "C" {
+    safe fn combine(x: u64, y: u64) -> u64;
+}
+
+fn main() -> u8 {
+    if combine(0x100000000, 7) != 0x10000002A { return 1; }
+    println!("C call passed");
+    0
+}

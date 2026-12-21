@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: Apache-2.0
+#![targets("aarch64-macos")]
+use assembler::{AluOp, Assembler, Condition, Instruction, Register, RelativeOp, Source};
+use object::{Runtime, Symbol};
+
+fn word(bytes: &[u8], i: usize) -> u32 {
+    u32::from_le_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]])
+}
+
+fn compare(asm: &mut Assembler) {
+    asm.emit(Instruction::Alu(AluOp::Cmp, Register::Rdi, Source::Reg(Register::Rsi)));
+}
+
+fn forward(asm: &mut Assembler) {
+    let label = asm.new_label();
+    compare(asm);
+    asm.jump(RelativeOp::JumpIf(Condition::Equal), label.label());
+    asm.jump(RelativeOp::LoadAddress(Register::Rax), label.label());
+    asm.jump(RelativeOp::Jump, label.label());
+    asm.bind(label);
+    asm.emit(Instruction::Ret);
+}
+
+fn symbols(asm: &mut Assembler) {
+    compare(asm);
+    asm.refer(RelativeOp::JumpIf(Condition::Equal), Symbol::Runtime(Runtime::Panic));
+    asm.refer(RelativeOp::JumpIf(Condition::NotEqual), Symbol::Runtime(Runtime::Panic));
+    asm.refer(RelativeOp::JumpIf(Condition::NotEqual), Symbol::Runtime(Runtime::Overflow));
+}
+
+fn pad(asm: &mut Assembler, count: usize) {
+    let mut i = 0;
+    while i < count {
+        asm.emit(Instruction::Ret);
+        i += 1;
+    }
+}
+
+fn distant(asm: &mut Assembler, op: RelativeOp) {
+    let label = asm.new_label();
+    compare(asm);
+    asm.jump(op, label.label());
+    pad(asm, 262143);
+    asm.bind(label);
+    asm.emit(Instruction::Ret);
+}
+
+fn main() -> u8 {
+    let mut short = Assembler::new_compact();
+    let mut normal = Assembler::new();
+    forward(&mut short);
+    forward(&mut normal);
+    let a = short.finish_short();
+    let b = normal.finish_short();
+    if a.bytes().len() != 20 || b.bytes().len() != 28 { return 1; }
+    if word(a.bytes(), 4) != 0x5400_0060 || word(a.bytes(), 8) != 0x1000_0046 ||
+        word(a.bytes(), 12) != 0x1400_0001 || word(a.bytes(), 16) != 0xD65F_03C0 { return 2; }
+    if word(b.bytes(), 8) != 0xD503_201F || word(b.bytes(), 16) != 0xD503_201F { return 3; }
+
+    short.clear();
+    normal.clear();
+    symbols(&mut short);
+    symbols(&mut normal);
+    let x = short.finish_short();
+    let y = normal.finish_short();
+    if x.bytes().len() != 24 || y.bytes().len() != 28 ||
+        x.relocations().len() != 2 || y.relocations().len() != 3 { return 4; }
+    if word(x.bytes(), 12) != 0x54FF_FFE1 || x.relocations()[0].offset() != 8 ||
+        x.relocations()[1].offset() != 20 { return 5; }
+    short.clear();
+    compare(&mut short);
+    short.refer(RelativeOp::JumpIf(Condition::Equal), Symbol::Runtime(Runtime::Overflow));
+    if short.finish_short().relocations().len() != 1 { return 6; }
+
+    short.clear();
+    normal.clear();
+    distant(&mut short, RelativeOp::JumpIf(Condition::Equal));
+    if let Ok(_) = short.finish() { return 7; }
+    distant(&mut normal, RelativeOp::JumpIf(Condition::Equal));
+    let Ok(long) = normal.finish() else { return 8; };
+    if word(long.bytes(), 4) != 0x5400_0041 || word(long.bytes(), 8) != 0x1404_0000 { return 9; }
+    short.clear();
+    distant(&mut short, RelativeOp::LoadAddress(Register::Rax));
+    if let Ok(_) = short.finish() { return 10; }
+    short.clear();
+    compare(&mut short);
+    short.refer(RelativeOp::JumpIf(Condition::Equal), Symbol::Runtime(Runtime::Overflow));
+    pad(&mut short, 262144);
+    compare(&mut short);
+    short.refer(RelativeOp::JumpIf(Condition::Equal), Symbol::Runtime(Runtime::Overflow));
+    let Ok(far) = short.finish() else { return 11; };
+    if far.relocations().len() != 2 { return 12; }
+    0
+}

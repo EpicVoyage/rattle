@@ -1,0 +1,54 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+cd "$(dirname "$0")"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export OUT_DIR="$work/library output"
+testdir=$PWD
+mac=$(cd ../../../tools/rattle-mac && pwd)
+if "$mac/library.sh" collision collision/src/lib.rt "$work/rejected" 2>"$work/conflict"; then
+    echo "reserved symbol was accepted" >&2
+    exit 1
+fi
+grep -Fq 'reserved runtime symbol' "$work/conflict"
+test ! -e "$work/rejected"
+
+../../../tools/rattle-mac/library.sh kit ../../../tools/cargo/tests/boundary/rattle/kit/src/lib.rt "$OUT_DIR"
+cd "$work"
+lib="$OUT_DIR/librattle_build_objects.a"
+lipo -verify_arch arm64 "$lib"
+clang -arch arm64 -Wall -Werror -I"$OUT_DIR" "$testdir/consumer.c" "$lib" -o c-test
+"${RUSTC:-rustc}" --edition 2021 "$testdir/consumer.rs" -L "$OUT_DIR" -l static=rattle_build_objects -o rust-test
+for consumer in c-test rust-test; do
+    perl -e 'alarm 30; exec @ARGV or die $!' "./$consumer"
+    echo "$consumer passed"
+done
+
+if "$mac/library.sh" kit missing.rt "$OUT_DIR" 2>existing.log; then
+    echo "output directory reused" >&2
+    exit 1
+fi
+grep -q 'output already exists' existing.log
+
+if "${RUSTC:-rustc}" --edition 2021 --emit=metadata "$testdir/unsafe.rs" 2>unsafe.log; then
+    echo "unproved export called without unsafe" >&2
+    exit 1
+fi
+grep -F 'E0133' unsafe.log | grep -Fq 'kit_count'
+
+for failure in early_return create_failure; do
+    flags=(-arch arm64)
+    if [ "$failure" = create_failure ]; then
+        flags+=(-DNO_THREAD -Dpthread_create=fail_create)
+    fi
+    clang -Wall -Werror -I"$OUT_DIR" "${flags[@]}" \
+        "$mac/library/start.c" "$testdir/failure.c" -o "$failure"
+    perl -e 'alarm 10; exec @ARGV or die $!' "./$failure"
+    echo "$failure passed"
+done
+
+clang -arch arm64 -Wall -Werror -I"$OUT_DIR" "$mac/library/count.c" "$lib" -o count
+test "$(./count 'one two  three')" = 3
+test "$(./count '')" = 0
+echo "count example passed"

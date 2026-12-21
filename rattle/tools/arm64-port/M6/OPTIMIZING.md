@@ -1,0 +1,97 @@
+# Native ARM64 O3 implementation plan
+
+## Reproduce the target mismatch
+
+From the inner `rattle/` directory with the pre-guard compiler built at
+`e45043e62`, both orders below exited successfully and wrote the same
+x86-64 ELF static PIE. The macOS guard added since then should reject both
+orders before `whole::write_executable`. Run each command with a fresh
+output path to avoid reading stale files.
+
+```sh
+work=$(mktemp -d)
+for order in first last; do
+    if [ "$order" = first ]; then
+        set -- -O3 --target aarch64-macos
+    else
+        set -- --target aarch64-macos -O3
+    fi
+    "$RATTLE_BIN" build --unproved --threads 2 "$@" --crate-name app \
+        --output "$work/$order.o" --library-crates core \
+        core="$PWD/library/core/src/lib.rt" \
+        app="$PWD/tools/arm64-port/M5-quick/constant.rt,core" --notes </dev/null
+    test ! -f "$work/$order.o" || file "$work/$order.o"
+done
+```
+
+## Three independent paths
+
+- `tools/rattle-mac/build.sh --o3` uses the LLVM route. It takes verified MIR
+  into `tools/variant-b-llvm/build.sh` with `macos-arm64 O3 --verdict`.
+  The compiler's native instruction selector is outside that route.
+- The [M6 product experiment](README.md) extends the Quick development
+  generator. `--m6-arm64` selects it when building the compiler.
+  In `compiler/cli/rattle/src/build.rt`, `build_listed` calls `specialize`
+  and `link` for Quick. Baseline also uses `link`. In
+  `build/executable.rt`, `new_program` picks `Program::new_mach_object`
+  on macOS. In `compiler/backend/codegen/src/program.rt`,
+  `Program::link_shared` selects `whole_mach_object` for that format.
+- Direct `rattle build --unproved -O3` follows the native optimizing pipeline.
+  The historical path below explains the guard. Paths are relative to
+  `rattle/compiler/`.
+
+## Trace of the native optimizing path
+
+1. `cli/rattle/src/config.rt` maps `Level::O3` in `of` to `Config::o3`
+   with whole-program or per-crate scope. In `cli/rattle/src/build.rt`,
+   `build_listed` selects `Generator::Optimizing`. Before the guard this
+   sent all bodies to `build/whole.rt::write_executable`. It constructs
+   `backend::Program`, calls `proved::build` and writes the returned bytes
+   via `disk::write_executable`. Despite the module name this invocation
+   has no proof verdict.
+2. `cli/rattle/src/proved.rt::build` calls `backend::build`.
+   In `backend/build/src/lib.rt`, `run_stages` runs `passes::run`,
+   `optimize::run` and `generate::executable`. Check the outer retry
+   loop as well as individual function fallback when adding a target.
+3. In `backend/build/src/generate.rt`, `lanes::whole_program` uses
+   `Optimizing::compile_proved` and `Worker::compile`. Under
+   `backend/codegen/optimizing/`, `worker/src/lib.rt` calls `o3::compile`
+   in `src/lib.rt`. It combines a wrapper from `to_mid::lower` with the
+   result of `o3_pipeline::optimize`. In `pipeline/src/lib.rt` this
+   ends in `o3_emit::emit`. The earlier `passes/src/lib.rt::run_once`
+   already selects and allocates machine operations. See the explicit
+   `x64_select::lane_set()` in `select_by_counts`. Replacing only the
+   file writer risks mixing instruction sets within a single function.
+4. `generate::executable` hands the pieces to
+   `backend/codegen/src/linked.rt::executable_beside`. After checking
+   copies, building runtime objects with `with_runtime` and checking
+   thread locals, it calls `link::link`. That function in
+   `backend/link/src/lib.rt` promises `IsStaticPie`. This bypasses the
+   Mach-O format selection used by Quick and baseline.
+
+## First safe increments
+
+1. Keep the guard. Add negative tests for both flag orders, whole-program
+   mode and forced refusal with `--no-fallback`. Check nonzero status,
+   target-specific diagnostics and no new output. Test Linux separately.
+   Audit `object -O3`, incremental builds and verdict builds independently
+   before claiming that all entry points enforce the same restriction.
+2. Add an experimental **unproved** ARM64 path after MIR optimization.
+   Start with a single core-only program. Carry an explicit output target
+   through retries. Reuse the native baseline generator for every function
+   initially. Split preparation from ELF output in `executable_beside`,
+   preserving checks for copies, entry, TLS and roots. Follow
+   `program.rt::link_hosted_mach_object` for `Starter::MacosArm64`
+   and `link::link_macho_object`. Keep the ELF proof contract intact.
+   Report the MIR rewrites and zero native optimized functions separately.
+3. Introduce an ARM64 selector, register constraints and emitter before
+   x64 selection. Start with a leaf that adds a constant to a runtime
+   argument. Audit its wrapper, argument and result registers. Decline
+   unsupported operations to **ARM64** baseline with a reason. Require a
+   nonzero optimized count and inspect the named function in disassembly.
+4. Require an arm64 Mach-O object with `_main` and valid relocations.
+   Link with clang and the Darwin runtime, then compare exit code, stdout
+   and stderr against baseline. Exercise signed overflow, branches, spills,
+   calls, callbacks and the 17-crate assembler fixture before considering
+   a default change. Keep MIR verification claims separate from native
+   machine-code correctness.

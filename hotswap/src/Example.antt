@@ -312,3 +312,37 @@ pub demo-run : run2 pair step1 step2 true (λ j. old lovelace) demo-trace ≡ [ 
 unfolding run2 serve serve_old apply_move at_key set step2 step1 sat pair fwd rex inv lovelace
   demo-trace migrate rollback
 demo-run = refl
+
+-- A v2-only edit may introduce the first surname. Preserve an existing separator
+-- (including a trailing space) and insert one only for a nonempty surname.
+pub repair : V2 → Bool → Bool
+repair y r = r || not (isnil y.last)
+
+pub repair-stable : (y : V2) (r : Bool) → Fits y r → repair y r ≡ r
+unfolding repair Fits fits
+repair-stable y r h = grind
+
+-- Repair succeeds exactly when some residual could work.
+pub repair-complete : (y : V2) (r s : Bool) → Fits y s → Fits y (repair y r)
+unfolding repair Fits fits
+repair-complete y r s h = grind
+
+pub surname-fits : (y : V2) (r : Bool) (l : List ℕ) → Fits y r
+    → Fits (set_last y l) (repair (set_last y l) r)
+unfolding repair Fits fits set_last
+surname-fits y r l h = grind
+
+-- After the edit and repair, any sequence of ordinary v2 requests can
+-- precede rollback. Remigration recovers both the data and the separator.
+pub surname-survives : (y : V2) (r : Bool) (l : List ℕ) (es : List Req) → Fits y r
+    → migrate pair (rollback pair (new (edits step2 es (set_last y l)) (repair (set_last y l) r)))
+      ≡ new (edits step2 es (set_last y l)) (repair (set_last y l) r)
+surname-survives y r l es h =
+    edits-survive pair putback step2 keeps-fit es (set_last y l) (repair (set_last y l) r)
+      (surname-fits y r l h)
+
+pub demo-repaired : rollback pair (new (set_last (fwd grace) hopper)
+    (repair (set_last (fwd grace) hopper) (rex grace)))
+    ≡ old (record { count = 3; name = [ 71, 114, 97, 99, 101, 32, 72, 111, 112, 112, 101, 114 ] })
+unfolding rollback pair inv repair isnil set_last fwd rex grace hopper cut join glue
+demo-repaired = refl

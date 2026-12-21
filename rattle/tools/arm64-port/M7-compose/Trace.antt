@@ -1,0 +1,192 @@
+-- SPDX-License-Identifier: Apache-2.0
+pub mod Increment
+pub mod Flags
+from Composed.Flags use ge, guard
+from RelocCompose use patch-executes
+from RelocCompose.Slide use Linked
+from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌-◌, ◌≤◌, ◌<◌, ◌^◌
+from Composed.Increment use mir, result, checked-add, encoding
+from A64Steps use State, at, execute, resume, target26
+from RattleLanguage.Options use bind
+from RattleLanguage.Value use int
+from RattleLanguage.Syntax use u8
+from RattleIntegers.Integer use pos, negsuc
+from std.Option use Option, some, none
+from std.Bool use cond, true, false
+from native.Bool use eqb, leb
+from RattleMiniA64.A64.Encoding use encode, pair_bits
+from RattleMiniA64.A64.Instructions use B, Brk, Pair, Pair64, PreIndexed, PostIndexed, X29, X30, SP, X6, X27, mov, cmp, AddSubImm, Size64, Sub, Ge, BCond, Ret
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+-- The payload denotes X0 before the body and X6 after it.
+abbrev pub call-pc : ℕ
+call-pc = 0x100004090
+
+abbrev pub entry : ℕ
+entry = 0x100004010
+
+abbrev pub bl : ℕ
+bl = 0x97FFFFE0
+
+abbrev pub adds : ℕ
+adds = 0xB10004C6
+
+abbrev pub ret : ℕ
+ret = 0xD65F03C0
+
+-- Word memory indexed by the byte address of an aligned 64-bit slot.
+abbrev pub Memory : Type 0
+Memory = ℕ → ℕ
+
+abbrev pub put : Memory → ℕ → ℕ → Memory
+put m a x b = cond (eqb a b) x (m b)
+
+pub record Frame : Type 0 where
+  pub sp : ℕ
+  pub fp : ℕ
+  pub limit : ℕ
+  pub value : ℕ
+  pub mem : Memory
+
+pub internal : Linked Frame 0x94000000 call-pc entry bl
+internal = patch-executes Frame call-pc entry bl (omega, omega, refl) refl
+
+-- STP X29,X30,[SP,#-16]! and MOV X29,SP.
+abbrev pub saved : State Frame → Memory
+saved s =
+    let fp = s.rest.sp - 16 in
+    put (put s.rest.mem fp s.rest.fp) (fp + 8) s.lr
+
+-- MOV X6,X0, UBFX X6,X6,#0,#8, STUR, LDUR, ADDS and STUR.
+abbrev pub spills : State Frame → Memory
+spills s =
+    let fp = s.rest.sp - 16 in
+    let input = put (saved s) (fp - 24) (s.rest.value % 256) in
+    put input (fp - 32) (result adds (input (fp - 24)))
+
+-- LDUR, MOV SP,X29 and LDP X29,X30,[SP],#16.
+abbrev pub body : State Frame → State Frame
+body s =
+    let fp = s.rest.sp - 16 in
+    let m = spills s in
+    record { pc = s.pc + 64; lr = m (fp + 8);
+        rest = record { sp = fp + 16; fp = m fp; limit = s.rest.limit;
+                        value = m (fp - 32); mem = m } }
+
+-- SUB X6,X29,#96 and signed CMP/B.GE. In the proved domain both
+-- addresses are in the nonnegative signed half. None leaves this path.
+abbrev pub trace : State Frame → Option (State Frame)
+trace s = bind (execute s bl) λ t.
+    cond (ge (t.rest.sp - 16 - 96) t.rest.limit) (resume (body t) ret) none
+
+pub restore : (s : State Frame) → 112 ≤ s.rest.sp →
+    ((body s).lr ≡ s.lr) × ((body s).rest.fp ≡ s.rest.fp)
+    × ((body s).rest.sp ≡ s.rest.sp)
+    × ((body s).rest.value ≡ result adds (s.rest.value % 256))
+restore s room = (grind, grind, omega, grind)
+
+pub outside : (s : State Frame) (a : ℕ) → 112 ≤ s.rest.sp →
+    a % 8 ≡ 0 → s.rest.sp % 16 ≡ 0 →
+    (a < s.rest.sp - 112 → spills s a ≡ s.rest.mem a)
+    × (s.rest.sp ≤ a → spills s a ≡ s.rest.mem a)
+outside s a room aligned stack = (λ h. grind, λ h. grind)
+
+pub layout : (sp limit : ℕ) → sp % 16 ≡ 0 → sp < 2 ^ 63 →
+    limit + 112 ≤ sp →
+    (sp - 16 - 96 ≡ sp - 112) × ((sp - 112) % 16 ≡ 0)
+    × (limit ≤ sp - 112) × (sp - 112 < 2 ^ 63)
+    × ((sp - 16 - 24) % 8 ≡ 0) × ((sp - 16 - 32) % 8 ≡ 0)
+    × (sp - 112 ≤ sp - 16 - 32)
+    × (sp - 16 - 32 + 8 ≤ sp - 16 - 24)
+    × (sp - 16 - 24 + 8 ≤ sp - 16) × (sp - 16 + 8 + 8 ≡ sp)
+layout sp limit aligned low room =
+    (omega, omega, omega, omega, omega, omega, omega, omega, omega, omega)
+
+abbrev pub continuation : State Frame → ℕ
+continuation s = (s.pc + 4) % 2 ^ 64
+
+pub composed : (s : State Frame) (slide : ℕ) → s.pc ≡ call-pc + slide →
+    s.pc + 4 < 2 ^ 64 → s.rest.value % 256 < 42 →
+    s.rest.sp % 16 ≡ 0 → s.rest.sp < 2 ^ 63 → s.rest.limit + 112 ≤ s.rest.sp →
+    (entered : State Frame) × (out : State Frame)
+    × (execute s bl ≡ some entered) × (entered.pc ≡ entry + slide)
+    × ((body entered).pc ≡ 0x100004050 + slide)
+    × (trace s ≡ some out)
+    × (out.pc ≡ s.pc + 4) × (out.lr ≡ s.pc + 4)
+    × (out.rest.sp ≡ s.rest.sp) × (out.rest.fp ≡ s.rest.fp)
+    × (out.rest.limit ≡ s.rest.limit)
+    × (mir (s.rest.value % 256) ≡ some (int u8 (pos out.rest.value)))
+composed s slide base bound within aligned low room =
+    let branch = internal.5 s slide base omega in
+    let entered = at s (entry + slide) (continuation s) in
+    let last = body entered in
+    let out = at last last.lr last.lr in
+    let geo = layout s.rest.sp s.rest.limit aligned low room in
+    let enough : ge (s.rest.sp - 16 - 96) s.rest.limit ≡ true = guard s.rest.sp s.rest.limit omega low omega ∙ (grind) in
+    let run = λ (t : State Frame). cond (ge (t.rest.sp - 16 - 96) t.rest.limit) (resume (body t) ret) none in
+    let step : trace s ≡ some out =
+        ap (λ z. bind z run) branch ∙ (rw enough refl) in
+    let back = restore entered omega in
+    let correct : last.lr ≡ s.pc + 4 = back.0 ∙ (omega) in
+    (entered, out, branch, refl, omega, step, correct, correct,
+        back.2, back.1, refl, rw back.3 (checked-add adds (s.rest.value % 256) omega encoding))
+
+-- In execution order, excluding the untaken overflow path and the
+-- seven instructions of Increment.sequence between MOV SP and MOV SP.
+pub frame-words :
+    (encode (Pair false Pair64 X29 X30 SP PreIndexed (negsuc 15)) ≡ some 0xA9BF7BFD)
+    × (encode (mov Size64 X29 SP) ≡ some 0x910003FD)
+    × (encode (AddSubImm Sub false Size64 X6 X29 96) ≡ some 0xD10183A6)
+    × (encode (cmp Size64 X6 X27) ≡ some 0xEB1B00DF)
+    × (encode (BCond Ge (pos 8)) ≡ some 0x5400004A)
+    × (encode (mov Size64 SP X6) ≡ some 0x910000DF)
+    × (encode (mov Size64 SP X29) ≡ some 0x910003BF)
+    × (encode (Pair true Pair64 X29 X30 SP PostIndexed (pos 16)) ≡ some 0xA8C17BFD)
+    × (encode (Ret X30) ≡ some 0xD65F03C0)
+unfolding encode pair_bits
+frame-words = (refl, refl, refl, refl, refl, refl, refl, refl, refl)
+
+-- The failing guard falls through to B at entry + 20. The initial
+-- 16-byte save must already be valid. Stop at the handler entry.
+abbrev pub handler : ℕ
+handler = 0x1000041A0
+
+abbrev pub jump : ℕ
+jump = 0x1400005F
+
+pub overflow-word : encode (B (pos 380)) ≡ some jump
+unfolding encode
+overflow-word = refl
+
+pub overflow-edge : (s : State Frame) (slide : ℕ) →
+    handler + slide < 2 ^ 64 →
+    execute (at s (entry + 20 + slide) s.lr) jump ≡
+        some (at s (handler + slide) s.lr)
+overflow-edge s slide fits =
+    let addr : target26 (entry + 20 + slide) jump ≡ handler + slide = omega in
+    ap (λ pc. some (at s pc s.lr)) addr
+
+pub guard-fails : (sp limit : ℕ) → 112 ≤ sp → sp < 2 ^ 63 →
+    limit < 2 ^ 63 → sp < limit + 112 →
+    leb limit (sp - 16 - 96) ≡ false
+guard-fails sp limit valid low bound short = grind
+
+-- The exception is the last observation. Delivery to Darwin is external.
+abbrev pub trap-word : ℕ
+trap-word = 0xD4200000
+
+pub trap-encoding : encode (Brk 0) ≡ some trap-word
+unfolding encode
+trap-encoding = refl
+
+pub overflow-stop : (s : State Frame) (slide : ℕ) →
+    handler + slide < 2 ^ 64 →
+    112 ≤ s.rest.sp → s.rest.sp < 2 ^ 63 →
+    s.rest.limit < 2 ^ 63 → s.rest.sp < s.rest.limit + 112 →
+    (ge (s.rest.sp - 16 - 96) s.rest.limit ≡ false)
+    × (execute (at s (entry + 20 + slide) s.lr) jump ≡
+        some (at s (handler + slide) s.lr))
+    × (encode (Brk 0) ≡ some trap-word)
+overflow-stop s slide fits valid low bound short =
+    (guard s.rest.sp s.rest.limit valid low bound ∙ (grind),
+     overflow-edge s slide fits, trap-encoding)

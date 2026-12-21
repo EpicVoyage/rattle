@@ -12,15 +12,16 @@
 #
 # Options:
 #   --tag TAG        the release (default: the latest release)
-#   --repo O/N       the GitHub repository (default punnerud/rattle)
+#   --repo O/N       the GitHub repository (default punnerud/rattle-macos)
 #   --prefix DIR     where to install (default ~/.local)
 #   --from DIR       take the assets from DIR (a downloaded release, or build-native.sh's dist/), no download
 #   --sha256 HEX     also require this sha256 of rattle-aarch64-macos (pin it from the release notes)
+#   --quick          also install checked metadata for experimental --quick builds
 #   --no-lib         install the executable only (also what happens, with a note, for a release without a bundle)
 # Downloads use `gh release download` when gh is installed and logged in, else curl.
 set -euo pipefail
 usage() { sed -n '5,/^# Downloads/p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
-tag= repo=punnerud/rattle prefix=$HOME/.local from= pin= lib=1
+tag= repo=punnerud/rattle-macos prefix=$HOME/.local from= pin= lib=1 quick=0
 while [ $# -gt 0 ]; do
   case $1 in
     --tag) tag=$2; shift 2 ;;
@@ -28,6 +29,7 @@ while [ $# -gt 0 ]; do
     --prefix) prefix=$2; shift 2 ;;
     --from) from=$2; shift 2 ;;
     --sha256) pin=$2; shift 2 ;;
+    --quick) quick=1; shift ;;
     --no-lib) lib=0; shift ;;
     -h | --help) usage ;;
     *) echo "error: unknown argument $1" >&2; usage ;;
@@ -44,6 +46,7 @@ major=$(sw_vers -productVersion | cut -d. -f1)
 
 bin=rattle-aarch64-macos bundle=rattle-lib-aarch64-macos.tar.gz
 assets=("$bin" SHA256SUMS); [ $lib = 0 ] || assets+=("$bundle")
+[ "$quick" = 0 ] || assets+=(BUILDINFO)
 dl=$(mktemp -d "${TMPDIR:-/tmp}/rattle-install.XXXXXX")
 trap 'rm -rf "$dl"' EXIT
 
@@ -74,6 +77,7 @@ fi
 if [ $lib = 1 ] && { [ ! -f "$dl/$bundle" ] || ! awk -v f="$bundle" '$2 == f || $2 == "*" f { found = 1 } END { exit !found }' "$dl/SHA256SUMS"; }; then
   say "this release has no $bundle: installing the executable only (build.sh then compiles core..std once, 10-20 min)"
   lib=0 assets=("$bin" SHA256SUMS)
+  [ "$quick" = 0 ] || assets+=(BUILDINFO)
 fi
 (cd "$dl" && for a in "${assets[@]}"; do
    [ "$a" = SHA256SUMS ] && continue
@@ -94,6 +98,12 @@ codesign -v "$dl/$bin" || die "codesign -v rejects $bin"
 "$dl/$bin" --help > /dev/null 2>&1 || die "$bin --help failed (exit $?)"
 
 # --- install -------------------------------------------------------------------------------------------
+if [ "$quick" = 1 ]; then
+  grep -qx 'quick_arm64 1' "$dl/BUILDINFO" || die "this release does not enable ARM64 Quick"
+  meta=$prefix/share/rattle/quick
+  mkdir -p "$meta"
+  install -m 644 "$dl/BUILDINFO" "$dl/SHA256SUMS" "$meta/"
+fi
 mkdir -p "$prefix/bin"
 install -m 755 "$dl/$bin" "$prefix/bin/rattle.new" && mv -f "$prefix/bin/rattle.new" "$prefix/bin/rattle"
 say "installed $prefix/bin/rattle (sha256 $(shasum -a 256 "$prefix/bin/rattle" | cut -c 1-16)...)"

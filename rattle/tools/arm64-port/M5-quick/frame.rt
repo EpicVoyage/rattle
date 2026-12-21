@@ -1,0 +1,124 @@
+
+// SPDX-License-Identifier: Apache-2.0
+// Native frame layout from low to high addresses:
+// outgoing arguments and spills, padding, saved x19/x20/x21, saved x29/x30.
+// The caller's first stack argument begins immediately above x29/x30.
+impl Encoder {
+    pub(crate) fn enter_native(&mut self, used: u32, local: u32, calls: bool) -> u32 {
+        let saves = has(used, 3) as u32 + has(used, 12) as u32 + has(used, 13) as u32;
+        if local == 0 && saves == 0 && !has(used, 5) && !calls {
+            return 0;
+        }
+        let below = (local + 8 * saves + 15) / 16 * 16;
+        let total = below + 16;
+        self.framed = true;
+        self.bytes.push(0);
+        // No incoming argument uses RAX. Check the full depth before any store.
+        self.native.emit(Instruction::Lea(Register::Rax, Address {
+            base: Register::Rsp, offset: -(total as i32),
+        }));
+        self.native.emit(Instruction::Alu(AluOp::Cmp, Register::Rax, Source::Reg(Register::R15)));
+        self.native.refer(RelativeOp::JumpIf(Condition::Less), Symbol::Runtime(object::Runtime::Overflow));
+        self.native.emit(Instruction::PushFrame);
+        self.native.emit(Instruction::Lea(Register::Rbp, Address { base: Register::Rsp, offset: 0 }));
+        if below != 0 {
+            self.native.emit(Instruction::Lea(Register::Rsp, Address { base: Register::Rsp, offset: -(below as i32) }));
+        }
+        self.saved_native(used, below, false);
+        total
+    }
+
+    fn saved_native(&mut self, used: u32, mut offset: u32, restore: bool) {
+        for n in [3u8, 12, 13] {
+            if has(used, n as u32) && let Some(reg) = leaf_register(n) {
+                offset -= 8;
+                let address = Address { base: Register::Rsp, offset: offset as i32 };
+                if restore {
+                    self.native.emit(Instruction::Load(reg, Width::Bits64, address));
+                } else {
+                    self.native.emit(Instruction::Store(Width::Bits64, address, reg));
+                }
+            }
+        }
+    }
+
+    pub(crate) fn leave_native(&mut self, used: u32, total: u32) {
+        if total != 0 {
+            let below = total - 16;
+            self.saved_native(used, below, true);
+            if below != 0 {
+                self.native.emit(Instruction::Lea(Register::Rsp, Address { base: Register::Rsp, offset: below as i32 }));
+            }
+            self.native.emit(Instruction::PopFrame);
+        }
+        self.compared = false;
+    }
+
+    fn native_call(&mut self, target: Option<Symbol>) {
+        if !self.framed {
+            self.decline("unsupported native_call operands");
+            return;
+        }
+        match target {
+            Some(symbol) => self.native.refer(RelativeOp::Call, symbol),
+            None => self.native.emit(Instruction::CallIndirect(Register::R10)),
+        }
+        self.compared = false;
+    }
+}
+
+impl Encoder {
+    fn call_via_descriptor(&mut self) {
+        if !self.framed {
+            self.decline("unsupported call_via_descriptor operands");
+            return;
+        }
+        self.native.emit(Instruction::Load(Register::Rax, Width::Bits64, Address {
+            base: Register::R10,
+            offset: tables::CODE,
+        }));
+        self.native.emit(Instruction::CallIndirect(Register::Rax));
+        self.compared = false;
+    }
+
+    fn symbol_address(&mut self, to: u8, symbol: Symbol) {
+        if let Some(rd) = leaf_register(to) {
+            self.native.refer(RelativeOp::LoadAddress(rd), symbol);
+        } else {
+            self.decline("unsupported symbol_address operands");
+        }
+    }
+
+    fn store_literal(&mut self, width: u8, to: Rm, word: u64) {
+        if let Some(address) = leaf_address(to) && let Some(bits) = memory_width(width) {
+            self.native.quick_store(bits, address, word);
+        } else if to.scale < DIRECT && let Some(base) = address_base(to.base)
+            && let Some(index) = leaf_register(to.index) && let Some(bits) = memory_width(width)
+        {
+            self.native.quick_store_index(bits, base, index, to.scale, to.offset as i32, word);
+        } else {
+            self.decline("unsupported store_literal operands");
+        }
+    }
+
+    fn swap_registers(&mut self, first: u8, second: u8) {
+        if let Some(a) = leaf_register(first) && let Some(b) = leaf_register(second) {
+            self.native.quick_swap(a, b);
+        } else {
+            self.decline("unsupported swap_registers operands");
+        }
+    }
+}
+
+impl Encoder {
+    fn terminal_symbol(&mut self, symbol: Symbol) {
+        if self.framed {
+            self.native.refer(RelativeOp::Call, symbol);
+            self.native.emit(Instruction::Ud2);
+        } else {
+            self.native.refer(RelativeOp::Jump, symbol);
+        }
+        self.returned = true;
+        self.compared = false;
+    }
+}
