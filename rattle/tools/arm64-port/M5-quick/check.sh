@@ -8,7 +8,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/m5.XXXXXXXX")
 echo "Output $work"
 runtime=$root/compiler/backend/runtime/darwin
 "${ANTT:-$root/build/cargo-mac/release/antt}" check -j 1 --no-cache src
-for test in counts wide words vectors scalar-test calls memory constant; do
+for test in table counts wide words vectors scalar-test calls memory constant; do
     for mode in baseline quick; do
         out="$work/$test-$mode"
         set --
@@ -165,4 +165,13 @@ for name, patterns in {
     match = re.search(rf"^app::{name}:\n((?:[0-9a-f]+[ \t]+[^\n]+\n)+)", assembly, re.M)
     if not match or "stp\tx29" in match[1] or not all(re.search(p, match[1]) for p in patterns):
         raise SystemExit(f"unexpected Quick code for {name}")
+PY
+python3 - "$work/table-quick.o" <<'PY'
+import re
+import subprocess
+import sys
+assembly = subprocess.check_output(["otool", "-tv", sys.argv[1]], text=True)
+body = assembly.split("app::choose:\n", 1)[1].split("\napp::")[0]
+if not re.search(r"adr\s+x8, #12\n\w+\s+add\s+x8, x8, x6, lsl #2\n\w+\s+br\s+x8\n(?:\w+\s+b\s+0x\w+\n){8}", body):
+    raise SystemExit("missing scaled ARM64 jump table")
 PY
