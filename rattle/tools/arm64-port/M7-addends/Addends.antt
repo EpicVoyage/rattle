@@ -1,0 +1,18 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Imported into RelocCompose after its patch-executes theorem.
+abbrev pub adjusted : ℕ → ℕ → ℕ → ℕ
+adjusted pc sym extra = patch 0x94000000 pc (sym + extra)
+
+pub positive-call : (A : Type 0) (pc sym extra : ℕ) →
+    0 < extra → extra < 8388608 → extra % 4 ≡ 0 →
+    (sym + 3 * pc) % 4 ≡ 0 →
+    sym + extra < pc + 134217728 → pc < sym + extra + 134217729 →
+    Linked A 0x94000000 pc (sym + extra) (adjusted pc sym extra)
+positive-call A pc sym extra positive width aligned base high low =
+    patch-executes A pc (sym + extra) _ (high, omega, omega) refl
+
+pub backward-adjusted : adjusted 256 128 12 ≡ 0x97FFFFE3
+backward-adjusted = refl
+
+pub upper-adjusted : adjusted 0 134217712 12 ≡ 0x95FFFFFF
+upper-adjusted = refl
