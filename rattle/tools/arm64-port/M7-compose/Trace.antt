@@ -1,0 +1,59 @@
+-- SPDX-License-Identifier: Apache-2.0
+pub mod Increment
+from RelocCompose use patch-executes
+from RelocCompose.Slide use Linked
+from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌<◌, ◌^◌
+from Composed.Increment use mir, result, checked-add, encoding
+from A64Steps use State, at, execute, resume
+from RattleLanguage.Options use bind
+from RattleLanguage.Value use int
+from RattleLanguage.Syntax use u8
+from RattleIntegers.Integer use pos
+from std.Option use Option, some
+from std.Path use ap, refl, ◌≡◌
+
+-- The payload denotes X0 before the body and X6 after it.
+abbrev pub call-pc : ℕ
+call-pc = 0x100004090
+
+abbrev pub entry : ℕ
+entry = 0x100004010
+
+abbrev pub bl : ℕ
+bl = 0x97FFFFE0
+
+abbrev pub adds : ℕ
+adds = 0xB10004C6
+
+abbrev pub ret : ℕ
+ret = 0xD65F03C0
+
+pub internal : Linked ℕ 0x94000000 call-pc entry bl
+internal = patch-executes ℕ call-pc entry bl (omega, omega, refl) refl
+
+abbrev pub body : State ℕ → State ℕ
+body s = record { pc = s.pc + 64; lr = s.lr; rest = result adds (s.rest % 256) }
+
+abbrev pub trace : State ℕ → Option (State ℕ)
+trace s = bind (execute s bl) λ entered. resume (body entered) ret
+
+abbrev pub continuation : State ℕ → ℕ
+continuation s = (s.pc + 4) % 2 ^ 64
+
+pub composed : (s : State ℕ) (slide : ℕ) → s.pc ≡ call-pc + slide →
+    s.pc + 4 < 2 ^ 64 → s.rest % 256 < 42 →
+    (entered : State ℕ) × (out : State ℕ)
+    × (execute s bl ≡ some entered) × (entered.pc ≡ entry + slide)
+    × ((body entered).pc ≡ 0x100004050 + slide)
+    × (trace s ≡ some out)
+    × (out.pc ≡ s.pc + 4) × (out.lr ≡ s.pc + 4)
+    × (mir (s.rest % 256) ≡ some (int u8 (pos out.rest)))
+composed s slide base bound within =
+    let branch = internal.5 s slide base omega in
+    let entered = at s (entry + slide) (continuation s) in
+    let last = body entered in
+    let out = at last last.lr last.lr in
+    let step : trace s ≡ some out =
+        ap (λ z. bind z λ t. resume (body t) ret) branch in
+    let saved : continuation s ≡ s.pc + 4 = omega in
+    (entered, out, branch, refl, omega, step, saved, saved, checked-add adds (s.rest % 256) omega encoding)
