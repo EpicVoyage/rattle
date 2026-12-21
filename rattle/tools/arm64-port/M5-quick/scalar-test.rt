@@ -34,5 +34,28 @@ fn main() -> u8 {
     let nan = f64::from_bits(0x7ff8_0000_0000_0001);
     if equal(nan, nan) || less(nan, 0.0) || less(0.0, nan) { return 6; }
     if !equal(-0.0, 0.0) || !less(-1.0, 1.0) || less(1.0, -1.0) { return 7; }
+    if convert(-12345) != -12345.0 || as_int(-12.75) != -12 { return 8; }
+    if as_int(nan) != i64::MIN || as_int(1.0e30) != i64::MIN { return 9; }
+    let a = f32::from_bits(0x3f800001);
+    let b = f32::from_bits(0x3f7ffffe);
+    if fused(a, b, -1.0).to_bits() != 0xa8800000 { return 10; }
+    let mut row = [1.0f64, -3.25, 8.0, 0.0];
+    if exchange(&mut row, 5, 42.0) != -3.25 || row[0] != 1.0 || row[1] != 42.0 || row[2] != 8.0 { return 11; }
     42
+}
+
+#[inline(never)]
+fn convert(x: i64) -> f64 { x as f64 }
+
+#[inline(never)]
+fn as_int(x: f64) -> i64 { x as i64 }
+
+#[inline(never)]
+fn fused(x: f32, y: f32, z: f32) -> f32 { x.mul_add(y, z) }
+
+#[inline(never)]
+fn exchange(row: &mut [f64; 4], i: usize, value: f64) -> f64 {
+    let old = row[i & 3];
+    row[i & 3] = value;
+    old
 }

@@ -8,11 +8,11 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/m5.XXXXXXXX")
 echo "Output $work"
 runtime=$root/compiler/backend/runtime/darwin
 "${ANTT:-$root/build/cargo-mac/release/antt}" check -j 1 --no-cache src
-for test in table counts wide words vectors scalar-test calls memory constant; do
+for test in wide vectors scalar-test table counts words calls memory constant; do
     for mode in baseline quick; do
         out="$work/$test-$mode"
         set --
-        if [ "$mode" = baseline ]; then set -- --baseline; fi
+        if [ "$mode" = baseline ]; then set -- --baseline; else set -- --notes; fi
         "$bin" build --unproved --threads 3 --target aarch64-macos --crate-name app \
             --output "$out.o" --library-crates core core="$root/library/core/src/lib.rt" \
             app="$PWD/$test.rt,core" "$@" </dev/null
@@ -112,6 +112,10 @@ import subprocess
 import sys
 assembly = subprocess.check_output(["otool", "-tv", sys.argv[1]], text=True)
 for name, patterns in {
+    "exchange": [r"ldr\s+d\d+, \[x17\]", r"str\s+d\d+, \[x17\]"],
+    "convert": [r"scvtf\s+d"],
+    "as_int": [r"fcvtzs\s+x", r"fcmeq\s+d25"],
+    "fused": [r"fmadd\s+s"],
     "single": [r"fmul\s+s", r"fadd\s+s"],
     "double": [r"fsub\s+d", r"fdiv\s+d"],
     "truncate": [r"fcvt\s+s"],
@@ -175,3 +179,28 @@ body = assembly.split("app::choose:\n", 1)[1].split("\napp::")[0]
 if not re.search(r"adr\s+x8, #12\n\w+\s+add\s+x8, x8, x6, lsl #2\n\w+\s+br\s+x8\n(?:\w+\s+b\s+0x\w+\n){8}", body):
     raise SystemExit("missing scaled ARM64 jump table")
 PY
+python3 -B check-packed.py
+python3 - "$work/wide-quick.o" <<'PY'
+import re
+import subprocess
+import sys
+assembly = subprocess.check_output(["otool", "-tv", sys.argv[1]], text=True)
+long_body = re.search(r"^app::long_division:\n((?:[0-9a-f]+[ \t]+[^\n]+\n)+)", assembly, re.M)
+if not long_body or not all(re.search(rf"\s{op}\s", long_body[1]) for op in ("adcs", "ccmp", "adc")):
+    raise SystemExit("missing Quick long division loop")
+PY
+
+python3 - "$work/wide-quick.o" <<'ENDPY'
+import re
+import subprocess
+import sys
+asm = subprocess.check_output(["otool", "-tv", sys.argv[1]], text=True)
+for name, ops in {
+    "plus": (r"cset\s+x16, lo", r"add\s+x\d+, x\d+, x16"),
+    "division32": (r"udiv\s+w", r"msub\s+w"),
+    "negative32": (r"sdiv\s+[wx]", r"msub\s+[wx]"),
+}.items():
+    body, = re.findall(rf"^app::{name}:\n((?:[0-9a-f]+[ \t]+[^\n]+\n)+)", asm, re.M)
+    if not all(re.search(op, body) for op in ops):
+        raise SystemExit(f"missing Quick arithmetic in {name}")
+ENDPY

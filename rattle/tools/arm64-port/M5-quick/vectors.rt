@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #![targets("aarch64-macos")]
-use core::simd::{u32x4, u64x2, u8x16};
+use core::simd::num::{StdFloat, SimdUint};
+use core::simd::cmp::SimdPartialEq;
+use core::simd::{f32x4, u32x4, u64x2, u8x16};
 
 #[inline(never)]
 fn lanes(out: &mut u32x4, x: &u32x4, y: &u32x4) {
@@ -31,5 +33,45 @@ fn main() -> u8 {
     subtract(&mut pair, &u64x2::from_array([0, 45]), &u64x2::from_array([1, 3]));
     let c = pair.to_array();
     if c[0] != 0xffff_ffff_ffff_ffff || c[1] != 42 { return 3; }
+    flip(&mut z, &x);
+    let f = z.to_array();
+    if f[0] != 20 || f[1] != 0xffff_ffff || f[2] != 7 || f[3] != 1 { return 4; }
+    shift(&mut z, &x);
+    let g = z.to_array();
+    if g[0] != 8 || g[1] != 56 || g[2] != 0xffff_fff8 || g[3] != 160 { return 5; }
+    if signs(&bytes, &bytes) != 65535 || signs(&bytes, &u8x16::splat(14)) != 8192 { return 6; }
+    clamp(&mut dst, &bytes);
+    let h = dst.to_array();
+    if h[0] != 251 || h[15] != 255 { return 7; }
+    let mut v = f32x4::splat(-1.0);
+    fused(&mut v, &f32x4::splat(f32::from_bits(0x3f800001)), &f32x4::splat(f32::from_bits(0x3f7ffffe)));
+    if v.to_array()[2].to_bits() != 0xa8800000 { return 8; }
+    let mut rows = [x, y, x, y];
+    indexed(&mut rows, 2, 1);
+    if rows[1].to_array()[0] != 3 || rows[2].to_array()[0] != 3 || rows[0].to_array()[0] != 1 { return 9; }
+    let mut out = f32x4::splat(0.0);
+    packed(&mut out, &f32x4::splat(3.0), &f32x4::splat(2.0));
+    if out.to_array()[1] != 7.5 { return 10; }
     42
 }
+
+#[inline(never)]
+fn flip(out: &mut u32x4, x: &u32x4) { *out = (*x).reverse(); }
+
+#[inline(never)]
+fn shift(out: &mut u32x4, x: &u32x4) { *out = *x << 3u32; }
+
+#[inline(never)]
+fn signs(a: &u8x16, b: &u8x16) -> u64 { (*a).simd_eq(*b).to_bitmask() }
+
+#[inline(never)]
+fn clamp(out: &mut u8x16, x: &u8x16) { *out = (*x).saturating_add(u8x16::splat(250)); }
+
+#[inline(never)]
+fn fused(out: &mut f32x4, a: &f32x4, b: &f32x4) { *out = (*a).mul_add(*b, *out); }
+
+#[inline(never)]
+fn indexed(rows: &mut [u32x4; 4], i: usize, j: usize) { rows[i & 3] = rows[j & 3]; }
+
+#[inline(never)]
+fn packed(out: &mut f32x4, a: &f32x4, b: &f32x4) { *out = (*a + *b) * *a / *b; }

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Exercise the actual assembler and std, including C-only thread cleanup roots."""
+import argparse
 from pathlib import Path
 import re
 import subprocess
@@ -11,7 +12,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "M7-writes"))
 from measure import section
 
 root = Path(__file__).resolve().parents[3]
-atomic = sys.argv[2:] == ["--atomic"]
+parser = argparse.ArgumentParser()
+parser.add_argument("compiler")
+parser.add_argument("--atomic", action="store_true")
+parser.add_argument("--require-quick", action="store_true", help="fail on any fallback note")
+args = parser.parse_args()
+atomic = args.atomic
 fixture = Path(__file__).with_name("atomic.crates") if atomic else root / "tools/arm64-port/M7-compact/test.crates"
 runtime = root / "compiler/backend/runtime/darwin"
 work = Path(tempfile.mkdtemp(prefix="quick-std."))
@@ -24,7 +30,7 @@ outputs = []
 for mode in ("quick", "baseline"):
     obj = work / (mode + ".o")
     flags = ["--baseline"] if mode == "baseline" else ["--notes"]
-    built = subprocess.run([sys.argv[1], "build", "--unproved", "--threads", "3", "--target", "aarch64-macos",
+    built = subprocess.run([args.compiler, "build", "--unproved", "--threads", "3", "--target", "aarch64-macos",
                     "--crate-name", "atomic" if atomic else "compact", "--output", obj, "--library-crates",
                     "core,os,access,heap,global,alloc,std", *flags, *roots],
                    stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
@@ -56,3 +62,6 @@ if atomic:
         match = re.search(rf"^atomic::{name}:\n((?:[0-9a-f]+[ \t]+[^\n]+\n)+)", assembly, re.M)
         if not match or not re.search(rf"\s{opcode}\s", match[1]) or f"`atomic::{name}` is left" in notes:
             raise SystemExit(f"missing Quick {opcode} in {name}")
+
+if args.require_quick and counts:
+    raise SystemExit("Quick unexpectedly fell back to baseline")
