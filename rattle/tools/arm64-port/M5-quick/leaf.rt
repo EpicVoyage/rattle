@@ -57,7 +57,7 @@ impl Encoder {
                 }
                 return;
             }
-            if place.scale < DIRECT && let Some(base) = leaf_register(place.base)
+            if place.scale < DIRECT && let Some(base) = address_base(place.base)
                 && let Some(index) = leaf_register(place.index)
             {
                 self.native.quick_access(load, reg, bits, base, index, place.scale, place.offset as i32);
@@ -101,6 +101,13 @@ impl Encoder {
         } else if width == 8 && let Some(address) = leaf_address(from) {
             self.arithmetic(op, width, to, Source::Mem(address));
         } else {
+            if width == 4 && (op == ADD || op == SUB || op == OR || op == AND || op == XOR)
+                && let Some(address) = leaf_address(from) && let Some(rd) = leaf_register(to)
+            {
+                self.compared = false;
+                self.native.quick_binary32(op, rd, address);
+                return;
+            }
             self.decline("unsupported binary operands");
         }
     }
@@ -263,6 +270,10 @@ impl Encoder {
             && let Some(rd) = leaf_register(to) && let Some(rs) = leaf_register(from.base)
         {
             self.native.emit(Instruction::Cmov(c, rd, rs));
+        } else if let Some(address) = leaf_address(from)
+            && let Some(c) = self.condition(code) && let Some(rd) = leaf_register(to)
+        {
+            self.native.quick_select_slot(c, rd, address);
         } else {
             self.decline("unsupported select_word operands");
         }

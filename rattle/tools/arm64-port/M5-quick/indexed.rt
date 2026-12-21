@@ -37,8 +37,8 @@ impl Assembler {
             };
             self.put(memory::load_store_reg(op, b, rt, at, rm, Index::Lsl, scale != 0));
         } else {
-            self.put(data::arith_reg(Size::X, Arith::Add, encode::OPERAND, rn, rm,
-                Shift::Lsl, scale as u32));
+            self.put(data::arith_ext(Size::X, Arith::Add, encode::OPERAND, rn, rm,
+                arm64_encode::Extend::Uxtx, scale as u32));
             encode::materialize(&mut self.bytes, encode::TEMP, (offset as i64).cast_unsigned());
             self.put(memory::load_store_reg(op, b, rt, encode::OPERAND, encode::TEMP, Index::Lsl, false));
         }
@@ -282,5 +282,38 @@ impl Assembler {
         self.put(data::adr(base, 12));
         self.put(data::arith_reg(Size::X, Arith::Add, base, base, index, Shift::Lsl, 2));
         self.emit(Instruction::JumpIndirect(Register::R11));
+    }
+}
+
+impl Assembler {
+    pub fn quick_select_slot(&mut self, condition: crate::instruction::Condition, dst: Register,
+                             at: crate::instruction::Address) {
+        let c = self.flags.condition(&mut self.bytes, condition);
+        let r = encode::number(dst);
+        encode::access(&mut self.bytes, Access::Load, encode::bytes_of(Width::Bits64), encode::TEMP, at);
+        self.put(data::select(Size::X, data::Select::Csel, r, encode::TEMP, r, c));
+    }
+
+    pub fn quick_binary32(&mut self, op: u8, dst: Register, at: crate::instruction::Address) {
+        let r = encode::number(dst);
+        let m = encode::TEMP;
+        encode::access(&mut self.bytes, Access::Load, encode::bytes_of(Width::Bits32), m, at);
+        if op == 0 || op == 5 {
+            let kind = if op == 0 { Arith::Add } else { Arith::Sub };
+            self.put(data::arith_reg(Size::W, kind, r, r, m, Shift::Lsl, 0));
+        } else {
+            let kind = match op { 1 => data::Logic::Orr, 4 => data::Logic::And, _ => data::Logic::Eor };
+            self.put(data::logic_reg(Size::W, kind, false, r, r, m, Shift::Lsl, 0));
+        }
+        self.flags = Flags::Unknown;
+    }
+
+    pub fn quick_shuffle(&mut self, dst: Xmm, src: Xmm, order: u8) {
+        // INS v24.s[i], src.s[j]. Preserve the source even for in-place shuffles.
+        for i in 0..4u32 {
+            let j = ((order as u32) >> (2 * i)) & 3;
+            self.put(0x6E040400 | (i << 19) | (j << 13) | ((src as u32) << 5) | Xmm::Temporary as u32);
+        }
+        self.quick_vector_copy(dst, Xmm::Temporary);
     }
 }

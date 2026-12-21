@@ -79,6 +79,7 @@ moves.write_text(source.replace(old, "let above = e.frame.size;"))
 # Leave the emitter's label accounting intact. Unknown operations decline the
 # entire function. No bytes from the x86 encoder can reach the returned Code.
 supported = {
+    ("vectors", "shuffle"): "out.native.quick_shuffle(super::fp_reg(to), super::fp_reg(from), order);",
     ("control", "trap"): "out.native.emit(assembler::Instruction::Ud2); out.returned = true;",
     ("control", "jump_to_symbol"): "out.terminal_symbol(symbol);",
     ("control", "enter_table"): "out.compared = false; out.native.quick_table();",
