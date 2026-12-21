@@ -88,13 +88,14 @@ Work in this order. Add a baseline comparison for each new Quick operation.
 - [x] Test atomic loads, stores, swap, fetch-add and compare-exchange against
   baseline, including concurrent increments and release/acquire publication.
 - [x] Check population counts, leading and trailing zeros, byte reversal and spin hints.
-- [ ] **M5**. Complete [Quick coverage](rattle/tools/arm64-port/M5-quick/README.md#remaining-m5-work).
-  - [x] Test scaled constant stores and comparisons with spilled operands.
-  - [ ] Handle remaining memory operands, conditional moves and long division.
-  - [ ] Cover jump tables, symbol jumps and traps.
-  - [ ] Complete integer/float conversions, fused arithmetic and SIMD operations.
-  - [ ] Check each added path against baseline and inspect generated instructions.
-- [ ] **Regression tests**. Run the comparisons in CI on macOS 15 and 26.
+- [x] **M5**. Implement the [Quick ARM64 development backend](rattle/tools/arm64-port/M5-quick/README.md#m5-checkpoint)
+  and pass the local baseline comparisons without reported fallback.
+  - [x] Test scaled stores, spill slots, conditional moves and long division.
+  - [x] Emit jump tables, terminal symbol transfers and traps.
+  - [x] Implement integer/float conversions, fused arithmetic and packed SIMD.
+  - [x] Compare generated programs with baseline and inspect ARM64 instructions.
+- [ ] **Regression tests**. Confirm the [Quick matrix](.github/workflows/arm64-quick.yml)
+  on macOS 15 and 26. The workflow runs on relevant changes to main or by manual dispatch.
   Prioritize functional coverage. Keep clean and incremental build times,
   peak memory and executable size as secondary checks.
 - [ ] **Darwin**. Compare proved and unproved file, process, thread and socket

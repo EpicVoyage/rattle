@@ -5,7 +5,12 @@ The compiler's BUILDINFO records quick_arm64 1. No change is made to the shared
 x86 backend or to the default release. Use this compiler only for unproved
 development builds. The original x86 contracts do not verify these ARM64 bodies.
 
-    ./check.sh /absolute/path/to/dist/rattle-aarch64-macos
+    ./regression.sh /absolute/path/to/dist/rattle-aarch64-macos
+
+The regression command runs check.sh and both standard-library comparisons.
+It fails on any reported fallback. Use check.sh alone for the nine core
+programs. Apple clang assembles the extra packed operations once when
+building the compiler. Tests also require Python 3, otool and AnTT.
 
 The test invokes the full CLI's build step twice on each source, with the same
 compiler and core. The default level requests Quick and --baseline requests
@@ -35,7 +40,7 @@ Each generated program has a 30-second execution limit in check.sh.
 words.rt checks constant shifts, rotation and multiplication. scalar-test.rt
 covers scalar f32 and f64 operations, conversions, NaN and negative zero.
 vectors.rt exercises selected integer NEON operations on 128-bit vectors.
-check-neon.py compares 68 encodings with Apple clang. The object checks
+check-neon.py compares 116 encodings with Apple clang. The object checks
 use otool to distinguish Quick code from baseline fallback. These tests
 do not establish a speedup or a machine-code proof.
 
@@ -69,20 +74,7 @@ Quick object to detect accidental fallback. It also reruns both binaries
 with a 16 KiB stack, where the runtime deliberately traps on overflow.
 A guard-page fault is a test failure.
 
-## 17-crate checkpoint
-
-At 0f67bdeb9 the linked Quick __text section measured 403,568 bytes
-against 354,176 bytes for baseline (+13.9%). Before the constant shifts
-and related integer changes, Quick measured 422,064 bytes at 7d4ab5751.
-The two builds produced identical output in each comparison.
-
-Quick fallback diagnostics fell from 160 to 127. These count notes, not
-unique functions. The first reported reason can change when an earlier
-instruction gains support. The largest remaining groups were words.sync
-(44), arithmetic operands (40) and words.shift_by (17).
-At b5510c255 the same comparison reported 96 notes. Variable register
-shifts no longer appeared. The main remaining groups were words.sync (46),
-words.wide (14) and immediate_word (13). Synchronization was still on baseline at that checkpoint.
+## Integer comparisons
 
 words.rt compares wrapping left, logical right and arithmetic right shifts
 at counts N-1, N and N+1 for N = 32 and 64. The object checks require
@@ -100,17 +92,14 @@ remainders. check.sh requires the high multiply before the low multiply,
 so a destination can alias an input. It also checks that MSUB uses the
 original dividend and divisor with the temporary quotient.
 
-The archive rewrite in enable.py distinguishes the ordinary Divide call
-from DivideLong before both become the same unsigned wide opcode. Only
-ordinary 64-bit division can use the baseline assembler's Div and Idiv
-instructions directly. A separate high dividend word must survive, so
-DivideLong still declines the function. The regression divides 2^64 + 5
-by 3, which would give 1 if the high word were dropped.
-
-At e39798b42 the 17-crate run reported 86 fallback notes, including 49
-synchronization operations, 13 immediate operand cases and 7 literal
-stores. No wide operation was the first reason in that run. The separate
-wide.rt fixture still reports the expected fallback for long_division.
+The archive rewrite distinguishes ordinary division from DivideLong.
+A 32-bit operation uses W registers. The 64-bit case reuses the baseline
+assembler. DivideLong consumes the full high and low halves in a 64-step
+loop. The Quick builder guarantees that the high word is below the divisor.
+ADCS captures the extra bit when doubling the remainder. CCMP selects
+subtraction whenever that bit is set. Tests include a divisor above 2^63,
+a quotient that uses all 64 bits and the source-level case where the
+quotient exceeds 64 bits.
 
 ## Atomic operations and bit counts
 
@@ -138,23 +127,38 @@ in x17 before loading the literal into x16, since a large displacement can
 use x16 as scratch. A 16-argument function forces spills. The object checks
 require comparisons of stack values with both a constant and a register.
 
-## Remaining M5 work
+## Jump tables and packed operations
 
-At a62ab881f the 17-crate test reported 16 fallback notes, down from 44.
-The separate atomic fixture dropped from 22 to 2. Both still exercise
-baseline fallback. A note records the first unsupported
-operation encountered. Neither fixture covers all encoder paths.
+The archive preserves Quick's unsigned bounds check and removes the x86
+five-byte scaling. ADR locates the first entry, ADD scales the index by
+four and BR transfers to a single B per entry. table.rt exercises eight
+keys and three out-of-range inputs. A terminal symbol transfer can jump
+directly from a leaf. A framed path retains the frame and traps if a
+non-returning call unexpectedly returns.
 
-| Group | Notes in 17 crates | Next checks |
-| --- | ---: | --- |
-| Arithmetic and accesses | 6 | 4 accesses, 1 conditional move and 1 binary operation. Include aliasing and signed values. |
-| Control flow | 9 | 6 jump tables, 2 traps and 1 symbol jump. Verify targets and termination. |
-| SIMD | 1 | Shuffle order and aliasing, then lane shifts and sign masks. |
-| Other paths | 0 | Long division, fused scalar and vector products, integer/float conversions and remaining operand forms. |
+The common NEON operations use direct register encodings. packed.py
+assembles less common operations at build time and embeds the instruction
+words in the temporary ARM64 compiler tree. The fixed sequences snapshot
+both inputs in v24 and v25 before writing v26. v27 and x16 are scratch.
+The installed compiler does not run clang for these operations.
 
-The x86 push, pop and stack-check helpers are superseded by the native
-frame path. Audit the other unhandled encoder entries in enable.py even
-when the fixtures report no fallback. Check direct halfword comparisons
-without widening and preserve baseline fallback for unsupported cases.
-For each new path compare outputs and inspect the Quick object before
-marking it covered.
+check-packed.py checks routing against the width masks in Program.antt
+for 305 opcode/width combinations. It runs the 96 generated sequences
+in a temporary native library against an independent Python reference.
+These checks supplement the source-level comparisons with baseline.
+They do not exercise every possible operand, register assignment or input
+through the full compiler.
+
+## M5 checkpoint
+
+At 35f9731eb the nine core programs, the 17-crate assembler comparison and
+the eight-crate atomic comparison all matched baseline with zero reported
+fallbacks. The 17-crate comparison previously reported 16 at a62ab881f.
+A diagnostic records the first operation that caused a function to be
+declined. Zero notes apply only to the programs tested.
+
+Quick remains opt-in. Unsupported inputs or unreachable branch targets
+can still trigger baseline fallback. The native prologue and epilogue
+replace the x86 push, pop and stack-check helpers. The frame arithmetic
+model is the only formal result claimed here. The instructions, generated
+sequences and linking path still need end-to-end verification under M7.

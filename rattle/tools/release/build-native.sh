@@ -46,7 +46,7 @@
 #   --jobs N            compiler processes (default 4); --cargo-jobs N (default 4)
 #   --slot DIR          a lock folder held while compiler processes run (selfbuild's --slot; default none)
 #   --cargo-slot DIR    a lock folder held while Cargo runs (default none)
-#   --quick-arm64       experimental Quick integer leaves and ARM64 baseline fallback
+#   --quick-arm64       experimental ARM64 Quick with baseline fallback
 #   --compact           experimental ARM64 function bodies with one wide retry on LargeCode
 #   --no-bundle         don't build the library bundle
 # The caller is expected to run it under nice -n 10.
@@ -116,7 +116,7 @@ M42=$R/tools/arm64-port/M4.2
 [ -x "$M42/gen-crates.sh" ] || die "the commit has no tools/arm64-port/M4.2/gen-crates.sh"
 "$M42/gen-crates.sh" "$R" > "$work/tree.crates"
 if [ "$quick_arm64" = 1 ]; then
-  say "experimental ARM64 Quick leaf emission"
+  say "experimental ARM64 Quick emission"
   python3 "$R/tools/arm64-port/M5-quick/enable.py" "$work"
 fi
 if [ "$compact" = 1 ]; then
