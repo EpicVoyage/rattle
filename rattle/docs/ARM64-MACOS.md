@@ -181,6 +181,17 @@ unchanged until a replacement passes the same functional tests.
 
 ### 2. Reach functional parity for the supported Mac toolchain
 
+- [ ] Inventory the [upstream tests](../tests) at a pinned revision. Report each suite's
+  passing, failing, skipped and unrun cases. Distinguish Linux-specific expectations
+  from gaps on macOS. Compare outputs, errors and rejected contracts with the reference.
+- [ ] Compare clean, incremental and watch builds after adding, removing and renaming
+  dependencies, changing a contract, changing flags and upgrading the compiler.
+  Include paths with spaces and non-ASCII characters. Ensure a failed rebuild cannot
+  be mistaken for a fresh executable or a successful proof.
+- [ ] Exercise a clean machine with only documented prerequisites. Inspect Mach-O
+  architecture, minimum system version, external libraries and signature. Check that
+  installation and upgrades work without the developer's absolute paths or caches.
+
 - [ ] Run the [Darwin comparison](../tests/rattle-mac/darwin/check.sh) and external
   library tests in CI. Extend socket coverage to data exchange and shutdown. Test
   process exit status, interrupted I/O, file permissions and thread cleanup.

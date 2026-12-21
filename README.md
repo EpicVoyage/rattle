@@ -72,10 +72,28 @@ Work in this order. Add a baseline comparison for each new Quick operation.
   with `library.sh`, test external C and Rust consumers and document foreign-call assumptions.
   The wrapper supports one crate with `std`. Direct library output from `rattle link` remains open.
 - [ ] **M6**. Extend optimized ARM64 code generation and compare results with
-  baseline before enabling it by default. [Scaled products](rattle/tools/arm64-port/M6/README.md) are opt-in.
+  baseline before enabling it by default.
+  - [x] Test [660 wrapping products](rattle/tools/arm64-port/M6-boundary/README.md) and
+    [prove the arithmetic](rattle/tools/arm64-port/M6-proof/README.md) of the opt-in optimization.
+  - [ ] Implement [native ARM64 O3](rattle/tools/arm64-port/M6/OPTIMIZING.md) through
+    Mach-O linking. Check the target and fallback path for every supported build mode.
 - [ ] **M7**. Connect the existing instruction and relocation proofs to the
   full path from MIR through linking and execution. Specify the remaining
   runtime assumptions. [First native call trace](rattle/tools/arm64-port/M7-path/README.md).
+
+### Before calling the Apple Silicon port complete
+
+- [ ] **Upstream tests**. Run the [original suites](rattle/tests) on Apple Silicon.
+  Publish pass, fail and skip counts by suite. Explain each Linux-only exclusion.
+- [ ] **Everyday development**. Test clean, incremental and watch builds after edits
+  to dependencies, contracts and compiler versions. Check diagnostics and rejected proofs.
+- [ ] **Darwin and FFI**. Run the proved and unproved comparisons in CI. Cover process
+  exit, socket data transfer and thread cleanup. Extend library output to multiple crates.
+- [ ] **Compatibility**. Check the oldest supported macOS and M1 hardware, plus current
+  SDKs. Verify architecture, deployment target, linked libraries and code signatures.
+- [ ] **Releases**. Reproduce the compiler from a clean bootstrap. Test the exact release
+  and [Homebrew package](https://github.com/punnerud/homebrew-rattle) on a clean Mac,
+  then upgrade from the previous version and rebuild a project with an existing cache.
 
 [Mac release plan and completion criteria](rattle/docs/ARM64-MACOS.md#when-is-the-mac-port-complete)
 
